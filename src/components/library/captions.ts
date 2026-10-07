@@ -1,0 +1,225 @@
+import { ease, kf, layer, v, type LayerSpec } from '../../sdk';
+import type { ComponentModule } from '../runtime';
+import { C, clampN, colorOr } from './util';
+
+/**
+ * Captions for social video (5 styles). The words are spread over the middle of the component, so stretching
+ * an instance slows the speech and keeps the entrance/exit; pass `times` to sync each word with the audio.
+ */
+export const captions: ComponentModule = {
+  description: 'Legendas de vídeo social em 5 estilos (karaokê, pop por palavra, caixa, máquina de escrever, minimalista). Estique a instância para acompanhar a fala, ou passe os tempos de cada palavra.',
+  tags: ['texto', 'legenda', 'social', 'fala'],
+  width: 1080,
+  height: 560,
+  duration: 4,
+  protectIn: 0.2,
+  protectOut: 0.3,
+  params: {
+    text: { type: 'string', default: 'Sua legenda aparece aqui, palavra por palavra, no ritmo da fala.', label: 'Texto' },
+    style: { type: 'enum', default: 'karaoke', options: ['karaoke', 'pop', 'box', 'typewriter', 'minimal'], label: 'Estilo' },
+    perPage: { type: 'number', default: 4, min: 1, max: 12, step: 1, label: 'Palavras por tela' },
+    times: { type: 'numbers', default: [], label: 'Início de cada palavra (s no componente, opcional)' },
+    size: { type: 'number', default: 80, min: 16, max: 240, label: 'Tamanho da fonte' },
+    color: { type: 'color', default: C.white, label: 'Cor do texto' },
+    highlight: { type: 'color', default: C.yellow, label: 'Cor do destaque' },
+    box: { type: 'color', default: '#14213DE6', label: 'Cor da caixa (estilo caixa)' },
+    uppercase: { type: 'boolean', default: true, label: 'Maiúsculas' },
+  },
+  build(p) {
+    const end = 4;
+    return [
+      layer.procedural('text.captions', {
+        name: 'legendas', x: 540, y: 280, width: 1080, height: 560,
+        params: {
+          text: p.text, style: p.style, perPage: clampN(p.perPage, 1, 12, 4), times: p.times, start: 0.2, span: end - 0.2 - 0.3 - 0.15,
+          size: clampN(p.size, 16, 240, 80), weight: 800, color: p.color, highlight: p.highlight, box: p.box, uppercase: p.uppercase,
+        },
+        keys: { opacity: [kf(end - 0.3, 1, ease.in), kf(end, 0)] },
+      }),
+    ];
+  },
+};
+
+/** Ticker band: a tilted color band slides in and the text scrolls across it seamlessly. */
+export const ticker: ComponentModule = {
+  description: 'Faixa letreiro: uma faixa inclinada entra e o texto rola sem emenda (ofertas, avisos, “ao vivo”).',
+  tags: ['texto', 'faixa', 'promoção', 'loop'],
+  width: 1080,
+  height: 260,
+  duration: 4,
+  protectIn: 0.5,
+  protectOut: 0.4,
+  params: {
+    text: { type: 'string', default: 'FRETE GRÁTIS HOJE', label: 'Texto' },
+    separator: { type: 'string', default: '✦', label: 'Separador' },
+    band: { type: 'color', default: C.yellow, label: 'Cor da faixa' },
+    text2: { type: 'color', default: C.ink, label: 'Cor do texto' },
+    accent: { type: 'color', default: C.orange, label: 'Cor do separador' },
+    speed: { type: 'number', default: 180, min: -2000, max: 2000, label: 'Velocidade (px/s)' },
+    angle: { type: 'number', default: -4, min: -30, max: 30, label: 'Inclinação (°)' },
+  },
+  build(p) {
+    const end = 4;
+    const out = 3.6;
+    const ang = clampN(p.angle, -30, 30, -4);
+    const enter = { scaleX: [kf(0, 0, ease.expoOut), kf(0.5, 1), kf(out, 1, ease.expoIn), kf(end, 0)] };
+    return [
+      layer.rect({ name: 'faixa', x: -100, y: 130, width: 1280, height: 130, color: p.band, rotation: ang, anchorX: 0, keys: enter }),
+      layer.procedural('text.ticker', {
+        name: 'texto', x: 540, y: 130, width: 1240, height: 130, rotation: ang, clip: true,
+        params: { text: p.text, separator: p.separator, speed: p.speed, size: 68, weight: 900, color: p.text2, accent: p.accent },
+        keys: { opacity: [kf(0.25, 0, ease.out), kf(0.5, 1), kf(out, 1, ease.expoIn), kf(out + 0.25, 0)] },
+      }),
+    ];
+  },
+};
+
+/** Countdown: big numbers popping each second inside a draining ring (or a DD HH MM SS launch clock), then a "go" word. */
+export const countdown: ComponentModule = {
+  description: 'Contagem regressiva: números grandes estouram a cada segundo dentro de um anel que esvazia (ou um relógio de lançamento DIAS HORAS MIN SEG), e no fim aparece o “JÁ!”. Um segundo real por número: instância com duração = “Começa em” + 1 s (a receita já faz isso).',
+  tags: ['número', 'tempo', 'evento', 'ao vivo'],
+  width: 800,
+  height: 800,
+  duration: 6,
+  protectIn: 0.3,
+  protectOut: 0.7,
+  params: {
+    mode: { type: 'enum', default: 'numbers', options: ['numbers', 'clock'], label: 'Modo: números grandes no anel, ou relógio de lançamento (dias, horas, min, seg)' },
+    from: { type: 'number', default: 5, min: 1, max: 60, step: 1, label: 'Começa em (no relógio: quantos segundos correm)' },
+    clock: { type: 'string', default: '02:14:30:05', label: 'Relógio: tempo inicial DD:HH:MM:SS (ou HH:MM:SS)' },
+    units: { type: 'string', default: 'DIAS|HORAS|MIN|SEG', label: 'Relógio: nomes embaixo (separe com |, vazio = sem)' },
+    go: { type: 'string', default: 'JÁ!', label: 'Palavra final (vazio = sem)' },
+    label: { type: 'string', default: 'COMEÇA EM', label: 'Rótulo em cima (vazio = sem)' },
+    ring: { type: 'boolean', default: true, label: 'Mostrar o anel (modo números)' },
+    color: { type: 'color', default: C.orange, label: 'Cor do anel / destaque' },
+    goColor: { type: 'string', default: '', label: 'Cor da palavra final (vazio = cor do anel)' },
+    digitColor: { type: 'string', default: '', label: 'Relógio: cor dos segundos (vazio = cor do anel / destaque)' },
+    exit: { type: 'boolean', default: true, label: 'Sair no fim (desligado: a palavra final — ou o último número / o relógio — fica no último quadro)' },
+    text: { type: 'color', default: C.white, label: 'Cor dos números' },
+    track: { type: 'color', default: '#ffffff1f', label: 'Cor do trilho (e dos cards do relógio)' },
+  },
+  check(p) {
+    const out: { name: string; message: string }[] = [];
+    // optional colors ('' = follow another color): when given, a hex like every other color param
+    for (const k of ['goColor', 'digitColor'])
+      if (typeof p[k] === 'string' && (p[k] as string).trim() && !/^#[0-9a-fA-F]{3,8}$/.test((p[k] as string).trim()))
+        out.push({ name: k, message: `esperada cor hex (#RRGGBB) ou vazio, veio ${JSON.stringify(p[k])}` });
+    if (p.mode === 'clock' && p.clock !== undefined) {
+      const why = clockProblem(p.clock);
+      if (why) out.push({ name: 'clock', message: why });
+    }
+    return out;
+  },
+  build(p) {
+    const n = Math.round(clampN(p.from, 1, 60, 5));
+    const t0 = 0.3;
+    const t1 = 5.3; // the middle: one slot per number
+    const slot = (t1 - t0) / n;
+    const out: LayerSpec[] = [];
+    const clock = p.mode === 'clock';
+    // exit off: what is on screen at the end stays (the go word; with no go word, the last number or the clock)
+    const stay = p.exit === false;
+    if (clock) out.push(...clockLayers(p, n, t0, t1, slot));
+    else {
+      const ringEnds: ReturnType<typeof kf>[] = [];
+      for (let i = 0; i < n; i++) {
+        const s = t0 + i * slot;
+        ringEnds.push(kf(s, 100, ease.linear), kf(s + slot * 0.999, 0, ease.hold));
+        const last = stay && !p.go && i === n - 1;
+        out.push(
+          layer.text(String(n - i), {
+            name: `n${n - i}`, x: 400, y: 410, size: 300, weight: 900, color: p.text, start: s, duration: last ? 6 - s : slot,
+            keys: { scale: [kf(0, 1.6, ease.expoOut), kf(Math.min(0.35, slot * 0.6), 1)], opacity: [kf(0, 0, ease.out), kf(Math.min(0.12, slot * 0.3), 1), ...(last ? [] : [kf(slot * 0.8, 1, ease.in), kf(slot, 0)])] },
+          }),
+        );
+      }
+      ringEnds.push(kf(t1, 0));
+      if (p.ring !== false)
+        out.unshift(
+          layer.vector([v.circle(330, { name: 'anel' }), v.stroke(p.track, 26, { name: 'trilho' })], { name: 'trilho', x: 400, y: 400, keys: { opacity: [kf(0, 0, ease.out), kf(0.3, 1), ...(stay ? [] : [kf(5.6, 1, ease.in), kf(6, 0)])] } }),
+          layer.vector([v.circle(330, { name: 'anel' }), v.trim({ name: 'resto', end: 100 }), v.stroke(p.color, 26, { name: 'traço', cap: 'round' })], {
+            name: 'anel', x: 400, y: 400, keys: { 'props.items.resto.end': ringEnds, opacity: [kf(0, 0, ease.out), kf(0.3, 1), kf(t1, 1, ease.in), kf(t1 + 0.2, 0)] },
+          }),
+        );
+    }
+    if (p.label)
+      out.push(layer.text(p.label, { name: 'rótulo', x: 400, y: clock ? 220 : 160, size: 44, weight: 700, color: p.text, letterSpacing: 4, opacity: 0.8,
+        keys: { opacity: [kf(0, 0, ease.out), kf(0.3, 0.8), ...(stay && !p.go ? [] : [kf(t1, 0.8, ease.in), kf(t1 + 0.2, 0)])] } }));
+    if (p.go)
+      out.push(
+        layer.text(p.go, {
+          name: 'já', x: 400, y: 410, size: 220, weight: 900, color: colorOr(p.goColor, p.color), start: t1, duration: 6 - t1,
+          keys: { scale: [kf(0, 0, ease.backOut), kf(0.35, 1)], ...(stay ? {} : { opacity: [kf(0.45, 1, ease.in), kf(0.7, 0)] }) },
+        }),
+      );
+    return out;
+  },
+};
+
+/** "DD:HH:MM:SS" / "HH:MM:SS" / "MM:SS" / "SS" → seconds (bad input → 0). */
+/** What is wrong with a clock text ("" = fine): 1–4 parts DD:HH:MM:SS, whole numbers, days up to 99 (two digits). */
+export function clockProblem(text: unknown): string {
+  const raw = String(text ?? '').trim();
+  const parts = raw.split(':').map((x) => x.trim());
+  if (!raw || parts.length > 4 || parts.some((x) => !/^\d{1,2}$/.test(x)))
+    return `use DD:HH:MM:SS com números de até 2 dígitos (ex.: "02:14:30:05", ou "30:00" para 30 min), veio "${raw}"`;
+  const n = parts.map(Number);
+  const names = ['dias', 'horas', 'minutos', 'segundos'].slice(-n.length);
+  const limits = [100, 24, 60, 60].slice(-n.length);
+  // the first part may overflow its unit only when it is not days ("90:00" = 90 min is fine); the rest may not
+  for (let i = 1; i < n.length; i++) if (n[i] >= limits[i]) return `${names[i]} vai até ${limits[i] - 1}, veio ${n[i]} em "${raw}"`;
+  return '';
+}
+
+export function clockSeconds(text: unknown): number {
+  const parts = String(text ?? '').split(':').map((x) => Number(x.trim()));
+  if (!parts.length || parts.some((x) => !Number.isFinite(x) || x < 0)) return 0;
+  const mult = [86400, 3600, 60, 1].slice(-parts.length);
+  return Math.round(parts.reduce((s, x, i) => s + x * mult[i], 0));
+}
+
+/** Launch clock: four cards (days, hours, minutes, seconds); a card's number changes (and pops) only when its value does. */
+function clockLayers(p: Record<string, any>, n: number, t0: number, t1: number, slot: number): LayerSpec[] { // eslint-disable-line @typescript-eslint/no-explicit-any
+  // days show on a two-digit card: never more than 99 days (validation refuses it; this keeps a bad value drawable)
+  const S0 = Math.min(clockSeconds(p.clock), 100 * 86400 - 1);
+  const units = String(p.units ?? '').split('|').map((u) => u.trim());
+  const xs = [115, 305, 495, 685];
+  const y = 410;
+  const endAt = p.go ? t1 : 6;
+  const fadeOut = p.go ? [kf(t1 - 0.2, 1, ease.in), kf(t1, 0)] : p.exit === false ? [] : [kf(5.6, 1, ease.in), kf(6, 0)];
+  const value = (sec: number, g: number) => {
+    const v = Math.max(0, sec);
+    return [Math.floor(v / 86400), Math.floor(v / 3600) % 24, Math.floor(v / 60) % 60, v % 60][g];
+  };
+  const out: LayerSpec[] = [];
+  xs.forEach((x, g) => {
+    out.push(layer.rect({ name: `card ${g + 1}`, x, y, width: 172, height: 190, radius: 26, color: p.track,
+      keys: { opacity: [kf(0, 0, ease.out), kf(0.3, 1), ...fadeOut], scale: [kf(0, 0.85, ease.expoOut), kf(0.45, 1)] } }));
+    if (units[g])
+      out.push(layer.text(units[g], { name: `unidade ${g + 1}`, x, y: y + 130, size: 30, weight: 700, color: p.text, letterSpacing: 3, opacity: 0.7,
+        keys: { opacity: [kf(0.1, 0, ease.out), kf(0.4, 0.7), ...fadeOut.map((k) => ({ ...k, value: k.value === 1 ? 0.7 : k.value }))] } }));
+    // runs of the same value: tick i shows S0 - i; the first run is there from the start
+    let runStart = 0;
+    let cur = value(S0, g);
+    const flush = (until: number, first: boolean) => {
+      const dur = until - runStart;
+      const last = until >= endAt - 1e-6;
+      out.push(layer.text(String(cur).padStart(2, '0'), {
+        name: `${['dias', 'horas', 'min', 'seg'][g]} ${cur}`, x, y: y - 6, size: 120, weight: 900, color: g === 3 ? colorOr(p.digitColor, p.color) : p.text, start: runStart, duration: dur,
+        keys: {
+          scale: first ? [kf(0, 0.8, ease.expoOut), kf(0.45, 1)] : [kf(0, 1.25, ease.expoOut), kf(Math.min(0.3, dur * 0.6), 1)],
+          opacity: first ? [kf(0, 0, ease.out), kf(0.3, 1), ...(last ? fadeOut : [])] : last ? fadeOut.map((k) => ({ ...k, time: Math.max(0, k.time - runStart) })) : [kf(0, 1)],
+        },
+      }));
+    };
+    for (let i = 1; i < n; i++) {
+      const next = value(S0 - i, g);
+      if (next === cur) continue;
+      flush(t0 + i * slot, runStart === 0);
+      runStart = t0 + i * slot;
+      cur = next;
+    }
+    flush(endAt, runStart === 0);
+  });
+  return out;
+}

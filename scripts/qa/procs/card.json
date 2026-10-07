@@ -1,0 +1,53 @@
+{
+ "name": "qa.card",
+ "width": 600,
+ "height": 300,
+ "duration": 2,
+ "protectIn": 0.5,
+ "protectOut": 0.5,
+ "params": {
+  "titulo": {
+   "type": "string",
+   "default": "Olá"
+  },
+  "cor": {
+   "type": "color",
+   "default": "#3A5FA8"
+  }
+ },
+ "layers": [
+  {
+   "id": "r",
+   "name": "r",
+   "type": "shape",
+   "x": 300,
+   "y": 150,
+   "props": {
+    "shape": "rect",
+    "width": 500,
+    "height": 200,
+    "color": "{{params.cor}}",
+    "cornerRadius": 20,
+    "strokeColor": "#000000",
+    "strokeWidth": 0
+   }
+  },
+  {
+   "id": "t",
+   "name": "t",
+   "type": "text",
+   "x": 300,
+   "y": 150,
+   "props": {
+    "content": "{{params.titulo}} mundo",
+    "fontFamily": "Inter",
+    "fontSize": 60,
+    "fontWeight": 700,
+    "lineHeight": 1.1,
+    "letterSpacing": 0,
+    "align": "center",
+    "color": "#ffffff"
+   }
+  }
+ ]
+}

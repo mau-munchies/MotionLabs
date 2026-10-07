@@ -1,0 +1,843 @@
+// motionlabs CLI — the same operations the MCP server exposes, for any agent that can run a shell.
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import {
+  addSvgLayer,
+  createProject,
+  describeProject,
+  importAssets,
+  projectJsonSchema,
+  readProject,
+  writeProject,
+  resolveProjectDir,
+  validateProject,
+  formatIssues,
+} from '../src/node/io';
+import { ComponentDefSchema } from '../src/model/schema';
+// the render engine (Playwright + server) is imported only by the commands that render: the rest start in a fraction
+import { engineWork, stopEngineIfLoaded } from '../src/node/engineState';
+import { analyzeAsset } from '../src/audio/decode';
+import { exportLottie } from '../src/node/lottieExport';
+import { EXPORT_FORMATS, FORMAT_INFO, isExportFormat, type ExportFormat } from '../server/formats';
+import { prepareVideoFrames } from '../src/node/video';
+import { guidePath } from './paths';
+
+const HELP = `motionlabs — motion design videos from project.json
+
+Uso: motionlabs <comando> [opções]   (<comando> --help: o uso de um comando)
+Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "b12" (batidas) · "bar3" · "b12+f3"
+
+  init <pasta.motion>            cria um projeto vazio (--style <id>: já no estilo pronto · --brand <id>: com o kit de marca)
+      --name <nome> --aspect 16:9|9:16|1:1|4:5 --quality 1|2 --fps 30
+      --background "#hex" --duration <s> --force
+  validate <pasta|project.json>  valida o projeto (erros com caminho exato)
+  lint <pasta>                   verificador de motion: easing, ritmo, leitura, enquadramento, contraste
+      --pixels (também renderiza: pops de 1 frame, trechos congelados, flash no corte)
+      --off regra1,regra2   --only regra1,regra2   --all (lista também as infos)
+  info <pasta>                   resumo: cenas, duração, assets (ids)
+  assets <pasta> <arquivos...>   importa imagens/SVG/fontes/áudio/vídeo e LUTs .cube; imprime os ids
+      --family <nome> --weight <n>   (fontes)
+  audio analyze <pasta> [asset]  BPM, 1º tempo e envelope de volume do áudio (grava <arquivo>.analysis.json)
+      --set-beat                 também grava a grade de batidas em settings.beat
+  procedural list [--dir <pasta>] [--all]      procedurais disponíveis (embutidos + do projeto) e parâmetros
+  procedural test <arquivo.js|nome> [--params JSON] [--seed n] [--stills saida.png] [--dir <pasta>]
+                                 compila, testa determinismo e (com --stills) renderiza uma folha de frames
+  procedural add <pasta> <nome> <arquivo.js> [--place] [--force]   grava em project.procedurals (e cria camada)
+  component list [--dir <pasta>] [--all]       componentes prontos e do projeto (tamanho, duração, parâmetros)
+  component preview <nome|def.json> [--params JSON] [--duration s] [--stills saida.png] [--dir <pasta>]
+  component add <pasta> <def.json> [--place] [--force]          grava em project.components (e cria instância)
+  presets [pasta] [--width --height]  objetos prontos (animador de texto, easings, expressões, transições, composição) em JSON
+  reframe <pasta> <9:16|16:9|1:1|4:5>   outro formato: fundos cobrem o quadro novo, conteúdo cabe na área segura; grava
+      uma cópia <nome>-9x16.motion ao lado (--out <pasta> · --in-place reescreve o original · --force); mostra o lint
+  brand <list|show|create|update|apply>   kits de marca reutilizáveis (_brands/<id>/: cores e fontes por papel sobre um
+      estilo, logo/produto/fontes, tom, "nunca") — brand create <brand.json> · brand show <id> · brand update <id>
+      <mudanças.json> · brand apply <pasta> <id> · --brands <pasta> (padrão: MOTION_BRANDS_DIR ou ./_brands)
+  styles [id]                    estilos prontos (direção de arte): lista; com id, o estilo inteiro
+      --stills saida.png [--aspect 9:16|1:1|16:9] [--every s]   folha do projeto-demo no estilo
+  catalog [busca]                biblioteca de motion: receitas prontas (--category entrada|… --energy calma|média|intensa --all)
+  apply <pasta> <id>             aplica uma receita e grava (--params '{"duration":0.5}' --scene N --layer <id> --at <s>)
+      --dry-run   simula: mostra o resultado e o lint sem gravar nada
+      apply <pasta> finish [--scene N]   o acabamento do estilo/marca (grão, papel, light leaks…) por cima das cenas
+  edit <pasta> <operação>        edição de timeline e grava: split (--layer --at <s da cena>), delete (--layer [--no-ripple]),
+                                 close_gap (--at <s> [--scene N]), slip (--layer --delta <s do clipe>),
+                                 transition (--layer [--next <id>] --kind crossfade|dip|whip|cut [--duration s] [--color hex]),
+                                 cut_on_beat (--layer [--next <id>] [--division 1|2|4])
+  svg <pasta> <arquivo.svg>      importa o SVG como camada vetorial editável (centralizada no quadro)
+      --fit 800x600 --scene 0 --x <px> --y <px> --name <nome>
+  lottie export <pasta> [saida.json|.lottie|.zip]   exporta para Lottie; lista o que não mapeia
+                                 .json = tudo embutido · .lottie = dotLottie · .zip = JSON + images/ + fonts/
+      --scene N (só uma cena)  --no-background (sem o fundo)  --no-embed (imagens e fontes por nome, não embutidas)
+  review <pasta> [saida.png]     UMA chamada para iterar: valida + lint (+ --pixels) + folha de contato (padrão a cada 0,5 s,
+  storyboard <pasta> [saida.png]  grade de cenas, mapa de batidas e 4 stills-chave — confira ANTES do MP4
+                                 até ~24 frames; grava <pasta>/review.png) — --every <s> | --times 0,1.5 --width 240 --all
+                                 --off regra1,regra2 | --only regra1,regra2 (como no lint)
+  stills <pasta> [saida.png]     folha de frames para revisão visual
+      --every <s> | --times 0,1.5,3   --columns 6 --width 270
+  render <pasta> [saida]         exporta o vídeo (padrão MP4 H.264, com a trilha de project.audio)
+      --format mp4|webm-alpha|mov-alpha|png|gif   webm-alpha/mov-alpha = fundo transparente (overlays);
+                                 png = sequência em .zip (ou pasta, se a saída não terminar em .zip; --transparent
+                                 mantém o alfa); gif = otimizado (--fps 15 --width 480 por padrão)
+      --concurrency <n>          páginas renderizando em paralelo (padrão: metade dos núcleos, até 4)
+  run <script.ts|.js> [args]     roda um script do SDK (TypeScript sem instalar nada)
+  schema [saida.json]            JSON Schema do project.json
+  guide                          imprime o guia para agentes (formato + receitas)
+  studio [--projects <pasta>] [--port 5173]   abre o editor visual
+  setup [pasta]                  pluga o Motionlabs num projeto: .mcp.json, skill do Claude Code,
+                                 .cursor/mcp.json, AGENTS.md, pasta videos/ e .gitignore
+      --only claude,cursor,agents  --videos <pasta>  --dry-run
+  connect                        mostra a config para Claude Desktop, Codex e outros clientes MCP
+  mcp                            servidor MCP (stdio) para agentes
+  mcp --http [--port 7420] [--host 0.0.0.0 --token X] [--root <pasta>]   MCP por HTTP para agentes remotos
+  serve [--port 5173]            API HTTP + editor
+
+Saída: texto legível; use --json para saída em JSON.`;
+
+function out(json: boolean, human: string, data: unknown) {
+  process.stdout.write(json ? JSON.stringify(data, null, 2) + '\n' : human + '\n');
+}
+
+async function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const { values: o, positionals: args } = parseArgs({
+    args: rest,
+    allowPositionals: true,
+    options: {
+      help: { type: 'boolean', short: 'h', default: false },
+      json: { type: 'boolean', default: false },
+      http: { type: 'boolean', default: false },
+      host: { type: 'string' },
+      token: { type: 'string' },
+      root: { type: 'string' },
+      'set-beat': { type: 'boolean', default: false },
+      'no-background': { type: 'boolean', default: false },
+      'no-embed': { type: 'boolean', default: false },
+      format: { type: 'string' },
+      transparent: { type: 'boolean', default: false },
+      concurrency: { type: 'string' },
+      name: { type: 'string' },
+      aspect: { type: 'string' },
+      style: { type: 'string' },
+      brand: { type: 'string' },
+      brands: { type: 'string' },
+      out: { type: 'string' },
+      'in-place': { type: 'boolean', default: false },
+      quality: { type: 'string' },
+      fps: { type: 'string' },
+      background: { type: 'string' },
+      duration: { type: 'string' },
+      force: { type: 'boolean', default: false },
+      family: { type: 'string' },
+      weight: { type: 'string' },
+      every: { type: 'string' },
+      times: { type: 'string' },
+      columns: { type: 'string' },
+      width: { type: 'string' },
+      height: { type: 'string' },
+      projects: { type: 'string' },
+      port: { type: 'string' },
+      only: { type: 'string' },
+      videos: { type: 'string' },
+      'dry-run': { type: 'boolean', default: false },
+      pixels: { type: 'boolean', default: false },
+      all: { type: 'boolean', default: false },
+      fit: { type: 'string' },
+      category: { type: 'string' },
+      seed: { type: 'string' },
+      stills: { type: 'string' },
+      dir: { type: 'string' },
+      place: { type: 'boolean', default: false },
+      energy: { type: 'string' },
+      params: { type: 'string' },
+      layer: { type: 'string' },
+      at: { type: 'string' },
+      scene: { type: 'string' },
+      x: { type: 'string' },
+      y: { type: 'string' },
+      off: { type: 'string' },
+      delta: { type: 'string' },
+      kind: { type: 'string' },
+      color: { type: 'string' },
+      next: { type: 'string' },
+      division: { type: 'string' },
+      'no-ripple': { type: 'boolean', default: false },
+    },
+  });
+  const json = !!o.json;
+  const num = (v: string | undefined) => {
+    if (v === undefined) return undefined;
+    const n = Number(v);
+    if (v.trim() === '' || !Number.isFinite(n)) throw new UsageError(`valor numérico inválido: "${v}"`);
+    return n;
+  };
+  const need = (i: number, what: string) => {
+    if (!args[i]) throw new UsageError(`faltou ${what}`);
+    return args[i];
+  };
+
+  // `<command> --help` and `help <command>`: that command's usage (QA P3-72: `apply --help` was an unknown option)
+  const topic = cmd === 'help' ? args[0] : o.help ? cmd : undefined;
+  if (topic && topic !== 'help') {
+    const usage = commandHelp(topic);
+    if (!usage) throw new UsageError(`comando desconhecido: ${topic}`);
+    console.log(`Uso:\n${usage}\n\nTodos os comandos: motionlabs help`);
+    return;
+  }
+
+  switch (cmd) {
+    case undefined:
+    case 'help':
+    case '--help':
+    case '-h':
+      console.log(HELP);
+      return;
+
+    case 'init': {
+      const dir = need(0, 'a pasta do projeto (ex.: videos/lancamento.motion)');
+      const { dir: abs, project } = createProject(dir, {
+        name: o.name,
+        aspect: o.aspect as never,
+        quality: num(o.quality),
+        fps: num(o.fps),
+        background: o.background,
+        duration: num(o.duration),
+        overwrite: o.force,
+        style: o.style,
+      });
+      if (o.brand) {
+        // the kit's files go into assets/, the brand is embedded in project.brand, the background comes from it
+        const { applyBrand } = await import('../src/node/brand');
+        applyBrand(abs, o.brand, { root: o.brands, background: true });
+      }
+      // with a style or brand: its finish (grain, paper, light leaks…) on top of scene 1, and say what was set
+      if (o.brand || o.style) {
+        const { addStyleFinish, styleLine } = await import('../src/node/styleFinish');
+        const f = addStyleFinish(abs, [0]);
+        const finishNote = f.added[0].layers.length
+          ? `\nAcabamento do estilo na cena 1 (${f.added[0].layers.join(', ')}); em cenas novas: motionlabs apply ${dir} finish`
+          : '';
+        out(json, `Projeto criado em ${abs}\n${describeProject(f.project)}\n${styleLine(f.project)}${finishNote}`, { dir: abs, project: f.project, style: f.style.id, brand: f.project.settings.brand ?? null });
+        return;
+      }
+      out(json, `Projeto criado em ${abs}\n${describeProject(project)}`, { dir: abs, project });
+      return;
+    }
+
+    case 'brand': {
+      // brand kits: <projects>/_brands/<id>/ (brand.json + files), reused across videos
+      const sub = need(0, 'o subcomando (list, show, create, update, apply)');
+      const B = await import('../src/node/brand');
+      const readJson = (file: string) => {
+        try {
+          return { data: JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')), from: path.dirname(path.resolve(file)) };
+        } catch (e) {
+          throw new UsageError(`não consegui ler ${file}: ${(e as Error).message}`);
+        }
+      };
+      if (sub === 'list') {
+        const list = B.listBrands(o.brands);
+        out(json, B.formatBrandList(list, o.brands), list);
+      } else if (sub === 'show') {
+        const { brand, dir } = B.readBrand(need(1, 'o id da marca'), o.brands);
+        out(json, `${B.formatBrand(brand)}\n\nKit: ${dir}`, brand);
+      } else if (sub === 'create') {
+        const { data, from } = readJson(need(1, 'o arquivo brand.json da definição (caminhos de arquivos relativos a ele)'));
+        const { brand, dir } = B.createBrand(data, { root: o.brands, overwrite: o.force, from });
+        out(json, `Kit criado em ${dir}\n\n${B.formatBrand(brand)}`, brand);
+      } else if (sub === 'update') {
+        const id = need(1, 'o id da marca');
+        const { data, from } = readJson(need(2, 'o JSON com o que muda (fontes/paleta por papel, arquivos, tom, nunca)'));
+        const { brand, dir } = B.updateBrand(id, data, { root: o.brands, from });
+        out(json, `Kit atualizado em ${dir}\n\n${B.formatBrand(brand)}`, brand);
+      } else if (sub === 'apply') {
+        const dir = need(1, 'a pasta do projeto');
+        const r = B.applyBrand(dir, need(2, 'o id da marca'), { root: o.brands });
+        out(json, `Marca ${r.brand.name} aplicada em ${resolveProjectDir(dir)} (arquivos em assets/, project.brand embutido)`, { brand: r.brand.id, assets: r.assets });
+      } else throw new UsageError(`subcomando desconhecido: brand ${sub} (use list, show, create, update, apply)`);
+      return;
+    }
+
+    case 'reframe': {
+      // another format: a copy next to the original (never over it without --in-place), then the lint of the result
+      const dir = need(0, 'a pasta do projeto');
+      const aspect = need(1, 'o formato (9:16, 16:9, 1:1 ou 4:5)');
+      const { REFRAME_ASPECTS, formatReframe, reframeDir } = await import('../src/node/reframe');
+      if (!(REFRAME_ASPECTS as string[]).includes(aspect)) throw new UsageError(`formato inválido: ${aspect} (use ${REFRAME_ASPECTS.join(', ')})`);
+      const r = reframeDir(dir, aspect, { out: o.out, inPlace: o['in-place'], force: o.force });
+      const { formatLint, lintProject } = await import('../src/node/lint');
+      const issues = lintProject(r.project, { dir: r.dir });
+      out(json, `${formatReframe(r)}\n\nLint do projeto reenquadrado:\n${formatLint(issues)}`, { dir: r.dir, from: r.from, to: r.to, report: r.report, issues });
+      return;
+    }
+
+    case 'styles': {
+      // ready-made styles: the list, one style in full, or a contact sheet of its demo project
+      const { formatStyle, formatStyleList, requireStyle, writeStyleSheet } = await import('../src/node/styles');
+      const { STYLES, STYLE_IDS } = await import('../src/styles');
+      if (!args[0]) {
+        out(json, formatStyleList(), STYLE_IDS.map((id) => ({ id, name: STYLES[id].name, use: STYLES[id].use })));
+        return;
+      }
+      let s;
+      try {
+        s = requireStyle(args[0]);
+      } catch (e) {
+        throw new UsageError((e as Error).message);
+      }
+      if (o.stills) {
+        const aspect = (o.aspect ?? '9:16') as '9:16' | '1:1' | '16:9';
+        if (!['9:16', '1:1', '16:9'].includes(aspect)) throw new UsageError('--aspect precisa ser 9:16, 1:1 ou 16:9');
+        const r = await writeStyleSheet(s.id, o.stills, { aspect, every: num(o.every), width: num(o.width) });
+        out(json, `${formatStyle(s)}\n\nFolha do projeto-demo: ${r.outPath} (${r.times.length} frames)`, { style: s, sheet: r.outPath, times: r.times });
+        return;
+      }
+      out(json, formatStyle(s), s);
+      return;
+    }
+
+    case 'validate': {
+      const dir = resolveProjectDir(need(0, 'a pasta do projeto'));
+      const file = path.join(dir, 'project.json');
+      if (!fs.existsSync(file)) throw new Error(`project.json não encontrado em ${dir}`);
+      let data: unknown;
+      try {
+        data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch (e) {
+        throw new Error(`project.json inválido (JSON): ${(e as Error).message}`);
+      }
+      const r = validateProject(data);
+      if (r.ok) out(json, `OK — ${describeProject(r.project)}`, { ok: true });
+      else {
+        out(json, `INVÁLIDO (${file}):\n${formatIssues(r.issues)}`, { ok: false, issues: r.issues });
+        process.exitCode = 1;
+      }
+      return;
+    }
+
+    case 'lint': {
+      const dir = need(0, 'a pasta do projeto');
+      const { finalizeIssues, formatLint, lintPixels, lintProject } = await import('../src/node/lint');
+      const rules = await lintRules(o);
+      const issues = finalizeIssues(
+        [...lintProject(readProject(dir), { rules, dir: resolveProjectDir(dir) }), ...(o.pixels ? await lintPixels(dir, { rules }) : [])],
+        { rules },
+      );
+      out(json, formatLint(issues, o.all), issues);
+      if (issues.some((i) => i.severity === 'error')) process.exitCode = 1;
+      return;
+    }
+
+    case 'svg': {
+      const dir = need(0, 'a pasta do projeto');
+      const file = need(1, 'o arquivo .svg');
+      let fit: { width: number; height: number } | undefined;
+      if (o.fit) {
+        const m = o.fit.match(/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/i);
+        if (!m) throw new UsageError('--fit precisa ser LARGURAxALTURA, ex.: --fit 800x600');
+        fit = { width: Number(m[1]), height: Number(m[2]) };
+      }
+      const r = addSvgLayer(dir, file, { fit, scene: num(o.scene), x: num(o.x), y: num(o.y), name: o.name });
+      out(json, `Camada vetorial "${r.layer.name}" (${r.layer.id}) adicionada à cena ${r.scene} em (${Math.round(r.layer.x)}, ${Math.round(r.layer.y)})`, {
+        layer: r.layer,
+        scene: r.scene,
+      });
+      return;
+    }
+
+    case 'procedural': {
+      const sub = need(0, 'list | test | add');
+      const proc = await import('../src/node/procedural');
+      const jsonParams = (): Record<string, unknown> | undefined => {
+        if (!o.params) return undefined;
+        try {
+          return JSON.parse(o.params);
+        } catch (e) {
+          throw new UsageError(`--params precisa ser JSON: ${(e as Error).message}`);
+        }
+      };
+      if (sub === 'list') {
+        const list = proc.listProcedurals(o.dir ? readProject(o.dir) : undefined);
+        // default: every param on one compact line; --all (or one name) = one line per param with its label
+        out(json, proc.formatProcedurals(list, o.all || !!args[1] ? true : 'compact'), list);
+        return;
+      }
+      if (sub === 'test') {
+        const target = need(1, 'o arquivo .js do procedural ou o nome de um existente');
+        const isFile = fs.existsSync(target);
+        if (!isFile && /\.(m?js|ts)$/i.test(target)) throw new Error(`arquivo não encontrado: ${path.resolve(target)}`);
+        const r = await proc.testProcedural({
+          ...(isFile ? { code: proc.readCode(target), name: path.basename(target).replace(/\.[^.]+$/, '') } : { name: target }),
+          dir: o.dir, params: jsonParams(), seed: num(o.seed), stills: !!o.stills,
+        });
+        if (r.sheet && o.stills) fs.writeFileSync(o.stills, r.sheet);
+        out(json, `${proc.formatTest(r)}${r.sheet ? `\nFolha de frames: ${path.resolve(o.stills!)}` : ''}`, { name: r.name, kind: r.kind, ...r.report });
+        if (!r.report.ok) process.exitCode = 1;
+        return;
+      }
+      if (sub === 'add') {
+        const dir = need(1, 'a pasta do projeto');
+        const name = need(2, 'o nome do procedural (ex.: marca.particulas)');
+        const file = need(3, 'o arquivo .js com o código');
+        if (!fs.existsSync(file)) throw new Error(`arquivo não encontrado: ${path.resolve(file)}`);
+        const r = proc.addProcedural(dir, { name, code: fs.readFileSync(file, 'utf8') }, {
+          replace: o.force, place: o.place ? { scene: num(o.scene), params: jsonParams(), seed: num(o.seed) } : undefined,
+        });
+        out(json, `Procedural "${name}" gravado${r.layer ? `; camada ${r.layer.id} criada` : ''}`, { name, layer: r.layer?.id ?? null });
+        return;
+      }
+      throw new UsageError(`subcomando desconhecido: procedural ${sub} (use list, test ou add)`);
+    }
+
+    case 'component': {
+      const sub = need(0, 'list | preview | add');
+      const comp = await import('../src/node/component');
+      const jsonArg = (v: string | undefined, what: string): Record<string, unknown> | undefined => {
+        if (!v) return undefined;
+        try {
+          return JSON.parse(v);
+        } catch (e) {
+          throw new UsageError(`${what} precisa ser JSON: ${(e as Error).message}`);
+        }
+      };
+      if (sub === 'list') {
+        const list = comp.listComponents(o.dir ? readProject(o.dir) : undefined);
+        out(json, comp.formatComponents(list, o.all ? true : 'compact'), list);
+        return;
+      }
+      if (sub === 'preview') {
+        const target = need(1, 'o nome do componente ou um arquivo .json com a definição');
+        const isFile = fs.existsSync(target);
+        if (!isFile && /\.json$/i.test(target)) throw new Error(`arquivo não encontrado: ${path.resolve(target)}`);
+        if (o.duration !== undefined && !(num(o.duration)! > 0)) throw new Error('--duration precisa ser > 0');
+        const r = await comp.previewComponent({
+          ...(isFile ? { def: ComponentDefSchema.parse(JSON.parse(fs.readFileSync(target, 'utf8'))) } : { ref: target }),
+          dir: o.dir, params: jsonArg(o.params, '--params'), duration: num(o.duration),
+        });
+        const file = path.resolve(o.stills ?? `${r.name.replace(/[^\w.-]+/g, '_')}-preview.png`);
+        fs.writeFileSync(file, r.sheet);
+        out(json, `Folha de frames: ${file} (${r.times.length} frames)`, { outPath: file, times: r.times });
+        return;
+      }
+      if (sub === 'add') {
+        const dir = need(1, 'a pasta do projeto');
+        const file = need(2, 'o arquivo .json com a definição do componente');
+        if (!fs.existsSync(file)) throw new Error(`arquivo não encontrado: ${path.resolve(file)}`);
+        const def = ComponentDefSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+        const r = comp.addComponent(dir, def, { replace: o.force, place: o.place ? { scene: num(o.scene), params: jsonArg(o.params, '--params') } : undefined });
+        out(json, `Componente "${def.name}" gravado${r.layer ? `; instância ${r.layer.id} criada` : ''}`, { name: def.name, layer: r.layer?.id ?? null });
+        return;
+      }
+      throw new UsageError(`subcomando desconhecido: component ${sub} (use list, preview ou add)`);
+    }
+
+    case 'presets': {
+      // the same objects as the MCP tool motion_presets, for the frame size of a project (or --width/--height)
+      const { motionPresets } = await import('../mcp/presets');
+      const size = args[0] ? readProject(args[0]).settings : { width: num(o.width) ?? 1080, height: num(o.height) ?? 1920 };
+      const data = motionPresets(size.width, size.height);
+      process.stdout.write(`${JSON.stringify(data, null, 2)}\n`);
+      return;
+    }
+
+    case 'catalog': {
+      const { formatSummaries, searchCatalog, CATEGORIES } = await import('../src/catalog');
+      const category = o.category as never;
+      if (o.category && !(CATEGORIES as readonly string[]).includes(o.category))
+        throw new UsageError(`categoria desconhecida: ${o.category} (${CATEGORIES.join(', ')})`);
+      const { withPreviews } = await import('../src/catalog/preview');
+      const found = withPreviews(searchCatalog({ query: args.join(' '), category, energy: o.energy as never }));
+      out(json, `${found.length} receita(s)\n${formatSummaries(found, o.all || found.length <= 3)}`, found);
+      return;
+    }
+
+    case 'edit': {
+      const dir = need(0, 'a pasta do projeto');
+      const op = need(1, 'a operação (split, delete, close_gap, slip, transition, cut_on_beat)');
+      const { EDIT_OPS, editProject } = await import('../src/node/edit');
+      if (!(EDIT_OPS as readonly string[]).includes(op)) throw new UsageError(`operação desconhecida: ${op} (use ${EDIT_OPS.join(', ')})`);
+      // times in the flexible notation: 2.4 / "f72" / "b12" / "bar3" / "b12+f3" (project fps and beat grid)
+      const { timeArg } = await import('../src/node/timeArg');
+      const p = readProject(dir);
+      const r = editProject(dir, {
+        op: op as (typeof EDIT_OPS)[number], layer: o.layer, at: timeArg(o.at, p, '--at'), scene: num(o.scene), ripple: !o['no-ripple'], delta: timeArg(o.delta, p, '--delta'),
+        kind: o.kind as never, duration: timeArg(o.duration, p, '--duration'), color: o.color, next: o.next, division: num(o.division),
+      });
+      out(json, r.summary.join('\n'), { summary: r.summary });
+      return;
+    }
+
+    case 'apply': {
+      const dir = need(0, 'a pasta do projeto');
+      const id = need(1, 'o id da receita (veja motionlabs catalog)');
+      const { applyRecipe } = await import('../src/catalog');
+      let params: unknown = {};
+      if (o.params) {
+        try {
+          params = JSON.parse(o.params);
+        } catch (e) {
+          throw new UsageError(`--params precisa ser JSON: ${(e as Error).message}`);
+        }
+      }
+      const project = readProject(dir);
+      // "finish": the style's/brand's finish overlays (all scenes, or --scene N) — not a catalog recipe
+      if (id === 'finish') {
+        const { applyStyleFinish, styleLine } = await import('../src/node/styleFinish');
+        const added = applyStyleFinish(project, o.scene !== undefined ? [num(o.scene)!] : undefined);
+        if (!o['dry-run']) writeProject(dir, project);
+        out(json, `${o['dry-run'] ? 'Simulação (nada foi gravado): ' : ''}acabamento em ${added.length} cena(s): ${added.map((a) => `cena ${a.scene + 1} (${a.layers.join(', ') || 'nada no estilo'})`).join(' · ')}\n${styleLine(project)}`, { added });
+        return;
+      }
+      const { timeArg } = await import('../src/node/timeArg');
+      const r = applyRecipe(project, id, params, { scene: num(o.scene), layer: o.layer, at: timeArg(o.at, project, '--at') });
+      // --dry-run: applied in memory only — the summary and the lint of the result, nothing written (QA P3-72)
+      const dry = o['dry-run'];
+      if (!dry) writeProject(dir, project);
+      const names = (ls: { id: string; name: string }[]) => ls.map((l) => `${l.name} (${l.id})`).join(', ');
+      let lintText = '';
+      let issues: unknown[] = [];
+      if (dry) {
+        const { formatLint, lintProject } = await import('../src/node/lint');
+        const found = lintProject(project, { dir: resolveProjectDir(dir) });
+        issues = found;
+        lintText = `\n\nLint do resultado:\n${formatLint(found)}`;
+      }
+      out(
+        json,
+        [dry ? `Simulação (nada foi gravado): ${r.recipe.name} na cena ${r.scene}` : `${r.recipe.name} aplicada na cena ${r.scene}`,
+          r.target && `camada animada: ${r.target.name} (${r.target.id})`,
+          r.added.length && `camadas novas: ${names(r.added)}`, r.addedNext.length && `na próxima cena: ${names(r.addedNext)}`,
+          ...r.notes.map((n) => `nota: ${n}`)].filter(Boolean).join('\n') + lintText,
+        { recipe: r.recipe.id, scene: r.scene, target: r.target?.id ?? null, added: r.added.map((l) => l.id), addedNext: r.addedNext.map((l) => l.id), notes: r.notes,
+          ...(dry ? { dryRun: true, issues } : {}) },
+      );
+      return;
+    }
+
+    case 'info': {
+      const project = readProject(need(0, 'a pasta do projeto'));
+      out(json, describeProject(project), project);
+      return;
+    }
+
+    case 'assets': {
+      const dir = need(0, 'a pasta do projeto');
+      const files = args.slice(1);
+      if (!files.length) throw new UsageError('informe os arquivos a importar');
+      const assets = importAssets(dir, files, { fontFamily: o.family, fontWeight: num(o.weight) });
+      // videos: extract the frame cache now, so the first render does not wait for it
+      const frames = new Map((await prepareVideoFrames(resolveProjectDir(dir), assets)).map((r) => [r.asset.id, r]));
+      const videoNote = (id: string) => {
+        const r = frames.get(id);
+        return !r ? '' : r.error ? `  (frames: ${r.error})` : `  ${r.frames} frames em cache`;
+      };
+      out(
+        json,
+        assets
+          .map((a) => `${a.id}  ${a.type}  ${a.originalName}${a.width ? `  ${a.width}×${a.height}` : ''}${a.duration ? `  ${a.duration}s` : ''}${a.fps ? `  ${a.fps} fps${a.hasAudio ? ' com áudio' : ' sem áudio'}` : ''}${a.fontFamily ? `  família "${a.fontFamily}" peso ${a.fontWeight}` : ''}${videoNote(a.id)}`)
+          .join('\n'),
+        assets,
+      );
+      return;
+    }
+
+    case 'audio': {
+      if (args[0] !== 'analyze') throw new UsageError(args[0] ? `subcomando desconhecido: audio ${args[0]} (use: audio analyze)` : 'faltou o subcomando (analyze)');
+      const dir = resolveProjectDir(need(1, 'a pasta do projeto'));
+      const project = readProject(dir);
+      const wanted = args[2];
+      const audio = project.assets.filter((a) => a.type === 'audio');
+      const list = audio.filter((a) => !wanted || a.id === wanted || a.originalName === wanted);
+      if (!list.length) {
+        if (!wanted) throw new Error('o projeto não tem assets de áudio (importe com: motionlabs assets <pasta> trilha.mp3)');
+        throw new Error(`asset de áudio não encontrado: ${wanted}${audio.length ? ` (áudios do projeto: ${audio.map((a) => `${a.id} ${a.originalName}`).join(', ')})` : ' (o projeto não tem áudios)'}`);
+      }
+      // one unreadable file must not stop the others (unless it is the one asked for)
+      const results: ({ asset: string; name: string } & ReturnType<typeof analyzeAsset>)[] = [];
+      for (const a of list) {
+        try {
+          results.push({ asset: a.id, name: a.originalName, ...analyzeAsset(dir, a) });
+        } catch (e) {
+          if (wanted) throw e;
+          console.error(`Aviso: ${a.id}  ${a.originalName}  pulado: ${(e as Error).message}`);
+        }
+      }
+      if (!results.length) throw new Error('nenhum áudio do projeto pôde ser analisado');
+      const lines = results.map((r) => {
+        const a = r.analysis;
+        const what = a.hasBeat ? `${a.bpm} BPM · 1º tempo ${a.offset}s · confiança ${a.confidence}` : `sem batida detectável (confiança ${a.confidence})`;
+        return `${r.asset}  ${r.name}  ${what} · ${a.duration}s  → ${path.relative(process.cwd(), r.file)}`;
+      });
+      if (o['set-beat']) {
+        const a = results.find((r) => r.analysis.hasBeat)?.analysis;
+        if (a) {
+          project.settings.beat = { bpm: a.bpm, offset: a.offset, beatsPerBar: a.beatsPerBar };
+          writeProject(dir, project);
+          lines.push(`settings.beat atualizado (${a.bpm} BPM)`);
+        } else {
+          lines.push('settings.beat NÃO alterado: nenhum áudio com batida detectável');
+          process.exitCode = 2;
+        }
+      }
+      out(
+        json,
+        lines.join('\n'),
+        results.map((r) => ({ asset: r.asset, file: r.file, ...r.analysis, envelope: { rate: r.analysis.envelope.rate, length: r.analysis.envelope.values.length } })),
+      );
+      return;
+    }
+
+    case 'lottie': {
+      if (args[0] !== 'export') throw new UsageError(args[0] ? `subcomando desconhecido: lottie ${args[0]} (use: lottie export)` : 'faltou o subcomando (export)');
+      const dir = need(1, 'a pasta do projeto');
+      const r = exportLottie(dir, args[2], { scene: num(o.scene), background: !o['no-background'], embedImages: !o['no-embed'] });
+      const s = r.stats;
+      const lines = [
+        `Lottie: ${r.outPath} (${(r.bytes / 1024).toFixed(1)} KB · ${s.layers} camadas · ${s.precomps} precomps${s.baked ? ` · ${s.baked} propriedades assadas` : ''}${s.skipped ? ` · ${s.skipped} sem equivalente` : ''})`,
+        ...(r.warnings.length ? ['O que não mapeou exatamente:', ...r.warnings.map((w) => `  - ${w}`)] : ['Tudo mapeou exatamente.']),
+      ];
+      out(json, lines.join('\n'), r);
+      return;
+    }
+
+    case 'review': {
+      // validate + lint (+ --pixels) + contact sheet in one engine session: the fast iteration step
+      const dir = resolveProjectDir(need(0, 'a pasta do projeto'));
+      const { formatReview, reviewProject } = await import('../src/node/review');
+      const { timeArg, timesArg } = await import('../src/node/timeArg');
+      const tp = readProject(dir);
+      const r = await reviewProject(dir, {
+        every: timeArg(o.every, tp, '--every'),
+        times: timesArg(o.times, tp, '--times'),
+        width: num(o.width),
+        columns: num(o.columns),
+        pixels: !!o.pixels,
+        lint: { rules: await lintRules(o) },
+      });
+      let target: string | undefined;
+      if (r.sheet) {
+        target = path.resolve(args[1] ?? path.join(dir, 'review.png'));
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, r.sheet);
+      }
+      out(json, formatReview(r, target ? `Folha: ${target}` : undefined, o.all), { invalid: r.invalid, issues: r.issues, sheet: target ?? null, times: r.times, seconds: r.seconds });
+      if (r.invalid.length || r.issues.some((i) => i.severity === 'error')) process.exitCode = 1;
+      return;
+    }
+
+    case 'storyboard': {
+      // the formal step before the MP4: scene grid, beat map and 4 key stills
+      const dir = resolveProjectDir(need(0, 'a pasta do projeto'));
+      const { formatStoryboard, storyboardProject } = await import('../src/node/storyboard');
+      const r = await storyboardProject(dir, { width: num(o.width) });
+      let target: string | undefined;
+      if (r.sheet) {
+        target = path.resolve(args[1] ?? path.join(dir, 'storyboard.png'));
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, r.sheet);
+      }
+      out(json, formatStoryboard(r, target ? `Stills: ${target}` : undefined), { scenes: r.scenes, beat: r.beat, times: r.times, sheet: target ?? null });
+      return;
+    }
+
+    case 'stills': {
+      const dir = need(0, 'a pasta do projeto');
+      const target = args[1] ?? path.join(resolveProjectDir(dir), 'stills.png');
+      const { writeStills } = await import('../src/node/engine');
+      const { timeArg, timesArg } = await import('../src/node/timeArg');
+      const tp = readProject(dir);
+      const r = await writeStills(dir, target, {
+        every: timeArg(o.every, tp, '--every'),
+        times: timesArg(o.times, tp, '--times'),
+        columns: num(o.columns),
+        thumbWidth: num(o.width),
+      });
+      out(json, `Folha de frames: ${r.outPath} (${r.times.length} frames)`, { outPath: r.outPath, times: r.times });
+      return;
+    }
+
+    case 'render': {
+      const dir = resolveProjectDir(need(0, 'a pasta do projeto'));
+      const fmt = isExportFormat(o.format) ? o.format : 'mp4';
+      const target = args[1] ?? path.join(dir, 'exports', `${path.basename(dir).replace(/\.motion$/, '')}${fmt === 'png' ? '-png' : ''}${FORMAT_INFO[fmt].ext}`);
+      // a terminal gets a live counter; a pipe or log file gets one line every 10% (no wall of \r)
+      const tty = process.stderr.isTTY;
+      let lastStep = -1;
+      const progress = (f: number, t: number, s: string) => {
+        if (tty) return void process.stderr.write(`\r  ${s} ${f}/${t} frames   `);
+        const step = Math.floor((f / Math.max(1, t)) * 10);
+        if (step > lastStep) {
+          lastStep = step;
+          process.stderr.write(`  ${s} ${f}/${t} frames (${step * 10}%)\n`);
+        }
+      };
+      const format = (o.format ?? 'mp4') as ExportFormat;
+      if (!isExportFormat(format)) throw new UsageError(`formato desconhecido: ${o.format} (use ${EXPORT_FORMATS.join(', ')})`);
+      const { loudnessLine, renderVideo } = await import('../src/node/engine');
+      const r = await renderVideo(dir, target, json ? undefined : progress, {
+        concurrency: num(o.concurrency), format, transparent: !!o.transparent,
+        ...(format === 'gif' ? { gif: { fps: num(o.fps), width: num(o.width) } } : {}),
+      });
+      if (!json && tty) process.stderr.write('\n');
+      if (!json) for (const w of r.warnings) console.error(`Aviso: ${w}`);
+      const lufs = r.loudness ? `\n${loudnessLine(r.loudness)}` : '';
+      out(json, `${FORMAT_INFO[format].label}: ${r.outPath} (${r.width}×${r.height}, ${r.durationSec}s, ${r.frames} frames, ${r.seconds.toFixed(1)}s)${lufs}`, r);
+      return;
+    }
+
+    case 'run': {
+      const script = need(0, 'o script (.ts ou .js)');
+      const { pathToFileURL } = await import('node:url');
+      // the script sees its own args as if it had been run directly
+      process.argv = [process.argv[0], path.resolve(script), ...process.argv.slice(4)];
+      // a .ts outside an ESM package would load as CommonJS (no top-level await): run it as .mts next to itself
+      let file = path.resolve(script);
+      let temp: string | null = null;
+      if (/\.ts$/.test(file) && !nearestIsEsm(path.dirname(file))) {
+        temp = file.replace(/\.ts$/, `.motionlabs-run-${process.pid}.mts`);
+        fs.copyFileSync(file, temp);
+        file = temp;
+      }
+      try {
+        await import(pathToFileURL(file).href);
+        // scripts that start renders without awaiting them (an async IIFE, .then chains): wait for the engine work
+        while (engineWork.inflight > 0 || Date.now() - engineWork.lastEnded < 300) await new Promise((r) => setTimeout(r, 200));
+      } finally {
+        if (temp) fs.rmSync(temp, { force: true });
+      }
+      return;
+    }
+
+    case 'schema': {
+      const schema = JSON.stringify(projectJsonSchema(), null, 2);
+      if (args[0]) {
+        fs.writeFileSync(args[0], schema);
+        out(json, `JSON Schema salvo em ${path.resolve(args[0])}`, { outPath: path.resolve(args[0]) });
+      } else process.stdout.write(schema + '\n');
+      return;
+    }
+
+    case 'guide':
+      process.stdout.write(fs.readFileSync(guidePath(), 'utf8'));
+      return;
+
+    case 'studio':
+    case 'serve': {
+      if (o.projects) {
+        process.env.MOTION_PROJECTS_DIR = path.resolve(o.projects);
+        // renders from the editor land next to the projects (videos/exports), not inside the package
+        process.env.MOTION_EXPORTS_DIR ??= path.join(path.resolve(o.projects), 'exports');
+      }
+      if (o.port) process.env.PORT = o.port;
+      await import('../server/index');
+      return;
+    }
+
+    case 'setup': {
+      const { setup, externalSnippets } = await import('./setup');
+      const changes = setup({
+        root: args[0] ?? process.cwd(),
+        targets: o.only ? (o.only.split(',') as never) : undefined,
+        videosDir: o.videos,
+        dryRun: o['dry-run'],
+      });
+      const human = [
+        o['dry-run'] ? 'Simulação (nada foi gravado):' : 'Motionlabs plugado:',
+        ...changes.map((c) => `  ${c.action.padEnd(9)} ${c.file}  — ${c.note}`),
+        '',
+        'Reinicie o agente (ou recarregue o MCP) para ele enxergar as ferramentas "motionlabs".',
+        '',
+        externalSnippets(),
+      ].join('\n');
+      out(json, human, changes);
+      return;
+    }
+
+    case 'connect': {
+      const { externalSnippets, mcpCommand } = await import('./setup');
+      out(json, externalSnippets(), mcpCommand());
+      return;
+    }
+
+    case 'mcp': {
+      if (o.http) {
+        // remote agents: MCP over HTTP, confined to --root, token required off localhost
+        const { startMcpHttp } = await import('../mcp/http');
+        await startMcpHttp({
+          port: num(o.port) ?? 7420,
+          host: o.host ?? '127.0.0.1',
+          token: o.token ?? process.env.MOTIONLABS_TOKEN,
+          root: path.resolve(o.root ?? process.env.MOTIONLABS_ROOT ?? process.cwd()),
+        });
+        return;
+      }
+      const { startMcpServer } = await import('../mcp/server');
+      await startMcpServer();
+      return;
+    }
+
+    default:
+      throw new UsageError(`comando desconhecido: ${cmd}`);
+  }
+}
+
+/** Wrong arguments/syntax: the error is followed by the usage of that command (not the whole help). */
+class UsageError extends Error {}
+
+/** `--off a,b` / `--only a,b` → lint rule switches (shared by lint and review; unknown rule names are a usage error). */
+async function lintRules(o: { off?: string; only?: string }): Promise<Record<string, boolean>> {
+  const { LINT_RULES } = await import('../src/node/lint');
+  const list = (v?: string) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
+  const unknown = [...list(o.off), ...list(o.only)].filter((r) => !(LINT_RULES as readonly string[]).includes(r));
+  if (unknown.length) throw new UsageError(`regra desconhecida: ${unknown.join(', ')} (regras: ${LINT_RULES.join(', ')})`);
+  const rules: Record<string, boolean> = {};
+  if (o.only) for (const r of LINT_RULES) rules[r] = list(o.only).includes(r);
+  for (const r of list(o.off)) rules[r] = false;
+  return rules;
+}
+
+/** The HELP lines of one command (its usage lines + indented option lines), or null when it is not a command. */
+function commandHelp(cmd: string | undefined): string | null {
+  if (!cmd) return null;
+  const picked: string[] = [];
+  let inside = false;
+  for (const l of HELP.split('\n')) {
+    const m = /^  (\S+)/.exec(l);
+    if (m) inside = m[1] === cmd;
+    else if (!/^ {3,}\S/.test(l)) inside = false;
+    if (inside) picked.push(l);
+  }
+  return picked.length ? picked.join('\n') : null;
+}
+
+main()
+  .then(async () => {
+    const cmd = process.argv[2];
+    if (cmd !== 'studio' && cmd !== 'serve' && cmd !== 'mcp') {
+      await stopEngineIfLoaded();
+      process.exit(process.exitCode ?? 0);
+    }
+  })
+  .catch(async (e) => {
+    if (e instanceof UsageError) {
+      const usage = commandHelp(process.argv[2]);
+      console.error(`Erro: ${e.message}\n\n${usage ? `Uso:\n${usage}\n\nTodos os comandos: motionlabs help` : HELP}`);
+    } else console.error(`Erro: ${(e as Error).message}`);
+    await stopEngineIfLoaded().catch(() => undefined);
+    process.exit(1);
+  });
+
+
+/** Is the nearest package.json (from dir upwards) an ES module package? */
+function nearestIsEsm(dir: string): boolean {
+  for (let d = dir; ; d = path.dirname(d)) {
+    const p = path.join(d, 'package.json');
+    if (fs.existsSync(p)) {
+      try {
+        return JSON.parse(fs.readFileSync(p, 'utf8')).type === 'module';
+      } catch {
+        return false;
+      }
+    }
+    if (path.dirname(d) === d) return false;
+  }
+}

@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "name": "Citação em tipografia cinética",
+  "settings": {
+    "durationSec": 7,
+    "aspect": "1:1",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "background": "#14213D",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8
+  },
+  "scenes": [
+    {
+      "id": "sc_378ea4071b",
+      "name": "Citação",
+      "start": 0,
+      "duration": 7,
+      "layers": [
+        {
+          "id": "ly_4f69bf0865",
+          "name": "Gradiente líquido",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 7,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "gradient.mesh",
+            "seed": 1,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "background": "#14213D",
+              "colors": [
+                "#3B1F4A",
+                "#0E3B43",
+                "#3A5FA8",
+                "#6A2148"
+              ],
+              "speed": 0.1
+            },
+            "clip": true,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly_9ba3e060ba",
+          "name": "Feito é melhor",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 7,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 486,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Feito é melhor\ndo que perfeito.",
+            "fontFamily": "Inter",
+            "fontSize": 112,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "fit": {
+              "width": 929
+            },
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0.05,
+                "duration": 0.9,
+                "stagger": 0.14,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1,
+                "color": "#F2C14E"
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_814171ff83",
+          "name": "Título · — Seu Nome",
+          "visible": true,
+          "locked": false,
+          "start": 1.6,
+          "duration": 5.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 712.8000000000001,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "— Seu Nome",
+            "fontFamily": "Inter",
+            "fontSize": 60,
+            "fontWeight": 600,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "fit": {
+              "width": 907
+            },
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.55,
+                "stagger": 0.035,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_610675ef1e",
+          "name": "Câmera · aproximação",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 7,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_7c04bb9645",
+                "time": 0,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_dc4dff2d76",
+                "time": 7,
+                "value": 1.12,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_1e2e6ff0ce",
+                "time": 0,
+                "value": 540,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_a4846afd9b",
+                "time": 7,
+                "value": 540,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_78971a947d",
+                "time": 0,
+                "value": 540,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_09092bd455",
+                "time": 7,
+                "value": 540,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "camera",
+          "props": {
+            "centerX": 540,
+            "centerY": 540
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "comps": [],
+  "procedurals": [],
+  "components": [],
+  "audio": [],
+  "markers": []
+}

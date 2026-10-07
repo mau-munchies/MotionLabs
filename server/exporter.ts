@@ -1,0 +1,402 @@
+import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium, type Browser } from 'playwright';
+import { normalizeProject } from '../src/model/project';
+import { RENDER_CHROME_ARGS } from '../src/node/chromeArgs';
+import { parseProject, type Project } from '../src/model/schema';
+import AdmZip from 'adm-zip';
+import { audioMix, loudnessMeasureArgs, parseLoudnorm, withLoudnorm, type AudioMix } from '../src/audio/mix';
+import { activeRegion, peakTime } from '../src/audio/envelope';
+import { FORMAT_INFO, ffmpegArgs, frameSize, isExportFormat, outputFrameCount, type ExportFormat } from './formats';
+import { probeDuration, audioFileProblem, analyzeFile, readAnalysis } from '../src/audio/decode';
+
+export type JobState = 'starting' | 'rendering' | 'encoding' | 'done' | 'error' | 'cancelled';
+
+export interface Job {
+  id: string;
+  project: Project;
+  dir: string;
+  outPath: string;
+  state: JobState;
+  frame: number;
+  total: number;
+  error?: string;
+  startedAt: number;
+  ffmpeg?: ChildProcessWithoutNullStreams;
+  browser?: Browser;
+  ffmpegLog: string;
+  finish?: (err?: Error) => void;
+  /** render pages working in parallel (each renders frames i ≡ k mod concurrency) */
+  concurrency: number;
+  /** frames that arrived ahead of their turn, with the ack for the page that sent them */
+  pending: Map<number, { data: Buffer; ack: () => void }>;
+  /** serializes writes to ffmpeg */
+  writing: Promise<void>;
+  /** non-fatal problems (e.g. a soundtrack clip that was left out of the mix) */
+  warnings: string[];
+  /** settings.loudness: the target, the mix's loudness before, and the exported file's (LUFS, integrated) */
+  loudness?: { target: number; before: number; after: number | null };
+  /** folder of the soundtrack's gain envelopes (animated volume, ducking); removed when the job ends */
+  envDir?: string;
+  /** render pages opened for this job (0 until rendering starts) and frame sockets they connected */
+  workers: number;
+  sockets: number;
+  /** when the job reached done/error/cancelled (elapsedSec stops there) */
+  endedAt?: number;
+  /** output format; transparent = the background is not painted (alpha formats, png with --transparent) */
+  format: ExportFormat;
+  transparent: boolean;
+  gif?: { fps?: number; width?: number };
+  /** file (or folder, for png) being written; removed on failure/cancel */
+  partial?: string;
+}
+
+const jobs = new Map<string, Job>();
+
+export function getJob(id: string): Job | undefined {
+  return jobs.get(id);
+}
+
+export function publicJob(j: Job) {
+  return {
+    id: j.id,
+    state: j.state,
+    frame: j.frame,
+    total: j.total,
+    error: j.error,
+    warnings: j.warnings,
+    format: j.format,
+    outPath: j.outPath,
+    elapsedSec: ((j.endedAt ?? Date.now()) - j.startedAt) / 1000,
+  };
+}
+
+export function ffmpegAvailable(): { ok: boolean; version?: string } {
+  try {
+    const r = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' });
+    if (r.status === 0) return { ok: true, version: r.stdout.split(/\r?\n/)[0].trim() };
+  } catch {
+    /* not found */
+  }
+  return { ok: false };
+}
+
+export function ffmpegMissingMessage(dir: string) {
+  return [
+    'ffmpeg não foi encontrado no PATH.',
+    'Instale com: winget install --id Gyan.FFmpeg  (depois feche e reabra o terminal)',
+    `Para renderizar este projeto salvo pela linha de comando: npm run render -- "${dir}" "saida.mp4"`,
+  ].join('\n');
+}
+
+async function launchBrowser(): Promise<Browser> {
+  const errors: string[] = [];
+  for (const opts of [{}, { channel: 'chrome' }, { channel: 'msedge' }]) {
+    try {
+      return await chromium.launch({ ...opts, args: RENDER_CHROME_ARGS });
+    } catch (e) {
+      errors.push((e as Error).message.split('\n')[0]);
+    }
+  }
+  throw new Error(`Não foi possível abrir um Chromium headless.\n${errors.join('\n')}\nRode: npx playwright install chromium`);
+}
+
+/** Default parallel render pages: half the cores (the other half encodes/draws), at most 4. */
+export function defaultConcurrency(): number {
+  return Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2)));
+}
+
+export interface JobOptions {
+  concurrency?: number;
+  /** default mp4 */
+  format?: ExportFormat;
+  /** png only (the alpha formats are always transparent) */
+  transparent?: boolean;
+  gif?: { fps?: number; width?: number };
+}
+
+export function createJob(projectData: unknown, dir: string, outPath: string, opts: JobOptions = {}): Job {
+  const format = opts.format ?? 'mp4';
+  if (!isExportFormat(format)) throw new Error(`formato desconhecido: ${String(format)} (use ${Object.keys(FORMAT_INFO).join(', ')})`);
+  const info = FORMAT_INFO[format];
+  const project = parseProject(projectData);
+  normalizeProject(project); // durations are derived from the scenes; never trust the client's copy
+  const { width, height, fps, durationSec } = project.settings;
+  if (width % 2 || height % 2) throw new Error('Largura e altura precisam ser números pares para exportar H.264.');
+  const job: Job = {
+    id: randomUUID(),
+    project,
+    dir,
+    outPath: path.resolve(outPath),
+    state: 'starting',
+    frame: 0,
+    total: Math.max(1, Math.round(durationSec * fps)),
+    startedAt: Date.now(),
+    ffmpegLog: '',
+    concurrency: Math.max(1, Math.min(16, Math.round(opts.concurrency ?? defaultConcurrency()))),
+    pending: new Map(),
+    writing: Promise.resolve(),
+    warnings: [],
+    workers: 0,
+    sockets: 0,
+    format,
+    transparent: info.alpha === 'always' || (info.alpha === 'optional' && !!opts.transparent),
+    ...(opts.gif ? { gif: opts.gif } : {}),
+  };
+  if (!info.audio && project.audio?.length) job.warnings.push(`a trilha sonora não vai no ${format.toUpperCase()} (exporte o áudio à parte)`);
+  jobs.set(job.id, job);
+  return job;
+}
+
+/** Runs the export: headless page renders each frame with renderFrame and posts raw RGBA to ffmpeg. */
+export async function runJob(job: Job, baseUrl: string): Promise<void> {
+  try {
+    const ff = ffmpegAvailable();
+    if (!ff.ok) throw new Error(ffmpegMissingMessage(job.dir));
+    const { width, height, fps } = job.project.settings;
+    fs.mkdirSync(path.dirname(job.outPath), { recursive: true });
+    const info = FORMAT_INFO[job.format];
+    // png: frames go to a folder, zipped (or renamed) at the end; the rest: one partial file
+    const sequence = job.format === 'png';
+    const partial = sequence ? `${job.outPath}.partial` : `${job.outPath}.partial${info.ext === '.zip' ? '.mp4' : info.ext}`;
+    job.partial = partial;
+    if (sequence) {
+      fs.rmSync(partial, { recursive: true, force: true });
+      fs.mkdirSync(partial, { recursive: true });
+    }
+    // soundtrack (project.audio): extra inputs + a mix filter; null keeps the command exactly as without audio
+    job.envDir = `${job.outPath}.mix`;
+    let mix = audioMix(job.project, job.dir, probeDuration, (w) => job.warnings.push(w), {
+      peak: sfxPeak(job.dir), envDir: job.envDir, activeRegion: soundingRegion(job.dir),
+    });
+    // a broken audio file would make ffmpeg quit at once: say which one before rendering anything
+    for (const file of mix?.files ?? []) {
+      const problem = audioFileProblem(file);
+      if (problem) throw new Error(`ffmpeg não conseguiu ler o áudio: ${problem}`);
+    }
+    if (mix?.envelopes.length) {
+      fs.mkdirSync(job.envDir, { recursive: true });
+      for (const e of mix.envelopes) fs.writeFileSync(e.file, Buffer.from(e.data.buffer, e.data.byteOffset, e.data.byteLength));
+    }
+    if (mix && info.audio && job.project.settings.loudness != null) mix = normalizeLoudness(job, mix, job.project.settings.loudness);
+    const settings = { width, height, fps, durationSec: job.project.settings.durationSec, transparent: job.transparent, gif: job.gif };
+    job.ffmpeg = spawn('ffmpeg', ffmpegArgs(job.format, settings, info.audio ? mix : null, sequence ? path.join(partial, 'frame_%05d.png') : partial));
+    job.ffmpeg.stderr.on('data', (d) => (job.ffmpegLog += d.toString()));
+    const ffExit = new Promise<number>((res) => job.ffmpeg!.on('close', (code) => res(code ?? -1)));
+    // ffmpeg quitting early closes its stdin: report its log instead of crashing on EPIPE/EOF
+    job.ffmpeg.stdin.on('error', () => undefined);
+    void ffExit.then((code) => {
+      if (job.state === 'starting' || job.state === 'rendering') job.finish?.(new Error(ffmpegFailure(code, job.ffmpegLog, mix?.files)));
+    });
+
+    const finished = new Promise<void>((resolve, reject) => {
+      job.finish = (err) => (err ? reject(err) : resolve());
+    });
+    finished.catch(() => undefined); // handled when awaited below
+
+    job.browser = await launchBrowser();
+    // one page per worker, each in its own context (separate renderer process → real parallelism)
+    const workers = Math.min(job.concurrency, job.total);
+    job.workers = workers;
+    advance(job, 'rendering');
+    await Promise.all(
+      Array.from({ length: workers }, async (_, k) => {
+        const context = await job.browser!.newContext({ viewport: { width: 640, height: 360 } });
+        const page = await context.newPage();
+        page.on('pageerror', (e) => {
+          if (e.stack?.includes('@vite/client')) return; // dev-server noise, not a render failure
+          job.finish?.(new Error(`Erro na página de render: ${e.message}`));
+        });
+        await page.goto(`${baseUrl}/render.html?job=${job.id}&worker=${k}&workers=${workers}`);
+      }),
+    );
+    await finished;
+
+    advance(job, 'encoding');
+    await job.browser.close().catch(() => undefined);
+    job.browser = undefined;
+    job.ffmpeg.stdin.end();
+    const code = await ffExit;
+    if (isOver(job)) throw new Error(job.state); // cancelled while encoding: no MP4
+    if (code !== 0) throw new Error(ffmpegFailure(code, job.ffmpegLog, mix?.files));
+    if (sequence) {
+      const written = fs.readdirSync(partial).filter((f) => f.endsWith('.png')).length;
+      const want = outputFrameCount(job.format, settings);
+      if (written !== want) throw new Error(`sequência PNG incompleta: ${written}/${want} quadros`);
+      if (job.outPath.toLowerCase().endsWith('.zip')) {
+        const zip = new AdmZip();
+        zip.addLocalFolder(partial);
+        zip.writeZip(`${job.outPath}.partial.zip`);
+        fs.rmSync(partial, { recursive: true, force: true });
+        job.partial = `${job.outPath}.partial.zip`;
+        fs.renameSync(job.partial, job.outPath);
+      } else {
+        fs.rmSync(job.outPath, { recursive: true, force: true });
+        fs.renameSync(partial, job.outPath);
+      }
+    } else fs.renameSync(partial, job.outPath);
+    if (job.loudness) job.loudness.after = measureFileLoudness(job.outPath, job.loudness.target);
+    if (job.envDir) fs.rmSync(job.envDir, { recursive: true, force: true });
+    advance(job, 'done');
+    job.endedAt = Date.now();
+  } catch (e) {
+    if (job.state !== 'cancelled') {
+      job.state = 'error';
+      job.error = (e as Error).message;
+    }
+    job.endedAt = Date.now();
+    await cleanup(job);
+  }
+}
+
+const isOver = (job: Job) => job.state === 'cancelled' || job.state === 'error';
+
+/** ducking: where a voice/sfx file sounds, from its saved analysis (else analyzed now); unknown → the whole clip */
+function soundingRegion(dir: string) {
+  return (file: string, asset: { relativePath: string }): [number, number] | null => {
+    try {
+      return activeRegion((readAnalysis(dir, asset) ?? analyzeFile(file)).envelope);
+    } catch {
+      return [0, Number.MAX_VALUE];
+    }
+  };
+}
+
+/** alignPeak: the loudest moment of an sfx file from its saved analysis (motionlabs audio analyze), else analyzed now. */
+function sfxPeak(dir: string) {
+  return (file: string, asset: { relativePath: string }, from: number): number | null => {
+    try {
+      return peakTime((readAnalysis(dir, asset) ?? analyzeFile(file)).envelope, from);
+    } catch {
+      return null;
+    }
+  };
+}
+
+/**
+ * settings.loudness, first pass: measure the mix alone (loudnorm print_format=json, before any frame is rendered);
+ * the second pass rides along in the export (linear gain from the measured values). Silence or a failed measure
+ * leaves the mix as is, with a warning.
+ */
+function normalizeLoudness(job: Job, mix: AudioMix, target: number): AudioMix {
+  const r = spawnSync('ffmpeg', loudnessMeasureArgs(mix, job.project.settings.durationSec, target), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const m = parseLoudnorm(String(r.stderr ?? ''));
+  if (!m || m.input_i < -70) {
+    job.warnings.push(`loudness ${target} LUFS: não consegui medir a mixagem${m ? ' (silêncio)' : ''}: o áudio saiu sem normalizar`);
+    return mix;
+  }
+  job.loudness = { target, before: m.input_i, after: null };
+  return withLoudnorm(mix, target, m);
+}
+
+/** integrated loudness (LUFS) of an exported file, or null when it cannot be measured */
+function measureFileLoudness(file: string, target: number): number | null {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', `loudnorm=I=${target}:print_format=json`, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return parseLoudnorm(String(r.stderr ?? ''))?.input_i ?? null;
+}
+
+/** Moves the job forward unless it was cancelled/failed meanwhile (a cancel must never be overwritten). */
+function advance(job: Job, state: JobState) {
+  if (isOver(job)) throw new Error(job.state);
+  job.state = state;
+}
+
+/** What went wrong with ffmpeg, naming the audio file when its log points at one. */
+function ffmpegFailure(code: number, log: string, files: string[] = []): string {
+  const tail = log.trim().slice(-800) || 'sem log';
+  const bad = files.find((f) => log.includes(f) || log.includes(path.basename(f)));
+  return bad ? `ffmpeg não conseguiu ler o áudio ${path.basename(bad)}: ${tail}` : `ffmpeg falhou (código ${code}): ${tail}`;
+}
+
+/** Closes the browser, stops ffmpeg and removes the partial file. Never throws. */
+async function cleanup(job: Job) {
+  try {
+    await job.browser?.close().catch(() => undefined);
+    job.browser = undefined;
+    const ff = job.ffmpeg;
+    if (ff && ff.exitCode === null && ff.signalCode === null) {
+      const exited = new Promise<void>((res) => ff.once('close', () => res()));
+      ff.stdin.destroy();
+      ff.kill('SIGKILL');
+      await Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
+    }
+    const partial = job.partial ?? `${job.outPath}.partial.mp4`;
+    // Windows may keep the file locked for a while after ffmpeg is killed
+    for (let i = 0; i < 25 && fs.existsSync(partial); i++) {
+      try {
+        fs.rmSync(partial, { force: true, recursive: true });
+      } catch {
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
+  } catch (err) {
+    console.error('export cleanup failed:', err);
+  }
+  // after ffmpeg is gone (Windows keeps its inputs locked while it runs)
+  if (job.envDir) fs.rm(job.envDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }, () => undefined);
+}
+
+export function frameBytes(job: Job) {
+  const { width, height } = job.project.settings;
+  return frameSize(job.format, width, height);
+}
+
+/**
+ * Receives frame `index` from any render page: frames that arrive early wait in `pending`; frames are written to
+ * ffmpeg strictly in order and each one is acked (to the page that sent it) only once written — so a fast page
+ * can be at most its in-flight window ahead, and memory stays bounded.
+ */
+export function acceptFrame(job: Job, index: number, data: Buffer, ack: () => void, fail: (e: Error) => void): void {
+  if (job.state === 'cancelled' || job.state === 'error') return fail(new Error(job.state));
+  if (!Number.isInteger(index) || index < job.frame || index >= job.total || job.pending.has(index))
+    return fail(new Error(`frame inválido ou repetido: ${index}`));
+  job.pending.set(index, { data, ack });
+  job.writing = job.writing.then(async () => {
+    for (let next = job.pending.get(job.frame); next; next = job.pending.get(job.frame)) {
+      job.pending.delete(job.frame);
+      try {
+        await writeFrame(job, job.frame, next.data);
+      } catch (e) {
+        job.pending.clear();
+        return fail(e as Error);
+      }
+      next.ack();
+    }
+    if (job.frame === job.total) job.finish?.();
+  });
+}
+
+/** Receives one frame of raw yuv420p bytes, in order. */
+export async function writeFrame(job: Job, index: number, data: Buffer): Promise<void> {
+  if (job.state === 'cancelled' || job.state === 'error') throw new Error(job.state);
+  if (index !== job.frame) throw new Error(`frame fora de ordem: esperado ${job.frame}, recebido ${index}`);
+  if (data.length !== frameBytes(job)) throw new Error(`tamanho de frame inválido: ${data.length}`);
+  const ff = job.ffmpeg!;
+  if (ff.exitCode !== null || ff.stdin.destroyed) throw new Error(ffmpegFailure(ff.exitCode ?? -1, job.ffmpegLog));
+  const stdin = ff.stdin;
+  // a dead ffmpeg never drains: also wake up on close
+  if (!stdin.write(data))
+    await new Promise<void>((res) => {
+      const done = () => {
+        stdin.off('drain', done);
+        ff.off('close', done);
+        res();
+      };
+      stdin.once('drain', done);
+      ff.once('close', done);
+    });
+  job.frame = index + 1;
+}
+
+export function cancelJob(job: Job) {
+  if (job.state === 'done' || job.state === 'error' || job.state === 'cancelled') return;
+  const encoding = job.state === 'encoding';
+  job.state = 'cancelled';
+  job.endedAt = Date.now();
+  job.finish?.(new Error('cancelled'));
+  // while encoding nothing waits on `finish`: stop ffmpeg so runJob returns (and removes the partial file)
+  if (encoding) job.ffmpeg?.kill('SIGKILL');
+}

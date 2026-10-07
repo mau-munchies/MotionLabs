@@ -1,0 +1,2454 @@
+{
+  "version": 1,
+  "name": "Anúncio de evento",
+  "settings": {
+    "durationSec": 13.6,
+    "aspect": "16:9",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "background": "#14213D",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8
+  },
+  "scenes": [
+    {
+      "id": "sc_aa805da144",
+      "name": "Data",
+      "start": 0,
+      "duration": 4.6,
+      "layers": [
+        {
+          "id": "ly_365bad602c",
+          "name": "Grade viva",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.35,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_1ad9c52976",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_8fb87161ed",
+                "time": 0.8,
+                "value": 0.35,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "grid.dots",
+            "seed": 1,
+            "width": 1920,
+            "height": 1080,
+            "params": {
+              "color": "#F2C14E",
+              "color2": "#3A5FA8",
+              "cols": 11,
+              "mode": "ripple"
+            },
+            "clip": true,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly_1383e628bb",
+          "name": "GUARDE A DATA",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 259.2,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "GUARDE A DATA",
+            "fontFamily": "Inter",
+            "fontSize": 110,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "fit": {
+              "width": 1651
+            },
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "letter",
+              "order": "center",
+              "seed": 1,
+              "clip": false,
+              "in": {
+                "delay": 0.05,
+                "duration": 0.9,
+                "stagger": 0.03,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 0,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 0,
+                "blur": 0.5,
+                "spread": 1.2
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_e38cb80f01",
+          "name": "Título · 12.11",
+          "visible": true,
+          "locked": false,
+          "start": 0.5,
+          "duration": 4.1,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 507.59999999999997,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "12.11",
+            "fontFamily": "Inter",
+            "fontSize": 320,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "fit": {
+              "width": 1613
+            },
+            "align": "center",
+            "color": "#F2C14E",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.55,
+                "stagger": 0.035,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_098019f6f9",
+          "name": "Frase",
+          "visible": true,
+          "locked": false,
+          "start": 1,
+          "duration": 3.5999999999999996,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 777.6,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Auditório Central · 19h",
+            "fontFamily": "Inter",
+            "fontSize": 76,
+            "fontWeight": 800,
+            "lineHeight": 1.15,
+            "letterSpacing": 0,
+            "fit": {
+              "width": 1651
+            },
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.5,
+                "stagger": 0.09,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_94b11ec458",
+          "name": "Câmera · aproximação",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_46a936c1d8",
+                "time": 0,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_770ccfac4d",
+                "time": 4.6,
+                "value": 1.1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_6270833181",
+                "time": 0,
+                "value": 960,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_d2d34520da",
+                "time": 4.6,
+                "value": 960,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_823a18f8ef",
+                "time": 0,
+                "value": 540,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_58292ca77d",
+                "time": 4.6,
+                "value": 540,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "camera",
+          "props": {
+            "centerX": 960,
+            "centerY": 540
+          }
+        },
+        {
+          "id": "ly_6823014443",
+          "name": "Persiana 1",
+          "visible": true,
+          "locked": false,
+          "start": 4.1,
+          "duration": 0.5,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 67.5,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleY": [
+              {
+                "id": "kf_3b9ba4a094",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_3d94ed04db",
+                "time": 0.275,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1924,
+            "height": 137,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_e0f050ee8c",
+          "name": "Persiana 2",
+          "visible": true,
+          "locked": false,
+          "start": 4.127380952380952,
+          "duration": 0.47261904761904727,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 202.5,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleY": [
+              {
+                "id": "kf_a9ac833d97",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_b9eaf34005",
+                "time": 0.275,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1924,
+            "height": 137,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_8e05c0a30b",
+          "name": "Persiana 3",
+          "visible": true,
+          "locked": false,
+          "start": 4.154761904761904,
+          "duration": 0.44523809523809527,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 337.5,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleY": [
+              {
+                "id": "kf_7d224cc19e",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_8e4303d1a5",
+                "time": 0.275,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1924,
+            "height": 137,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_d574dc39ff",
+          "name": "Persiana 4",
+          "visible": true,
+          "locked": false,
+          "start": 4.182142857142857,
+          "duration": 0.4178571428571427,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 472.5,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleY": [
+              {
+                "id": "kf_3510fcc136",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_fdfc16a039",
+                "time": 0.275,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1924,
+            "height": 137,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_852f79ec79",
+          "name": "Persiana 5",
+          "visible": true,
+          "locked": false,
+          "start": 4.209523809523809,
+          "duration": 0.3904761904761905,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 607.5,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleY": [
+              {
+                "id": "kf_6e69b600e6",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_9d9ff143a0",
+                "time": 0.275,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1924,
+            "height": 137,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_ed937d7d98",
+          "name": "Persiana 6",
+          "visible": true,
+          "locked": false,
+          "start": 4.2369047619047615,
+          "duration": 0.36309523809523814,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 742.5,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleY": [
+              {
+                "id": "kf_eab1e2fa7e",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_fdfdf0a4c7",
+                "time": 0.275,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1924,
+            "height": 137,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_5ffefe0da4",
+          "name": "Persiana 7",
+          "visible": true,
+          "locked": false,
+          "start": 4.264285714285714,
+          "duration": 0.3357142857142854,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 877.5,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleY": [
+              {
+                "id": "kf_ac8bb4d703",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_dbfdb4a961",
+                "time": 0.275,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1924,
+            "height": 137,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_fa0674d7d1",
+          "name": "Persiana 8",
+          "visible": true,
+          "locked": false,
+          "start": 4.291666666666666,
+          "duration": 0.30833333333333335,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 1012.5,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleY": [
+              {
+                "id": "kf_e7f0eddbbd",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_14e1370e5b",
+                "time": 0.275,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1924,
+            "height": 137,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_23a4d7f2bf",
+      "name": "Programação",
+      "start": 4.6,
+      "duration": 4.6,
+      "layers": [
+        {
+          "id": "ly_6ac9e6a1fd",
+          "name": "Programação · rótulo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 150,
+          "y": 330,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_d62ca07eaf",
+                "time": 0.1,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_ed5aabc5f3",
+                "time": 0.5,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_d16e7184b6",
+                "time": 0.1,
+                "value": 120,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_9a9be5603d",
+                "time": 0.6,
+                "value": 150,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "PROGRAMAÇÃO",
+            "fontFamily": "Inter",
+            "fontSize": 40,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0.12,
+            "align": "left",
+            "color": "#F2C14E",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_6d10da945c",
+          "name": "Programação · título",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 150,
+          "y": 470,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_fa5c6b2935",
+                "time": 0.8,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_879d3d144c",
+                "time": 4.5,
+                "value": 1.04,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Uma noite para\nse conectar",
+            "fontFamily": "Inter",
+            "fontSize": 96,
+            "fontWeight": 800,
+            "lineHeight": 1.05,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0.2,
+                "duration": 0.55,
+                "stagger": 0.02,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_bb22ffdf11",
+          "name": "Programação · local",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 150,
+          "y": 650,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.75,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_5cee1ebb76",
+                "time": 0.55,
+                "value": 0,
+                "easing": {
+                  "type": "easeOut"
+                }
+              },
+              {
+                "id": "kf_9d45862cbd",
+                "time": 0.95,
+                "value": 0.75,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "12.11 · Auditório Central",
+            "fontFamily": "Inter",
+            "fontSize": 44,
+            "fontWeight": 500,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F5F1E8",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_c004b217f8",
+          "name": "Divisória",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 990,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.18,
+          "keyframes": {
+            "scaleY": [
+              {
+                "id": "kf_8b33bb1ee9",
+                "time": 0.15,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_af47b17a25",
+                "time": 0.9,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 3,
+            "height": 620,
+            "color": "#FFFFFF",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_3dc572cc2b",
+          "name": "Etapa 1 · linha",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1060,
+          "y": 360,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.16,
+          "keyframes": {
+            "scaleX": [
+              {
+                "id": "kf_c251b4ddc2",
+                "time": 0.45,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_410be266a4",
+                "time": 1.05,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 720,
+            "height": 3,
+            "color": "#FFFFFF",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_02b7e4605f",
+          "name": "Etapa 1 · horário",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1060,
+          "y": 270,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_807b2681de",
+                "time": 0.5,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_745e2d5e0d",
+                "time": 0.85,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_92d2c51fbf",
+                "time": 0.5,
+                "value": 294,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_d7ef39b0cb",
+                "time": 0.95,
+                "value": 270,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "19h",
+            "fontFamily": "Inter",
+            "fontSize": 64,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F2C14E",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_b7bd2ee7ee",
+          "name": "Etapa 1 · nome",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1270,
+          "y": 270,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_dc816946d6",
+                "time": 0.5700000000000001,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_f72a8e2a5b",
+                "time": 0.92,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_ce63718c2b",
+                "time": 0.5700000000000001,
+                "value": 1300,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_88c1c60c5e",
+                "time": 1.02,
+                "value": 1270,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Abertura",
+            "fontFamily": "Inter",
+            "fontSize": 52,
+            "fontWeight": 600,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F5F1E8",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_b1f7a48c90",
+          "name": "Etapa 2 · destaque",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 1420,
+          "y": 450,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_9c3f151606",
+                "time": 0.61,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_e1da91fb66",
+                "time": 1.01,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scaleX": [
+              {
+                "id": "kf_a6daeebc6b",
+                "time": 0.61,
+                "value": 0.94,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_2250168fa8",
+                "time": 1.1099999999999999,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 780,
+            "height": 147.6,
+            "color": "#1F3260",
+            "cornerRadius": 24,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_f8d94d0c16",
+          "name": "Etapa 2 · horário",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1060,
+          "y": 450,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_b3b7801674",
+                "time": 0.66,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_8457f799ec",
+                "time": 1.01,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_da1853a543",
+                "time": 0.66,
+                "value": 474,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_36667096ef",
+                "time": 1.11,
+                "value": 450,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "19h30",
+            "fontFamily": "Inter",
+            "fontSize": 64,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F2C14E",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_70e62732cb",
+          "name": "Etapa 2 · nome",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1270,
+          "y": 450,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_98609f2238",
+                "time": 0.73,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_aa8efe348a",
+                "time": 1.08,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_9ad4ce01fa",
+                "time": 0.73,
+                "value": 1300,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_c4ecbcfaea",
+                "time": 1.18,
+                "value": 1270,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Palestras",
+            "fontFamily": "Inter",
+            "fontSize": 52,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F5F1E8",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_9cdac8620a",
+          "name": "Etapa 3 · linha",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1060,
+          "y": 720,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.16,
+          "keyframes": {
+            "scaleX": [
+              {
+                "id": "kf_fb43e4cac9",
+                "time": 0.77,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_1044e6ffc1",
+                "time": 1.37,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 720,
+            "height": 3,
+            "color": "#FFFFFF",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_295cad38d2",
+          "name": "Etapa 3 · horário",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1060,
+          "y": 630,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_5b8bd460de",
+                "time": 0.8200000000000001,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_3fd00b3600",
+                "time": 1.17,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_f18e5633ff",
+                "time": 0.8200000000000001,
+                "value": 654,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_760d9eaa36",
+                "time": 1.27,
+                "value": 630,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "21h",
+            "fontFamily": "Inter",
+            "fontSize": 64,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F2C14E",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_cadda9ed2f",
+          "name": "Etapa 3 · nome",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1270,
+          "y": 630,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_18dc94fdf6",
+                "time": 0.89,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_9db00ebac9",
+                "time": 1.24,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_03de8ab4f5",
+                "time": 0.89,
+                "value": 1300,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_af9d63b592",
+                "time": 1.34,
+                "value": 1270,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Networking",
+            "fontFamily": "Inter",
+            "fontSize": 52,
+            "fontWeight": 600,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F5F1E8",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_b5a9d24753",
+          "name": "Etapa 4 · linha",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1060,
+          "y": 900,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.16,
+          "keyframes": {
+            "scaleX": [
+              {
+                "id": "kf_2bcb908ce7",
+                "time": 0.9299999999999999,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_4c6cbba38f",
+                "time": 1.5299999999999998,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 720,
+            "height": 3,
+            "color": "#FFFFFF",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_501c8db58c",
+          "name": "Etapa 4 · horário",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1060,
+          "y": 810,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_4263c9d6ad",
+                "time": 0.98,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_93e6a0bbf6",
+                "time": 1.33,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_50609cea41",
+                "time": 0.98,
+                "value": 834,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_cee9de6c1e",
+                "time": 1.43,
+                "value": 810,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "22h",
+            "fontFamily": "Inter",
+            "fontSize": 64,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F2C14E",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_69febd2763",
+          "name": "Etapa 4 · nome",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 1270,
+          "y": 810,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_6f217dd3a6",
+                "time": 1.0499999999999998,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_175ee76293",
+                "time": 1.4,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_c8b7702f4c",
+                "time": 1.0499999999999998,
+                "value": 1300,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_c4ebb5c4d4",
+                "time": 1.4999999999999998,
+                "value": 1270,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Encerramento",
+            "fontFamily": "Inter",
+            "fontSize": 52,
+            "fontWeight": 600,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#F5F1E8",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_b7eddbb33a",
+          "name": "Porta 1",
+          "visible": true,
+          "locked": false,
+          "start": 4.1499999999999995,
+          "duration": 0.45,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 480,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "x": [
+              {
+                "id": "kf_ba4b3d0a78",
+                "time": 0,
+                "value": -484,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_a8728565b8",
+                "time": 0.4166666666666667,
+                "value": 480,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 962,
+            "height": 1084,
+            "color": "#111318",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_18bcb9d806",
+          "name": "Porta 2",
+          "visible": true,
+          "locked": false,
+          "start": 4.1499999999999995,
+          "duration": 0.45,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 1440,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "x": [
+              {
+                "id": "kf_5150ced2f4",
+                "time": 0,
+                "value": 2404,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_4de01f653b",
+                "time": 0.4166666666666667,
+                "value": 1440,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 962,
+            "height": 1084,
+            "color": "#111318",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_ea63b5e335",
+          "name": "Junção",
+          "visible": true,
+          "locked": false,
+          "start": 4.35,
+          "duration": 0.25,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_c9a907cd84",
+                "time": 0,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_40db0f2dde",
+                "time": 0.2,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 10,
+            "height": 1084,
+            "color": "#F2C14E",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_0aa5613e63",
+      "name": "Inscrição",
+      "start": 9.2,
+      "duration": 4.4,
+      "layers": [
+        {
+          "id": "ly_868bfa5a14",
+          "name": "Fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1920,
+            "height": 1080,
+            "color": "#111318",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_0ba8af01a8",
+          "name": "Fechamento",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 591.4250000000001,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_de663f8717",
+                "time": 1.5,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_c8b6bcaada",
+                "time": 4.3500000000000005,
+                "value": 1.04,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "null",
+          "props": {
+            "size": 120
+          }
+        },
+        {
+          "id": "ly_91ec8c8459",
+          "name": "Marca",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": -159.42500000000007,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_b76e0baaa5",
+                "time": 0.1,
+                "value": 0.6,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_1769687005",
+                "time": 0.7999999999999999,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_3b94267bc4",
+                "time": 4.3500000000000005,
+                "value": 1.05,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "opacity": [
+              {
+                "id": "kf_a8eebc1662",
+                "time": 0.1,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_f479d5d7ea",
+                "time": 0.35,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "parent": "ly_0ba8af01a8",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Seu Evento",
+            "fontFamily": "Inter",
+            "fontSize": 183.60000000000002,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_3d5753727b",
+          "name": "Botão",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 159.42500000000007,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleX": [
+              {
+                "id": "kf_63a6a32366",
+                "time": 0.95,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_860d10c8d8",
+                "time": 1.5499999999999998,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "expressions": {
+            "scale": {
+              "type": "oscillate",
+              "freq": 1.1,
+              "amp": 0.025,
+              "phase": 0,
+              "wave": "sine"
+            }
+          },
+          "parent": "ly_0ba8af01a8",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 604.8000000000001,
+            "height": 156,
+            "color": "#F2C14E",
+            "cornerRadius": 78,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_f732bd7951",
+          "name": "Botão · texto",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 0,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_8e44683281",
+                "time": 1.25,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_08b30ab163",
+                "time": 1.6,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "parent": "ly_3d5753727b",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Inscreva-se",
+            "fontFamily": "Inter",
+            "fontSize": 65,
+            "fontWeight": 700,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#111318",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_2fcf42360e",
+          "name": "Tagline",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 20.25,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "parent": "ly_0ba8af01a8",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "vagas limitadas",
+            "fontFamily": "Inter",
+            "fontSize": 73,
+            "fontWeight": 500,
+            "lineHeight": 1.15,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0.5,
+                "duration": 0.5,
+                "stagger": 0.07,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_be478f991d",
+          "name": "Endereço",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 323.225,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_b058fda01a",
+                "time": 1.45,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_8129c0b730",
+                "time": 1.95,
+                "value": 0.75,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "parent": "ly_0ba8af01a8",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "seuevento.com",
+            "fontFamily": "Inter",
+            "fontSize": 29,
+            "fontWeight": 500,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": null
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "comps": [],
+  "procedurals": [],
+  "components": [],
+  "audio": [],
+  "markers": []
+}

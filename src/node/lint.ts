@@ -1,0 +1,2142 @@
+/**
+ * Motion lint: design checks an agent can run before (or instead of) looking at frames.
+ *   lintProject(project)  — pure, JSON only, milliseconds
+ *   lintPixels(dir)       — renders every frame small and looks for pops, frozen stretches and cut flashes
+ * Each issue has a rule id, a severity, the exact path, the time (project seconds) and a concrete fix.
+ */
+import fs from 'node:fs';
+import { easingFn } from '../model/easing';
+import { assetFile } from './assetPath';
+import { evaluatedLayer, hexToRgb, lerpColor, numAt, valueAt } from '../model/interpolate';
+import { BUILTIN_PROCEDURALS } from '../procedural/library';
+import { PROCEDURAL_PHASES } from '../procedural/library/settle';
+import { resolveParams } from '../procedural/runtime';
+import { componentTime, expandComponent, resolveComponent } from '../components/runtime';
+import { clipVolumeAt } from '../audio/envelope';
+import { type Style } from '../styles';
+import { projectBrand, projectStyle } from '../styles/brand';
+import { canonicalPath } from '../model/props';
+import type { Easing, Keyframe, Layer, Project, Scene, VectorItem } from '../model/schema';
+import { rankCount, splitUnits, unitRanks } from '../model/textAnimator';
+import { apply, layerPose, type Mat } from '../render/geometry';
+import { vectorBounds } from '../render/vector';
+import { bundledFamily, textWidthEm } from '../render/textMetrics';
+import { BUNDLED_FONTS } from '../render/bundledFonts';
+import { cleanFontFamily } from '../model/project';
+import { videoAudioSkipped } from '../audio/videoAudio';
+
+export type Severity = 'error' | 'warn' | 'info';
+
+export const LINT_RULES = [
+  'linear-motion',
+  'overshoot',
+  'simultaneous-start',
+  'long-hold',
+  'final-hold',
+  'reading-time',
+  'text-out-of-frame',
+  'text-in-corner',
+  'crossfade-only',
+  'tiny-text',
+  'contrast',
+  'heavy-effects',
+  'matte-source-visible',
+  'video',
+  'never-visible',
+  'pacing',
+  'empty-frame',
+  'text-scale',
+  'font-unavailable',
+  'audio-keyframes',
+  'transition-gap',
+  'empty-first-frame',
+  'out-of-frame',
+  'off-style',
+  'style-never',
+  'pixel-pop',
+  'pixel-static',
+  'pixel-flash',
+  /** (review) a layer that threw while drawing — the sheet shows a red placeholder instead of it */
+  'layer-error',
+] as const;
+export type LintRule = (typeof LINT_RULES)[number];
+
+export interface LintIssue {
+  rule: LintRule;
+  severity: Severity;
+  /** where: `scenes[1].layers[3]`, optionally followed by the property (`.keyframes["x"]`) */
+  path: string;
+  /** layer name, for humans */
+  layer?: string;
+  /** project time in seconds */
+  time?: number;
+  message: string;
+  /** concrete suggestion */
+  fix: string;
+}
+
+export interface LintThresholds {
+  /** overshoot above this fraction of the change is reported as info (0.02 = 2%) */
+  overshoot: number;
+  /** …and as a warning above this one (pops from zero stay info). The guide's lively spring 200/12/1 is ~23%. */
+  overshootWarn: number;
+  /** this many layers starting to move on the same frame of a scene */
+  simultaneous: number;
+  /** seconds without any visual change (outside the final hold) */
+  longHold: number;
+  /** seconds of stillness wanted at the end of the video */
+  finalHold: number;
+  /** reading time = readBase + readPerChar × characters */
+  readBase: number;
+  readPerChar: number;
+  /** shortfalls up to this many seconds are tolerated */
+  readSlack: number;
+  /** safe-area margin, fraction of each frame dimension */
+  safeMargin: number;
+  /** corner zone, fraction of each frame dimension */
+  cornerZone: number;
+  /** minimum font size as a fraction of the frame height: portrait / landscape-or-square */
+  tinyPortrait: number;
+  tinyLandscape: number;
+  /** minimum WCAG contrast ratio for text */
+  contrast: number;
+  /** text width estimate for fonts that are not bundled (bundled ones are measured): average glyph width / font size */
+  charWidth: number;
+  /** blur-like radius (px) considered heavy on a large layer */
+  heavyBlur: number;
+  /** "large layer": fraction of the frame area */
+  largeLayer: number;
+  /** this many motion-blurred layers (at 8+ samples) is a heavy render */
+  motionBlurLayers: number;
+  /** pacing: below this salience (≈ fraction of the frame changing) the frame reads as still */
+  pacingSalience: number;
+}
+
+export const DEFAULT_THRESHOLDS: LintThresholds = {
+  overshoot: 0.02,
+  overshootWarn: 0.3,
+  simultaneous: 3,
+  longHold: 1,
+  finalHold: 0.6,
+  readBase: 0.4,
+  readPerChar: 0.05,
+  readSlack: 0.1,
+  safeMargin: 0.05,
+  cornerZone: 0.15,
+  tinyPortrait: 0.03,
+  tinyLandscape: 0.025,
+  contrast: 3,
+  charWidth: 0.58,
+  heavyBlur: 40,
+  largeLayer: 0.25,
+  motionBlurLayers: 6,
+  pacingSalience: 0.035,
+};
+
+export interface LintOptions {
+  /** turn a rule off (false) or force its severity */
+  rules?: Partial<Record<LintRule, boolean | Severity>>;
+  thresholds?: Partial<LintThresholds>;
+  /** the project folder: lets the checks that read asset files run (the colors inside the brand's logo SVG) */
+  dir?: string;
+}
+
+const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warn: 1, info: 2 };
+
+/** Sorts by severity, then time; applies rule switches and severity overrides. */
+export function finalizeIssues(issues: LintIssue[], opts: LintOptions = {}): LintIssue[] {
+  const out: LintIssue[] = [];
+  for (const i of issues) {
+    const cfg = opts.rules?.[i.rule];
+    if (cfg === false) continue;
+    out.push(typeof cfg === 'string' ? { ...i, severity: cfg } : i);
+  }
+  return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || (a.time ?? 0) - (b.time ?? 0));
+}
+
+// ---------- helpers ----------
+type Interval = [number, number];
+const r2 = (t: number) => Math.round(t * 100) / 100;
+const fmt = (t: number) => `${r2(t).toFixed(2)}s`;
+const MOTION_PATHS = new Set(['x', 'y', 'scale', 'scaleX', 'scaleY', 'rotation', 'props.width', 'props.height']);
+const SCALE_LIKE = new Set(['scale', 'scaleX', 'scaleY', 'props.width', 'props.height']);
+const asList = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+
+function changed(a: Keyframe, b: Keyframe): boolean {
+  return typeof a.value === 'number' && typeof b.value === 'number' ? Math.abs(a.value - b.value) > 1e-9 : a.value !== b.value;
+}
+
+type Frame = { width: number; height: number };
+
+/**
+ * A slow drift (secondary motion you can read through): position < 6% of the frame per second,
+ * scale < 0.12/s, rotation < 12°/s, other numbers < 12% of their value per second, tiny opacity changes.
+ * Colors also count as "not motion" here.
+ */
+export function isSlowChange(path: string, a: number | string, b: number | string, dt: number, frame: Frame): boolean {
+  if (typeof a !== 'number' || typeof b !== 'number') return true;
+  const p = canonicalPath(path);
+  const rate = Math.abs(b - a) / Math.max(dt, 1e-6);
+  if (p === 'x') return rate < 0.06 * frame.width;
+  if (p === 'y') return rate < 0.06 * frame.height;
+  if (p === 'rotation') return rate < 12;
+  if (p === 'opacity') return Math.abs(b - a) < 0.1;
+  if (p.startsWith('scale') || p.startsWith('anchor')) return rate < 0.12;
+  return rate / Math.max(Math.abs(a), Math.abs(b), 1) < 0.12;
+}
+
+/** Intervals (layer-local) where a keyframed path changes; hold segments change at an instant. Slow drifts go to `slow`. */
+function keyframeIntervals(path: string, kfs: Keyframe[] | undefined, frame: Frame): { fast: Interval[]; slow: Interval[] } {
+  const fast: Interval[] = [];
+  const slow: Interval[] = [];
+  if (!kfs) return { fast, slow };
+  for (let i = 0; i < kfs.length - 1; i++) {
+    const a = kfs[i];
+    const b = kfs[i + 1];
+    if (!changed(a, b)) continue;
+    const dt = b.time - a.time;
+    if (a.easing.type === 'hold') fast.push([b.time, b.time]);
+    // constant speed for over a second (scrolling wave, marquee, spin) is continuous motion, like a loop
+    else if ((a.easing.type === 'linear' && dt > 1) || isSlowChange(path, a.value, b.value, dt, frame)) slow.push([a.time, b.time]);
+    else fast.push([a.time, b.time]);
+  }
+  return { fast, slow };
+}
+
+function textSteps(layer: Layer): number {
+  if (layer.type !== 'text' || !layer.props.animator) return 0;
+  const a = layer.props.animator;
+  const n = splitUnits(layer.props.content.split('\n'), a.unit).length;
+  return rankCount(unitRanks(n, a.order, a.seed));
+}
+
+interface Changes {
+  /** deliberate motion: entrances, exits, moves (keyframes, motion paths, text animators, cursor) */
+  main: Interval[];
+  /** secondary motion you can read through: wiggle, oscillate, loops, slow drifts, color shifts */
+  ambient: Interval[];
+}
+
+/**
+ * When a layer visibly changes, in layer-local seconds. With `inherit`, the parent chain's motion counts too
+ * (a child of a moving null moves).
+ */
+function layerChanges(layer: Layer, scene: Scene, frame: Frame, inherit: boolean, depth = 0): Changes {
+  const main: Interval[] = [];
+  const ambient: Interval[] = [];
+  for (const [path, kfs] of Object.entries(layer.keyframes)) {
+    if ((path === 'x' || path === 'y') && layer.motionPath?.points.length) continue;
+    const { fast, slow } = keyframeIntervals(path, kfs, frame);
+    // effects change the look, not the position: a pulsing glow or shifting shadow is read through.
+    // A blur is the exception — it hides the text while it is strong. (Masks stay "main": an animated mask is a reveal.)
+    const effect = path.startsWith('effects.') ? layer.effects?.find((e) => e.name === path.split('.')[1]) : undefined;
+    // a text selector sweeping (karaoke, wave, shine) emphasizes words that stay readable
+    if ((effect && effect.type !== 'blur') || path.startsWith('props.animator.selector.')) {
+      ambient.push(...fast, ...slow);
+      continue;
+    }
+    main.push(...fast);
+    ambient.push(...slow);
+  }
+  if (layer.motionPath && layer.motionPath.points.length > 1) {
+    const pts = layer.motionPath.points;
+    main.push([pts[0].time, pts[pts.length - 1].time]);
+  }
+  if (layer.type === 'text' && layer.props.animator) {
+    const a = layer.props.animator;
+    const steps = textSteps(layer);
+    if (a.in) main.push([a.in.delay, a.in.delay + a.in.duration + Math.max(0, steps - 1) * a.in.stagger]);
+    if (a.out) {
+      const total = a.out.duration + Math.max(0, steps - 1) * a.out.stagger;
+      main.push([layer.duration - a.out.delay - total, layer.duration - a.out.delay]);
+    }
+  }
+  // a playing precomp or video animates on its own (time remap keyframes are handled as "props.time" above)
+  if ((layer.type === 'comp' || layer.type === 'component' || layer.type === 'procedural' || layer.type === 'video') && !layer.keyframes['props.time']?.length)
+    ambient.push([0, layer.duration]);
+  if (layer.type === 'vector') {
+    // path morphs are motion; the wiggle operator is continuous secondary motion
+    const walk = (items: VectorItem[]) => {
+      for (const it of items) {
+        if (it.type === 'group') walk(it.items);
+        else if (it.type === 'path' && it.keys && it.keys.length > 1) main.push([it.keys[0].time, it.keys[it.keys.length - 1].time]);
+        else if (it.type === 'wiggle' && it.size !== 0 && (it.speed ?? 0) > 0) ambient.push([0, layer.duration]);
+      }
+    };
+    walk(layer.props.items);
+  }
+  if (layer.type === 'cursor') {
+    const pts = layer.props.points;
+    if (pts.length > 1) main.push([pts[0].time, pts[pts.length - 1].time]);
+    for (const c of layer.props.clicks) main.push([c.time, c.time + 0.5]);
+  }
+  for (const [path, value] of Object.entries(layer.expressions ?? {})) {
+    for (const e of asList(value)) {
+      if ((e.type === 'wiggle' || e.type === 'oscillate') && e.amp !== 0) ambient.push([0, layer.duration]);
+      else if (e.type === 'loop') {
+        const kfs = layer.keyframes[path] ?? layer.keyframes[canonicalPath(path)];
+        if (kfs && kfs.length > 1) ambient.push([kfs[kfs.length - 1].time, layer.duration]);
+      } else if (e.type === 'link' && depth < 4) {
+        const target = scene.layers.find((l) => l.id === e.layer);
+        if (target) {
+          const shift = target.start - layer.start + e.delay;
+          const kfs = target.keyframes[e.prop] ?? target.keyframes[canonicalPath(e.prop)];
+          const { fast, slow } = keyframeIntervals(e.prop, kfs, frame);
+          main.push(...fast.map(([a, b]): Interval => [a + shift, b + shift]));
+          ambient.push(...slow.map(([a, b]): Interval => [a + shift, b + shift]));
+        }
+      }
+    }
+  }
+  if (inherit && layer.parent && depth < 8) {
+    const parent = scene.layers.find((l) => l.id === layer.parent);
+    if (parent && parent.id !== layer.id) {
+      const shift = parent.start - layer.start;
+      const pc = layerChanges(parent, scene, frame, true, depth + 1);
+      main.push(...pc.main.map(([a, b]): Interval => [a + shift, b + shift]));
+      ambient.push(...pc.ambient.map(([a, b]): Interval => [a + shift, b + shift]));
+    }
+  }
+  const clip = (list: Interval[]) =>
+    list.map(([a, b]): Interval => [Math.max(0, a), Math.min(layer.duration, b)]).filter(([a, b]) => b >= a);
+  return { main: clip(main), ambient: clip(ambient) };
+}
+
+/** Gaps between change intervals inside [w0, w1]. Instants ([t, t]) split gaps too. */
+function gaps(intervals: Interval[], w0: number, w1: number): Interval[] {
+  const sorted = intervals.filter(([a, b]) => b >= w0 && a <= w1).sort((p, q) => p[0] - q[0]);
+  const out: Interval[] = [];
+  let cursor = w0;
+  for (const [a, b] of sorted) {
+    if (a > cursor) out.push([cursor, a]);
+    cursor = Math.max(cursor, b);
+  }
+  if (w1 > cursor) out.push([cursor, w1]);
+  return out;
+}
+
+/** Seconds the layer is on screen inside its scene (layer-local window end). */
+const windowEnd = (layer: Layer, scene: Scene) => Math.max(0, Math.min(layer.duration, scene.duration - layer.start));
+
+const isShown = (l: Layer) => l.visible && !(l.opacity <= 0 && !l.keyframes.opacity?.length);
+
+// ---------- geometry estimates (no DOM) ----------
+interface Rect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * Local box. Text width is MEASURED from the font's advance widths when the family is bundled (src/render/textMetrics),
+ * else estimated as charWidth × fontSize per character; height = lines × fontSize × lineHeight.
+ */
+function estimateBox(layer: Layer, charWidth: number, localT: number): { x: number; y: number; w: number; h: number } {
+  let w: number;
+  let h: number;
+  switch (layer.type) {
+    case 'vector': {
+      // exact painted bounds; (0,0) is the layer position, anchors are not used
+      const b = vectorBounds(layer.props.items, localT);
+      return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : { x: 0, y: 0, w: 0, h: 0 };
+    }
+    case 'text': {
+      const p = layer.props;
+      // text on a path sits along the curve: its box is the path's (control points, a safe hull) grown by the glyphs
+      if (p.onPath && p.onPath.path.vertices.length) {
+        const pts = p.onPath.path.vertices.flatMap(([x, y], i) => [
+          [x, y],
+          [x + p.onPath!.path.inTangents[i][0], y + p.onPath!.path.inTangents[i][1]],
+          [x + p.onPath!.path.outTangents[i][0], y + p.onPath!.path.outTangents[i][1]],
+        ]);
+        const xs = pts.map((q) => q[0]);
+        const ys = pts.map((q) => q[1]);
+        // glyphs stand upright on the curve: up to a cap height (≈ 0.75 em) off it vertically, less sideways (slanted ends)
+        const px = p.fontSize * 0.35;
+        const py = p.fontSize * 0.75;
+        return { x: Math.min(...xs) - px, y: Math.min(...ys) - py, w: Math.max(...xs) - Math.min(...xs) + 2 * px, h: Math.max(...ys) - Math.min(...ys) + 2 * py };
+      }
+      const lines = p.content.split('\n');
+      w = Math.max(1, ...lines.map((l) => (textWidthEm(l, p.fontFamily, p.fontWeight) ?? charWidth * l.length) * p.fontSize + p.letterSpacing * Math.max(0, l.length - 1)));
+      h = lines.length * p.fontSize * p.lineHeight;
+      break;
+    }
+    case 'shape':
+    case 'comp':
+    case 'component':
+    case 'procedural':
+    case 'image':
+    case 'video':
+      w = layer.props.width;
+      h = layer.props.height;
+      break;
+    default:
+      w = h = 'size' in layer.props ? layer.props.size : 0;
+  }
+  return { x: -layer.anchorX * w, y: -layer.anchorY * h, w, h };
+}
+
+function worldRect(layer: Layer, localT: number, scene: Scene, charWidth: number): { rect: Rect; matrix: Mat; layer: Layer } {
+  const ev = evaluatedLayer(layer, localT, { scene });
+  const { matrix } = layerPose(layer, localT, { scene });
+  const b = estimateBox(ev, charWidth, localT);
+  const pts = [apply(matrix, b.x, b.y), apply(matrix, b.x + b.w, b.y), apply(matrix, b.x + b.w, b.y + b.h), apply(matrix, b.x, b.y + b.h)];
+  return {
+    rect: {
+      x0: Math.min(...pts.map((p) => p[0])),
+      y0: Math.min(...pts.map((p) => p[1])),
+      x1: Math.max(...pts.map((p) => p[0])),
+      y1: Math.max(...pts.map((p) => p[1])),
+    },
+    matrix,
+    layer: ev,
+  };
+}
+
+// ---------- color ----------
+function luminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((c, i) => (i < 3 ? c / 255 : c));
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+// ---------- easing overshoot ----------
+/** Peak overshoot of a spring released at rest (fraction of the change). Exact for springPosition. */
+export function springOvershoot(stiffness: number, damping: number, mass: number): number {
+  const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+  return zeta >= 1 ? 0 : Math.exp((-Math.PI * zeta) / Math.sqrt(1 - zeta * zeta));
+}
+
+/** Smallest damping whose overshoot stays within `limit`. */
+export function minDamping(stiffness: number, mass: number, limit: number): number {
+  const l = Math.log(Math.max(1e-6, limit));
+  const zeta = -l / Math.sqrt(Math.PI * Math.PI + l * l);
+  return Math.ceil(2 * zeta * Math.sqrt(stiffness * mass));
+}
+
+function easingOvershoot(e: Easing): number {
+  if (e.type === 'spring') return springOvershoot(e.stiffness, e.damping, e.mass);
+  if (e.type !== 'cubicBezier' || (e.y1 >= 0 && e.y1 <= 1 && e.y2 >= 0 && e.y2 <= 1)) return 0;
+  const f = easingFn(e);
+  let over = 0;
+  for (let i = 1; i < 400; i++) {
+    const v = f(i / 400);
+    over = Math.max(over, v - 1, -v);
+  }
+  return over;
+}
+
+// ---------- the rules ----------
+interface Ctx {
+  project: Project;
+  th: LintThresholds;
+  issues: LintIssue[];
+  /** project folder, when the caller has one (file-based checks) */
+  dir?: string;
+}
+
+function each(project: Project, fn: (layer: Layer, scene: Scene, si: number, li: number, at: string) => void) {
+  project.scenes.forEach((sc, si) => sc.layers.forEach((l, li) => fn(l, sc, si, li, `scenes[${si}].layers[${li}]`)));
+}
+
+/** Changing, eased (not linear/hold) segments of the layer's motion paths other than `except`. */
+function easedSegments(layer: Layer, except: string): Interval[] {
+  const out: Interval[] = [];
+  for (const [path, kfs] of Object.entries(layer.keyframes)) {
+    if (path === except || !MOTION_PATHS.has(canonicalPath(path))) continue;
+    for (let i = 0; i < kfs.length - 1; i++)
+      if (changed(kfs[i], kfs[i + 1]) && kfs[i].easing.type !== 'linear' && kfs[i].easing.type !== 'hold') out.push([kfs[i].time, kfs[i + 1].time]);
+  }
+  return out;
+}
+
+function ruleEasing({ project, th, issues }: Ctx) {
+  const { fps } = project.settings;
+  each(project, (layer, scene, _si, _li, at) => {
+    if (!isShown(layer)) return;
+    const t0 = scene.start + layer.start;
+    const overshoots: { path: string; i: number; over: number; delta: number; popIn: boolean; e: Easing; time: number; end: number }[] = [];
+    for (const [path, kfs] of Object.entries(layer.keyframes)) {
+      const canon = canonicalPath(path);
+      const loops = asList(layer.expressions?.[path] ?? layer.expressions?.[canon]).some((e) => e.type === 'loop');
+
+      // linear-motion: one issue per layer + property
+      if (MOTION_PATHS.has(canon)) {
+        const linear: { a: Keyframe; b: Keyframe; speed: number; slow: boolean }[] = [];
+        for (let i = 0; i < kfs.length - 1; i++) {
+          const a = kfs[i];
+          const b = kfs[i + 1];
+          if (a.easing.type !== 'linear' || !changed(a, b) || typeof a.value !== 'number' || typeof b.value !== 'number') continue;
+          if (b.time - a.time <= 1 / fps + 1e-6) continue; // a one-frame jump is a cut, not motion
+          const dt = b.time - a.time;
+          linear.push({ a, b, speed: (b.value - a.value) / dt, slow: isSlowChange(path, a.value, b.value, dt, project.settings) });
+        }
+        if (linear.length) {
+          // constant speed for more than a second (marquee, spin, Ken Burns) is a deliberate linear move
+          let run = 0;
+          let longest = 0;
+          linear.forEach((s, i) => {
+            const prev = linear[i - 1];
+            const same = prev && prev.b === s.a && Math.abs(prev.speed - s.speed) <= Math.abs(s.speed) * 0.01;
+            run = (same ? run : 0) + (s.b.time - s.a.time);
+            longest = Math.max(longest, run);
+          });
+          // a linear drift next to an eased move of the same layer (e.g. lateral drift of a rising panel) is secondary
+          const eased = easedSegments(layer, path);
+          const companion = linear.every((s) => eased.some(([a, b]) => a < s.b.time && b > s.a.time));
+          const why = loops ? 'loop' : longest > 1 ? `velocidade constante por ${r2(longest)} s` : linear.every((s) => s.slow) ? 'deriva lenta' : companion ? 'acompanha um movimento com easing' : '';
+          const first = linear[0];
+          const isEntrance = first.a === kfs[0];
+          const isExit = linear[linear.length - 1].b === kfs[kfs.length - 1] && layer.duration - kfs[kfs.length - 1].time < 0.15;
+          issues.push({
+            rule: 'linear-motion',
+            severity: why ? 'info' : 'warn',
+            path: `${at}.keyframes["${path}"]`,
+            layer: layer.name,
+            time: r2(t0 + first.a.time),
+            message: why
+              ? `${path} linear (${why}) — ok como movimento secundário/contínuo`
+              : `${path} com easing linear em ${linear.length} trecho(s) (a partir de ${fmt(t0 + first.a.time)}): movimento mecânico`,
+            fix: why
+              ? 'Se for o movimento principal, use easeInOut.'
+              : `Troque o easing do keyframe em t=${r2(first.a.time)} por ${
+                  isExit ? 'expoIn (cubicBezier .7,0,.84,0)' : isEntrance ? 'expoOut (cubicBezier .16,1,.3,1) ou uma mola' : 'easeInOut'
+                }.`,
+          });
+        }
+      }
+
+      if (canon === 'opacity') continue; // opacity is clamped: an overshoot is invisible
+      for (let i = 0; i < kfs.length - 1; i++) {
+        const a = kfs[i];
+        const b = kfs[i + 1];
+        if (typeof a.value !== 'number' || typeof b.value !== 'number' || !changed(a, b)) continue;
+        const over = easingOvershoot(a.easing);
+        if (over <= th.overshoot) continue;
+        const popIn = SCALE_LIKE.has(canon) && Math.abs(a.value) <= 0.2 * Math.abs(b.value);
+        overshoots.push({ path, i, over, delta: Math.abs(b.value - a.value), popIn, e: a.easing, time: a.time, end: b.time });
+      }
+    }
+    // a rotation/position bounce that rides on a pop from zero is part of the pop
+    for (const o of overshoots)
+      if (!o.popIn) o.popIn = overshoots.some((p) => p.popIn && SCALE_LIKE.has(canonicalPath(p.path)) && p.time < o.end && p.end > o.time);
+
+    // overshoot: one issue per layer, about its worst segment. Bounces are a style (the guide recommends them),
+    // so only a big overshoot that is not a pop from zero is a warning.
+    if (!overshoots.length) return;
+    const worst = overshoots.reduce((w, o) => (o.over > w.over ? o : w));
+    const strong = overshoots.filter((o) => o.over > th.overshootWarn && !o.popIn);
+    const e = worst.e;
+    issues.push({
+      rule: 'overshoot',
+      severity: strong.length ? 'warn' : 'info',
+      path: `${at}.keyframes["${worst.path}"][${worst.i}]`,
+      layer: layer.name,
+      time: r2(t0 + Math.min(...overshoots.map((o) => o.time))),
+      message:
+        `passa do alvo em ${[...new Set(overshoots.map((o) => o.path))].join(', ')}: até ${Math.round(worst.over * 100)}% ` +
+        `(≈ ${r2(worst.over * worst.delta)} em ${worst.path})` +
+        (strong.length ? '' : worst.popIn ? ' — pop a partir de zero, provavelmente intencional' : ' — bounce moderado'),
+      fix:
+        e.type === 'spring'
+          ? `Menos bounce: damping ≥ ${minDamping(e.stiffness, e.mass, th.overshootWarn)} (≤${Math.round(th.overshootWarn * 100)}%) ou ≥ ${minDamping(e.stiffness, e.mass, th.overshoot)} (sem bounce visível), com stiffness ${e.stiffness}, mass ${e.mass}.`
+          : 'Use y1/y2 dentro de [0, 1] (ex.: expoOut .16,1,.3,1) para pousar sem passar do alvo.',
+    });
+  });
+}
+
+function ruleSimultaneous({ project, th, issues }: Ctx) {
+  const fps = project.settings.fps;
+  project.scenes.forEach((sc, si) => {
+    const byFrame = new Map<number, { li: number; layer: Layer }[]>();
+    sc.layers.forEach((layer, li) => {
+      if (!isShown(layer)) return;
+      const starts = layerChanges(layer, sc, project.settings, false).main.map(([a]) => a);
+      if (!starts.length) return;
+      const t = layer.start + Math.min(...starts);
+      if (t >= sc.duration) return;
+      const f = Math.round(t * fps);
+      byFrame.set(f, [...(byFrame.get(f) ?? []), { li, layer }]);
+    });
+    for (const [f, list] of byFrame) {
+      if (list.length < th.simultaneous) continue;
+      const names = list.map((x) => `"${x.layer.name}"`);
+      issues.push({
+        rule: 'simultaneous-start',
+        severity: 'warn',
+        path: `scenes[${si}]`,
+        time: r2(sc.start + f / fps),
+        message: `${list.length} camadas começam a se mover no mesmo frame: ${names.slice(0, 6).join(', ')}${names.length > 6 ? '…' : ''}`,
+        fix: `Escalone as entradas em 0.03–0.1 s (ex.: start ou 1º keyframe +0.06 s por camada, na ordem de leitura: ${list
+          .map((x) => `layers[${x.li}]`)
+          .join(', ')}).`,
+      });
+    }
+  });
+}
+
+function ruleHolds({ project, th, issues }: Ctx) {
+  const { durationSec } = project.settings;
+  const all: Interval[] = [];
+  const main: Interval[] = [];
+  project.scenes.forEach((sc, si) => {
+    if (si > 0) main.push([sc.start, sc.start]); // a cut is a change
+    for (const layer of sc.layers) {
+      if (!isShown(layer) || layer.type === 'null') continue;
+      const s = sc.start + layer.start;
+      const end = windowEnd(layer, sc);
+      if (layer.start > 0) main.push([s, s]); // appears
+      if (end < sc.duration - layer.start - 1e-6 && end > 0) main.push([s + end, s + end]); // disappears
+      const c = layerChanges(layer, sc, project.settings, true);
+      const clip = ([a, b]: Interval): Interval => [s + Math.min(a, end), s + Math.min(b, end)];
+      main.push(...c.main.filter(([a]) => a < end).map(clip));
+      all.push(...c.ambient.filter(([a]) => a < end).map(clip));
+    }
+  });
+  all.push(...main);
+
+  // long-hold: frozen stretches (nothing moves, not even slowly), except the final hold
+  for (const [a, b] of gaps(all, 0, durationSec)) {
+    if (b >= durationSec - 1e-6 || b - a <= th.longHold) continue;
+    issues.push({
+      rule: 'long-hold',
+      severity: 'warn',
+      path: `scenes[${Math.max(0, project.scenes.findIndex((sc) => a < sc.start + sc.duration - 1e-6))}]`,
+      time: r2(a),
+      message: `${r2(b - a)} s sem nenhuma mudança visual (${fmt(a)}–${fmt(b)})`,
+      fix: 'Adicione movimento secundário (oscillate/float lento, Ken Burns, wiggle sutil) ou encurte esse trecho.',
+    });
+  }
+
+  // final-hold: the main motion must settle before the end (slow drifts, float and wiggle are fine)
+  const last = Math.max(0, ...main.filter(([a]) => a < durationSec - 1e-6).map(([, b]) => Math.min(b, durationSec)));
+  const hold = durationSec - last;
+  if (hold < th.finalHold)
+    issues.push({
+      rule: 'final-hold',
+      severity: 'warn',
+      path: `scenes[${project.scenes.length - 1}]`,
+      time: r2(last),
+      message: `o vídeo termina ${r2(hold)} s depois do último movimento principal (${fmt(last)}) — sem respiro no fim`,
+      fix: `Estenda a última cena em ${r2(1 - hold)} s (ou termine as animações antes) para segurar ~1 s parado.`,
+    });
+}
+
+/**
+ * Longest readable stretch of a text layer (layer-local): after its animator entrance, visible (opacity ≥ 0.5,
+ * not scaled away) and without main motion. Slow drifts, float and wiggle do not stop reading.
+ */
+/**
+ * A change that does not disturb reading: the box keeps its size and place within 8% and the opacity within 0.1 — a CTA
+ * "press" or a small pulse on the button the text sits on (QA: a 1.5 s read was flagged because of the click).
+ */
+function smallChange(layer: Layer, scene: Scene, [a, b]: Interval): boolean {
+  const end = windowEnd(layer, scene);
+  const ts = [a, (a + b) / 2, b].map((t) => Math.min(Math.max(0, t), Math.max(0, end - 1e-3)));
+  const boxes = ts.map((t) => worldRect(layer, t, scene, DEFAULT_THRESHOLDS.charWidth).rect);
+  const w0 = Math.max(1, boxes[0].x1 - boxes[0].x0);
+  const h0 = Math.max(1, boxes[0].y1 - boxes[0].y0);
+  const cx0 = (boxes[0].x0 + boxes[0].x1) / 2;
+  const cy0 = (boxes[0].y0 + boxes[0].y1) / 2;
+  const ops = ts.map((t) => numAt(layer, 'opacity', t, { scene }));
+  return boxes.every((r) =>
+    Math.abs((r.x1 - r.x0) / w0 - 1) <= 0.08 && Math.abs((r.y1 - r.y0) / h0 - 1) <= 0.08 &&
+    Math.abs((r.x0 + r.x1) / 2 - cx0) <= 0.08 * Math.max(w0, h0) && Math.abs((r.y0 + r.y1) / 2 - cy0) <= 0.08 * Math.max(w0, h0),
+  ) && Math.max(...ops) - Math.min(...ops) < 0.1;
+}
+
+function textRest(layer: Layer, scene: Scene, frame: Frame): Interval | null {
+  const end = windowEnd(layer, scene);
+  const a = layer.type === 'text' ? layer.props.animator : null;
+  const from = a?.in ? Math.min(end, a.in.delay + a.in.duration + Math.max(0, textSteps(layer) - 1) * a.in.stagger) : 0;
+  // the animator's letters and effects (a blur) always count; transform changes (its own or a parent's) only when they
+  // are not a small pulse
+  const all = layerChanges(layer, scene, frame, true).main;
+  const transformOnly = {
+    ...layer,
+    keyframes: Object.fromEntries(Object.entries(layer.keyframes).filter(([k]) => GEO_PATH.test(canonicalPath(k)))),
+    ...(layer.type === 'text' ? { props: { ...layer.props, animator: null } } : {}),
+  } as Layer;
+  const geo = new Set(layerChanges(transformOnly, scene, frame, true).main.map(([x, y]) => `${x}|${y}`));
+  const moving = all.filter((iv) => !geo.has(`${iv[0]}|${iv[1]}`) || !smallChange(layer, scene, iv));
+  const readable = gaps(moving, from, end).filter(([g0, g1]) => {
+    const m = (g0 + g1) / 2;
+    const ctx = { scene };
+    return numAt(layer, 'opacity', m, ctx) >= 0.5 && Math.abs(numAt(layer, 'scale', m, ctx) * numAt(layer, 'scaleY', m, ctx)) >= 0.3;
+  });
+  return readable.length ? readable.reduce((best, x) => (x[1] - x[0] > best[1] - best[0] ? x : best)) : null;
+}
+
+/**
+ * Cards of a series: text layers with the same layout (position, size, font) in 3 or more scenes — "feature 01 / 02 / 03".
+ * Returns layer id → how many cards the series has.
+ */
+function cardSeries(project: Project): Map<string, number> {
+  const groups = new Map<string, { id: string; scene: string }[]>();
+  for (const sc of project.scenes)
+    for (const l of sc.layers) {
+      if (l.type !== 'text' || !isShown(l)) continue;
+      const key = `${Math.round(l.x / 10)}|${Math.round(l.y / 10)}|${l.props.fontSize}|${cleanFontFamily(l.props.fontFamily)}|${l.props.fontWeight}`;
+      const g = groups.get(key) ?? [];
+      g.push({ id: l.id, scene: sc.id });
+      groups.set(key, g);
+    }
+  const out = new Map<string, number>();
+  for (const g of groups.values()) {
+    const scenes = new Set(g.map((x) => x.scene)).size;
+    if (scenes >= 3) for (const x of g) out.set(x.id, scenes);
+  }
+  return out;
+}
+
+/**
+ * Kinetic type cut on the beat (ON / THE / BEAT…): single-word text layers that follow one another (each starts at or
+ * before the previous one ends + 0.25 s) in runs of 3 or more. Their short screen time is the point.
+ */
+function kineticWords(scene: Scene): Set<string> {
+  const words = scene.layers
+    .filter((l) => l.type === 'text' && isShown(l) && !/\s/.test(l.props.content.trim()) && l.props.content.trim().length > 0)
+    .sort((a, b) => a.start - b.start);
+  const out = new Set<string>();
+  let run: Layer[] = [];
+  const flush = () => {
+    if (run.length >= 3) run.forEach((l) => out.add(l.id));
+    run = [];
+  };
+  for (const l of words) {
+    const prev = run.at(-1);
+    if (prev && l.start > prev.start + prev.duration + 0.25) flush();
+    run.push(l);
+  }
+  flush();
+  return out;
+}
+
+function ruleText({ project, th, issues }: Ctx) {
+  const { width: W, height: H } = project.settings;
+  const minSize = (H > W ? th.tinyPortrait : th.tinyLandscape) * H;
+  const kinetic = new Map(project.scenes.map((sc) => [sc.id, kineticWords(sc)]));
+  const series = cardSeries(project);
+  each(project, (layer, scene, _si, li, at) => {
+    if (layer.type !== 'text' || !isShown(layer)) return;
+    const content = layer.props.content;
+    const label = content.replace(/\s+/g, ' ').trim().slice(0, 32);
+    const t0 = scene.start + layer.start;
+    const rest = textRest(layer, scene, project.settings);
+    const end = windowEnd(layer, scene);
+    const restT = rest ? rest[0] : end / 2;
+    const stable = rest ? rest[1] - rest[0] : 0;
+    const ctx = { scene };
+    const opacity = numAt(layer, 'opacity', restT, ctx);
+    const { rect, matrix, layer: ev } = worldRect(layer, restT, scene, th.charWidth);
+    const size = (ev.type === 'text' ? ev.props.fontSize : 0) * Math.hypot(matrix[2], matrix[3]);
+    const mx = th.safeMargin * W;
+    const my = th.safeMargin * H;
+    // bigger than the FRAME (not just the safe area): a marquee / ghost word. A headline that only grazes the edges
+    // is a fitting mistake, not decoration (QA wave 4: "SUA MARCA" at 1066 of 1080 px was waved through as info)
+    const oversized = rect.x1 - rect.x0 > W || rect.y1 - rect.y0 > H;
+
+    // contrast against the layer behind (opaque shape) or the video background
+    const color = valueAt(layer, 'color', restT, ctx);
+    const normalBlend = !layer.blendMode || layer.blendMode === 'normal';
+    const bg = normalBlend && typeof color === 'string' ? backgroundBehind(project, scene, li, scene.start + layer.start + restT, rect, th.charWidth) : null;
+    const ratio = bg && typeof color === 'string' ? contrastRatio(color, bg.color) : null;
+    // decorative text (ghost word, marquee, tone-on-tone texture) is not meant to be read
+    // a translucent color (#FF5C8A30) is as faint as a low opacity
+    const ghost = opacity * (typeof color === 'string' && color.startsWith('#') ? hexToRgb(color)[3] : 1) < 0.35;
+    // bigger than the frame AND travelling across it is a marquee; an opaque headline that is merely too big for the
+    // frame is a fitting mistake (QA P2-28: "MOTIONLABS STUDIO" at x -242–1322 was waved through as info)
+    const travels = (['x', 'y'] as const).some((k) => {
+      const vals = (layer.keyframes[k] ?? []).map((f) => f.value).filter((v): v is number => typeof v === 'number');
+      return (vals.length > 1 && Math.max(...vals) - Math.min(...vals) >= 0.2 * (k === 'x' ? W : H)) || !!layer.expressions?.[k];
+    }) || (layer.motionPath?.points.length ?? 0) > 1 || (layer.keyframes['props.onPath.offset']?.length ?? 0) > 1;
+    const marquee = oversized && travels;
+    const decorative = ghost || marquee || (ratio !== null && ratio < 1.5 && size >= 0.08 * H);
+    const why = ghost ? 'opacidade baixa' : marquee ? 'maior que o quadro e rolando (marquee)' : 'tom sobre tom, gigante (palavra-fantasma)';
+
+    // reading-time
+    const chars = content.replace(/\s+/g, '').length;
+    const need = th.readBase + th.readPerChar * chars;
+    // a word of a kinetic-type run is meant to flash by: still reported, as info
+    const inRun = kinetic.get(scene.id)?.has(layer.id) ?? false;
+    // a card of a quick series with the same layout (feature 1/2/3…): the viewer reads the pattern — info, not warn
+    const inSeries = series.get(layer.id) ?? 0;
+    if (chars && !decorative && stable + th.readSlack < need)
+      issues.push({
+        rule: 'reading-time',
+        severity: inRun || inSeries ? 'info' : 'warn',
+        path: at,
+        layer: layer.name,
+        time: r2(t0 + restT),
+        message: (rest
+          ? `"${label}" (${chars} caracteres) fica legível e parado ${r2(stable)} s; precisa de ~${r2(need)} s`
+          : `"${label}" nunca fica legível e parado (entra e sai sem pausa)`) +
+          (inRun ? ' — palavra de tipografia cinética em sequência, provavelmente intencional' : inSeries ? ` — card de uma sequência de ${inSeries} com o mesmo layout` : ''),
+        // kinetic words: a longer hold is the wrong fix (wave 1 — it made the video static)
+        fix: inRun
+          ? 'Mantenha o corte rápido: repita a palavra/ideia no próximo beat (ou junte as palavras numa frase) em vez de alongar.'
+          : `Ganhe ${r2(need - stable)} s: estenda a camada/cena, adiante o fim da entrada ou atrase a saída (ou encurte o texto).`,
+      });
+
+    // tiny-text: below ~3/4 of the minimum it is hard to read on a phone (warn); between that and the minimum it is
+    // fine for secondary text — captions, footers, labels — but not for a headline (info)
+    if (size > 0 && size < minSize && !decorative) issues.push(tinyText(size, minSize, `${at}.props.fontSize`, layer.name, r2(t0 + restT), label, '', microLabel(layer)));
+
+    // text-out-of-frame / text-in-corner (box is an estimate)
+    // text-out-of-frame: at the start of the rest AND at its end — a push-in on the title, a camera zoom (applied by
+    // layerPose) or a slow scale grow are biggest at the end (the "Pauta" case: 88% of the width × 1.22 by the end)
+    const overflow = (r: Rect, ex: number, ey: number) => Math.max(0, ex - r.x0, r.x1 - (W - ex), ey - r.y0, r.y1 - (H - ey));
+    const lateT = Math.max(restT, (rest ? rest[1] : end) - 1 / 30);
+    const lateBox = lateT > restT + 0.05 ? worldRect(layer, lateT, scene, th.charWidth).rect : rect;
+    // only a box that GREW in place counts (push-in, zoom): a whip pan or a slide carries the text off on purpose
+    const span = Math.max(rect.x1 - rect.x0, rect.y1 - rect.y0, 1);
+    const grewInPlace =
+      Math.hypot((lateBox.x0 + lateBox.x1) / 2 - (rect.x0 + rect.x1) / 2, (lateBox.y0 + lateBox.y1) / 2 - (rect.y0 + rect.y1) / 2) < 0.1 * span;
+    // at the end of a slow push half the safe margin is enough (2.5%): grazing it is fine, crossing the edge is not
+    const worstLate = grewInPlace && overflow(lateBox, mx / 2, my / 2) > 0 && overflow(lateBox, mx / 2, my / 2) >= overflow(rect, mx, my);
+    const box = worstLate ? lateBox : rect;
+    const out = worstLate || rect.x0 < mx || rect.x1 > W - mx || rect.y0 < my || rect.y1 > H - my;
+    if (out)
+      issues.push({
+        rule: 'text-out-of-frame',
+        severity: decorative ? 'info' : 'warn',
+        path: at,
+        layer: layer.name,
+        time: r2(t0 + (worstLate ? lateT : restT)),
+        message:
+          `"${label}" ${worstLate ? `no fim do movimento (push/zoom da câmera) chega a menos de ${(th.safeMargin * 50).toFixed(1).replace('.', ',')}% da borda` : `em repouso sai da área segura (${th.safeMargin * 100}%)`}: caixa estimada x ${Math.round(box.x0)}–${Math.round(box.x1)}, ` +
+          `y ${Math.round(box.y0)}–${Math.round(box.y1)} num quadro ${W}×${H}` +
+          (decorative ? ` — decorativo (${why}), provavelmente intencional` : ''),
+        fix: decorative
+          ? 'Se não for intencional, reduza fontSize ou quebre a linha (\\n).'
+          : `${worstLate ? 'Diminua o push/zoom (scale final ≤ 1,05) ou o título; ' : ''}Use fit no texto (props.fit: true — encolhe até caber, mesmo se o texto mudar), reduza fontSize ou reposicione (x/y) para caber com margem de ${th.safeMargin * 100}%. A largura vem das métricas da fonte (fontes embutidas; outras: ${th.charWidth} × fontSize por caractere): confira em render_stills.`,
+      });
+    else {
+      const cx = (rect.x0 + rect.x1) / 2;
+      const cy = (rect.y0 + rect.y1) / 2;
+      const z = th.cornerZone;
+      if ((cx < z * W || cx > (1 - z) * W) && (cy < z * H || cy > (1 - z) * H) && !decorative)
+        issues.push({
+          rule: 'text-in-corner',
+          severity: 'warn',
+          path: at,
+          layer: layer.name,
+          time: r2(t0 + restT),
+          message: `"${label}" está num canto do quadro (centro em ${Math.round(cx)}, ${Math.round(cy)})`,
+          fix: 'Cantos ficam sob a interface das redes e longe do olhar: traga para o terço central, a menos que seja assinatura/handle.',
+        });
+    }
+
+    if (!bg || ratio === null || ratio >= th.contrast || typeof color !== 'string') return;
+    const options = ['#ffffff', '#111111'].map((c) => ({ c, r: contrastRatio(c, bg.color) })).sort((a, b) => b.r - a.r);
+    issues.push({
+      rule: 'contrast',
+      severity: decorative ? 'info' : 'warn',
+      path: `${at}.props.color`,
+      layer: layer.name,
+      time: r2(t0 + restT),
+      message:
+        `"${label}" ${color} sobre ${bg.from} ${bg.color}: contraste ${ratio.toFixed(1)}:1 (mínimo ${th.contrast}:1)` +
+        (decorative ? ` — decorativo (${why})` : ''),
+      fix: decorative ? 'Ok se for textura de fundo; se precisa ser lido, aumente o contraste.' : `Escureça/clareie o texto ou o fundo; ex.: texto ${options[0].c} dá ${options[0].r.toFixed(1)}:1.`,
+    });
+  });
+
+  // text inside compositions, at the size it is drawn (comp layer size × its scale, through nested comps)
+  const seen = new Set<string>();
+  const walk = (compId: string, factor: number, t0: number, via: string, depth: number, device = false) => {
+    const ci = project.comps.findIndex((c) => c.id === compId);
+    const comp = project.comps[ci];
+    if (!comp || depth > 6) return;
+    comp.layers.forEach((l, li) => {
+      if (!isShown(l)) return;
+      const scale = Math.abs(numAt(l, 'scale', l.duration / 2, {}) * numAt(l, 'scaleY', l.duration / 2, {}));
+      if (l.type === 'comp') {
+        walk(l.props.compId, factor * scale * (l.props.width / Math.max(1, project.comps.find((c) => c.id === l.props.compId)?.width ?? l.props.width)), t0, `${via} › "${l.name}"`, depth + 1, device || deviceScreen(project, l.props.compId, l.name));
+        return;
+      }
+      if (l.type !== 'text' || numAt(l, 'opacity', l.duration / 2, {}) < 0.35) return;
+      const size = l.props.fontSize * scale * factor;
+      const path = `comps[${ci}].layers[${li}].props.fontSize`;
+      if (size <= 0 || size >= minSize || seen.has(path)) return;
+      seen.add(path);
+      const label = l.props.content.replace(/\s+/g, ' ').trim().slice(0, 32);
+      issues.push(tinyText(size, minSize, path, l.name, r2(t0), label, `dentro de ${via} (desenhada a ${Math.round(factor * 100)}%)`, microLabel(l), device));
+    });
+  };
+  each(project, (layer, scene) => {
+    if (layer.type !== 'comp' || !isShown(layer)) return;
+    const comp = project.comps.find((c) => c.id === layer.props.compId);
+    if (!comp) return;
+    const mid = layer.duration / 2;
+    const { matrix } = worldRect(layer, mid, scene, th.charWidth);
+    const factor = (layer.props.width / comp.width) * Math.hypot(matrix[2], matrix[3]);
+    walk(comp.id, factor, scene.start + layer.start + mid, `"${layer.name}"`, 0, deviceScreen(project, comp.id, layer.name));
+  });
+}
+
+/** warn below 75% of the minimum (hard to read anywhere), info up to the minimum (ok for secondary text). */
+/** below this many px on screen a micro-label is unreadable too */
+const MICRO_LABEL_MIN = 26;
+
+/**
+ * An identity micro-label: short (≤ 28 characters), in ALL CAPS with tracking (≥ 0.05 em) or in a monospace font —
+ * the "NOVO APP · COFRINHO" kind of detail the blind evaluator praised as identity (wave 4), not a message to read.
+ */
+function microLabel(layer: Layer): boolean {
+  if (layer.type !== 'text') return false;
+  const text = layer.props.content.trim();
+  if (!text || [...text].length > 28 || text.includes('\n')) return false;
+  const caps = /\p{L}/u.test(text) && text === text.toUpperCase();
+  const tracked = layer.props.letterSpacing >= 0.05 * layer.props.fontSize;
+  const mono = /mono/i.test(layer.props.fontFamily);
+  return (caps && tracked) || mono;
+}
+
+/**
+ * A composition drawn as a device screen (an app mockup): the comp a component shows as its screen (`screenComp` of
+ * phone-frame / phone-hand…), or a comp named like a screen. Its small UI text is texture, not the message.
+ */
+function deviceScreen(project: Project, compId: string, layerName = ''): boolean {
+  const comp = project.comps.find((c) => c.id === compId);
+  if (/\b(tela|screen|mockup|celular|phone|app)\b/i.test(`${layerName} ${comp?.name ?? ''}`)) return true;
+  const shown = (layers: Layer[]) =>
+    layers.some((l) => l.type === 'component' && Object.entries(l.props.params ?? {}).some(([k, v]) => /screen/i.test(k) && v === compId));
+  return shown(project.scenes.flatMap((s) => s.layers)) || shown(project.comps.flatMap((c) => c.layers));
+}
+
+function tinyText(size: number, minSize: number, path: string, layer: string, time: number, label: string, where = '', micro = false, ui = false): LintIssue {
+  const hard = minSize * 0.75;
+  const px = Math.round(size);
+  if (ui)
+    return {
+      rule: 'tiny-text', severity: 'info', path, layer, time,
+      message: `"${label}" tem ${px} px na tela ${where}: detalhe de interface — ok como textura; a mensagem vai fora, grande`,
+      fix: 'Se o espectador precisa ler isso, repita a mensagem fora da tela do aparelho, em texto grande.',
+    };
+  if (micro && size >= MICRO_LABEL_MIN)
+    return {
+      rule: 'tiny-text', severity: 'info', path, layer, time,
+      message: `"${label}" tem ${px} px na tela${where ? ` ${where}` : ''}: micro-rótulo de identidade — ok como detalhe, não como mensagem`,
+      fix: `Se ele carrega informação que o espectador precisa ler, use ≥ ${Math.ceil(minSize)} px na tela; como rótulo de marca, pode ficar.`,
+    };
+  return size < hard
+    ? {
+        rule: 'tiny-text', severity: 'warn', path, layer, time,
+        message: `"${label}" tem ${px} px na tela${where ? ` ${where}` : ''} — ilegível no celular (mínimo ~${Math.round(minSize)} px neste formato; nunca abaixo de ~${Math.round(hard)})`,
+        fix: `Use fontSize que dê ≥ ${Math.ceil(minSize)} px na tela (ou aumente scale).`,
+      }
+    : {
+        rule: 'tiny-text', severity: 'info', path, layer, time,
+        message: `"${label}" tem ${px} px na tela${where ? ` ${where}` : ''}: ok para texto secundário (legenda, rodapé, rótulo), pequeno para título ou frase principal (~${Math.round(minSize)} px)`,
+        fix: `Se é o texto principal, use ≥ ${Math.ceil(minSize)} px na tela.`,
+      };
+}
+
+/** Color right behind a text box: the top-most opaque shape below it covering its center, else settings.background. */
+/**
+ * Color a full-frame procedural shows at (x, y) — undefined when it is not a background (does not cover the frame,
+ * or is a sparse drawing), null when it is one but its color cannot be computed from its params.
+ * bg.gradient-noise: linear (angle + drift·t, 0° = left→right, y down) or radial stops, uniform; noise is neutral.
+ */
+function proceduralBackground(project: Project, l: Extract<Layer, { type: 'procedural' }>, lt: number, x: number, y: number, scene: Scene, charWidth: number): string | null | undefined {
+  const { width: W, height: H } = project.settings;
+  const { rect } = worldRect(l, lt, scene, charWidth);
+  const covered = (Math.min(W, rect.x1) - Math.max(0, rect.x0)) * (Math.min(H, rect.y1) - Math.max(0, rect.y0));
+  if (covered < 0.9 * W * H || x < rect.x0 || x > rect.x1 || y < rect.y0 || y > rect.y1) return undefined;
+  if (numAt(l, 'opacity', lt, { scene }) < 0.9 || (l.blendMode && l.blendMode !== 'normal')) return undefined;
+  const spec = BUILTIN_PROCEDURALS[l.props.fn]?.params ?? {};
+  const param = (k: string) => (l.props.params as Record<string, unknown> | undefined)?.[k] ?? (spec[k] as { default?: unknown } | undefined)?.default;
+  const colors = param('colors');
+  const isBg = /^(bg|gradient)\./.test(l.props.fn);
+  if (!Array.isArray(colors) || !colors.length || !colors.every((c) => typeof c === 'string')) return isBg ? null : undefined;
+  const stops = colors as string[];
+  if (l.props.fn !== 'bg.gradient-noise') return isBg ? averageColor(stops) : undefined;
+  // the point in the layer's own area (w×h, origin top-left of its box)
+  const w = l.props.width;
+  const h = l.props.height;
+  const px = x - (l.x - w / 2);
+  const py = y - (l.y - h / 2);
+  let g: number;
+  if (param('type') === 'radial') g = Math.hypot(px - w / 2, py - h / 2) / (Math.hypot(w, h) / 2);
+  else {
+    // the procedural's own time (what drift uses): the remap when keyframed, else layer time × speed
+    const t = l.keyframes['props.time']?.length ? numAt(l, 'props.time', lt, { scene }) : lt * Math.abs(l.props.speed);
+    const a = ((Number(param('angle') ?? 135) + Number(param('drift') ?? 0) * t) * Math.PI) / 180;
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    g = ((px - w / 2) * dx + (py - h / 2) * dy) / (Math.abs(dx) * w + Math.abs(dy) * h) + 0.5;
+  }
+  g = Math.min(1, Math.max(0, g)) * (stops.length - 1);
+  const s = Math.min(stops.length - 2, Math.floor(g));
+  return stops.length === 1 ? stops[0] : lerpColor(stops[s], stops[s + 1], g - s);
+}
+
+function averageColor(list: string[]): string {
+  const rgb = list.map((c) => hexToRgb(c));
+  const avg = (k: number) => Math.round(rgb.reduce((a, c) => a + c[k], 0) / rgb.length);
+  return `#${[avg(0), avg(1), avg(2)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function backgroundBehind(project: Project, scene: Scene, li: number, sceneLocalT: number, text: Rect, charWidth: number) {
+  const cx = (text.x0 + text.x1) / 2;
+  const cy = (text.y0 + text.y1) / 2;
+  const t = sceneLocalT - scene.start;
+  // text cut by a track matte shows only over its source: that shape is what it is read against
+  const self = scene.layers[li];
+  if (self?.matte) {
+    const src = scene.layers.find((l) => l.id === self.matte!.layer);
+    if (!src || src.type !== 'shape') return null;
+    const st = t - src.start;
+    const c = valueAt(src, 'color', st, { scene });
+    if (!src.visible || self.matte.mode !== 'alpha' || typeof c !== 'string' || hexToRgb(c)[3] < 0.9) return null;
+    return { color: c, from: `"${src.name}" (matte)` };
+  }
+  for (let i = li - 1; i >= 0; i--) {
+    const l = scene.layers[i];
+    const lt = t - l.start;
+    if (!l.visible || lt < 0 || lt >= l.duration || l.type === 'text' || l.type === 'null' || l.type === 'cursor') continue;
+    if (l.type === 'procedural') {
+      // generated backgrounds (a gradient under everything) have a color at the text's point; particles, fields and
+      // other sparse drawings are not a background (look further down); an unknown full-frame one cannot be judged
+      const g = proceduralBackground(project, l, lt, cx, cy, scene, charWidth);
+      if (g === undefined) continue;
+      if (g === null) return null;
+      return { color: g, from: `"${l.name}"` };
+    }
+    const { rect } = worldRect(l, lt, scene, charWidth);
+    if (cx < rect.x0 || cx > rect.x1 || cy < rect.y0 || cy > rect.y1) continue;
+    if (numAt(l, 'opacity', lt, { scene }) < 0.9 || (l.blendMode && l.blendMode !== 'normal')) continue;
+    // photos, illustrations, precomps and components behind: cannot judge from JSON
+    if (l.type === 'image' || l.type === 'video' || l.type === 'vector' || l.type === 'comp' || l.type === 'component') return null;
+    const c = valueAt(l, 'color', lt, { scene });
+    if (typeof c !== 'string' || hexToRgb(c)[3] < 0.9) continue;
+    return { color: c, from: `"${l.name}"` };
+  }
+  return { color: project.settings.background, from: 'o fundo do vídeo' };
+}
+
+function ruleCrossfade({ project, issues }: Ctx) {
+  const { width: W, height: H, fps } = project.settings;
+  project.scenes.slice(0, -1).forEach((sc, si) => {
+    const li = sc.layers.length - 1;
+    const top = sc.layers[li];
+    if (!top || !isShown(top) || (top.type !== 'shape' && top.type !== 'image')) return;
+    if (top.start + top.duration < sc.duration - 1 / fps) return;
+    const keys = Object.keys(top.keyframes).map(canonicalPath);
+    if (!keys.length || keys.some((k) => k !== 'opacity') || top.motionPath || Object.keys(top.expressions ?? {}).length) return;
+    const { rect } = worldRect(top, windowEnd(top, sc) - 1 / fps, sc, 0.58);
+    if (rect.x0 > 1 || rect.y0 > 1 || rect.x1 < W - 1 || rect.y1 < H - 1) return;
+    issues.push({
+      rule: 'crossfade-only',
+      severity: 'info',
+      path: `scenes[${si}].layers[${li}]`,
+      layer: top.name,
+      time: r2(sc.start + top.start),
+      message: `transição da cena ${si + 1} para ${si + 2} só por opacidade (fade)`,
+      fix: 'Prefira uma cobertura com movimento: círculo (transitions.circle), barra (transitions.bar), painel/onda ou um morph de elemento.',
+    });
+  });
+}
+
+/** Render cost: big blurs on big layers, many echoes, motion blur on many (or still) layers. */
+function ruleHeavyEffects({ project, th, issues }: Ctx) {
+  const { width: W, height: H, motionBlurSamples: samples = 8 } = project.settings;
+  const blurred: { at: string; layer: Layer; t: number }[] = [];
+  each(project, (layer, scene, _si, _li, at) => {
+    if (!isShown(layer)) return;
+    const t0 = scene.start + layer.start;
+    const mid = windowEnd(layer, scene) / 2;
+    const { rect } = worldRect(layer, mid, scene, th.charWidth);
+    const area = (Math.max(0, rect.x1 - rect.x0) * Math.max(0, rect.y1 - rect.y0)) / (W * H);
+    const large = area >= th.largeLayer;
+    (layer.effects ?? []).forEach((e, ei) => {
+      if (e.hidden) return;
+      // the largest value the radius-like field reaches (keyframes included)
+      const field = e.type === 'blur' || e.type === 'glow' ? 'radius' : e.type === 'dropShadow' ? 'softness' : null;
+      if (field && large) {
+        const kfs = layer.keyframes[`effects.${e.name}.${field}`] ?? [];
+        const peak = Math.max((e as Record<string, unknown>)[field] as number, ...kfs.map((k) => (typeof k.value === 'number' ? k.value : 0)));
+        if (peak > th.heavyBlur)
+          issues.push({
+            rule: 'heavy-effects',
+            severity: e.type === 'blur' ? 'warn' : 'info',
+            path: `${at}.effects[${ei}]`,
+            layer: layer.name,
+            time: r2(t0),
+            message: `${e.type} "${e.name}" chega a ${Math.round(peak)} px numa camada que cobre ${Math.round(area * 100)}% do quadro — render lento`,
+            fix: `Mantenha ${field} ≤ ${th.heavyBlur} px em camadas grandes (desfoque de fundo: reduza a camada ou use uma imagem já desfocada).`,
+          });
+      }
+      if (e.type === 'echo' && e.count > 10)
+        issues.push({
+          rule: 'heavy-effects',
+          severity: 'info',
+          path: `${at}.effects[${ei}]`,
+          layer: layer.name,
+          time: r2(t0),
+          message: `echo "${e.name}" desenha a camada ${e.count + 1}× por frame${layer.motionBlur ? ` (× ${samples} amostras de motion blur)` : ''}`,
+          fix: 'Use 4–8 cópias; acima disso o rastro quase não muda e o render pesa.',
+        });
+    });
+    if (layer.motionBlur) {
+      blurred.push({ at, layer, t: t0 });
+      const c = layerChanges(layer, scene, project.settings, true);
+      if (!c.main.length && !c.ambient.length)
+        issues.push({
+          rule: 'heavy-effects',
+          severity: 'info',
+          path: `${at}.motionBlur`,
+          layer: layer.name,
+          time: r2(t0),
+          message: 'motion blur numa camada que não se move: só custo de render',
+          fix: 'Tire motionBlur desta camada.',
+        });
+    }
+  });
+  if (blurred.length >= th.motionBlurLayers && samples >= 8)
+    issues.push({
+      rule: 'heavy-effects',
+      severity: 'warn',
+      path: 'settings.motionBlurSamples',
+      time: r2(Math.min(...blurred.map((b) => b.t))),
+      message: `${blurred.length} camadas com motion blur a ${samples} amostras: cada uma é desenhada ${samples}× por frame`,
+      fix: 'Ligue motionBlur só no que se move rápido (entradas, whips, quedas) ou reduza settings.motionBlurSamples para 6.',
+    });
+  else if (blurred.length && samples > 16)
+    issues.push({
+      rule: 'heavy-effects',
+      severity: 'info',
+      path: 'settings.motionBlurSamples',
+      message: `motionBlurSamples = ${samples}: acima de 16 quase não melhora e deixa o render mais lento`,
+      fix: 'Use 8–12.',
+    });
+}
+
+/** A track-matte source is usually meant to be invisible (in After Effects it is hidden automatically). */
+function ruleMatteSource({ project, issues }: Ctx) {
+  each(project, (layer, scene, _si, _li, at) => {
+    if (!layer.matte || !layer.visible) return;
+    const li = scene.layers.findIndex((l) => l.id === layer.matte!.layer);
+    const src = scene.layers[li];
+    if (!src || !isShown(src)) return;
+    issues.push({
+      rule: 'matte-source-visible',
+      severity: 'info',
+      path: `scenes[${project.scenes.indexOf(scene)}].layers[${li}].visible`,
+      layer: src.name,
+      time: r2(scene.start + src.start),
+      message: `"${src.name}" é matte de "${layer.name}" (${at}) e também aparece no vídeo`,
+      fix: `Se ela só serve de recorte, use visible: false em "${src.name}".`,
+    });
+  });
+}
+
+/**
+ * Video layers: a time remap that leaves the clip (the frame freezes at the end/start without anyone asking) and
+ * audio that cannot go into the export (remapped, or inside a composition) — never silently.
+ */
+function ruleVideo({ project, issues }: Ctx) {
+  const fps = project.settings.fps;
+  project.scenes.forEach((scene, si) =>
+    scene.layers.forEach((layer, li) => {
+      if (layer.type !== 'video' || !layer.visible) return;
+      const asset = project.assets.find((a) => a.id === layer.props.assetId);
+      const remap = layer.keyframes['props.time'];
+      if (!asset?.duration || !remap?.length) return;
+      // sample the remap frame by frame: where does it ask for a time outside [0, clip length]?
+      let first: number | null = null;
+      let last = 0;
+      for (let f = 0; f * (1 / fps) < layer.duration; f++) {
+        const t = f / fps;
+        const v = numAt(layer, 'props.time', t, { scene });
+        if (v > asset.duration + 1 / fps || v < -1e-6) {
+          first ??= t;
+          last = t;
+        }
+      }
+      if (first === null) return;
+      issues.push({
+        rule: 'video', severity: 'warn', path: `scenes[${si}].layers[${li}].keyframes.props.time`, layer: layer.name, time: r2(scene.start + layer.start + first),
+        message: `o tempo remapeado passa do fim do vídeo (${asset.duration} s) entre ${r2(scene.start + layer.start + first)} e ${r2(scene.start + layer.start + last)} s: a imagem fica parada no último frame`,
+        fix: `Mantenha os valores de props.time entre 0 e ${asset.duration} (ou encurte a camada).`,
+      });
+    }),
+  );
+  for (const s of videoAudioSkipped(project))
+    issues.push({
+      rule: 'video', severity: 'warn', path: s.where, layer: s.layer.name, time: 0, message: s.message,
+      fix: 'Se o áudio do clipe não importa, marque muted: true; para ouvi-lo, tire o time remap (use playbackRate) ou leve o vídeo para a cena.',
+    });
+}
+
+/**
+ * Layers that never show anything: a procedural whose own `delay` param (chart.bars and friends) starts after the
+ * procedural time the layer reaches (duration × speed).
+ */
+function ruleNeverVisible({ project, issues }: Ctx) {
+  each(project, (layer, scene, _si, _li, at) => {
+    if (layer.type !== 'procedural' || !isShown(layer) || layer.keyframes['props.time']?.length) return;
+    const delay = (layer.props.params as Record<string, unknown> | undefined)?.delay;
+    const reach = layer.duration * Math.abs(layer.props.speed);
+    if (typeof delay !== 'number' || delay < reach) return;
+    issues.push({
+      rule: 'never-visible', severity: 'warn', path: `${at}.props.params.delay`, layer: layer.name, time: r2(scene.start + layer.start),
+      message: `"${layer.name}" (${layer.props.fn}) nunca aparece: delay ${delay} s, mas a camada só chega a ${r2(reach)} s do procedural`,
+      fix: `Diminua params.delay (abaixo de ${r2(reach)}) ou alongue a camada.`,
+    });
+  });
+}
+
+/** layer-local [from, to] and salience: about how much of the frame (0–1) changes while it happens */
+type Motion = [number, number, number];
+
+/**
+ * Short-form pacing (blind test, wave 1: "static holds"). In videos up to 30 s or vertical ones, a stretch of 1.2 s or
+ * more where nothing relevant moves is a warning; the final 0.8 s may hold. "Relevant" is weighted by AREA (wave 4):
+ * each change counts as the part of the frame it changes (the layer's box × how much of it changes), and the frame
+ * is moving while those add up to `pacingSalience` (default 0.035, calibrated on the blind-test videos) — a thin trend line drawing in, a 6% pulse on a number, a small
+ * icon drifting do not keep a frame alive. Slow drifts on backgrounds and ghost layers do not count.
+ */
+function rulePacing({ project, th, issues }: Ctx) {
+  const { durationSec: D, width: W, height: H } = project.settings;
+  if (!(D <= 30 || H > W)) return;
+  const motions: Motion[] = pacingMotions(project, th.charWidth).map((m) => [m.from, m.to, m.salience]);
+  const limit = D - 0.8;
+  const STEP = 1 / 30;
+  const moving = (t: number) => {
+    let sum = 0;
+    for (const [a, b, w] of motions) if (a - STEP / 2 <= t && t <= b + STEP / 2 && (sum += w) >= th.pacingSalience) return true;
+    return false;
+  };
+  const holds: Interval[] = [];
+  let from: number | null = null;
+  const steps = Math.floor(limit / STEP);
+  for (let i = 0; i <= steps; i++) {
+    const t = i * STEP;
+    if (!moving(t)) from ??= t;
+    else if (from !== null) {
+      holds.push([from, t]);
+      from = null;
+    }
+  }
+  if (from !== null) holds.push([from, limit]);
+  for (const [a, b] of holds) {
+    if (b - a < 1.2) continue;
+    issues.push({
+      rule: 'pacing', severity: 'warn',
+      path: `scenes[${Math.max(0, project.scenes.findIndex((sc) => a < sc.start + sc.duration - 1e-6))}]`, time: r2(a),
+      message: `trecho parado de ${r2(b - a)} s entre ${fmt(a)} e ${fmt(b)}: em vídeos curtos/Reels, mantenha algo em movimento (movimentos pequenos — menos de ~3,5% da tela mudando — não contam)`,
+      fix: 'Traga a entrada da próxima peça para mais cedo, mova a câmera (push-in lento), anime a escala do título ou corte esse trecho.',
+    });
+  }
+}
+
+/** Every change pacing weighs, in project time, with its salience and the layer it comes from (also for debugging a hold). */
+export function pacingMotions(project: Project, charWidth = DEFAULT_THRESHOLDS.charWidth): { from: number; to: number; salience: number; layer: string }[] {
+  const { width: W, height: H } = project.settings;
+  const out: { from: number; to: number; salience: number; layer: string }[] = [];
+  project.scenes.forEach((sc, si) => {
+    if (si > 0) out.push({ from: sc.start, to: sc.start, salience: 1, layer: `corte → ${sc.name}` });
+    for (const layer of sc.layers) {
+      if (layer.type === 'null') {
+        for (const [a, b, w] of groupMotion(layer, sc, project.settings, charWidth)) out.push({ from: sc.start + layer.start + a, to: sc.start + layer.start + b, salience: w, layer: layer.name });
+        continue;
+      }
+      if (!isShown(layer)) continue;
+      const s = sc.start + layer.start;
+      const end = windowEnd(layer, sc);
+      const background = layer.type !== 'camera' && coversFrame(layer, sc, charWidth, W, H);
+      for (const [a, b, w] of pacingMotion(project, layer, sc, project.settings, background, charWidth))
+        if (a <= end && w > 0) out.push({ from: s + Math.min(a, end), to: s + Math.min(b, end), salience: w, layer: layer.name });
+    }
+  });
+  return out;
+}
+
+/**
+ * A null moving its children together (a push on a whole group): its slow moves count fully when the children it
+ * carries cover ≥ 5% of the frame — the same rule as a push-in on one sizable layer. (Its fast moves already show in
+ * the children's own geometry.)
+ */
+function groupMotion(nul: Layer, sc: Scene, frame: Frame, charWidth: number): Motion[] {
+  const kids = sc.layers.filter((l) => l.parent === nul.id && l.type !== 'null' && isShown(l));
+  if (!kids.length) return [];
+  const F = frame.width * frame.height;
+  const covered = kids.reduce((sum, k) => sum + rectArea(clipRect(worldRect(k, windowEnd(k, sc) / 2, sc, charWidth).rect, frame)) / F, 0);
+  if (covered < 0.05) return [];
+  const end = windowEnd(nul, sc);
+  const out: Motion[] = [];
+  for (const [path, kfs] of Object.entries(nul.keyframes))
+    if (GEO_PATH.test(canonicalPath(path))) for (const [a, b] of keyframeIntervals(path, kfs, frame).slow) if (a < end) out.push([a, Math.min(b, end), 1]);
+  return out;
+}
+
+/** how much of the layer's box a keyframed change alters (0–1): a move by its size, a scale by its area, a fade by its depth */
+function changeIntensity(path: string, a: number | string, b: number | string, box: { w: number; h: number }): number {
+  if (typeof a !== 'number' || typeof b !== 'number') return 0.5;
+  const p = canonicalPath(path);
+  const d = Math.abs(b - a);
+  if (p === 'x' || p === 'anchorX') return Math.min(1, d / Math.max(1, box.w));
+  if (p === 'y' || p === 'anchorY') return Math.min(1, d / Math.max(1, box.h));
+  if (p === 'rotation') return Math.min(1, d / 30);
+  if (p === 'opacity') return Math.min(1, d);
+  if (p.startsWith('scale') || p === 'zoom') {
+    const lo = Math.min(Math.abs(a), Math.abs(b));
+    const hi = Math.max(Math.abs(a), Math.abs(b));
+    if (hi <= 0) return 0;
+    return p === 'scale' || p === 'zoom' ? 1 - (lo / hi) ** 2 : 1 - lo / hi;
+  }
+  return 1;
+}
+
+/** seconds ahead each sample looks for change: about what the eye integrates as "it moved" */
+const CHANGE_WINDOW = 0.25;
+/** geometry sampling step (s) */
+const GEO_STEP = 1 / 15;
+/** keyframed paths whose change the box geometry (and opacity) measures directly */
+const GEO_PATH = /^(x|y|scale|scaleX|scaleY|rotation|anchorX|anchorY|opacity|skewX|skewY)$/;
+
+const clipRect = (r: Rect, frame: Frame): Rect => ({
+  x0: Math.max(0, r.x0), y0: Math.max(0, r.y0), x1: Math.min(frame.width, Math.max(0, r.x1)), y1: Math.min(frame.height, Math.max(0, r.y1)),
+});
+const rectArea = (r: Rect) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
+const overlap = (p: Rect, q: Rect) => rectArea({ x0: Math.max(p.x0, q.x0), y0: Math.max(p.y0, q.y0), x1: Math.min(p.x1, q.x1), y1: Math.min(p.y1, q.y1) });
+
+/** the color's alpha (#rrggbbaa / #rgba), 1 otherwise: a translucent fill changes the picture that much less */
+function colorAlpha(layer: Layer, lt: number, sc: Scene): number {
+  const c = 'color' in layer.props ? valueAt(layer, 'color', lt, { scene: sc }) : null;
+  return typeof c === 'string' && c.startsWith('#') ? hexToRgb(c)[3] : 1;
+}
+
+/**
+ * Where a layer reads as motion for `pacing` (layer-local, with salience ≈ the fraction of the frame that changes):
+ * - its box and opacity, sampled: the part of the frame that changes over the next 0.25 s (box symmetric difference,
+ *   weighted by opacity and color alpha) — an eased transition starts small, a ghost glyph drifting barely counts;
+ * - appearing/disappearing: the area visible at that instant;
+ * - what geometry cannot see, weighted by the box: text animators, morphs, other keyframed props; content that animates
+ *   by itself — a precomp or clip, a component while ITS layers move (mapped through its stretch), a procedural
+ *   through its phases (charts — PROCEDURAL_PHASES) or fully while it plays (a full-frame generated background: no);
+ * - a deliberate slow move (push-in on the title, camera drift) on a sizable layer (≥ 5% of the frame) counts fully,
+ *   unless it is a background or faint (opacity × color alpha < 0.35).
+ */
+function pacingMotion(project: Project, layer: Layer, sc: Scene, frame: Frame, background: boolean, charWidth: number, depth = 0): Motion[] {
+  const end = windowEnd(layer, sc);
+  const F = frame.width * frame.height;
+  const out: Motion[] = [];
+  const camera = layer.type === 'camera';
+  const visibleArea = (t: number) => (camera ? 0 : rectArea(clipRect(worldRect(layer, t, sc, charWidth).rect, frame)) * numAt(layer, 'opacity', t, { scene: sc }) * colorAlpha(layer, t, sc));
+  if (layer.start > 0) out.push([0, 0, visibleArea(0) / F]);
+  if (end < sc.duration - layer.start - 1e-6 && end > 0) out.push([end, end, visibleArea(Math.max(0, end - 1e-3)) / F]);
+
+  // 1. geometry + opacity, sampled
+  let frac = camera ? 1 : 0;
+  if (!camera)
+    for (let t = 0; t < end; t += GEO_STEP) {
+      const u = Math.min(end - 1e-3, t + CHANGE_WINDOW);
+      const A = clipRect(worldRect(layer, t, sc, charWidth).rect, frame);
+      const B = clipRect(worldRect(layer, u, sc, charWidth).rect, frame);
+      frac = Math.max(frac, rectArea(A) / F, rectArea(B) / F);
+      const oa = numAt(layer, 'opacity', t, { scene: sc });
+      const ob = numAt(layer, 'opacity', u, { scene: sc });
+      const both = overlap(A, B);
+      const changed = oa * (rectArea(A) - both) + ob * (rectArea(B) - both) + Math.abs(oa - ob) * both;
+      const w = (changed * colorAlpha(layer, t, sc)) / F;
+      if (w > 1e-4) out.push([t, Math.min(end, t + GEO_STEP), w]);
+    }
+
+  // 2. the rest, by interval: keyframes geometry does not see (props, effects, camera), animators, morphs…
+  const alpha = camera ? 1 : colorAlpha(layer, end / 2, sc);
+  const box = (() => {
+    const r = camera ? { x0: 0, y0: 0, x1: frame.width, y1: frame.height } : worldRect(layer, end / 2, sc, charWidth).rect;
+    return { w: r.x1 - r.x0, h: r.y1 - r.y0 };
+  })();
+  const keep = Object.fromEntries(Object.entries(layer.keyframes).filter(([k]) => camera || !GEO_PATH.test(canonicalPath(k))));
+  const rest = { ...layer, keyframes: keep, motionPath: camera ? layer.motionPath : undefined } as Layer;
+  const strength = new Map<string, number>();
+  for (const [path, kfs] of Object.entries(keep))
+    for (let i = 0; kfs && i < kfs.length - 1; i++) {
+      const key = kfs[i].easing.type === 'hold' ? `${kfs[i + 1].time}|${kfs[i + 1].time}` : `${kfs[i].time}|${kfs[i + 1].time}`;
+      strength.set(key, Math.max(strength.get(key) ?? 0, changeIntensity(path, kfs[i].value, kfs[i + 1].value, box)));
+    }
+  for (const [a, b] of layerChanges(rest, sc, frame, true).main) if (a < end) out.push([a, b, frac * alpha * (strength.get(`${a}|${b}`) ?? 1)]);
+  if (layer.type === 'comp' || layer.type === 'video') out.push([0, end, frac * alpha]);
+  else if (layer.type === 'procedural' && !background) out.push(...proceduralMotion(project, layer, end).map(([a, b, w]): Motion => [a, b, w * frac * alpha]));
+  else if (layer.type === 'component') out.push(...componentMotion(project, layer, end, charWidth, depth).map(([a, b, w]): Motion => [a, b, w * frac]));
+
+  // 3. a deliberate slow move on something sizable keeps the frame alive (push-in on the title, camera drift)
+  if (!background && !faint(layer, sc) && frac >= 0.05)
+    for (const [path, kfs] of Object.entries(layer.keyframes))
+      if (camera || GEO_PATH.test(canonicalPath(path))) for (const [a, b] of keyframeIntervals(path, kfs, frame).slow) if (a < end) out.push([a, b, 1]);
+  return out;
+}
+
+/** a procedural moves through its phases (known charts, weights relative to its box), else fully while it plays */
+function proceduralMotion(project: Project, layer: Extract<Layer, { type: 'procedural' }>, end: number): Motion[] {
+  const phases = PROCEDURAL_PHASES[layer.props.fn];
+  const own = project.procedurals?.some((p) => p.name === layer.props.fn);
+  const animated = Object.keys(layer.keyframes).some((k) => k === 'props.time' || k === 'props.speed' || k.startsWith('props.params.'));
+  const speed = layer.props.speed;
+  if (!phases || own || animated || speed <= 0) return [[0, end, 1]];
+  const params = resolveParams(BUILTIN_PROCEDURALS[layer.props.fn]?.params, (layer.props.params ?? {}) as Record<string, unknown>);
+  const local = (t: number) => (t - layer.props.time) / speed;
+  return phases(params)
+    .map(([a, b, w]): Motion => [Math.max(0, local(a)), Math.min(end, local(b)), w])
+    .filter(([a, b]) => b > a);
+}
+
+/** a component moves while its own layers move (salience relative to its canvas), mapped through the instance's stretch */
+function componentMotion(project: Project, layer: Extract<Layer, { type: 'component' }>, end: number, charWidth: number, depth: number): Motion[] {
+  const mod = resolveComponent(project, layer.props.ref);
+  if (!mod || depth > 1) return [[0, end, 1]];
+  let comp;
+  try {
+    comp = expandComponent(mod, layer.props.ref, layer.props.params as Record<string, unknown>, { duration: layer.duration });
+  } catch {
+    return [[0, end, 1]];
+  }
+  const inner = { id: comp.id, name: comp.name, start: 0, duration: comp.duration, layers: comp.layers } as Scene;
+  const moving: Motion[] = [];
+  for (const l of comp.layers)
+    if (isShown(l) && l.type !== 'null')
+      moving.push(...pacingMotion(project, l, inner, comp, false, charWidth, depth + 1).map(([a, b, w]): Motion => [l.start + a, l.start + b, w]));
+  // sample the instance: its salience at each step is what moves in the component time it covers
+  const STEP = 1 / 30;
+  const out: Motion[] = [];
+  let prev = componentTime(mod, layer.duration, 0);
+  for (let t = STEP; t <= end + 1e-9; t += STEP) {
+    const c = componentTime(mod, layer.duration, t);
+    let w = 0;
+    for (const [a, b, s] of moving) if (a <= c + 1e-6 && b >= prev - 1e-6) w += s;
+    if (w > 0) out.push([t - STEP, t, Math.min(1, w)]);
+    prev = c;
+  }
+  return out;
+}
+
+/** opacity × color alpha below 0.35 at mid-window: a ghost layer whose slow drift nobody reads as motion */
+function faint(layer: Layer, sc: Scene): boolean {
+  const lt = windowEnd(layer, sc) / 2;
+  const op = numAt(layer, 'opacity', lt, { scene: sc });
+  const color = 'color' in layer.props ? valueAt(layer, 'color', lt, { scene: sc }) : null;
+  return op * (typeof color === 'string' && color.startsWith('#') ? hexToRgb(color)[3] : 1) < 0.35;
+}
+
+/** a layer whose box covers ≥ 90% of the frame (a background, not content) */
+function coversFrame(layer: Layer, scene: Scene, charWidth: number, W: number, H: number): boolean {
+  const { rect } = worldRect(layer, Math.min(layer.duration / 2, 1), scene, charWidth);
+  const w = Math.max(0, Math.min(W, rect.x1) - Math.max(0, rect.x0));
+  const h = Math.max(0, Math.min(H, rect.y1) - Math.max(0, rect.y0));
+  return w * h >= 0.9 * W * H;
+}
+
+/**
+ * Near-empty frames: sampled every 0.25 s, the visible content (backgrounds aside) covers under 8% of the frame for
+ * more than 0.3 s, away from scene cuts (transitions).
+ */
+function ruleEmptyFrame({ project, th, issues }: Ctx) {
+  const { width: W, height: H } = project.settings;
+  const STEP = 0.25;
+  project.scenes.forEach((sc, si) => {
+    const bgIds = new Set(sc.layers.filter((l) => isShown(l) && l.type !== 'null' && l.type !== 'camera' && coversFrame(l, sc, th.charWidth, W, H)).map((l) => l.id));
+    let runStart: number | null = null;
+    let last = 0;
+    const flush = (t: number) => {
+      if (runStart !== null && t - runStart > 0.3)
+        issues.push({
+          rule: 'empty-frame', severity: 'warn', path: `scenes[${si}]`, time: r2(sc.start + runStart),
+          message: `quadro quase vazio entre ${fmt(sc.start + runStart)} e ${fmt(sc.start + t)}: menos de 8% da tela tem conteúdo`,
+          fix: 'Entre com a próxima peça mais cedo, aumente o elemento principal ou traga um apoio (forma, ícone, número) para preencher o quadro.',
+        });
+      runStart = null;
+    };
+    for (let t = 0.3; t <= sc.duration - 0.3 + 1e-9; t += STEP) {
+      let area = 0;
+      for (const l of sc.layers) {
+        if (!isShown(l) || bgIds.has(l.id) || l.type === 'null' || l.type === 'camera') continue;
+        const lt = t - l.start;
+        if (lt < 0 || lt >= l.duration) continue;
+        if (numAt(l, 'opacity', lt, { scene: sc }) < 0.15) continue;
+        const { rect } = worldRect(l, lt, sc, th.charWidth);
+        const w = Math.max(0, Math.min(W, rect.x1) - Math.max(0, rect.x0));
+        const h = Math.max(0, Math.min(H, rect.y1) - Math.max(0, rect.y0));
+        area += w * h;
+      }
+      const empty = area < 0.08 * W * H;
+      if (empty && runStart === null) runStart = t;
+      if (!empty) flush(t);
+      last = t;
+    }
+    flush(last + STEP);
+  });
+}
+
+/** Vertical videos: the scene's headline (its biggest text) should be big — a small title reads as weak on a phone. */
+function ruleTextScale({ project, th, issues }: Ctx) {
+  const { width: W, height: H } = project.settings;
+  if (H <= W) return;
+  project.scenes.forEach((sc, si) => {
+    const texts = sc.layers.map((l, li) => ({ l, li })).filter(({ l }) => l.type === 'text' && isShown(l) && numAt(l, 'opacity', l.duration / 2, { scene: sc }) >= 0.35);
+    if (!texts.length) return;
+    const sizeOf = (l: Layer) => (l.type === 'text' ? l.props.fontSize : 0) * Math.abs(l.scale * l.scaleY);
+    const { l, li } = texts.reduce((best, x) => (sizeOf(x.l) > sizeOf(best.l) ? x : best));
+    let peak = 0;
+    for (let t = 0; t < l.duration; t += 0.1) {
+      const { rect } = worldRect(l, t, sc, th.charWidth);
+      peak = Math.max(peak, Math.min(W, rect.x1) - Math.max(0, rect.x0));
+    }
+    if (peak >= 0.45 * W) return;
+    issues.push({
+      rule: 'text-scale', severity: 'info', path: `scenes[${si}].layers[${li}].props.fontSize`, layer: l.name, time: r2(sc.start + l.start),
+      message: `título pequeno para Reels: "${l.name}" ocupa ${Math.round((peak / W) * 100)}% da largura no auge`,
+      fix: 'Em tipografia cinética, use 60–80% da largura do quadro (fontSize maior ou palavras por vez).',
+    });
+  });
+}
+
+/**
+ * A text in a family that is neither bundled, nor imported as a font asset, nor a CSS generic: the render falls back
+ * to whatever the machine has, so the video changes from one machine to the next. Reported once per family.
+ */
+function ruleFontUnavailable({ project, issues }: Ctx) {
+  const generic = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
+  const imported = new Set(project.assets.filter((a) => a.type === 'font' && a.fontFamily).map((a) => cleanFontFamily(a.fontFamily!).toLowerCase()));
+  const seen = new Set<string>();
+  const containers = [
+    ...project.scenes.map((sc, si) => ({ at: `scenes[${si}]`, start: sc.start, layers: sc.layers })),
+    ...project.comps.map((c, ci) => ({ at: `comps[${ci}]`, start: 0, layers: c.layers })),
+  ];
+  for (const c of containers)
+    c.layers.forEach((l, li) => {
+      if (l.type !== 'text') return;
+      const family = cleanFontFamily(l.props.fontFamily);
+      const key = family.toLowerCase();
+      if (seen.has(key) || generic.has(key) || imported.has(key) || bundledFamily(family)) return;
+      seen.add(key);
+      issues.push({
+        rule: 'font-unavailable', severity: 'info', path: `${c.at}.layers[${li}].props.fontFamily`, layer: l.name, time: r2(c.start + l.start),
+        message: `a fonte "${family}" não vem com o Motionlabs nem foi importada: o render usa uma substituta e o resultado pode mudar de máquina para máquina`,
+        fix: `Use uma das embutidas (${BUNDLED_FONTS.map((f) => f.family).join(', ')}) ou importe o arquivo da fonte (asset_import / motionlabs assets).`,
+      });
+    });
+}
+
+// ---------- ready-made styles ----------
+/** every layer of the scenes and comps, with its path (component templates are the style's business, not checked) */
+function allLayers(project: Project): { l: Layer; at: string; sc?: Scene }[] {
+  return [
+    ...project.scenes.flatMap((sc, si) => sc.layers.map((l, li) => ({ l, at: `scenes[${si}].layers[${li}]`, sc }))),
+    ...project.comps.flatMap((c, ci) => c.layers.map((l, li) => ({ l, at: `comps[${ci}].layers[${li}]` }))),
+  ];
+}
+
+const rgbOf = (c: string) => hexToRgb(c).slice(0, 3) as [number, number, number];
+/** the same color for the eye: RGB distance under ~ΔE 6 (alpha ignored: a translucent palette color is still the palette) */
+const nearColor = (a: string, b: string) => {
+  const [p, q] = [rgbOf(a), rgbOf(b)];
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 24;
+};
+/** saturated enough to count as a "strong color" (HSL saturation and a mid lightness) */
+function strongColor(c: string): boolean {
+  const [r, g, b] = rgbOf(c).map((x) => x / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+  return s > 0.35 && l > 0.15 && l < 0.85;
+}
+
+/** the colors a layer paints with, as written (text/shape color; vector fill/stroke colors) */
+function layerColors(l: Layer): string[] {
+  const out: string[] = [];
+  const add = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c) && out.push(c);
+  if ('color' in l.props) add((l.props as { color?: unknown }).color);
+  if (l.type === 'vector') {
+    const walk = (items: VectorItem[]) => {
+      for (const it of items) {
+        if (it.type === 'group') walk(it.items);
+        else if (it.type === 'fill' || it.type === 'stroke') add((it as { color?: unknown }).color);
+      }
+    };
+    walk(l.props.items);
+  }
+  return out;
+}
+
+/**
+ * With `settings.style`: `off-style` (info) — a font or a color outside the style (fonts by role, palette; pure
+ * black/white and near shades pass); `style-never` (warn) — the style's checkable "never" (caps on a rounded font,
+ * a generic font alone as the headline, a forbidden procedural/effect, too many strong colors).
+ */
+function ruleStyle({ project, issues, dir }: Ctx) {
+  // the brand kit embedded in the project wins over settings.style (explicit > brand > style > engine)
+  const st: Style | undefined = projectStyle(project);
+  if (!st) return;
+  const of = (st as Style & { brand?: string }).brand ? `da marca ${st.name}` : `do estilo ${st.name}`;
+  const layers = allLayers(project);
+  const fonts = Object.values(st.fonts).map((f) => f.family);
+  const allowedFonts = new Set(fonts.map((f) => f.toLowerCase()));
+  const palette = Object.values(st.palette).filter((c): c is string => typeof c === 'string');
+  const inPalette = (c: string) => palette.some((p) => nearColor(c, p)) || nearColor(c, '#FFFFFF') || nearColor(c, '#000000');
+
+  // off-style: once per font family and once per color
+  const seenFont = new Set<string>();
+  const seenColor: string[] = [];
+  for (const { l, at, sc } of layers) {
+    if (!isShown(l)) continue;
+    const time = r2((sc?.start ?? 0) + l.start);
+    if (l.type === 'text') {
+      const fam = cleanFontFamily(l.props.fontFamily);
+      if (!allowedFonts.has(fam.toLowerCase()) && !seenFont.has(fam.toLowerCase())) {
+        seenFont.add(fam.toLowerCase());
+        issues.push({
+          rule: 'off-style', severity: 'info', path: `${at}.props.fontFamily`, layer: l.name, time,
+          message: `fonte "${fam}" fora ${of} (título: ${st.fonts.display.family}, apoio: ${st.fonts.support.family}, rótulo: ${st.fonts.label.family})`,
+          fix: `Use as fontes do estilo (style.title/body/label no SDK) — ou tire settings.style se a mistura é intencional.`,
+        });
+      }
+    }
+    for (const c of layerColors(l)) {
+      if (inPalette(c) || seenColor.some((x) => nearColor(x, c))) continue;
+      seenColor.push(c);
+      issues.push({
+        rule: 'off-style', severity: 'info', path: at, layer: l.name, time,
+        message: `cor ${c} fora da paleta ${of} (${palette.join(', ')})`,
+        fix: 'Use as cores da paleta (fundo, tinta, assinatura, acento, neutro) — tons translúcidos delas também valem.',
+      });
+    }
+  }
+
+  // style-never
+  const never = (path: string, layer: string | undefined, time: number, what: string) =>
+    issues.push({
+      rule: 'style-never', severity: 'warn', path, layer, time,
+      message: `${what} — "Nunca" ${of}: ${st.never.text}`,
+      fix: 'Troque a fonte/efeito/cor pelo do estilo (veja motionlabs styles ' + st.id + '), ou mude de estilo.',
+    });
+  for (const rule of st.never.rules) {
+    const hit = (pred: (x: { l: Layer; at: string; sc?: Scene }) => boolean) => layers.filter((x) => isShown(x.l) && pred(x));
+    const when = (x: { l: Layer; sc?: Scene }) => r2((x.sc?.start ?? 0) + x.l.start);
+    if (rule.kind === 'caps-font') {
+      const set = new Set(rule.fonts.map((f) => f.toLowerCase()));
+      for (const x of hit(({ l }) => l.type === 'text' && set.has(cleanFontFamily(l.props.fontFamily).toLowerCase()) && /\p{L}/u.test(l.props.content) && l.props.content === l.props.content.toUpperCase()).slice(0, 3))
+        never(`${x.at}.props.content`, x.l.name, when(x), `CAIXA ALTA em ${x.l.type === 'text' ? cleanFontFamily(x.l.props.fontFamily) : ''} ("${x.l.type === 'text' ? x.l.props.content.replace(/\s+/g, ' ').slice(0, 24) : ''}")`);
+    } else if (rule.kind === 'display-font') {
+      const titles = hit(({ l }) => l.type === 'text' && l.props.fontSize >= rule.minSize);
+      const set = new Set(rule.fonts.map((f) => f.toLowerCase()));
+      if (titles.length && titles.every(({ l }) => l.type === 'text' && set.has(cleanFontFamily(l.props.fontFamily).toLowerCase())))
+        never(`${titles[0].at}.props.fontFamily`, titles[0].l.name, when(titles[0]), `todos os títulos (≥ ${rule.minSize} px) estão em ${rule.fonts.join('/')}`);
+    } else if (rule.kind === 'procedural') {
+      for (const x of hit(({ l }) => l.type === 'procedural' && rule.fns.includes(l.props.fn)).slice(0, 3))
+        never(x.at, x.l.name, when(x), `procedural ${x.l.type === 'procedural' ? x.l.props.fn : ''}`);
+    } else if (rule.kind === 'effect') {
+      for (const x of hit(({ l }) => (l.effects ?? []).some((e) => rule.types.includes(e.type))).slice(0, 3))
+        never(`${x.at}.effects`, x.l.name, when(x), `efeito ${(x.l.effects ?? []).find((e) => rule.types.includes(e.type))?.type}`);
+    } else if (rule.kind === 'logo-color') {
+      // the brand's logo (its asset, or a layer named "logo") painted or tinted in a forbidden color
+      const brand = projectBrand(project);
+      const ids = new Set([brand?.assets?.logo, brand?.assets?.logoOnDark].filter(Boolean));
+      const isLogo = (l: Layer) => (l.type === 'image' && ids.has(l.props.assetId)) || /\blogo\b|logotipo/i.test(l.name);
+      for (const x of hit(({ l }) => isLogo(l)).slice(0, 3)) {
+        const painted = [...layerColors(x.l), ...(x.l.effects ?? []).filter((e) => e.type === 'tint' && !e.hidden).map((e) => (e as { color: string }).color)];
+        const bad = painted.find((c) => rule.forbidden.some((f) => nearColor(c, f)));
+        if (bad) never(x.at, x.l.name, when(x), `logo em ${bad}`);
+      }
+      // the logo FILE itself (an SVG that already comes golden): the kit's logo assets and image layers called "logo"
+      if (dir) {
+        const fileIds = new Set([...ids, ...layers.filter(({ l }) => l.type === 'image' && isLogo(l)).map(({ l }) => (l.type === 'image' ? l.props.assetId : ''))]);
+        for (const id of fileIds) {
+          const asset = project.assets.find((a) => a.id === id);
+          if (!asset || !/\.svg$/i.test(asset.relativePath)) continue;
+          const bad = svgColors(dir, asset.relativePath).find((c) => rule.forbidden.some((f) => nearColor(c, f)));
+          if (bad) never(`assets[${project.assets.indexOf(asset)}]`, asset.originalName, 0, `o arquivo do logo (${asset.originalName}) já vem em ${bad}`);
+        }
+      }
+    } else if (rule.kind === 'max-colors') {
+      const base = [st.palette.background, st.palette.ink, st.palette.neutral];
+      const strong: string[] = [];
+      for (const { l } of hit(() => true))
+        for (const c of layerColors(l)) if (strongColor(c) && !base.some((b) => nearColor(b, c)) && !strong.some((s) => nearColor(s, c))) strong.push(c);
+      if (strong.length > rule.count) never('scenes', undefined, 0, `${strong.length} cores fortes (${strong.join(', ')}); o limite é ${rule.count}`);
+    }
+  }
+}
+
+// ---------- component instances in the frame ----------
+/**
+ * A component instance whose drawn content (its expanded layers at rest, through the instance's size and transform)
+ * falls partly outside the frame (QA P3-80: cta-button-click at posX/posY 0.95 left half the button out, silently).
+ * The instance box itself can be larger than what it draws, so the content is what is measured.
+ */
+function ruleComponentFrame({ project, th, issues }: Ctx) {
+  const { width: W, height: H } = project.settings;
+  each(project, (layer, scene, _si, _li, at) => {
+    if (layer.type !== 'component' || !isShown(layer)) return;
+    const mod = resolveComponent(project, layer.props.ref);
+    if (!mod) return;
+    let comp;
+    try {
+      comp = expandComponent(mod, layer.props.ref, layer.props.params as Record<string, unknown>);
+    } catch {
+      return;
+    }
+    const t = windowEnd(layer, scene) / 2;
+    const c = componentTime(mod, layer.duration, t);
+    const inner = { id: comp.id, name: comp.name, start: 0, duration: comp.duration, layers: comp.layers } as Scene;
+    // union of what is visible inside the component at that moment, in component space
+    let box: Rect | null = null;
+    for (const l of comp.layers) {
+      if (!isShown(l) || l.type === 'null' || l.type === 'camera') continue;
+      const lt = c - l.start;
+      if (lt < 0 || lt >= windowEnd(l, inner) || numAt(l, 'opacity', lt, { scene: inner }) < 0.15) continue;
+      const r = worldRect(l, lt, inner, th.charWidth).rect;
+      box = box ? { x0: Math.min(box.x0, r.x0), y0: Math.min(box.y0, r.y0), x1: Math.max(box.x1, r.x1), y1: Math.max(box.y1, r.y1) } : r;
+    }
+    if (!box) return;
+    // component space → the instance's local box → the frame
+    const { matrix } = worldRect(layer, t, scene, th.charWidth);
+    const sx = layer.props.width / comp.width;
+    const sy = layer.props.height / comp.height;
+    const local = (x: number, y: number) => apply(matrix, -layer.anchorX * layer.props.width + x * sx, -layer.anchorY * layer.props.height + y * sy);
+    const pts = [local(box.x0, box.y0), local(box.x1, box.y0), local(box.x1, box.y1), local(box.x0, box.y1)];
+    const drawn = { x0: Math.min(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), y1: Math.max(...pts.map((p) => p[1])) };
+    const area = rectArea(drawn);
+    if (area <= 0) return;
+    const out = 1 - rectArea(clipRect(drawn, { width: W, height: H })) / area;
+    if (out <= 0.2) return;
+    const pct = Math.round(out * 100);
+    issues.push({
+      rule: 'out-of-frame', severity: 'warn', path: at, layer: layer.name, time: r2(scene.start + layer.start + t),
+      message: `${out >= 0.4 ? 'metade' : `${pct}%`} do componente "${layer.name}" (${layer.props.ref}) fica fora do quadro em repouso (${pct}% do que ele desenha: x ${Math.round(drawn.x0)}–${Math.round(drawn.x1)}, y ${Math.round(drawn.y0)}–${Math.round(drawn.y1)} num quadro ${W}×${H})`,
+      fix: 'Traga para dentro (x/y ou posX/posY da receita) ou diminua (width/height, fit) — com margem de 5% das bordas.',
+    });
+  });
+}
+
+// ---------- first frame ----------
+/**
+ * The hook starts on frame 0 (QA P3-71): when the first frame shows only the background (a title that rises from a
+ * mask a beat later, everything with a delay) the feed shows an empty card as the thumbnail and the first impression.
+ * Deliberately empty openings are fine when something enters within 0.1 s.
+ */
+function ruleEmptyFirstFrame({ project, th, issues }: Ctx) {
+  const sc = project.scenes[0];
+  if (!sc) return;
+  const frame = project.settings;
+  const bottom = sc.layers.find((l) => isShown(l) && l.type === 'shape' && coversFrame(l, sc, th.charWidth, frame.width, frame.height));
+  const bg = bottom && bottom.type === 'shape' && typeof bottom.props.color === 'string' ? bottom.props.color : project.settings.background;
+  // what is ON SCREEN or already entering at t (any opacity, a text whose animator has started), backgrounds aside
+  const present = (t: number) => {
+    let sum = 0;
+    for (const l of sc.layers) {
+      if (!isShown(l) || l.type === 'null' || l.type === 'camera') continue;
+      const lt = t - l.start;
+      if (lt < 0 || lt >= windowEnd(l, sc) || numAt(l, 'opacity', lt, { scene: sc }) <= 0.05 || faint(l, sc)) continue;
+      if (coversFrame(l, sc, th.charWidth, frame.width, frame.height)) continue;
+      if (l.type === 'text') {
+        const c = valueAt(l, 'color', lt, { scene: sc });
+        if (typeof c === 'string' && c.startsWith('#') && bg.startsWith('#') && contrastRatio(c, bg) < 1.5) continue;
+        if (l.props.animator?.in && lt < l.props.animator.in.delay) continue;
+      }
+      sum += rectArea(clipRect(worldRect(l, lt, sc, th.charWidth).rect, frame)) / (frame.width * frame.height);
+    }
+    return sum;
+  };
+  // nothing on frame 0 and nothing entering within 0.1 s (a deliberate empty beat is fine: any piece that has started)
+  if (present(0) >= 0.03 || present(0.1) > 1e-6) return;
+  let first = 0;
+  while (first < sc.duration && present(first) < 0.03) first += 1 / 30;
+  issues.push({
+    rule: 'empty-first-frame', severity: 'warn', path: 'scenes[0]', time: 0,
+    message: `o quadro 0 só tem fundo: o gancho precisa de algo já entrando no primeiro quadro (o conteúdo aparece em ${fmt(Math.min(first, sc.duration))})`,
+    fix: 'Comece a entrada principal no frame 0 (delay 0) — ou já visível e se movendo — para a miniatura e o primeiro olhar não serem um fundo vazio.',
+  });
+}
+
+/** named SVG colors worth knowing for logo checks (the rest of the names are ignored) */
+const SVG_NAMED: Record<string, string> = {
+  gold: '#FFD700', goldenrod: '#DAA520', darkgoldenrod: '#B8860B', orange: '#FFA500', darkorange: '#FF8C00',
+  black: '#000000', white: '#FFFFFF', red: '#FF0000', yellow: '#FFFF00',
+};
+
+/** the fill/stroke/stop colors written in an SVG asset (hex, rgb() or a few names); [] when the file cannot be read */
+function svgColors(dir: string, relativePath: string): string[] {
+  let text: string;
+  try {
+    text = fs.readFileSync(assetFile(dir, relativePath), 'utf8');
+  } catch {
+    return [];
+  }
+  const out = new Set<string>();
+  for (const m of text.matchAll(/(?:fill|stroke|stop-color|color)\s*[:=]\s*["']?\s*(#[0-9a-f]{3,8}|rgba?\([^)]*\)|[a-z]+)/gi)) {
+    const v = m[1].toLowerCase();
+    if (v.startsWith('#')) out.add(v.length === 4 ? `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}` : v.slice(0, 7));
+    else if (v.startsWith('rgb')) {
+      const [r, g, b] = (v.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+      if ([r, g, b].every((n) => Number.isFinite(n))) out.add(`#${[r, g, b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('')}`);
+    } else if (SVG_NAMED[v]) out.add(SVG_NAMED[v].toLowerCase());
+  }
+  return [...out];
+}
+
+// ---------- transition gap ----------
+/** the part of the frame a layer covers at scene time `t` (0 outside its window) */
+function coverFraction(layer: Layer, sc: Scene, t: number, frame: Frame, charWidth: number): number {
+  const lt = t - layer.start;
+  if (lt < 0 || lt >= windowEnd(layer, sc) || layer.type === 'null' || layer.type === 'camera') return 0;
+  if (numAt(layer, 'opacity', lt, { scene: sc }) < 0.5) return 0;
+  return rectArea(clipRect(worldRect(layer, lt, sc, charWidth).rect, frame)) / (frame.width * frame.height);
+}
+
+/** a cover (not the scene's own background): covers ≥ 90% of the frame at `t`, but arrived (or grew) during the scene */
+function isTransientCover(layer: Layer, sc: Scene, t: number, frame: Frame, charWidth: number): boolean {
+  if (!isShown(layer) || coverFraction(layer, sc, t, frame, charWidth) < 0.9) return false;
+  return layer.start > 0.05 || coverFraction(layer, sc, layer.start, frame, charWidth) < 0.9 || windowEnd(layer, sc) < sc.duration - layer.start - 0.05;
+}
+
+/**
+ * Visible content of a scene at `t` (fraction of the frame): every shown layer that is not a background or a cover
+ * (≥ 90% of the frame), not a ghost (opacity × color alpha < 0.35, or text tone-on-tone with the scene's background),
+ * and — for text with an entrance animator — only once its letters are mostly in.
+ */
+function contentCoverage(project: Project, sc: Scene, t: number, charWidth: number, bgColor: string, covers: Set<string>): number {
+  const frame = project.settings;
+  let sum = 0;
+  for (const l of sc.layers) {
+    if (!isShown(l) || l.type === 'null' || l.type === 'camera' || covers.has(l.id)) continue;
+    const lt = t - l.start;
+    if (lt < 0 || lt >= windowEnd(l, sc)) continue;
+    const f = coverFraction(l, sc, t, frame, charWidth);
+    if (f >= 0.9 || f <= 0) continue;
+    if (faint(l, sc)) continue;
+    if (l.type === 'text') {
+      const c = valueAt(l, 'color', lt, { scene: sc });
+      if (typeof c === 'string' && c.startsWith('#') && bgColor.startsWith('#') && contrastRatio(c, bgColor) < 1.5) continue;
+      const a = l.props.animator?.in;
+      if (a && lt < a.delay + Math.min(0.1, a.duration * 0.5)) continue; // the first letters read ~0.1 s into the entrance
+    }
+    sum += f;
+  }
+  return sum;
+}
+
+/**
+ * Transition gap (blind test, waves 1–3: "quadro quase vazio" right after a wipe). When a cut comes from a cover (the
+ * previous scene ends under a full-frame cover, or this one starts under one that then leaves), the incoming scene's
+ * main pieces should already be there as the cover clears: if its content takes more than 0.15 s after that to reach
+ * half of what the scene settles on, the viewer sees an empty background.
+ */
+function ruleTransitionGap({ project, th, issues }: Ctx) {
+  const frame = project.settings;
+  const STEP = 1 / 30;
+  project.scenes.forEach((sc, si) => {
+    if (si === 0 || sc.duration < 0.6) return;
+    const prev = project.scenes[si - 1];
+    const fromPrev = prev.layers.some((l) => isTransientCover(l, prev, prev.duration - STEP, frame, th.charWidth));
+    // a cover at the start of this scene: when it stops covering
+    let clear = 0;
+    let inside = false;
+    for (const l of sc.layers)
+      if (isTransientCover(l, sc, 0, frame, th.charWidth)) {
+        inside = true;
+        let t = 0;
+        while (t < sc.duration && coverFraction(l, sc, t, frame, th.charWidth) >= 0.9) t += STEP;
+        clear = Math.max(clear, t);
+      }
+    if (!fromPrev && !inside) return;
+    const bottom = sc.layers.find((l) => isShown(l) && l.type === 'shape' && coversFrame(l, sc, th.charWidth, frame.width, frame.height));
+    const bg = bottom && bottom.type === 'shape' && typeof bottom.props.color === 'string' ? bottom.props.color : project.settings.background;
+    // anything that covers the frame at some point is a cover (in or out), never content — sampled every 0.1 s
+    const covers = new Set<string>();
+    for (const l of sc.layers)
+      for (let t = l.start; t < l.start + windowEnd(l, sc); t += 0.1)
+        if (isTransientCover(l, sc, t, frame, th.charWidth)) {
+          covers.add(l.id);
+          break;
+        }
+    // what the scene settles on: before its own way out (the last 0.4 s may carry the next transition)
+    const series: [number, number][] = [];
+    for (let t = clear; t < sc.duration - 0.4 - 1e-9; t += STEP) series.push([t, contentCoverage(project, sc, t, th.charWidth, bg, covers)]);
+    const settled = Math.max(0, ...series.map(([, c]) => c));
+    if (settled < 0.03) return;
+    // ready: something new of ≥ 3% of the frame came in, or half of what the scene settles on is there
+    const c0 = series[0]?.[1] ?? 0;
+    const ready = series.find(([, c]) => c >= Math.min(0.5 * settled, c0 + 0.03))?.[0] ?? sc.duration;
+    const gap = ready - clear;
+    // 0.15 s, plus one sampling step (an entrance that starts on the cut reads at ~0.1 s)
+    if (gap <= 0.15 + STEP + 1e-6) return;
+    const at = sc.start + clear;
+    issues.push({
+      rule: 'transition-gap', severity: 'warn', path: `scenes[${si}]`, time: r2(at),
+      message: `quadro quase vazio por ${r2(gap)} s depois da transição em ${fmt(at)}: a cena "${sc.name}" só mostra o conteúdo principal em ${fmt(sc.start + ready)}`,
+      fix: 'Entre com a peça principal da cena seguinte por baixo da cobertura (start/delay ≤ 0,1 s depois do corte), para ela já estar lá quando a cobertura sai.',
+    });
+  });
+}
+
+/**
+ * Volume keyframes of a soundtrack clip are in seconds OF THE CLIP (0 = when it starts playing). Keys past its length
+ * never play — usually project times written by mistake; when every reachable value is 0 the clip is silent (QA P3-58).
+ */
+function ruleAudioKeyframes({ project, issues }: Ctx) {
+  const D = project.settings.durationSec;
+  (project.audio ?? []).forEach((clip, i) => {
+    const keys = clip.keyframes?.volume;
+    if (!keys?.length || clip.muted) return;
+    const asset = project.assets.find((a) => a.id === clip.assetId);
+    let len = D - clip.start;
+    if (clip.duration !== undefined) len = Math.min(len, clip.duration);
+    if (asset?.duration !== undefined) len = Math.min(len, asset.duration - clip.offset);
+    if (!(len > 0)) return;
+    const outside = keys.filter((k) => k.time < 0 || k.time > len + 1e-6);
+    if (!outside.length) return;
+    let loudest = 0;
+    for (let k = 0; k <= 50; k++) loudest = Math.max(loudest, clipVolumeAt(clip, (len * k) / 50));
+    issues.push({
+      rule: 'audio-keyframes', severity: 'warn', path: `audio[${i}].keyframes.volume`, time: r2(clip.start),
+      message:
+        `keyframes de volume fora do clipe (0–${r2(len)} s): ${outside.map((k) => `${r2(k.time)} s`).join(', ')} nunca tocam` +
+        (loudest <= 1e-3 ? ' — o clipe fica mudo o tempo todo' : ''),
+      fix: 'Os tempos de keyframes.volume são em segundos do clipe (0 = quando ele começa a tocar), não do projeto: subtraia o start do clipe — ou alongue o clipe (duration).',
+    });
+  });
+}
+
+/** Design checks on the JSON alone. Text widths are measured for bundled fonts, estimated otherwise — confirm with render_stills. */
+export function lintProject(project: Project, opts: LintOptions = {}): LintIssue[] {
+  const ctx: Ctx = { project, th: { ...DEFAULT_THRESHOLDS, ...opts.thresholds }, issues: [], dir: opts.dir };
+  ruleEasing(ctx);
+  ruleSimultaneous(ctx);
+  ruleHolds(ctx);
+  ruleText(ctx);
+  ruleCrossfade(ctx);
+  ruleHeavyEffects(ctx);
+  ruleMatteSource(ctx);
+  ruleVideo(ctx);
+  ruleNeverVisible(ctx);
+  rulePacing(ctx);
+  ruleEmptyFrame(ctx);
+  ruleTextScale(ctx);
+  ruleFontUnavailable(ctx);
+  ruleAudioKeyframes(ctx);
+  ruleTransitionGap(ctx);
+  ruleEmptyFirstFrame(ctx);
+  ruleComponentFrame(ctx);
+  ruleStyle(ctx);
+  return finalizeIssues(ctx.issues, opts);
+}
+
+// ---------- pixels ----------
+export interface PixelLintOptions extends LintOptions {
+  /** thumbnail width used for the analysis (default 270) */
+  width?: number;
+  /** a frame is a pop when it differs from both neighbours this many times more than the surrounding motion */
+  popRatio?: number;
+  /** minimum mean difference (0..1) for a pop */
+  popMin?: number;
+  /** minimum mean difference (0..1) for a flash at a scene cut */
+  flashMin?: number;
+  /** below this mean difference (0..1) two frames count as identical */
+  staticEps?: number;
+  /** seconds of identical frames (outside the end) to report */
+  staticSec?: number;
+}
+
+/** Mean absolute differences between frames, from a low-res render of every frame. */
+export interface FrameDiffs {
+  fps: number;
+  frames: number;
+  /** d[i] = diff(frame i, frame i−1); d[0] = 0 */
+  d: number[];
+  /** s[i] = diff(frame i, frame i−2); s[0] = s[1] = 0 */
+  s: number[];
+  /** frame index where each scene after the first starts */
+  cuts: number[];
+}
+
+/** Finds pops, frozen stretches and cut flashes in frame differences (pure; see lintPixels). */
+export function analyzeFrameDiffs(fd: FrameDiffs, opts: PixelLintOptions = {}): LintIssue[] {
+  const popRatio = opts.popRatio ?? 3;
+  const popMin = opts.popMin ?? 0.01;
+  const flashMin = opts.flashMin ?? 0.08;
+  const eps = opts.staticEps ?? 0.0005;
+  const staticSec = opts.staticSec ?? opts.thresholds?.longHold ?? 1;
+  const { d, s, fps, frames: n, cuts } = fd;
+  const issues: LintIssue[] = [];
+  const isCutDiff = (i: number) => cuts.includes(i); // d[i] spans a cut when frame i starts a scene
+  const at = (i: number) => r2(i / fps);
+
+  for (let i = 1; i < n - 1; i++) {
+    const a = d[i];
+    const b = d[i + 1];
+    const low = Math.min(a, b);
+    const nearCut = isCutDiff(i) || isCutDiff(i + 1);
+    const around = [i - 1, i + 2].filter((j) => j >= 1 && j < n && !isCutDiff(j)).map((j) => d[j]);
+    const motion = Math.max(0, ...around);
+    if (nearCut) {
+      if (low > flashMin && low > popRatio * motion)
+        issues.push({
+          rule: 'pixel-flash',
+          severity: 'warn',
+          path: `frames[${i}]`,
+          time: at(i),
+          message: `frame ${i} (${fmt(i / fps)}) no corte de cena é diferente dos dois vizinhos (${(a * 100).toFixed(1)}% / ${(b * 100).toFixed(1)}%) — flash de 1 frame`,
+          fix: 'Confira a transição: a cobertura deve terminar exatamente no fim da cena e a cena seguinte começar com o fundo da mesma cor.',
+        });
+    } else if (low > popMin && low > popRatio * Math.max(motion, s[i + 1]))
+      issues.push({
+        rule: 'pixel-pop',
+        severity: 'warn',
+        path: `frames[${i}]`,
+        time: at(i),
+        message: `frame ${i} (${fmt(i / fps)}) salta e volta: difere ${(low * 100).toFixed(1)}% dos vizinhos, que diferem ${(s[i + 1] * 100).toFixed(1)}% entre si`,
+        fix: 'Procure um keyframe isolado (hold/valor fora da curva), uma camada que aparece por 1 frame ou start/duração que não batem.',
+      });
+  }
+
+  // frozen stretches (identical frames), except the final hold
+  let runStart = 0;
+  for (let i = 1; i <= n; i++) {
+    const still = i < n && d[i] < eps;
+    if (still) continue;
+    const len = (i - 1 - runStart) / fps;
+    if (len > staticSec && i < n)
+      issues.push({
+        rule: 'pixel-static',
+        severity: 'warn',
+        path: `frames[${runStart}..${i - 1}]`,
+        time: at(runStart),
+        message: `${r2(len)} s de frames idênticos (${fmt(runStart / fps)}–${fmt((i - 1) / fps)})`,
+        fix: 'Adicione movimento secundário (float, Ken Burns, wiggle sutil) ou encurte o trecho.',
+      });
+    runStart = i;
+  }
+  return finalizeIssues(issues, opts);
+}
+
+/**
+ * Renders every frame at thumbnail size (the same renderFrame as the export, via the contact-sheet hook)
+ * and measures how much each frame differs from the previous ones. Pixels never leave the page.
+ */
+/** Minimal page surface the pixel measurement needs (a Playwright page on render.html, already prepared). */
+export interface PreparedPage {
+  evaluate<R, A>(fn: (a: A) => R | Promise<R>, arg: A): Promise<R>;
+}
+
+/**
+ * Frame-to-frame differences of every frame, measured on a render page that already has the project prepared
+ * (window.__project set and __prepare done) — so `motionlabs review` reuses the page of its contact sheet.
+ */
+export async function frameDiffsOnPage(page: PreparedPage, project: Project, thumbWidth = 270): Promise<FrameDiffs> {
+  const { fps, durationSec } = project.settings;
+  const frames = Math.max(1, Math.round(durationSec * fps));
+  const times = Array.from({ length: frames }, (_, i) => i / fps);
+  const { d, s } = await page.evaluate(
+    async ({ project, times, tw }: { project: Project; times: number[]; tw: number }) => {
+      const w = window as unknown as { __sheet: (t: number[], c: number, w: number) => Promise<string> };
+      const th = Math.round((tw * project.settings.height) / project.settings.width);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      // no named helpers in here: the TS runner wraps them in __name(), which does not exist in the page
+      const d: number[] = [0];
+      const s: number[] = [0, 0];
+      let prev: Uint8Array | null = null;
+      let prev2: Uint8Array | null = null;
+      const CHUNK = 20;
+      for (let k = 0; k < times.length; k += CHUNK) {
+        const ts = times.slice(k, k + CHUNK);
+        // one row of thumbnails; gap and label height are derived from the sheet size
+        const img = new Image();
+        img.src = await w.__sheet(ts, ts.length, tw);
+        await img.decode();
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+        const gap = (img.width - ts.length * tw) / (ts.length + 1);
+        const top = img.height - gap - th;
+        for (let i = 0; i < ts.length; i++) {
+          const px = ctx.getImageData(Math.round(gap + i * (tw + gap)), Math.round(top), tw, th).data;
+          const cur = new Uint8Array(tw * th * 3);
+          for (let p = 0, q = 0; p < px.length; p += 4, q += 3) {
+            cur[q] = px[p];
+            cur[q + 1] = px[p + 1];
+            cur[q + 2] = px[p + 2];
+          }
+          for (const [ref, list] of [[prev, d], [prev2, s]] as [Uint8Array | null, number[]][]) {
+            if (!ref) continue;
+            let sum = 0;
+            for (let p = 0; p < cur.length; p++) sum += Math.abs(cur[p] - ref[p]);
+            list.push(sum / cur.length / 255);
+          }
+          prev2 = prev;
+          prev = cur;
+        }
+      }
+      return { d, s };
+    },
+    { project, times, tw: Math.round(thumbWidth) },
+  );
+  const cuts = project.scenes.slice(1).map((sc) => Math.round(sc.start * fps));
+  return { fps, frames, d, s, cuts };
+}
+
+/** Opens a render page and prepares the project on it (fonts, images, video frames) — one page, many uses. */
+export async function openPreparedPage(project: Project, dir: string) {
+  const { getBrowser, startEngine } = await import('./engine');
+  const engine = await startEngine();
+  const page = await (await getBrowser()).newPage();
+  await page.goto(`${engine.baseUrl}/render.html`);
+  await page.waitForFunction(() => (window as unknown as { __renderReady?: boolean }).__renderReady === true);
+  await page.evaluate(
+    async ({ project, dir }) => {
+      const w = window as unknown as { __project: unknown; __prepare: (p: unknown, d: string) => Promise<void> };
+      w.__project = project;
+      await w.__prepare(project, dir);
+    },
+    { project, dir },
+  );
+  return page;
+}
+
+export async function frameDiffs(dirOrFile: string, thumbWidth = 270): Promise<FrameDiffs> {
+  const { readProject, resolveProjectDir } = await import('./io');
+  const dir = resolveProjectDir(dirOrFile);
+  const project = readProject(dir);
+  const page = await openPreparedPage(project, dir);
+  try {
+    return await frameDiffsOnPage(page, project, thumbWidth);
+  } finally {
+    await page.close().catch(() => undefined);
+  }
+}
+
+export async function lintPixels(dirOrFile: string, opts: PixelLintOptions = {}): Promise<LintIssue[]> {
+  return analyzeFrameDiffs(await frameDiffs(dirOrFile, opts.width), opts);
+}
+
+/** Short, actionable text: one block per error/warning, worst first; infos are summarized unless `all`. */
+export function formatLint(issues: LintIssue[], all = false): string {
+  if (!issues.length) return 'Nenhum problema encontrado.';
+  const count = (s: Severity) => issues.filter((i) => i.severity === s).length;
+  const head = `${count('error')} erros, ${count('warn')} avisos, ${count('info')} infos`;
+  const block = (i: LintIssue) => {
+    const where = `${i.path}${i.layer ? ` "${i.layer}"` : ''}`;
+    const t = i.time !== undefined ? `${i.time.toFixed(2)}s` : '';
+    return `${i.severity.padEnd(5)} ${t.padStart(6)}  ${i.rule}  ${where}\n      ${i.message}\n      → ${i.fix}`;
+  };
+  const shown = all ? issues : issues.filter((i) => i.severity !== 'info');
+  const lines = shown.map(block);
+  if (!all && count('info')) {
+    const byRule = new Map<string, number>();
+    for (const i of issues) if (i.severity === 'info') byRule.set(i.rule, (byRule.get(i.rule) ?? 0) + 1);
+    lines.push(`info: ${[...byRule].map(([r, n]) => `${r} ×${n}`).join(', ')} (detalhes com --all / json)`);
+  }
+  return [head, ...lines].join('\n');
+}

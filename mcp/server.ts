@@ -1,0 +1,869 @@
+// MCP server (stdio): lets any MCP-capable agent create, inspect, QA and render Motionlabs videos.
+// stdout belongs to the protocol — log only to stderr.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+import {
+  addSvgLayer,
+  createProject,
+  describeProject,
+  formatIssues,
+  importAssets,
+  importSvgString,
+  projectJsonSchema,
+  readProject,
+  resolveProjectDir,
+  validateProject,
+  writeProject,
+} from '../src/node/io';
+import { loudnessLine, renderStills, renderVideo, stopEngine } from '../src/node/engine';
+import { prepareVideoFrames } from '../src/node/video';
+import { formatReview, reviewProject } from '../src/node/review';
+import { formatStoryboard, storyboardProject } from '../src/node/storyboard';
+import { EXPORT_FORMATS, FORMAT_INFO } from '../server/formats';
+import { ComponentDefSchema, ParamSpecSchema } from '../src/model/schema';
+import { addComponent, formatComponents, listComponents, previewComponent } from '../src/node/component';
+import { addProcedural, formatProcedurals, formatTest, listProcedurals, testProcedural } from '../src/node/procedural';
+import { LINT_RULES, finalizeIssues, formatLint, lintPixels, lintProject } from '../src/node/lint';
+import { motionPresets } from './presets';
+import { CATEGORIES, applyRecipe, formatSummaries, searchCatalog } from '../src/catalog';
+import { EDIT_OPS, editProject } from '../src/node/edit';
+import { CLIP_TRANSITIONS, type ClipTransition } from '../src/sdk/edit';
+import { withPreviews } from '../src/catalog/preview';
+import { svg } from '../src/sdk';
+import { guidePath } from '../cli/paths';
+import { STYLE_IDS } from '../src/styles';
+import { formatStyle, formatStyleList, requireStyle, writeStyleSheet } from '../src/node/styles';
+import { formatReframe, reframeDir } from '../src/node/reframe';
+import { timeArg, timesArg } from '../src/node/timeArg';
+import { addStyleFinish, styleLine } from '../src/node/styleFinish';
+import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
+
+/** a time in the flexible notation: seconds (2.4), "2.4s", frames "f72", beats "b12", bars "bar3", sums "b12+f3" */
+const TimeSpec = z.union([z.number(), z.string()]);
+const TIME_HELP = 'segundos (2.4) ou "f72" (frames), "b12" (batidas da grade), "bar3", "b12+f3"';
+
+type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
+const text = (t: string): { content: Content[] } => ({ content: [{ type: 'text', text: t }] });
+const fail = (t: string) => ({ content: [{ type: 'text' as const, text: t }], isError: true });
+
+async function guard<T>(fn: () => Promise<T> | T): Promise<T | ReturnType<typeof fail>> {
+  try {
+    return await fn();
+  } catch (e) {
+    return fail(`Erro: ${(e as Error).message}`);
+  }
+}
+
+
+/**
+ * In HTTP mode (`opts.http.root`) the agent is on another machine: every path in a reply becomes relative to the root
+ * (files it can download say how: GET /files/<path>), and no absolute path of this machine leaks — errors included.
+ */
+export function buildMcpServer(opts: { http?: { root: string } } = {}) {
+  const root = opts.http ? path.resolve(opts.http.root) : null;
+  const rel = (abs: string) => path.relative(root!, abs).split(path.sep).join('/') || '.';
+  /** A file the agent may want: absolute locally; over HTTP, relative + its download route. */
+  const where = (abs: string) => (root ? `${rel(abs)} (baixe: GET /files/${rel(abs)})` : abs);
+  /** A folder (project): absolute locally, relative over HTTP. */
+  const place = (abs: string) => (root ? rel(abs) : abs);
+  const server = new McpServer(
+    { name: 'motionlabs', version: '0.2.0' },
+    {
+      instructions:
+        'Motionlabs cria vídeos de motion design a partir de um project.json. Leia motion_guide antes do primeiro vídeo. ' +
+        'Fluxo: project_create → asset_import → project_write (projeto inteiro) → project_lint (corrija os avisos) → ' +
+        'render_stills (revise as imagens e corrija) → render_video. ' +
+        'Antes de animar à mão, procure uma receita pronta: motion_catalog_search → motion_apply.',
+    },
+  );
+
+  if (root) {
+    // any absolute path of this machine left in a reply (error messages included) becomes relative to the root
+    const sep = String.raw`[\\/]`;
+    const esc = root.split(/[\\/]/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(sep);
+    const re = new RegExp(`${esc}(${sep}[^\\s"'\`)]*)?`, 'gi');
+    const scrub = (t: string) => t.replace(re, (m) => rel(m));
+    type Reply = { content?: { type: string; text?: string }[] };
+    type Register = (name: string, config: unknown, handler: (...a: unknown[]) => unknown) => unknown;
+    const register = server.registerTool.bind(server) as unknown as Register;
+    (server as unknown as { registerTool: Register }).registerTool = (name, config, handler) =>
+      register(name, config, async (...args: unknown[]) => {
+        const r = (await handler(...args)) as Reply;
+        for (const c of r?.content ?? []) if (c.type === 'text' && c.text) c.text = scrub(c.text);
+        return r;
+      });
+  }
+
+  server.registerTool(
+    'motion_guide',
+    {
+      title: 'Guia de criação',
+      description: 'Formato do project.json, fluxo de trabalho, receitas de motion design e checklist de QA. Leia antes de criar o primeiro vídeo.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => text(fs.readFileSync(guidePath(), 'utf8')),
+  );
+
+  server.registerTool(
+    'project_schema',
+    {
+      title: 'JSON Schema do projeto',
+      description: 'JSON Schema (draft 2020-12) completo do project.json.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => text(JSON.stringify(projectJsonSchema())),
+  );
+
+  server.registerTool(
+    'motion_presets',
+    {
+      title: 'Presets prontos',
+      description:
+        'Objetos prontos para colar no project.json: animações de texto (props.animator), easings, expressões (wiggle, oscillate, loop, link, posterize), ' +
+        'trajetória curva (motionPath), parenting com null, composição (efeitos, máscara de revelação, matte de texto sobre foto, ' +
+        'motion blur, precomp com loop e time remap) e camadas de transição de exemplo para o tamanho de quadro informado.',
+      inputSchema: { width: z.number().default(1080), height: z.number().default(1920) },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ width, height }) =>
+      text(
+        JSON.stringify(
+          motionPresets(width, height),
+          null,
+          2,
+        ),
+      ),
+  );
+
+  server.registerTool(
+    'project_create',
+    {
+      title: 'Criar projeto',
+      description: 'Cria uma pasta .motion com project.json vazio (uma cena). Use um caminho dentro do projeto do usuário, ex. videos/lancamento.motion.',
+      inputSchema: {
+        dir: z.string().describe('pasta do projeto (será criada), ex. videos/lancamento.motion'),
+        name: z.string().optional(),
+        aspect: z.enum(['16:9', '9:16', '1:1', '4:5']).default('16:9'),
+        quality: z.number().default(1).describe('1 = 1080p, 2 = 4K'),
+        fps: z.number().int().default(30),
+        background: z.string().default('#0f1115'),
+        duration: z.number().positive().default(5),
+        overwrite: z.boolean().default(false),
+        style: z.enum(STYLE_IDS).optional().describe('estilo pronto (style_list): grava settings.style e usa o fundo dele; receitas e o SDK seguem o estilo'),
+        brand: z.string().optional().describe('kit de marca (brand_kit_list): copia logo/produto/fontes para assets/ e embute a marca no projeto; vence o estilo'),
+      },
+    },
+    async (a) =>
+      guard(() => {
+        const { dir, project } = createProject(a.dir, a);
+        if (a.brand) applyBrand(dir, a.brand, { background: true });
+        if (a.brand || a.style) {
+          const f = addStyleFinish(dir, [0]);
+          const brandText = a.brand ? `\n\n${formatBrand(readBrand(a.brand).brand)}` : '\n(style_get para fontes, paleta e o que nunca fazer)';
+          return text(`Criado: ${place(dir)}\n${describeProject(f.project)}\n${styleLine(f.project)}\nAcabamento do estilo na cena 1; em cenas novas: motion_apply { id: "finish" }${brandText}`);
+        }
+        return text(`Criado: ${place(dir)}\n${describeProject(project)}`);
+      }),
+  );
+
+  // brand kits (PLANO-V2 P8): <projects>/_brands/<id>/ — reused across videos
+  const BrandFont = z.object({ family: z.string(), weight: z.number(), caps: z.boolean().default(false), tracking: z.number().default(0), lineHeight: z.number().optional() });
+  const BrandDef = z
+    .object({
+      id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,40}$/).describe('slug, ex. minha-marca'),
+      name: z.string(),
+      base: z.enum(STYLE_IDS).optional().describe('estilo pronto de base (ritmo, transições, acabamento); padrão minimal-corporativo'),
+      fonts: z.object({ display: BrandFont, support: BrandFont, label: BrandFont }).partial().optional().describe('só o que difere do estilo base; family pode ser de uma fonte do kit (files.fonts)'),
+      palette: z.record(z.string(), z.string()).optional().describe('papéis: background, ink, signature, onSignature, accent, accent2, neutral (só o que difere)'),
+      cta: z.record(z.string(), z.unknown()).optional(),
+      chart: z.record(z.string(), z.unknown()).optional(),
+      files: z
+        .object({
+          logo: z.string().optional(), logoOnDark: z.string().optional(), product: z.array(z.string()).optional(),
+          fonts: z.array(z.object({ file: z.string(), family: z.string(), weight: z.number() })).optional(), extras: z.array(z.string()).optional(),
+        })
+        .optional()
+        .describe('caminhos dos arquivos (relativos a `from`); são COPIADOS para o kit'),
+      tone: z.string().optional().describe('como a marca fala'),
+      never: z.object({ text: z.string(), rules: z.array(z.record(z.string(), z.unknown())) }).optional()
+        .describe('o que a marca nunca faz: texto + regras verificáveis (caps-font, display-font, procedural, effect, max-colors, logo-color {forbidden})'),
+    })
+    .passthrough();
+
+  server.registerTool(
+    'brand_kit_list',
+    { title: 'Kits de marca', description: 'Os kits de marca salvos (pasta _brands/ do projeto de vídeos): id, nome, estilo base, tom.', inputSchema: {}, annotations: { readOnlyHint: true } },
+    async () => guard(() => text(formatBrandList(listBrands()))),
+  );
+
+  server.registerTool(
+    'brand_kit_get',
+    { title: 'Detalhe de um kit de marca', description: 'Um kit inteiro: estilo base, fontes e cores por papel, arquivos, tom e o "nunca".', inputSchema: { id: z.string() }, annotations: { readOnlyHint: true } },
+    async ({ id }) =>
+      guard(() => {
+        const { brand, dir } = readBrand(id);
+        return text(`${formatBrand(brand)}\n\nKit: ${dir}\n${JSON.stringify(brand, null, 2)}`);
+      }),
+  );
+
+  server.registerTool(
+    'brand_kit_create',
+    {
+      title: 'Criar kit de marca',
+      description:
+        'Salva a marca de um cliente para reusar em todos os vídeos: cores e fontes por papel sobre um estilo pronto, logo/produto/fontes (copiados para o kit), ' +
+        'tom e "nunca". Depois: project_create { brand } ou brand_kit_apply. O lint (off-style/style-never) passa a cobrar a marca.',
+      inputSchema: {
+        brand: BrandDef,
+        from: z.string().optional().describe('pasta de onde os caminhos de files são relativos (padrão: a pasta atual)'),
+        overwrite: z.boolean().default(false),
+      },
+    },
+    async ({ brand, from, overwrite }) =>
+      guard(() => {
+        const r = createBrand(brand as never, { from, overwrite });
+        return text(`Kit criado em ${r.dir}\n\n${formatBrand(r.brand)}`);
+      }),
+  );
+
+  server.registerTool(
+    'brand_kit_update',
+    {
+      title: 'Atualizar kit de marca',
+      description: 'Muda um kit: fontes e paleta mesclam por papel; arquivos novos são copiados; tom, base, cta, chart e nunca são substituídos.',
+      inputSchema: { id: z.string(), patch: BrandDef.partial(), from: z.string().optional() },
+    },
+    async ({ id, patch, from }) =>
+      guard(() => {
+        const r = updateBrand(id, patch as never, { from });
+        return text(`Kit atualizado em ${r.dir}\n\n${formatBrand(r.brand)}`);
+      }),
+  );
+
+  server.registerTool(
+    'brand_kit_apply',
+    {
+      title: 'Aplicar kit de marca num projeto',
+      description: 'Copia os arquivos do kit para assets/ do projeto e embute a marca (project.brand); receitas, SDK e lint passam a seguir a marca.',
+      inputSchema: { dir: z.string(), id: z.string() },
+    },
+    async ({ dir, id }) =>
+      guard(() => {
+        const r = applyBrand(dir, id);
+        return text(`Marca ${r.brand.name} aplicada em ${place(dir)} — assets: ${JSON.stringify(r.assets)}`);
+      }),
+  );
+
+  server.registerTool(
+    'project_reframe',
+    {
+      title: 'Reenquadrar para outro formato',
+      description:
+        'Leva o projeto para outro formato (9:16, 16:9, 1:1, 4:5): fundos passam a cobrir o quadro novo e o conteúdo de cada cena vai para um null ' +
+        '"Reenquadro" que cabe na área segura; quando a orientação vira, blocos lado a lado (produto | texto) são empilhados (e vice-versa). ' +
+        'Grava uma CÓPIA (padrão: <nome>-9x16.motion ao lado, com os assets) — o original fica intacto. Devolve o relatório por cena e o lint do resultado: ' +
+        'depois rode project_review na cópia e ajuste à mão o que o lint apontar.',
+      inputSchema: {
+        dir: z.string(),
+        aspect: z.enum(['9:16', '16:9', '1:1', '4:5']),
+        out: z.string().optional().describe('pasta da cópia (padrão: <nome>-<formato>.motion ao lado do original)'),
+        overwrite: z.boolean().default(false).describe('substituir um projeto que já exista em out'),
+      },
+    },
+    async ({ dir, aspect, out, overwrite }) =>
+      guard(() => {
+        const r = reframeDir(dir, aspect, { out, force: overwrite });
+        return text(`${formatReframe(r)}\n\nLint do projeto reenquadrado:\n${formatLint(lintProject(r.project, { dir: r.dir }))}`);
+      }),
+  );
+
+  server.registerTool(
+    'style_list',
+    {
+      title: 'Estilos prontos',
+      description:
+        'Os estilos prontos de direção de arte (fontes por papel, paleta, ritmo, transições, acabamento, o que nunca fazer), com "quando usar". ' +
+        'Escolha um ANTES de montar o vídeo e crie o projeto com project_create { style }.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => guard(() => text(formatStyleList())),
+  );
+
+  server.registerTool(
+    'style_get',
+    {
+      title: 'Detalhe de um estilo',
+      description: 'Um estilo pronto inteiro: fontes por papel, paleta, ritmo, transições, acabamento, detalhes de marca e o "Nunca". Com stills: true, devolve também a folha de contato do projeto-demo no estilo (mais lento).',
+      inputSchema: {
+        id: z.enum(STYLE_IDS),
+        stills: z.boolean().default(false).describe('renderiza a folha do projeto-demo (~15 s de vídeo, um frame por segundo)'),
+        aspect: z.enum(['9:16', '1:1', '16:9']).default('9:16'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ id, stills, aspect }) =>
+      guard(async () => {
+        const s = requireStyle(id);
+        if (!stills) return text(formatStyle(s));
+        const out = path.join(os.tmpdir(), `ml-style-${s.id}-${process.pid}.png`);
+        try {
+          await writeStyleSheet(s.id, out, { aspect });
+          return { content: [{ type: 'text' as const, text: formatStyle(s) }, { type: 'image' as const, data: fs.readFileSync(out).toString('base64'), mimeType: 'image/png' }] };
+        } finally {
+          fs.rmSync(out, { force: true });
+        }
+      }),
+  );
+
+  server.registerTool(
+    'project_read',
+    {
+      title: 'Ler projeto',
+      description: 'Retorna o project.json completo e um resumo (cenas, duração, ids dos assets).',
+      inputSchema: { dir: z.string() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ dir }) =>
+      guard(() => {
+        const p = readProject(dir);
+        return text(`${describeProject(p)}\n\n${JSON.stringify(p)}`);
+      }),
+  );
+
+  server.registerTool(
+    'project_write',
+    {
+      title: 'Gravar projeto',
+      description:
+        'Valida e grava o project.json inteiro (substitui o atual). Se houver erros, nada é gravado e a resposta lista cada erro com o caminho exato.',
+      inputSchema: { dir: z.string(), project: z.record(z.string(), z.unknown()).describe('objeto project.json completo') },
+    },
+    async ({ dir, project }) =>
+      guard(() => {
+        const r = validateProject(project);
+        if (!r.ok) return fail(`Projeto inválido — nada foi gravado:\n${formatIssues(r.issues)}`);
+        const saved = writeProject(dir, r.project);
+        return text(`Gravado em ${place(resolveProjectDir(dir))}\n${describeProject(saved)}`);
+      }),
+  );
+
+  server.registerTool(
+    'project_validate',
+    {
+      title: 'Validar projeto',
+      description: 'Valida um project.json (objeto) ou o da pasta informada, sem gravar.',
+      inputSchema: { project: z.record(z.string(), z.unknown()).optional(), dir: z.string().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ project, dir }) =>
+      guard(() => {
+        const data = project ?? JSON.parse(fs.readFileSync(path.join(resolveProjectDir(dir ?? '.'), 'project.json'), 'utf8'));
+        const r = validateProject(data);
+        return r.ok ? text(`OK\n${describeProject(r.project)}`) : fail(`Inválido:\n${formatIssues(r.issues)}`);
+      }),
+  );
+
+  server.registerTool(
+    'project_lint',
+    {
+      title: 'Verificador de motion',
+      description:
+        'Verifica o projeto como um diretor de motion: easing linear, overshoot exagerado, entradas sem stagger, trechos parados, ' +
+        'falta de respiro no fim, tempo de leitura, texto fora da área segura/nos cantos/pequeno, contraste e transições só por fade. ' +
+        'Com pixels=true também renderiza todos os frames em baixa resolução e acusa pops de 1 frame, trechos congelados e flashes no corte. ' +
+        'Cada item traz caminho, tempo e a correção sugerida. Rode antes de render_stills.',
+      inputSchema: {
+        dir: z.string(),
+        pixels: z.boolean().default(false).describe('também analisa o render (mais lento: ~1 s por segundo de vídeo)'),
+        rules: z
+          .partialRecord(z.enum(LINT_RULES), z.union([z.boolean(), z.enum(['error', 'warn', 'info'])]))
+          .optional()
+          .describe('desliga (false) ou muda a severidade de regras, ex.: {"tiny-text": false, "overshoot": "info"}'),
+        all: z.boolean().default(false).describe('lista também os itens info (por padrão só o resumo)'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ dir, pixels, rules, all }) =>
+      guard(async () => {
+        const opts = { rules };
+        const issues = finalizeIssues([...lintProject(readProject(dir), { ...opts, dir: resolveProjectDir(dir) }), ...(pixels ? await lintPixels(dir, opts) : [])], opts);
+        return text(formatLint(issues, all));
+      }),
+  );
+
+  server.registerTool(
+    'asset_import',
+    {
+      title: 'Importar assets',
+      description:
+        'Copia arquivos locais (PNG, JPG, WebP, SVG, TTF, OTF, WOFF2, áudio MP3/WAV/M4A…, vídeo MP4/MOV/M4V/WebM) para assets/ e registra no projeto. ' +
+        'Retorna os ids para usar em props.assetId; fontes retornam a família e o peso; vídeos retornam tamanho, fps, duração e se têm áudio ' +
+        '(os frames são extraídos em segundo plano para .cache/video — camada type "video", veja motion_guide).',
+      inputSchema: {
+        dir: z.string(),
+        files: z.array(z.string()).min(1).describe('caminhos absolutos ou relativos ao diretório atual'),
+        fontFamily: z.string().optional(),
+        fontWeight: z.number().optional(),
+      },
+    },
+    async ({ dir, files, fontFamily, fontWeight }) =>
+      guard(() => {
+        const assets = importAssets(dir, files, { fontFamily, fontWeight });
+        // start the frame cache now (the render also extracts it on demand); errors surface at render time
+        void prepareVideoFrames(resolveProjectDir(dir), assets);
+        return text(JSON.stringify(assets, null, 2));
+      }),
+  );
+
+  server.registerTool(
+    'asset_generate',
+    {
+      title: 'Gerar forma vetorial',
+      description:
+        'Gera um SVG e importa como asset: waveStrip (onda que faz loop ao deslocar x pelo período), wavePanel (painel com topo ondulado para transições) ou starburst (selo). Retorna o asset.',
+      inputSchema: {
+        dir: z.string(),
+        kind: z.enum(['waveStrip', 'wavePanel', 'starburst']),
+        color: z.string(),
+        name: z.string().optional(),
+      },
+    },
+    async ({ dir, kind, color, name }) =>
+      guard(() => {
+        const asset = importSvgString(dir, name ?? `${kind}-${color.replace('#', '')}`, svg[kind](color));
+        return text(JSON.stringify(asset, null, 2));
+      }),
+  );
+
+  server.registerTool(
+    'procedural_list',
+    {
+      title: 'Procedurais: listar',
+      description:
+        'Procedurais disponíveis (embutidos: partículas, campos, ondas, gráficos, texturas… e os do projeto se dir for informado), ' +
+        'com descrição e parâmetros. Use numa camada {type:"procedural", props:{fn, width, height, params, seed}}.',
+      inputSchema: { dir: z.string().optional(), params: z.boolean().default(true).describe('incluir parâmetros') },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ dir, params }) => guard(() => text(formatProcedurals(listProcedurals(dir ? readProject(dir) : undefined), params))),
+  );
+
+  server.registerTool(
+    'procedural_test',
+    {
+      title: 'Procedurais: testar',
+      description:
+        'Testa um procedural ANTES de usar: compila o código (ou pega um existente pelo nome), roda o teste de determinismo ' +
+        '(mesmo tempo → mesmo desenho, em qualquer ordem) e, com stills, devolve uma folha de frames renderizada pelo motor real. ' +
+        'O código é uma expressão `defineProcedural({ params, draw(ctx, api) {…} })` ou `{ generate(api) { return [itens vetoriais] } }`; ' +
+        'sem relógio, timers, DOM nem Math.random — use api.rand/api.noise/api.t.',
+      inputSchema: {
+        code: z.string().optional().describe('código do procedural'),
+        name: z.string().optional().describe('ou o nome de um existente (embutido ou do projeto em dir)'),
+        dir: z.string().optional(),
+        params: z.record(z.string(), z.unknown()).optional(),
+        seed: z.number().int().optional(),
+        duration: z.number().positive().max(30).optional(),
+        stills: z.boolean().default(true).describe('renderizar uma folha de frames (1080×1080)'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        const r = await testProcedural(a);
+        const content: Content[] = [{ type: 'text', text: formatTest(r) }];
+        if (r.sheet) content.unshift({ type: 'image', data: r.sheet.toString('base64'), mimeType: 'image/png' });
+        return r.report.ok ? { content } : { content, isError: true };
+      }),
+  );
+
+  server.registerTool(
+    'procedural_add',
+    {
+      title: 'Procedurais: adicionar ao projeto',
+      description:
+        'Grava um procedural em project.procedurals (compila e testa determinismo antes; nada é gravado se falhar) e, com place, ' +
+        'já cria uma camada que o usa (padrão: quadro inteiro, cena 0).',
+      inputSchema: {
+        dir: z.string(),
+        name: z.string().regex(/^[a-zA-Z][\w.-]*$/).describe('ex.: marca.particulas'),
+        code: z.string(),
+        description: z.string().optional(),
+        params: z.record(z.string(), ParamSpecSchema).optional().describe('spec dos parâmetros {nome: {type, default, min?, max?, options?}}'),
+        replace: z.boolean().default(false),
+        place: z.union([z.boolean(), z
+          .object({
+            scene: z.number().int().min(0).optional(), x: z.number().optional(), y: z.number().optional(),
+            width: z.number().positive().optional(), height: z.number().positive().optional(),
+            params: z.record(z.string(), z.unknown()).optional(), seed: z.number().int().optional(),
+            start: z.number().min(0).optional(), duration: z.number().positive().optional(),
+          })
+          ]).optional().describe('true = quadro inteiro na cena 0; ou um objeto com scene, x, y, width, height, params…'),
+      },
+    },
+    async ({ dir, name, code, description, params, replace, place }) =>
+      guard(() => {
+        const r = addProcedural(dir, { name, code, description, params }, { replace, place: place === true ? {} : place || undefined });
+        return text(`Procedural "${name}" gravado.${r.layer ? ` Camada ${r.layer.name} (${r.layer.id}) criada.` : ''} Revise com render_stills.`);
+      }),
+  );
+
+  server.registerTool(
+    'component_list',
+    {
+      title: 'Componentes: listar',
+      description:
+        'Componentes prontos (crédito/lower third, contador…) e os do projeto (se dir for informado), com tamanho, duração, ' +
+        'trechos protegidos e parâmetros. Use numa camada {type:"component", props:{ref, params, width, height}}.',
+      inputSchema: { dir: z.string().optional(), params: z.boolean().default(true) },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ dir, params }) => guard(() => text(formatComponents(listComponents(dir ? readProject(dir) : undefined), params))),
+  );
+
+  server.registerTool(
+    'component_preview',
+    {
+      title: 'Componentes: folha de frames',
+      description:
+        'Renderiza uma instância do componente (pelo nome, ou a definição inline em def) num projeto temporário e devolve a folha ' +
+        'de frames. duration estica a instância (os trechos protectIn/protectOut mantêm o tempo). Use antes de component_add.',
+      inputSchema: {
+        ref: z.string().optional().describe('nome (embutido, ou do projeto em dir)'),
+        def: ComponentDefSchema.optional().describe('ou a definição completa para testar antes de gravar'),
+        dir: z.string().optional(),
+        params: z.record(z.string(), z.unknown()).optional(),
+        duration: z.number().positive().max(60).optional(),
+        background: z.string().optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        const r = await previewComponent(a);
+        return {
+          content: [
+            { type: 'image' as const, data: r.sheet.toString('base64'), mimeType: 'image/png' },
+            { type: 'text' as const, text: `${r.name}: ${r.times.length} frames (${r.times.map((t) => t.toFixed(2)).join(', ')})` },
+          ],
+        };
+      }),
+  );
+
+  server.registerTool(
+    'component_add',
+    {
+      title: 'Componentes: definir no projeto',
+      description:
+        'Grava um componente em project.components: uma mini composição (width × height, duration) cujas camadas usam ' +
+        '"{{params.nome}}" (string inteira = valor com tipo; dentro de texto = interpolação). Valida placeholders e a expansão com ' +
+        'os padrões antes de gravar. place cria uma instância.',
+      inputSchema: {
+        dir: z.string(),
+        def: ComponentDefSchema,
+        replace: z.boolean().default(false),
+        place: z.union([z.boolean(), z
+          .object({
+            scene: z.number().int().min(0).optional(), x: z.number().optional(), y: z.number().optional(),
+            width: z.number().positive().optional(), height: z.number().positive().optional(),
+            params: z.record(z.string(), z.unknown()).optional(), start: z.number().min(0).optional(), duration: z.number().positive().optional(),
+          })
+          ]).optional().describe('true = centro do quadro na cena 0; ou um objeto com scene, x, y, width, height, params…'),
+      },
+    },
+    async ({ dir, def, replace, place }) =>
+      guard(() => {
+        const r = addComponent(dir, def, { replace, place: place === true ? {} : place || undefined });
+        return text(`Componente "${def.name}" gravado.${r.layer ? ` Instância ${r.layer.name} (${r.layer.id}) criada.` : ''} Revise com render_stills.`);
+      }),
+  );
+
+  server.registerTool(
+    'motion_catalog_search',
+    {
+      title: 'Biblioteca de motion: buscar',
+      description:
+        'Busca receitas prontas da biblioteca de motion (entradas, saídas, texto, transições, câmera, UI, dados, logo, fundos, cenas). ' +
+        'Retorna id, nome, descrição, se anima uma camada existente ou adiciona camadas, e os parâmetros (faixa e padrão) e, quando gerada, a prévia animada (WebP ~2 s, 270 px) em "prévia". Aplique com motion_apply.',
+      inputSchema: {
+        query: z.string().optional().describe('palavras (nome, tags, descrição), ex.: "logo vetor", "transição círculo"'),
+        category: z.enum(CATEGORIES).optional(),
+        energy: z.enum(['calma', 'média', 'intensa']).optional(),
+        params: z.boolean().default(true).describe('incluir os parâmetros de cada receita'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query, category, energy, params }) => {
+      // over HTTP the preview is served by the MCP server itself (GET /catalog/<id>.webp), never as a local path
+      const found = withPreviews(searchCatalog({ query, category, energy })).map((s) => (root && s.preview ? { ...s, preview: `GET /catalog/${s.id}.webp` } : s));
+      return text(`${found.length} receita(s)\n${formatSummaries(found, params)}`);
+    },
+  );
+
+  server.registerTool(
+    'motion_apply',
+    {
+      title: 'Biblioteca de motion: aplicar',
+      description:
+        'Aplica uma receita ao projeto e grava. Receitas "anima camada" precisam de layer (id) e mesclam keyframes/efeitos/máscaras nela; ' +
+        'as demais adicionam camadas à cena (fundos vão para trás; transições de duas partes também entram no início da próxima cena). ' +
+        'at = início (s da cena para camadas novas; s da camada para animações).',
+      inputSchema: {
+        dir: z.string(),
+        id: z.string().describe('id da receita (motion_catalog_search)'),
+        params: z.record(z.string(), z.unknown()).optional().describe('parâmetros; omitidos usam o padrão'),
+        scene: z.number().int().min(0).optional().describe('índice da cena (padrão: a da camada, ou 0)'),
+        layer: z.string().optional().describe('id da camada alvo (receitas que animam camada)'),
+        at: TimeSpec.optional().describe(`início na cena — ${TIME_HELP}`),
+      },
+    },
+    async ({ dir, id, params, scene, layer: target, at }) =>
+      guard(() => {
+        if (id === 'finish') {
+          const { project: fp, added } = addStyleFinish(dir, scene !== undefined ? [scene] : undefined);
+          return text(`Acabamento do estilo em ${added.length} cena(s): ${added.map((a) => `cena ${a.scene + 1} (${a.layers.join(', ') || 'nada no estilo'})`).join(' · ')}\n${styleLine(fp)}`);
+        }
+        const p = readProject(dir);
+        const r = applyRecipe(p, id, params ?? {}, { scene, layer: target, at: timeArg(at, p, 'at') });
+        writeProject(dir, p);
+        const list = (ls: { id: string; name: string }[]) => ls.map((l) => `${l.name} (${l.id})`).join(', ');
+        return text(
+          [
+            `${r.recipe.name} aplicada na cena ${r.scene}.`,
+            r.target ? `Camada animada: ${r.target.name} (${r.target.id})` : '',
+            r.added.length ? `Camadas novas: ${list(r.added)}` : '',
+            r.addedNext.length ? `Na próxima cena: ${list(r.addedNext)}` : '',
+            ...r.notes.map((n) => `Nota: ${n}`),
+            'Revise com render_stills (ou project_lint).',
+          ].filter(Boolean).join('\n'),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'timeline_edit',
+    {
+      title: 'Edição de timeline (cortar, ripple, transições)',
+      description:
+        'Edição estilo NLE no projeto salvo: split (corta uma camada em duas no instante at, em s da cena — vídeo continua do mesmo frame), ' +
+        'delete (remove; com ripple, o que vinha depois é puxado e a cena encurta), close_gap (fecha o vão em at), slip (vídeo: muda o trimIn ' +
+        'em delta s sem mover a barra), transition (do clipe layer para o seguinte: crossfade, dip, whip ou cut) e cut_on_beat (leva o corte ' +
+        'para a batida mais próxima de settings.beat). Grava só se o projeto continuar válido.',
+      inputSchema: {
+        dir: z.string(),
+        op: z.enum(EDIT_OPS),
+        layer: z.string().optional().describe('id da camada (split/delete/slip; o clipe que sai em transition/cut_on_beat)'),
+        at: TimeSpec.optional().describe(`split: instante do corte na cena; close_gap: um instante dentro do vão — ${TIME_HELP}`),
+        scene: z.number().int().min(0).optional().describe('close_gap sem layer: índice da cena'),
+        ripple: z.boolean().optional().describe('delete: puxar o que vem depois (padrão true)'),
+        delta: TimeSpec.optional().describe(`slip: quanto do clipe (+ mais adiante, − mais atrás) — ${TIME_HELP}`),
+        kind: z.enum(CLIP_TRANSITIONS as [ClipTransition, ...ClipTransition[]]).optional().describe('transition (padrão crossfade)'),
+        duration: TimeSpec.optional().describe(`transition: duração — ${TIME_HELP}`),
+        color: z.string().optional().describe('transition dip: cor (padrão preto)'),
+        next: z.string().optional().describe('transition/cut_on_beat: id do clipe que entra (padrão: o próximo da cena)'),
+        division: z.number().int().optional().describe('cut_on_beat: 1 = batida, 2 = meia, 4 = quarto'),
+      },
+    },
+    async ({ dir, at, delta, duration, ...req }) =>
+      guard(() => {
+        const p = readProject(dir);
+        const r = editProject(dir, { ...req, at: timeArg(at, p, 'at'), delta: timeArg(delta, p, 'delta'), duration: timeArg(duration, p, 'duration') });
+        return text([...r.summary, 'Revise com render_stills (ou project_lint).'].join('\n'));
+      }),
+  );
+
+  server.registerTool(
+    'vector_from_svg',
+    {
+      title: 'SVG → camada vetorial',
+      description:
+        'Converte um SVG (arquivo ou texto) em camada `vector` editável — um grupo por forma (path + fill/stroke, gradientes resolvidos) — ' +
+        'e a adiciona no topo da cena, centralizada no quadro por padrão, pela duração da cena. Grava o projeto e retorna a camada ' +
+        '(id e nomes dos itens para animar via keyframes["props.items.<nome>.…"]).',
+      inputSchema: {
+        dir: z.string(),
+        file: z.string().optional().describe('caminho do .svg'),
+        svg: z.string().optional().describe('ou o texto SVG'),
+        fit: z.object({ width: z.number().positive(), height: z.number().positive() }).optional().describe('cabe nesta caixa (px), mantendo a proporção'),
+        x: z.number().optional(),
+        y: z.number().optional(),
+        scene: z.number().int().min(0).default(0).describe('índice da cena (0 = primeira)'),
+        name: z.string().optional(),
+      },
+    },
+    async ({ dir, file, svg: svgText, fit, x, y, scene, name }) =>
+      guard(() => {
+        const source = svgText ?? file;
+        if (!source) return fail('Informe file (caminho do .svg) ou svg (texto).');
+        const r = addSvgLayer(dir, source, { fit, x, y, scene, name });
+        const items = r.layer.type === 'vector' ? r.layer.props.items.map((i) => i.name) : [];
+        return text(
+          `Camada "${r.layer.name}" (${r.layer.id}) adicionada à cena ${r.scene} em (${Math.round(r.layer.x)}, ${Math.round(r.layer.y)}), ` +
+            `${items.length} itens: ${items.slice(0, 20).join(', ')}${items.length > 20 ? '…' : ''}\n${JSON.stringify(r.layer)}`,
+        );
+      }),
+  );
+
+  server.registerTool(
+    'project_review',
+    {
+      title: 'Revisar (lint + folha numa chamada só)',
+      description:
+        'O passo de iteração recomendado: valida, roda o lint (e, com pixels: true, o lint de pixels) e devolve a folha de contato — tudo numa sessão ' +
+        'do motor, bem mais rápido que project_lint + render_stills separados. Problemas primeiro (com tempos), depois a imagem. Padrão: um frame a cada ' +
+        '0,5 s, até ~24 frames.',
+      inputSchema: {
+        dir: z.string(),
+        every: TimeSpec.optional().describe('um frame a cada N (padrão 0,5 s, até ~24 frames; aceita "b1")'),
+        times: z.array(TimeSpec).optional().describe(`ou instantes exatos — ${TIME_HELP}`),
+        width: z.number().int().min(80).max(540).optional().describe('largura de cada miniatura (padrão 240)'),
+        columns: z.number().int().min(1).max(12).optional(),
+        pixels: z.boolean().default(false).describe('também o lint de pixels (pulos, quadros estáticos, flashes) — mais lento'),
+        rules: z
+          .partialRecord(z.enum(LINT_RULES), z.union([z.boolean(), z.enum(['error', 'warn', 'info'])]))
+          .optional()
+          .describe('como no project_lint: desliga (false) ou muda a severidade de regras, ex.: {"pacing": false}'),
+        all: z.boolean().default(false).describe('listar também as infos'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        const tp = readProject(a.dir);
+        const r = await reviewProject(a.dir, { every: timeArg(a.every, tp, 'every'), times: timesArg(a.times, tp, 'times'), width: a.width, columns: a.columns, pixels: a.pixels, lint: { rules: a.rules } });
+        const report = formatReview(r, undefined, a.all);
+        if (!r.sheet) return r.invalid.length ? fail(report) : text(report);
+        return {
+          content: [
+            { type: 'text' as const, text: report },
+            { type: 'image' as const, data: r.sheet.toString('base64'), mimeType: 'image/png' },
+          ],
+        };
+      }),
+  );
+
+  server.registerTool(
+    'project_storyboard',
+    {
+      title: 'Storyboard (antes do MP4)',
+      description:
+        'A etapa formal antes do render: devolve a grade de cenas (tempos e a frase de cada uma), o mapa de batidas (cortes na batida) e 4 ' +
+        'stills-chave (gancho, os dois momentos centrais, o último quadro) numa imagem. Confira contra o briefing — o que ele pede no gancho, a ordem, ' +
+        'números coerentes, último quadro completo — e só então chame render_video.',
+      inputSchema: { dir: z.string(), width: z.number().int().min(120).max(540).optional().describe('largura de cada still (padrão 300)') },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        const r = await storyboardProject(a.dir, { width: a.width });
+        const report = formatStoryboard(r);
+        if (!r.sheet) return text(report);
+        return { content: [{ type: 'text' as const, text: report }, { type: 'image' as const, data: r.sheet.toString('base64'), mimeType: 'image/png' }] };
+      }),
+  );
+
+  server.registerTool(
+    'render_stills',
+    {
+      title: 'Folha de frames (QA visual)',
+      description:
+        'Renderiza frames com o mesmo motor do export e devolve UMA imagem com todos, rotulados com tempo e número do frame. Use para revisar legibilidade, contraste, sobreposição, enquadramento e transições antes de exportar.',
+      inputSchema: {
+        dir: z.string(),
+        times: z.array(TimeSpec).optional().describe(`instantes exatos — ${TIME_HELP}`),
+        every: TimeSpec.optional().describe('ou: um frame a cada N (padrão 0.5 s; aceita "b1" = uma por batida)'),
+        columns: z.number().int().positive().default(6),
+        thumbWidth: z.number().int().positive().default(240),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) =>
+      guard(async () => {
+        const p = readProject(a.dir);
+        const r = await renderStills(a.dir, { ...a, times: timesArg(a.times, p, 'times'), every: timeArg(a.every, p, 'every') });
+        return {
+          content: [
+            { type: 'image' as const, data: r.sheet.toString('base64'), mimeType: 'image/png' },
+            { type: 'text' as const, text: `${r.times.length} frames: ${r.times.map((t) => t.toFixed(2)).join(', ')}` },
+          ],
+        };
+      }),
+  );
+
+  server.registerTool(
+    'render_video',
+    {
+      title: 'Exportar vídeo',
+      description:
+        'Exporta o vídeo. format: mp4 (H.264, padrão, com trilha), webm-alpha (VP9 com transparência), mov-alpha (ProRes 4444 com transparência), ' +
+        'png (sequência PNG num .zip — ou numa pasta se out não termina em .zip; transparent: true deixa o fundo transparente) ou gif ' +
+        '(gifFps/gifWidth, padrão 15 fps e 480 px). Os formatos com transparência ignoram settings.background; GIF e PNG saem sem áudio. ' +
+        'Leva ~3 s por segundo de vídeo em 1080p. Retorna o caminho do arquivo.',
+      inputSchema: {
+        dir: z.string(),
+        out: z.string().optional().describe('padrão: <pasta>/exports/<nome>.<extensão do formato>'),
+        format: z.enum(EXPORT_FORMATS).default('mp4'),
+        transparent: z.boolean().optional().describe('png: fundo transparente'),
+        gifFps: z.number().int().min(1).max(50).optional().describe('gif: quadros por segundo (padrão 15)'),
+        gifWidth: z.number().int().min(16).max(3840).optional().describe('gif: largura em px (padrão 480)'),
+      },
+    },
+    async ({ dir, out, format, transparent, gifFps, gifWidth }) =>
+      guard(async () => {
+        const abs = resolveProjectDir(dir);
+        const target = out ?? path.join(abs, 'exports', `${path.basename(abs).replace(/\.motion$/, '')}${FORMAT_INFO[format].ext}`);
+        const gif = gifFps || gifWidth ? { fps: gifFps, width: gifWidth } : undefined;
+        const r = await renderVideo(abs, target, undefined, { format, transparent, gif });
+        const warn = r.warnings?.length ? `\nAvisos:\n${r.warnings.map((w) => `- ${w}`).join('\n')}` : '';
+        const lufs = r.loudness ? `\n${loudnessLine(r.loudness)}` : '';
+        return text(`${FORMAT_INFO[format].label}: ${where(r.outPath)}\n${r.width}×${r.height} · ${r.durationSec}s · ${r.frames} frames · render em ${r.seconds.toFixed(1)}s${lufs}${warn}`);
+      }),
+  );
+
+  server.registerPrompt(
+    'video_from_brief',
+    {
+      title: 'Vídeo a partir de um briefing',
+      description: 'Roteiro de trabalho para criar um vídeo de motion design com Motionlabs.',
+      argsSchema: { brief: z.string().describe('o que o vídeo precisa comunicar, público, formato, duração') },
+    },
+    ({ brief }) => ({
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text:
+              `Crie um vídeo com as ferramentas motionlabs. Briefing:\n${brief}\n\n` +
+              '1. Leia motion_guide. 2. Escreva um storyboard curto (cenas, tempos, texto exato, motion de cada uma). ' +
+              '3. project_create e asset_import (marca, fontes, imagens). 4. Monte o projeto e grave com project_write. ' +
+              '5. render_stills a cada 0.25–0.5 s, olhe a imagem e corrija (legibilidade, contraste, cortes, transições). ' +
+              '6. render_video e informe o caminho do MP4 e o que ficou pendente.',
+          },
+        },
+      ],
+    }),
+  );
+
+  return server;
+}
+
+export async function startMcpServer() {
+  const server = buildMcpServer();
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  const shutdown = async () => {
+    await stopEngine().catch(() => undefined);
+    process.exit(0);
+  };
+  process.stdin.on('close', shutdown);
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}

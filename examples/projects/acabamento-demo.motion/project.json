@@ -1,0 +1,1191 @@
+{
+  "version": 1,
+  "name": "Acabamento (revisão)",
+  "settings": {
+    "durationSec": 12,
+    "aspect": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "background": "#0B1026",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8
+  },
+  "scenes": [
+    {
+      "id": "sc_57496164af",
+      "name": "Digital",
+      "start": 0,
+      "duration": 4,
+      "layers": [
+        {
+          "id": "ly_813faa8d78",
+          "name": "fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "bg.gradient-noise",
+            "seed": 1,
+            "width": 1080,
+            "height": 1920,
+            "params": {
+              "colors": [
+                "#0B1026",
+                "#2A1446",
+                "#0E3B43"
+              ],
+              "type": "linear",
+              "angle": 135,
+              "drift": 4
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly_9996e116c2",
+          "name": "halo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 820,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_4370443198",
+                "time": 0,
+                "value": 0.6,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_ae1ef9a915",
+                "time": 1.2,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "ellipse",
+                "name": "halo",
+                "x": 0,
+                "y": 0,
+                "width": 660,
+                "height": 660
+              },
+              {
+                "type": "fill",
+                "name": "cor",
+                "color": "#7B5CFF",
+                "opacity": 0.35,
+                "rule": "nonzero"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_5711745945",
+          "name": "título",
+          "visible": true,
+          "locked": false,
+          "start": 0.55,
+          "duration": 3.45,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 820,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_5b1533e740",
+                "time": 0.6,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_4d913ad995",
+                "time": 3.45,
+                "value": 1.07,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "LANÇAMENTO",
+            "fontFamily": "Anton",
+            "fontSize": 170,
+            "fontWeight": 700,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#FFFFFF",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.55,
+                "stagger": 0.03,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_4bfc13bb99",
+          "name": "apoio",
+          "visible": true,
+          "locked": false,
+          "start": 2.3,
+          "duration": 1.7000000000000002,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1010,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_d366e00e74",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_dd84debefb",
+                "time": 0.25,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_619e16bd47",
+                "time": 0,
+                "value": 1060,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_1c73d47e80",
+                "time": 0.4,
+                "value": 1010,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "o novo app chega hoje",
+            "fontFamily": "Inter",
+            "fontSize": 54,
+            "fontWeight": 600,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#CFC8FF",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_e1f100454b",
+          "name": "botão",
+          "visible": true,
+          "locked": false,
+          "start": 2.6,
+          "duration": 1.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1400,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_69664a9002",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_f8473ef3d9",
+                "time": 0.3,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 520,
+            "height": 120,
+            "color": "#FFFFFF",
+            "cornerRadius": 60,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_c7e132ba04",
+          "name": "botão · texto",
+          "visible": true,
+          "locked": false,
+          "start": 2.6,
+          "duration": 1.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1400,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_08317c005d",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_3b7cc320b7",
+                "time": 0.3,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Baixar agora",
+            "fontFamily": "Inter",
+            "fontSize": 48,
+            "fontWeight": 700,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#0B1026",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_10d7bfc3c8",
+          "name": "luz",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.7,
+          "keyframes": {},
+          "blendMode": "screen",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "light.leaks",
+            "seed": 1,
+            "width": 1080,
+            "height": 1920,
+            "params": {},
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly_a11003ed21",
+          "name": "glitch",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "blendMode": "screen",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "fx.glitch",
+            "seed": 1,
+            "width": 1080,
+            "height": 1920,
+            "params": {
+              "times": [
+                0.9,
+                2.5
+              ],
+              "every": 0
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly_0028b686b9",
+          "name": "grão",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "blendMode": "overlay",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "texture.grain",
+            "seed": 1,
+            "width": 1080,
+            "height": 1920,
+            "params": {},
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_6f8625c2d6",
+      "name": "Impresso",
+      "start": 4,
+      "duration": 4,
+      "layers": [
+        {
+          "id": "ly_057cc768e5",
+          "name": "fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "bg.gradient-noise",
+            "seed": 1,
+            "width": 1080,
+            "height": 1920,
+            "params": {
+              "colors": [
+                "#F6E7CF",
+                "#F2C9A0"
+              ],
+              "type": "radial",
+              "angle": 135,
+              "drift": 0
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly_13f8520403",
+          "name": "sol",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 760,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_e6e4821392",
+                "time": 0,
+                "value": 0.85,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_468bc48f3d",
+                "time": 1,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "ellipse",
+                "name": "sol",
+                "x": 0,
+                "y": 0,
+                "width": 520,
+                "height": 520
+              },
+              {
+                "type": "fill",
+                "name": "cor",
+                "color": "#E2552D",
+                "opacity": 1,
+                "rule": "nonzero"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_cc37031efa",
+          "name": "título",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1160,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_b36f6f84bf",
+                "time": 0,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_b8a903020b",
+                "time": 4,
+                "value": 1.08,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Verão",
+            "fontFamily": "Playfair Display",
+            "fontSize": 200,
+            "fontWeight": 900,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#2B1B12",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.5,
+                "stagger": 0.08,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_ba5765ec01",
+          "name": "apoio",
+          "visible": true,
+          "locked": false,
+          "start": 0.8,
+          "duration": 3.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1340,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_45efc46e51",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_037d21e3f5",
+                "time": 0.5,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "edição limitada · 2026",
+            "fontFamily": "DM Serif Display",
+            "fontSize": 52,
+            "fontWeight": 700,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#5A3A28",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_22c871a58a",
+          "name": "papel",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.9,
+          "keyframes": {},
+          "blendMode": "multiply",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "texture.paper",
+            "seed": 1,
+            "width": 1080,
+            "height": 1920,
+            "params": {},
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly_44d7593e2d",
+          "name": "retícula",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "blendMode": "multiply",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "texture.halftone-overlay",
+            "seed": 1,
+            "width": 1080,
+            "height": 1920,
+            "params": {},
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly_e3715c4c0a",
+          "name": "grão",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "blendMode": "soft-light",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "procedural",
+          "props": {
+            "fn": "texture.grain",
+            "seed": 1,
+            "width": 1080,
+            "height": 1920,
+            "params": {
+              "amount": 0.22
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_571fc15175",
+      "name": "Sem acabamento",
+      "start": 8,
+      "duration": 4,
+      "layers": [
+        {
+          "id": "ly_18906ca50c",
+          "name": "fundo liso",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1920,
+            "color": "#1A1636",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_f428a2d7f3",
+          "name": "halo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 820,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_a20186ddf5",
+                "time": 0,
+                "value": 0.6,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_ec0b864e0a",
+                "time": 1.2,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "ellipse",
+                "name": "halo",
+                "x": 0,
+                "y": 0,
+                "width": 660,
+                "height": 660
+              },
+              {
+                "type": "fill",
+                "name": "cor",
+                "color": "#7B5CFF",
+                "opacity": 0.35,
+                "rule": "nonzero"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_ac0bca677c",
+          "name": "título",
+          "visible": true,
+          "locked": false,
+          "start": 0.55,
+          "duration": 3.45,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 820,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_593db27c56",
+                "time": 0.6,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_08952e3dfb",
+                "time": 3.45,
+                "value": 1.07,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "LANÇAMENTO",
+            "fontFamily": "Anton",
+            "fontSize": 170,
+            "fontWeight": 700,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#FFFFFF",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.55,
+                "stagger": 0.03,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_6e08411ccd",
+          "name": "apoio",
+          "visible": true,
+          "locked": false,
+          "start": 2.3,
+          "duration": 1.7000000000000002,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1010,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_8fe5177d8a",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_60fab908ce",
+                "time": 0.25,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_16d89ada60",
+                "time": 0,
+                "value": 1060,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_1dd96867ea",
+                "time": 0.4,
+                "value": 1010,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "o novo app chega hoje",
+            "fontFamily": "Inter",
+            "fontSize": 54,
+            "fontWeight": 600,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#CFC8FF",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_32f02f5b87",
+          "name": "botão",
+          "visible": true,
+          "locked": false,
+          "start": 2.6,
+          "duration": 1.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1400,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_77d9e18734",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_d67201afb3",
+                "time": 0.3,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 520,
+            "height": 120,
+            "color": "#FFFFFF",
+            "cornerRadius": 60,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_638cb441a2",
+          "name": "botão · texto",
+          "visible": true,
+          "locked": false,
+          "start": 2.6,
+          "duration": 1.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1400,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_006bad946d",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_0b80bb8aef",
+                "time": 0.3,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Baixar agora",
+            "fontFamily": "Inter",
+            "fontSize": 48,
+            "fontWeight": 700,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#0B1026",
+            "animator": null
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "comps": [],
+  "procedurals": [],
+  "components": [],
+  "audio": [],
+  "markers": []
+}

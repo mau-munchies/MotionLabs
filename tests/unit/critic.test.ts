@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { critique, formatCritique } from '../../src/node/critic';
+import { lintProject, finalizeIssues } from '../../src/node/lint';
+import { kf, layer, project, scene } from '../../src/sdk';
+import type { Project } from '../../src/model/schema';
+
+const W = 1080;
+const H = 1920;
+const bg = (color: string) => layer.rect({ x: W / 2, y: H / 2, width: W, height: H, color });
+const run = (p: Project) => critique(p, finalizeIssues(lintProject(p)));
+const crit = (c: ReturnType<typeof critique>, id: string) => c.criteria.find((x) => x.id === id)!;
+
+function video(o: { font?: string; ctaFades?: boolean; chart?: Record<string, unknown>; backgrounds?: string[] } = {}): Project {
+  const font = o.font ?? 'Unbounded';
+  const mids = (o.backgrounds ?? ['#111111', '#111111', '#111111']).map((c, i) =>
+    scene(`Benefício ${i + 1}`, 2, [bg(c), layer.text(`Benefício ${i + 1}`, { x: 540, y: 900, size: 140, font, color: '#FFFFFF', keys: { scale: [kf(0, 0.9), kf(2, 1.05)] } })]),
+  );
+  const metric = o.chart
+    ? [scene('Métrica', 2, [bg('#111111'), layer.procedural('chart.bars', { x: 540, y: 1100, width: 900, height: 800, params: { values: [2, 3, 5], ...o.chart } })])]
+    : [];
+  const cta = scene('CTA', 2, [
+    bg('#111111'),
+    layer.text('Baixe grátis', { x: 540, y: 1200, size: 110, font, color: '#FFFFFF', keys: o.ctaFades ? { opacity: [kf(0, 1), kf(1.2, 1), kf(1.4, 0)] } : {} }),
+  ]);
+  return project({
+    name: 'crítico', aspect: '9:16',
+    scenes: [scene('Gancho', 2, [bg('#111111'), layer.text('AGENDA\nCAÓTICA', { x: 540, y: 900, size: 170, font, color: '#FFFFFF' })]), ...mids, ...metric, cta],
+  });
+}
+
+describe('automatic critic (review)', () => {
+  it('scores 9 criteria around the base 8 and lists the weakest with a fix', () => {
+    const c = run(video({ font: 'Inter', ctaFades: true }));
+    expect(c.criteria).toHaveLength(9);
+    expect(c.estimate).toBeGreaterThanOrEqual(5);
+    expect(c.estimate).toBeLessThanOrEqual(9);
+    expect(c.weakest.length).toBeGreaterThan(0);
+    expect(c.weakest[0].fix.length).toBeGreaterThan(10);
+    expect(formatCritique(c)).toContain('Responda olhando a folha');
+  });
+  it('a generic display font costs identity; a font with personality does not', () => {
+    expect(crit(run(video({ font: 'Inter' })), 'identity').signals.some((s) => /genérica/.test(s.message))).toBe(true);
+    expect(crit(run(video({ font: 'Unbounded' })), 'identity').signals.some((s) => /genérica/.test(s.message))).toBe(false);
+  });
+  it('a call to action that fades out before the end costs the CTA (wave 3)', () => {
+    expect(crit(run(video({ ctaFades: true })), 'cta').signals.some((s) => /some/.test(s.message))).toBe(true);
+    expect(crit(run(video()), 'cta').signals.some((s) => /some/.test(s.message))).toBe(false);
+  });
+  it('a chart without a reference costs the metric; baseline + endLabel earns the bonus (wave 4)', () => {
+    expect(crit(run(video({ chart: {} })), 'metric').score).toBeLessThan(8);
+    const good = crit(run(video({ chart: { baseline: 3, baselineLabel: 'antes', endLabel: '+66%' } })), 'metric');
+    expect(good.score).toBe(8.5);
+    expect(good.bonus.length).toBe(1);
+  });
+  it('3 different backgrounds in the middle scenes read as slides (wave 3)', () => {
+    const slides = crit(run(video({ backgrounds: ['#F5EFE2', '#6C4CF5', '#111111'] })), 'features');
+    expect(slides.signals.some((s) => /slides/.test(s.message))).toBe(true);
+  });
+});

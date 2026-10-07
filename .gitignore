@@ -1,0 +1,32 @@
+node_modules/
+dist/
+exports/
+test-results/
+playwright-report/
+*.log
+examples/out/
+
+# user projects stay out of the repo (client material, brand kits in projects/_brands) —
+# except the fixed projects of the pixel regression (scripts/regress.ts), which have no client material
+projects/*
+!projects/foundation-demo.motion/
+!projects/vector-demo.motion/
+!projects/comp-demo.motion/
+!projects/camera-demo.motion/
+!projects/procedural-demo.motion/
+!projects/components-demo.motion/
+!projects/text-v2-demo.motion/
+!projects/textpath-demo.motion/
+!projects/audio-demo.motion/
+!projects/cmp-showreel.motion/
+!projects/video-demo.motion/
+!projects/cofrinho-depoimento.motion/
+!projects/lut-demo.motion/
+
+# per-project caches (video frames) and tool caches
+.cache/
+**/.cache/
+.svg-*/
+
+# local brand kits wherever they live
+_brands/

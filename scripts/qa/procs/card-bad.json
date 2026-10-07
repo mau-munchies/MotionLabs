@@ -1,0 +1,1 @@
+{"name":"qa.card","width":600,"height":300,"duration":2,"protectIn":0.5,"protectOut":0.5,"params":{"titulo":{"type":"string","default":"Olá"},"cor":{"type":"color","default":"#3A5FA8"}},"layers":[{"type":"text","props":{"content":"{{params.x}}"}}]}

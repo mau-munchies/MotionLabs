@@ -1,0 +1,101 @@
+// zoom-through-screen ("mergulho na tela"): geometry of the dive, the seamless cut and the refusals.
+import { describe, expect, it } from 'vitest';
+import { applyRecipe, getRecipe } from '../../src/catalog';
+import { BUILTIN_COMPONENTS } from '../../src/components/library';
+import { componentTime } from '../../src/components/runtime';
+import { valueAt } from '../../src/model/interpolate';
+import type { Layer, Project } from '../../src/model/schema';
+import { lintProject } from '../../src/node/lint';
+import { validateProject } from '../../src/node/io';
+import { layer, project, scene } from '../../src/sdk';
+
+const r = getRecipe('zoom-through-screen')!;
+const build = (ref = 'phone-hand') => {
+  const { project: p, layer: id } = r.preview!.build!();
+  (p.scenes[0].layers.find((l) => l.id === id) as Extract<Layer, { type: 'component' }>).props.ref = ref;
+  return { p, id };
+};
+const byName = (p: Project, si: number, part: string) => p.scenes[si].layers.find((l) => l.name.includes(part))!;
+
+describe('zoom-through-screen', () => {
+  for (const ref of ['phone-hand', 'phone-frame'])
+    it(`${ref}: the screen fills the frame at the cut and the next scene continues the same frame of the comp`, () => {
+      const { p, id } = build(ref);
+      applyRecipe(p, r.id, { duration: 0.7 }, { layer: id });
+      const v = validateProject(JSON.parse(JSON.stringify(p)));
+      expect(v.ok ? [] : v.issues).toEqual([]);
+      expect(lintProject(v.ok ? v.project : p, { rules: { pacing: false, 'empty-frame': false, 'empty-first-frame': false } }).filter((i) => i.severity === 'warn')).toEqual([]);
+
+      const A = p.scenes[0].layers.find((l) => l.id === id)! as Extract<Layer, { type: 'component' }>;
+      const B = byName(p, 0, '· mergulho');
+      const O = byName(p, 0, 'Mergulho · tela');
+      const N = byName(p, 1, 'continua do mergulho') as Extract<Layer, { type: 'comp' }>;
+      const t0 = 3.6 - 0.7;
+      // the instance: hidden from the dive on, no exit; the copy dives from where it was to the frame center
+      expect(A.props.params.exit).toBe(false);
+      expect(valueAt(A, 'opacity', t0 + 0.01)).toBe(0);
+      expect(valueAt(A, 'opacity', t0 - 0.05)).toBe(1);
+      expect(B.motionBlur).toBe(true);
+      expect((B as Extract<Layer, { type: 'component' }>).props.params).toMatchObject({ still: true, shadow: 0 });
+      expect(B.start).toBeCloseTo(t0, 6);
+      expect(valueAt(B, 'x', 0.7)).toBe(540);
+      expect(valueAt(B, 'y', 0.7)).toBe(960);
+      const fill = Math.max(1080 / 564, 1920 / 1204); // width-limited in 9:16
+      expect(valueAt(B, 'scale', 0.7)).toBeCloseTo(fill, 6);
+      // the screen layer rides the copy (no blur of its own) and shows what the instance showed
+      expect(O.parent).toBe(B.id);
+      expect(O.motionBlur ?? false).toBe(false);
+      const mod = BUILTIN_COMPONENTS[ref];
+      // the screen plays in the instance's own time (screenTime 'layer', default): at the dive start it shows t0
+      expect(valueAt(O, 'props.time', 0)).toBeCloseTo(t0, 6);
+      void componentTime; void mod;
+      // next scene: same comp, frame-filling size, starting at the frame of the cut
+      expect(N.props.compId).toBe('cp_tela');
+      expect(N.props.width).toBeCloseTo(564 * fill, 6);
+      expect(N.props.width).toBeGreaterThanOrEqual(1080 - 1e-6);
+      expect(N.props.height).toBeGreaterThanOrEqual(1920 - 1e-6);
+      expect(valueAt(N, 'props.time', 0)).toBeCloseTo(Number(valueAt(O, 'props.time', 0.7)), 6);
+    });
+
+  it('only the hand version lifts the thumb; the shadow fades before the dive', () => {
+    const hand = build('phone-hand');
+    applyRecipe(hand.p, r.id, {}, { layer: hand.id });
+    const A = hand.p.scenes[0].layers.find((l) => l.id === hand.id)!;
+    expect(valueAt(A, 'props.params.thumb', 2.9)).toBe(0);
+    expect(valueAt(A, 'props.params.shadow', 2.9)).toBe(0);
+    const frame = build('phone-frame');
+    applyRecipe(frame.p, r.id, {}, { layer: frame.id });
+    const F = frame.p.scenes[0].layers.find((l) => l.id === frame.id)!;
+    expect(F.keyframes['props.params.thumb']).toBeUndefined();
+    expect('thumb' in (byName(frame.p, 0, '· mergulho') as Extract<Layer, { type: 'component' }>).props.params).toBe(false);
+  });
+
+  it('refuses a layer that is not a phone, a missing next scene, an instance without a screen and a short scene', () => {
+    const p = project({ name: 'x', aspect: '9:16', scenes: [scene('a', 3.6, [layer.text('oi', { id: 't' })]), scene('b', 2, [])] });
+    expect(() => applyRecipe(p, r.id, {}, { layer: 't' })).toThrow(/component/);
+    const one = build();
+    one.p.scenes.pop();
+    expect(() => applyRecipe(one.p, r.id, {}, { layer: one.id })).toThrow(/próxima cena/);
+    const blank = build();
+    (blank.p.scenes[0].layers[0] as Extract<Layer, { type: 'component' }>).props.params = {};
+    expect(() => applyRecipe(blank.p, r.id, {}, { layer: blank.id })).toThrow(/precisa de uma tela/);
+    const short = build();
+    short.p.scenes[0].duration = 1.5;
+    short.p.scenes[0].layers[0].duration = 1.5;
+    expect(() => applyRecipe(short.p, r.id, {}, { layer: short.id })).toThrow(/curta demais/);
+  });
+
+  it('screenTime: the phone screen plays in the layer time — a 3.3 s screen in a 3.3 s instance ends at 3.3 s, no early loop', async () => {
+    const { expandComponent } = await import('../../src/components/runtime');
+    for (const ref of ['phone-frame', 'phone-hand']) {
+      const mod = BUILTIN_COMPONENTS[ref];
+      const comp = expandComponent(mod, ref, { screenComp: 'cp_tela' }, { duration: 3.3 });
+      const screen = comp.layers.find((l) => l.name === 'tela')!;
+      expect(valueAt(screen, 'props.time', mod.duration)).toBeCloseTo(3.3, 6);
+      expect(valueAt(screen, 'props.time', 0.4)).toBeCloseTo(0.4, 6);
+      // 'component' keeps the old stretched time (no remap)
+      const old = expandComponent(mod, ref, { screenComp: 'cp_tela', screenTime: 'component' }, { duration: 3.3 });
+      expect(old.layers.find((l) => l.name === 'tela')!.keyframes['props.time']).toBeUndefined();
+    }
+  });
+});

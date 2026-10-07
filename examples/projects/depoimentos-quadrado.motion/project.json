@@ -1,0 +1,1683 @@
+{
+  "version": 1,
+  "name": "Depoimentos e prova social",
+  "settings": {
+    "durationSec": 16.4,
+    "aspect": "1:1",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "background": "#111318",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8
+  },
+  "scenes": [
+    {
+      "id": "sc_b59830202b",
+      "name": "Nota",
+      "start": 0,
+      "duration": 3.8,
+      "layers": [
+        {
+          "id": "ly_be9e595654",
+          "name": "Fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1080,
+            "color": "#111318",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_747996c339",
+          "name": "Estrela 1",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 241.92000000000002,
+          "y": 388.8,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_4a49eaee7c",
+                "time": 0.05,
+                "value": 0,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_411bb6e304",
+                "time": 0.55,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "rotation": [
+              {
+                "id": "kf_aa24809827",
+                "time": 0.05,
+                "value": -40,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_12d1157c63",
+                "time": 0.55,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "polystar",
+                "name": "star",
+                "x": 0,
+                "y": 0,
+                "star": true,
+                "points": 5,
+                "outerRadius": 64.8,
+                "innerRadius": 28.17391304347826,
+                "outerRoundness": 12,
+                "innerRoundness": 0,
+                "rotation": 0
+              },
+              {
+                "type": "fill",
+                "name": "fill",
+                "color": "#F2C14E",
+                "opacity": 1,
+                "rule": "nonzero"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_5510326ac1",
+          "name": "Estrela 2",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 390.96000000000004,
+          "y": 388.8,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_11b4754654",
+                "time": 0.14,
+                "value": 0,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_94cf7a07da",
+                "time": 0.64,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "rotation": [
+              {
+                "id": "kf_e3262957ce",
+                "time": 0.14,
+                "value": -40,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_a43b662227",
+                "time": 0.64,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "polystar",
+                "name": "star",
+                "x": 0,
+                "y": 0,
+                "star": true,
+                "points": 5,
+                "outerRadius": 64.8,
+                "innerRadius": 28.17391304347826,
+                "outerRoundness": 12,
+                "innerRoundness": 0,
+                "rotation": 0
+              },
+              {
+                "type": "fill",
+                "name": "fill",
+                "color": "#F2C14E",
+                "opacity": 1,
+                "rule": "nonzero"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_0be9376e23",
+          "name": "Estrela 3",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 388.8,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_9a918fff21",
+                "time": 0.22999999999999998,
+                "value": 0,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_62cbd354c2",
+                "time": 0.73,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "rotation": [
+              {
+                "id": "kf_72ac3182b2",
+                "time": 0.22999999999999998,
+                "value": -40,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_d4919b4062",
+                "time": 0.73,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "polystar",
+                "name": "star",
+                "x": 0,
+                "y": 0,
+                "star": true,
+                "points": 5,
+                "outerRadius": 64.8,
+                "innerRadius": 28.17391304347826,
+                "outerRoundness": 12,
+                "innerRoundness": 0,
+                "rotation": 0
+              },
+              {
+                "type": "fill",
+                "name": "fill",
+                "color": "#F2C14E",
+                "opacity": 1,
+                "rule": "nonzero"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_9ef46366b8",
+          "name": "Estrela 4",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 689.04,
+          "y": 388.8,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_cac086ed2e",
+                "time": 0.32,
+                "value": 0,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_7864686341",
+                "time": 0.8200000000000001,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "rotation": [
+              {
+                "id": "kf_550a6f2fc8",
+                "time": 0.32,
+                "value": -40,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_d440514e45",
+                "time": 0.8200000000000001,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "polystar",
+                "name": "star",
+                "x": 0,
+                "y": 0,
+                "star": true,
+                "points": 5,
+                "outerRadius": 64.8,
+                "innerRadius": 28.17391304347826,
+                "outerRoundness": 12,
+                "innerRoundness": 0,
+                "rotation": 0
+              },
+              {
+                "type": "fill",
+                "name": "fill",
+                "color": "#F2C14E",
+                "opacity": 1,
+                "rule": "nonzero"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_bc2ba909d9",
+          "name": "Estrela 5",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 838.0799999999999,
+          "y": 388.8,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_ca2ba95c89",
+                "time": 0.41,
+                "value": 0,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_2a8d9789db",
+                "time": 0.9099999999999999,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "rotation": [
+              {
+                "id": "kf_b7d1a4f203",
+                "time": 0.41,
+                "value": -40,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_95229fd293",
+                "time": 0.9099999999999999,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "polystar",
+                "name": "star",
+                "x": 0,
+                "y": 0,
+                "star": true,
+                "points": 5,
+                "outerRadius": 64.8,
+                "innerRadius": 28.17391304347826,
+                "outerRoundness": 12,
+                "innerRoundness": 0,
+                "rotation": 0
+              },
+              {
+                "type": "fill",
+                "name": "fill",
+                "color": "#F2C14E",
+                "opacity": 1,
+                "rule": "nonzero"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_980b380ef3",
+          "name": "Nota",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 682.5600000000001,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_865787d503",
+                "time": 1.2,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_9ae0a596e2",
+                "time": 3.75,
+                "value": 1.06,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "4,9",
+            "fontFamily": "Inter",
+            "fontSize": 172.8,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0.75,
+                "duration": 0.55,
+                "stagger": 0.04,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_91a29b38b3",
+          "name": "Frase",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 853.1600000000001,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "mais de 10 mil clientes satisfeitos",
+            "fontFamily": "Inter",
+            "fontSize": 41,
+            "fontWeight": 500,
+            "lineHeight": 1.15,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 1.1,
+                "duration": 0.5,
+                "stagger": 0.06,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_cb1539a3eb",
+          "name": "Transição · círculo",
+          "visible": true,
+          "locked": false,
+          "start": 3.3499999999999996,
+          "duration": 0.45,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_36f54d43e0",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_95f8bf0a15",
+                "time": 0.4166666666666667,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 1567.3506473629427,
+            "height": 1567.3506473629427,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_4dcd3c2b09",
+      "name": "Depoimento",
+      "start": 3.8,
+      "duration": 4.4,
+      "layers": [
+        {
+          "id": "ly_832b4b326b",
+          "name": "Fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1080,
+            "color": "#14213D",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_85636e9110",
+          "name": "Aspas",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 377.85,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.9,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_9d5d8c5cab",
+                "time": 0,
+                "value": 0.4,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_fbaa9cfd2a",
+                "time": 0.6,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "opacity": [
+              {
+                "id": "kf_bbac0577be",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_98c3377be0",
+                "time": 0.3,
+                "value": 0.9,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "“",
+            "fontFamily": "Inter",
+            "fontSize": 346,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F2C14E",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_547f154558",
+          "name": "Depoimento",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 503.29,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_3ffc22d823",
+                "time": 1.4,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_eb81b5be28",
+                "time": 4.3500000000000005,
+                "value": 1.05,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Mudou a forma como eu trabalho",
+            "fontFamily": "Inter",
+            "fontSize": 55,
+            "fontWeight": 700,
+            "lineHeight": 1.18,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0.05,
+                "duration": 0.5,
+                "stagger": 0.07,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_baffe335b0",
+          "name": "Autor",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 582.14,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_82ca2fcc2c",
+                "time": 1.25,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_c2a9f4e773",
+                "time": 1.75,
+                "value": 0.85,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_9c6459f5f0",
+                "time": 1.25,
+                "value": 602.14,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_1aa27fd9f0",
+                "time": 1.75,
+                "value": 582.14,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "— Nome do Cliente, Cargo",
+            "fontFamily": "Inter",
+            "fontSize": 29,
+            "fontWeight": 500,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_dab944898d",
+          "name": "Transição · barra",
+          "visible": true,
+          "locked": false,
+          "start": 4.0200000000000005,
+          "duration": 0.3799999999999999,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "y": [
+              {
+                "id": "kf_b2bc5847f6",
+                "time": 0,
+                "value": 1840,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_997c300332",
+                "time": 0.31333333333333335,
+                "value": 540,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1240,
+            "height": 1300,
+            "color": "#1D2A4A",
+            "cornerRadius": 160,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_df1b9818da",
+      "name": "Avaliação",
+      "start": 8.2,
+      "duration": 4.6,
+      "layers": [
+        {
+          "id": "ly_87a0326d16",
+          "name": "Fundo gradiente",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "expressions": {
+            "props.items.bg.items.fill.gradient.x1": {
+              "type": "oscillate",
+              "freq": 0.1,
+              "amp": 648,
+              "phase": 0,
+              "wave": "sine"
+            },
+            "props.items.bg.items.fill.gradient.y2": {
+              "type": "oscillate",
+              "freq": 0.1,
+              "amp": 432,
+              "phase": 0.25,
+              "wave": "sine"
+            },
+            "props.items.bg.items.fill.gradient.x2": {
+              "type": "oscillate",
+              "freq": 0.1,
+              "amp": 378,
+              "phase": 0.5,
+              "wave": "sine"
+            }
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "group",
+                "name": "bg",
+                "x": 0,
+                "y": 0,
+                "anchorX": 0,
+                "anchorY": 0,
+                "scale": 1,
+                "scaleX": 1,
+                "scaleY": 1,
+                "rotation": 0,
+                "opacity": 1,
+                "items": [
+                  {
+                    "type": "rect",
+                    "name": "rect",
+                    "x": 0,
+                    "y": 0,
+                    "width": 1296,
+                    "height": 1296,
+                    "roundness": 0
+                  },
+                  {
+                    "type": "fill",
+                    "name": "fill",
+                    "color": "#1D2A4A",
+                    "opacity": 1,
+                    "rule": "nonzero",
+                    "gradient": {
+                      "kind": "linear",
+                      "x1": -540,
+                      "y1": -540,
+                      "x2": 540,
+                      "y2": 540,
+                      "r": 0,
+                      "stops": [
+                        {
+                          "offset": 0,
+                          "color": "#1D2A4A"
+                        },
+                        {
+                          "offset": 1,
+                          "color": "#14213D"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_d363babdc3",
+          "name": "Card de depoimento",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_e13c5c23f7",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_4285886fa4",
+                "time": 0.12,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scale": [
+              {
+                "id": "kf_9fdaaed920",
+                "time": 1.3,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_181e7fef8c",
+                "time": 4.55,
+                "value": 1.04,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "component",
+          "props": {
+            "ref": "review-card",
+            "params": {
+              "rating": 5,
+              "quote": "Atendimento impecável e resultado acima do esperado.",
+              "author": "Nome do Cliente",
+              "handle": "@cliente",
+              "avatar": "",
+              "card": "#ffffff",
+              "text": "#14213D",
+              "star": "#FBC751",
+              "textScale": 1
+            },
+            "width": 920,
+            "height": 560
+          }
+        },
+        {
+          "id": "ly_07152cf030",
+          "name": "Transição · círculo",
+          "visible": true,
+          "locked": false,
+          "start": 4.1499999999999995,
+          "duration": 0.45,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_916b9ac629",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_afc04215be",
+                "time": 0.4166666666666667,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 1567.3506473629427,
+            "height": 1567.3506473629427,
+            "color": "#111318",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_c2f9e43357",
+      "name": "Assinatura",
+      "start": 12.799999999999999,
+      "duration": 3.6,
+      "layers": [
+        {
+          "id": "ly_a76cfe83da",
+          "name": "Fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1080,
+            "color": "#111318",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_0eb2e74fea",
+          "name": "Assinatura",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 496.8,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_d806999c22",
+                "time": 1.5,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_3789b14d14",
+                "time": 3.5500000000000003,
+                "value": 1.04,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "null",
+          "props": {
+            "size": 120
+          }
+        },
+        {
+          "id": "ly_acef7ea0be",
+          "name": "Marca",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 0,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "effects.foco.radius": [
+              {
+                "id": "kf_f7fcf4a9f6",
+                "time": 0.1,
+                "value": 24,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_9ffdef696e",
+                "time": 0.9,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "opacity": [
+              {
+                "id": "kf_46823e5f48",
+                "time": 0.1,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_448d43d53b",
+                "time": 0.5,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scale": [
+              {
+                "id": "kf_d4135087ac",
+                "time": 0.1,
+                "value": 1.08,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_675dd3d22b",
+                "time": 1,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_5171b32a71",
+                "time": 3.5500000000000003,
+                "value": 1.04,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "parent": "ly_0eb2e74fea",
+          "effects": [
+            {
+              "type": "blur",
+              "name": "foco",
+              "radius": 0
+            }
+          ],
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Sua Marca",
+            "fontFamily": "Inter",
+            "fontSize": 160,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_86c1091565",
+          "name": "Linha",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 119.99999999999994,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "props.items.linha.items.trim.end": [
+              {
+                "id": "kf_ec2d63a822",
+                "time": 0.7,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_ae787b855a",
+                "time": 1.4,
+                "value": 100,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "parent": "ly_0eb2e74fea",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "group",
+                "name": "linha",
+                "x": 0,
+                "y": 0,
+                "anchorX": 0,
+                "anchorY": 0,
+                "scale": 1,
+                "scaleX": 1,
+                "scaleY": 1,
+                "rotation": 0,
+                "opacity": 1,
+                "items": [
+                  {
+                    "type": "path",
+                    "name": "path",
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            -162,
+                            0
+                          ],
+                          [
+                            162,
+                            0
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "closed": false
+                      }
+                    ]
+                  },
+                  {
+                    "type": "trim",
+                    "name": "trim",
+                    "start": 0,
+                    "end": 0,
+                    "offset": 0,
+                    "mode": "individual"
+                  },
+                  {
+                    "type": "stroke",
+                    "name": "stroke",
+                    "color": "#F2C14E",
+                    "opacity": 1,
+                    "width": 4,
+                    "cap": "round",
+                    "join": "round",
+                    "miterLimit": 4,
+                    "dash": [],
+                    "dashOffset": 0
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_61f25d0dfd",
+          "name": "Slogan",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 201.2,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "parent": "ly_0eb2e74fea",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "a confiança de quem usa",
+            "fontFamily": "Inter",
+            "fontSize": 58,
+            "fontWeight": 500,
+            "lineHeight": 1.15,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 1.05,
+                "duration": 0.5,
+                "stagger": 0.07,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_ac0ba1258e",
+          "name": "Endereço",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 431.99999999999994,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_4f9b661f7d",
+                "time": 1.4,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_dadeb9e695",
+                "time": 1.9,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "parent": "ly_0eb2e74fea",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "suamarca.com",
+            "fontFamily": "Inter",
+            "fontSize": 29,
+            "fontWeight": 600,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F2C14E",
+            "animator": null
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "comps": [],
+  "procedurals": [],
+  "components": [],
+  "audio": [],
+  "markers": []
+}

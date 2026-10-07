@@ -1,0 +1,929 @@
+{
+ "version": 1,
+ "name": "Vetor · demo",
+ "settings": {
+  "durationSec": 4,
+  "aspect": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "background": "#101820"
+ },
+ "scenes": [
+  {
+   "id": "s1",
+   "name": "Demo",
+   "start": 0,
+   "duration": 4,
+   "layers": [
+    {
+     "id": "bg",
+     "name": "Fundo",
+     "type": "shape",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540.0,
+     "y": 960.0,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "shape": "rect",
+      "width": 1080,
+      "height": 1920,
+      "color": "#101820",
+      "cornerRadius": 0,
+      "strokeColor": "#fff",
+      "strokeWidth": 0
+     }
+    },
+    {
+     "id": "l5",
+     "name": "Anel",
+     "type": "vector",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 300,
+     "y": 380,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "props.items.desenho.end": [
+       {
+        "id": "k1",
+        "time": 0.1,
+        "value": 0,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       },
+       {
+        "id": "k2",
+        "time": 1.2,
+        "value": 100,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       }
+      ],
+      "props.items.desenho.offset": [
+       {
+        "id": "k3",
+        "time": 0,
+        "value": 0,
+        "easing": {
+         "type": "linear"
+        }
+       },
+       {
+        "id": "k4",
+        "time": 4,
+        "value": 180,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       }
+      ]
+     },
+     "props": {
+      "items": [
+       {
+        "type": "ellipse",
+        "name": "aro",
+        "width": 300,
+        "height": 300
+       },
+       {
+        "type": "trim",
+        "name": "desenho",
+        "start": 0,
+        "end": 0,
+        "offset": 0
+       },
+       {
+        "type": "stroke",
+        "name": "traço",
+        "color": "#FF7A45",
+        "width": 18,
+        "cap": "round"
+       }
+      ]
+     }
+    },
+    {
+     "id": "l8",
+     "name": "Tracejado",
+     "type": "vector",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 300,
+     "y": 380,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "props.items.traços.dashOffset": [
+       {
+        "id": "k6",
+        "time": 0,
+        "value": 0,
+        "easing": {
+         "type": "linear"
+        }
+       },
+       {
+        "id": "k7",
+        "time": 4,
+        "value": -320,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       }
+      ]
+     },
+     "props": {
+      "items": [
+       {
+        "type": "ellipse",
+        "name": "externo",
+        "width": 380,
+        "height": 380
+       },
+       {
+        "type": "stroke",
+        "name": "traços",
+        "color": "#7BDCB5",
+        "width": 6,
+        "dash": [
+         18,
+         14
+        ],
+        "dashOffset": 0
+       }
+      ]
+     }
+    },
+    {
+     "id": "l13",
+     "name": "Explosão",
+     "type": "vector",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 780,
+     "y": 380,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "scale": [
+       {
+        "id": "k9",
+        "time": 0,
+        "value": 0.2,
+        "easing": {
+         "type": "spring",
+         "stiffness": 200,
+         "damping": 12,
+         "mass": 1
+        }
+       },
+       {
+        "id": "k10",
+        "time": 0.8,
+        "value": 1,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       }
+      ],
+      "rotation": [
+       {
+        "id": "k11",
+        "time": 0,
+        "value": -40,
+        "easing": {
+         "type": "linear"
+        }
+       },
+       {
+        "id": "k12",
+        "time": 4,
+        "value": 40,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       }
+      ]
+     },
+     "props": {
+      "items": [
+       {
+        "type": "rect",
+        "name": "raio",
+        "x": 0,
+        "y": -150,
+        "width": 14,
+        "height": 80,
+        "roundness": 7
+       },
+       {
+        "type": "fill",
+        "name": "cor",
+        "color": "#FBC751"
+       },
+       {
+        "type": "repeater",
+        "name": "radial",
+        "copies": 12,
+        "rotation": 30,
+        "startOpacity": 1,
+        "endOpacity": 0.35
+       }
+      ]
+     }
+    },
+    {
+     "id": "l19",
+     "name": "Estrela",
+     "type": "vector",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 300,
+     "y": 900,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "props.items.estrela.innerRadius": [
+       {
+        "id": "k14",
+        "time": 0,
+        "value": 60,
+        "easing": {
+         "type": "easeInOut"
+        }
+       },
+       {
+        "id": "k15",
+        "time": 2,
+        "value": 130,
+        "easing": {
+         "type": "easeInOut"
+        }
+       },
+       {
+        "id": "k16",
+        "time": 4,
+        "value": 60,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       }
+      ],
+      "rotation": [
+       {
+        "id": "k17",
+        "time": 0,
+        "value": 0,
+        "easing": {
+         "type": "linear"
+        }
+       },
+       {
+        "id": "k18",
+        "time": 4,
+        "value": 60,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       }
+      ]
+     },
+     "props": {
+      "items": [
+       {
+        "type": "polystar",
+        "name": "estrela",
+        "star": true,
+        "points": 6,
+        "outerRadius": 170,
+        "innerRadius": 90,
+        "outerRoundness": 30,
+        "innerRoundness": 20,
+        "rotation": 0
+       },
+       {
+        "type": "fill",
+        "name": "grad",
+        "color": "#ffffff",
+        "gradient": {
+         "kind": "radial",
+         "x1": 0,
+         "y1": 0,
+         "r": 170,
+         "stops": [
+          {
+           "offset": 0,
+           "color": "#FFE29A"
+          },
+          {
+           "offset": 1,
+           "color": "#FF7A45"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "l20",
+     "name": "Morph",
+     "type": "vector",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 780,
+     "y": 900,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "items": [
+       {
+        "type": "path",
+        "name": "forma",
+        "paths": [
+         {
+          "vertices": [
+           [
+            0,
+            -140
+           ],
+           [
+            140,
+            0
+           ],
+           [
+            0,
+            140
+           ],
+           [
+            -140,
+            0
+           ]
+          ],
+          "inTangents": [
+           [
+            -77.31986497199999,
+            0
+           ],
+           [
+            0,
+            -77.31986497199999
+           ],
+           [
+            77.31986497199999,
+            0
+           ],
+           [
+            0,
+            77.31986497199999
+           ]
+          ],
+          "outTangents": [
+           [
+            77.31986497199999,
+            0
+           ],
+           [
+            0,
+            77.31986497199999
+           ],
+           [
+            -77.31986497199999,
+            0
+           ],
+           [
+            0,
+            -77.31986497199999
+           ]
+          ],
+          "closed": true
+         }
+        ],
+        "keys": [
+         {
+          "id": "m1",
+          "time": 0.3,
+          "paths": [
+           {
+            "vertices": [
+             [
+              0,
+              -140
+             ],
+             [
+              140,
+              0
+             ],
+             [
+              0,
+              140
+             ],
+             [
+              -140,
+              0
+             ]
+            ],
+            "inTangents": [
+             [
+              -77.31986497199999,
+              0
+             ],
+             [
+              0,
+              -77.31986497199999
+             ],
+             [
+              77.31986497199999,
+              0
+             ],
+             [
+              0,
+              77.31986497199999
+             ]
+            ],
+            "outTangents": [
+             [
+              77.31986497199999,
+              0
+             ],
+             [
+              0,
+              77.31986497199999
+             ],
+             [
+              -77.31986497199999,
+              0
+             ],
+             [
+              0,
+              -77.31986497199999
+             ]
+            ],
+            "closed": true
+           }
+          ],
+          "easing": {
+           "type": "spring",
+           "stiffness": 170,
+           "damping": 16,
+           "mass": 1
+          }
+         },
+         {
+          "id": "m2",
+          "time": 1.5,
+          "paths": [
+           {
+            "vertices": [
+             [
+              125.0,
+              -125.0
+             ],
+             [
+              125.0,
+              125.0
+             ],
+             [
+              -125.0,
+              125.0
+             ],
+             [
+              -125.0,
+              -125.0
+             ]
+            ],
+            "inTangents": [
+             [
+              0,
+              0
+             ],
+             [
+              0,
+              0
+             ],
+             [
+              0,
+              0
+             ],
+             [
+              0,
+              0
+             ]
+            ],
+            "outTangents": [
+             [
+              0,
+              0
+             ],
+             [
+              0,
+              0
+             ],
+             [
+              0,
+              0
+             ],
+             [
+              0,
+              0
+             ]
+            ],
+            "closed": true
+           }
+          ],
+          "easing": {
+           "type": "easeInOut"
+          }
+         },
+         {
+          "id": "m3",
+          "time": 3.0,
+          "paths": [
+           {
+            "vertices": [
+             [
+              0,
+              -140
+             ],
+             [
+              140,
+              0
+             ],
+             [
+              0,
+              140
+             ],
+             [
+              -140,
+              0
+             ]
+            ],
+            "inTangents": [
+             [
+              -77.31986497199999,
+              0
+             ],
+             [
+              0,
+              -77.31986497199999
+             ],
+             [
+              77.31986497199999,
+              0
+             ],
+             [
+              0,
+              77.31986497199999
+             ]
+            ],
+            "outTangents": [
+             [
+              77.31986497199999,
+              0
+             ],
+             [
+              0,
+              77.31986497199999
+             ],
+             [
+              -77.31986497199999,
+              0
+             ],
+             [
+              0,
+              -77.31986497199999
+             ]
+            ],
+            "closed": true
+           }
+          ],
+          "easing": {
+           "type": "easeInOut"
+          }
+         }
+        ]
+       },
+       {
+        "type": "roundCorners",
+        "name": "cantos",
+        "radius": 40
+       },
+       {
+        "type": "fill",
+        "name": "grad",
+        "color": "#fff",
+        "gradient": {
+         "kind": "linear",
+         "x1": -140,
+         "y1": -140,
+         "x2": 140,
+         "y2": 140,
+         "stops": [
+          {
+           "offset": 0,
+           "color": "#7BDCB5"
+          },
+          {
+           "offset": 1,
+           "color": "#3A5FA8"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "l23",
+     "name": "Zigue",
+     "type": "vector",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540,
+     "y": 1300,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "props.items.zz.size": [
+       {
+        "id": "k21",
+        "time": 0,
+        "value": 0,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       },
+       {
+        "id": "k22",
+        "time": 1,
+        "value": 30,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       }
+      ]
+     },
+     "props": {
+      "items": [
+       {
+        "type": "path",
+        "name": "linha",
+        "paths": [
+         {
+          "vertices": [
+           [
+            -380,
+            0
+           ],
+           [
+            380,
+            0
+           ]
+          ],
+          "inTangents": [
+           [
+            0,
+            0
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          "outTangents": [
+           [
+            0,
+            0
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          "closed": false
+         }
+        ]
+       },
+       {
+        "type": "zigZag",
+        "name": "zz",
+        "size": 30,
+        "ridges": 14,
+        "smooth": true
+       },
+       {
+        "type": "wiggle",
+        "name": "tremor",
+        "size": 10,
+        "speed": 2,
+        "detail": 2,
+        "correlation": 40,
+        "seed": 3,
+        "smooth": true
+       },
+       {
+        "type": "stroke",
+        "name": "traço",
+        "color": "#FF7A45",
+        "width": 8
+       }
+      ]
+     }
+    },
+    {
+     "id": "l27",
+     "name": "Torção",
+     "type": "vector",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540,
+     "y": 1650,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "props.items.grupo.items.giro.angle": [
+       {
+        "id": "k24",
+        "time": 0,
+        "value": 0,
+        "easing": {
+         "type": "easeInOut"
+        }
+       },
+       {
+        "id": "k25",
+        "time": 2,
+        "value": 160,
+        "easing": {
+         "type": "easeInOut"
+        }
+       },
+       {
+        "id": "k26",
+        "time": 4,
+        "value": 0,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       }
+      ]
+     },
+     "props": {
+      "items": [
+       {
+        "type": "group",
+        "name": "grupo",
+        "x": 0,
+        "y": 0,
+        "anchorX": 0,
+        "anchorY": 0,
+        "scale": 1,
+        "scaleX": 1,
+        "scaleY": 1,
+        "rotation": 0,
+        "opacity": 1,
+        "items": [
+         {
+          "type": "rect",
+          "name": "barra",
+          "width": 600,
+          "height": 90,
+          "roundness": 20
+         },
+         {
+          "type": "twist",
+          "name": "giro",
+          "angle": 0,
+          "cx": 0,
+          "cy": 0
+         },
+         {
+          "type": "fill",
+          "name": "cor",
+          "color": "#B9CC4E"
+         },
+         {
+          "type": "stroke",
+          "name": "borda",
+          "color": "#ffffff",
+          "width": 4
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "assets": []
+}

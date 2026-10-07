@@ -1,0 +1,14 @@
+{
+  "note": "e2e held back during the comparative test (no heavy runs while the waves are measured). Run with: node scripts/e2e-held.mjs",
+  "specs": [
+    { "file": "tests/e2e/video.spec.ts", "owner": "dev2", "why": "video as a layer + NLE editing (split/ripple, crossfade, Ctrl+Shift+D); last full run before the bench had one flaky editor case" },
+    { "file": "tests/e2e/preview-perf.spec.ts", "owner": "dev2", "why": "real-time playback at reduced resolution; identical full frame after stopping" },
+    { "file": "tests/e2e/new-project.spec.ts", "owner": "dev2", "why": "Novo projeto (blank / catalog scene / ready-made template) + shortcuts panel" },
+    { "file": "tests/e2e/review.spec.ts", "owner": "dev2", "why": "motionlabs review / MCP project_review (lint + pixels + sheet in one session)" },
+    { "file": "tests/e2e/formats.spec.ts", "owner": "dev3", "why": "export formats (webm/mov alpha, png sequence, gif)" },
+    { "file": "tests/e2e/audio.spec.ts", "owner": "dev3", "why": "soundtrack, beat grid, warnings in the export" },
+    { "file": "tests/e2e/lottie-editor.spec.ts", "owner": "dev3", "why": "Lottie import/export in the editor" },
+    { "file": "tests/e2e/component-def.spec.ts", "owner": "dev3", "why": "components: definitions, comp params (phone-frame screenComp)" },
+    { "file": "tests/e2e/graph.spec.ts", "owner": "PrincipalDev", "why": "graph editor (speed curves)" }
+  ]
+}

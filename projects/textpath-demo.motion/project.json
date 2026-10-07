@@ -1,0 +1,365 @@
+{
+ "version": 1,
+ "name": "Texto em caminho · demo",
+ "settings": {
+  "durationSec": 5,
+  "aspect": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "background": "#0E1116",
+  "shutterAngle": 180,
+  "motionBlurSamples": 8
+ },
+ "scenes": [
+  {
+   "id": "s1",
+   "name": "Demo",
+   "start": 0,
+   "duration": 5,
+   "layers": [
+    {
+     "id": "arco",
+     "name": "arco",
+     "type": "text",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 5,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540,
+     "y": 520,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "content": "TEXTO EM CURVA",
+      "fontFamily": "Inter",
+      "fontSize": 84,
+      "fontWeight": 800,
+      "lineHeight": 1,
+      "letterSpacing": 2,
+      "align": "center",
+      "color": "#FBC751",
+      "animator": {
+       "unit": "letter",
+       "order": "center",
+       "seed": 1,
+       "clip": false,
+       "out": null,
+       "in": {
+        "delay": 0.1,
+        "duration": 0.8,
+        "stagger": 0.04,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        },
+        "x": 0,
+        "y": 1.2,
+        "scale": 0.5,
+        "rotation": 0,
+        "opacity": 0
+       }
+      },
+      "onPath": {
+       "path": {
+        "vertices": [
+         [
+          -420,
+          120
+         ],
+         [
+          0,
+          -160
+         ],
+         [
+          420,
+          120
+         ]
+        ],
+        "inTangents": [
+         [
+          0,
+          0
+         ],
+         [
+          -260,
+          0
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        "outTangents": [
+         [
+          0,
+          0
+         ],
+         [
+          260,
+          0
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        "closed": false
+       },
+       "offset": 0,
+       "align": "center",
+       "baselineShift": 0
+      }
+     }
+    },
+    {
+     "id": "onda",
+     "name": "onda",
+     "type": "text",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 5,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540,
+     "y": 1000,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "props.onPath.offset": [
+       {
+        "id": "k1",
+        "time": 0,
+        "value": -1200,
+        "easing": {
+         "type": "linear"
+        }
+       },
+       {
+        "id": "k2",
+        "time": 5,
+        "value": 600,
+        "easing": {
+         "type": "linear"
+        }
+       }
+      ]
+     },
+     "props": {
+      "content": "correndo pela onda · correndo pela onda ·",
+      "fontFamily": "Inter",
+      "fontSize": 56,
+      "fontWeight": 800,
+      "lineHeight": 1,
+      "letterSpacing": 2,
+      "align": "center",
+      "color": "#7BDCB5",
+      "animator": null,
+      "onPath": {
+       "path": {
+        "vertices": [
+         [
+          -560,
+          0
+         ],
+         [
+          -280,
+          0
+         ],
+         [
+          0,
+          0
+         ],
+         [
+          280,
+          0
+         ],
+         [
+          560,
+          0
+         ]
+        ],
+        "inTangents": [
+         [
+          0,
+          0
+         ],
+         [
+          -120,
+          -140
+         ],
+         [
+          -120,
+          140
+         ],
+         [
+          -120,
+          -140
+         ],
+         [
+          -120,
+          140
+         ]
+        ],
+        "outTangents": [
+         [
+          120,
+          -140
+         ],
+         [
+          120,
+          140
+         ],
+         [
+          120,
+          -140
+         ],
+         [
+          120,
+          140
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        "closed": false
+       },
+       "offset": 0,
+       "align": "start",
+       "baselineShift": 10
+      }
+     }
+    },
+    {
+     "id": "selo",
+     "name": "selo",
+     "type": "text",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 5,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540,
+     "y": 1500,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "rotation": [
+       {
+        "id": "k3",
+        "time": 0,
+        "value": 0,
+        "easing": {
+         "type": "linear"
+        }
+       },
+       {
+        "id": "k4",
+        "time": 5,
+        "value": 120,
+        "easing": {
+         "type": "linear"
+        }
+       }
+      ]
+     },
+     "props": {
+      "content": "MOTIONLABS · FEITO POR AGENTES · ",
+      "fontFamily": "Inter",
+      "fontSize": 46,
+      "fontWeight": 800,
+      "lineHeight": 1,
+      "letterSpacing": 2,
+      "align": "center",
+      "color": "#ffffff",
+      "animator": null,
+      "onPath": {
+       "path": {
+        "vertices": [
+         [
+          0,
+          -210
+         ],
+         [
+          210,
+          0
+         ],
+         [
+          0,
+          210
+         ],
+         [
+          -210,
+          0
+         ]
+        ],
+        "inTangents": [
+         [
+          -115.979797458,
+          0
+         ],
+         [
+          0,
+          -115.979797458
+         ],
+         [
+          115.979797458,
+          0
+         ],
+         [
+          0,
+          115.979797458
+         ]
+        ],
+        "outTangents": [
+         [
+          115.979797458,
+          0
+         ],
+         [
+          0,
+          115.979797458
+         ],
+         [
+          -115.979797458,
+          0
+         ],
+         [
+          0,
+          -115.979797458
+         ]
+        ],
+        "closed": true
+       },
+       "offset": 0,
+       "align": "start",
+       "baselineShift": 0
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "assets": [],
+ "comps": [],
+ "procedurals": [],
+ "components": []
+}

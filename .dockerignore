@@ -1,0 +1,8 @@
+node_modules
+.git
+projects
+exports
+examples/out
+test-results
+playwright-report
+*.mp4

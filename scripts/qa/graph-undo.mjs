@@ -1,0 +1,32 @@
+// QA: um arraste no editor de gráfico = 1 passo de desfazer? (desfaz com o modal FECHADO)
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chromium } from 'playwright';
+const PORT = process.env.E2E_PORT || 5194;
+execFileSync('node', ['scripts/qa/graph-editor.mjs', ''], { stdio: 'ignore', timeout: 600000 }); // recria o projeto (e mexe nele)
+const DIR = 'D:/Motionlabs/projects/qa-graph.motion';
+const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch({ channel: 'msedge' }));
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+await page.goto(`http://127.0.0.1:${PORT}/`);
+await page.getByRole('button', { name: 'Abrir' }).first().click();
+await page.getByPlaceholder('…ou cole o caminho de uma pasta .motion').fill(DIR);
+await page.getByRole('button', { name: 'Abrir pasta' }).click();
+await page.waitForTimeout(1500);
+const x = () => JSON.parse(readFileSync(`${DIR}/project.json`, 'utf8')).scenes[0].layers[0].keyframes.x.map((q) => `${q.id}@${(+q.time).toFixed(3)}=${q.value}:${q.easing.type}`).join(' ');
+await page.getByTestId('layer-bar-a').first().click(); await page.waitForTimeout(300);
+await page.locator('[data-testid^="kf-x-k2"]').first().click(); await page.waitForTimeout(300);
+await page.getByTestId('open-graph').click(); await page.waitForTimeout(500);
+const before = x();
+const b = await page.getByTestId('graph-key-k2').boundingBox();
+const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+await page.mouse.move(cx, cy); await page.mouse.down();
+for (let i = 1; i <= 10; i++) await page.mouse.move(cx + i * 3, cy - i * 6);
+await page.mouse.up(); await page.waitForTimeout(300);
+await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+await page.getByTestId('save').click(); await page.waitForTimeout(500);
+const dragged = x();
+await page.getByTestId('undo').click(); await page.waitForTimeout(300);
+await page.getByTestId('save').click(); await page.waitForTimeout(500);
+const undone = x();
+console.log('antes   :', before, '\narrastado:', dragged, '\n1 undo  :', undone, '\n1 undo volta ao antes:', undone === before);
+await browser.close();

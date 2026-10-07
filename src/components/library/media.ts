@@ -1,0 +1,264 @@
+import { ease, fx, kf, layer, mask, motion, v, type LayerSpec, type VectorItem } from '../../sdk';
+import type { ComponentModule } from '../runtime';
+import { C, assetSlot, clampN } from './util';
+
+/** Phone mockup with a screenshot slot: rises in with a slight tilt, floats, drops out. Full 9:16 frame. */
+export const phoneFrame: ComponentModule = {
+  description: 'Celular (mockup) com o print da tela ou uma composição animada (UI que se transforma) na tela: sobe com leve inclinação, flutua e sai (apps, sites, demos). Tela cheia 9:16.',
+  tags: ['mockup', 'celular', 'produto', 'tela'],
+  width: 1080,
+  height: 1920,
+  duration: 4,
+  protectIn: 0.8,
+  protectOut: 0.5,
+  params: {
+    screen: { type: 'asset', default: '', label: 'Print da tela (imagem 9:19,5)' },
+    screenComp: { type: 'comp', default: '', label: 'Tela animada: composição do projeto (564×1204 enche sem distorcer); tem prioridade sobre a imagem' },
+    frame: { type: 'color', default: C.night, label: 'Cor do aparelho' },
+    screenColor: { type: 'color', default: '#22314F', label: 'Cor da tela (sem imagem)' },
+    tilt: { type: 'number', default: -6, min: -30, max: 30, label: 'Inclinação na entrada (°)' },
+    float: { type: 'number', default: 14, min: 0, max: 120, label: 'Flutuação (px)' },
+    exit: { type: 'boolean', default: true, label: 'Sair no fim (desligado: fica parado no lugar)' },
+    still: { type: 'boolean', default: false, label: 'Parado o tempo todo (sem entrada, flutuação nem saída)' },
+    screenTime: { type: 'enum', default: 'layer', options: ['layer', 'component'], label: 'Tempo da tela animada: o da camada (sem esticar, padrão) ou o do componente (estica junto)' },
+    shadow: { type: 'number', default: 1, min: 0, max: 1, label: 'Força da sombra (0 = sem sombra)' },
+  },
+  instanceAware: true,
+  build(p, instance) {
+    return phoneLayers(p, phoneMotion(p), instance);
+  },
+};
+
+/** phone-frame geometry: the device centered in the 1080×1920 frame */
+const PHONE = { cx: 540, cy: 960, W: 600, H: 1240, end: 4, out: 3.5 };
+
+/**
+ * rise with a tilt, float, drop out — keys for a layer whose position is the phone center + dy. `offscreen`: enter
+ * from below the frame and leave below it with no fade (several overlapping layers fading one by one would ghost)
+ */
+function phoneMotion(p: Record<string, any>, offscreen = false) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { cy, end, out } = PHONE;
+  const fl = clampN(p.float, 0, 120, 14);
+  const [from, to] = offscreen ? [1700, 1700] : [420, 480];
+  // still: at rest the whole time (the zoom-through-screen dive draws the device with it); exit off: stays at the end
+  if (p.still === true) return (dy = 0) => ({ y: [kf(0, cy + dy)] });
+  const leave = p.exit !== false;
+  return (dy = 0) => ({
+    y: [kf(0, cy + dy + from, ease.expoOut), kf(0.8, cy + dy, ease.inOut), kf(2.15, cy + dy - fl, ease.inOut), kf(out, cy + dy, ease.expoIn), ...(leave ? [kf(end, cy + dy + to)] : [])],
+    rotation: [kf(0, clampN(p.tilt, -30, 30, -6), ease.expoOut), kf(0.8, 0)],
+    ...(offscreen ? {} : { opacity: [kf(0, 0, ease.out), kf(0.35, 1), ...(leave ? [kf(out + 0.2, 1, ease.in), kf(end, 0)] : [])] }),
+  });
+}
+
+/** a drop shadow scaled by the `shadow` param (none at 0: a dive with motion blur would band its soft gradient) */
+function shadowFx(p: Record<string, any>, o: { distance: number; softness: number; opacity: number }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const k = clampN(p.shadow, 0, 1, 1);
+  return k > 0 ? { effects: [fx.dropShadow({ ...o, opacity: o.opacity * k })] } : {};
+}
+
+/**
+ * The screen comp in the LAYER's time (screenTime 'layer'): the component's time is stretched in the middle when the
+ * instance is longer/shorter than 4 s; mapping component time back to instance time keeps the UI at its own speed
+ * (a 3.3 s screen in a 3.3 s instance plays once, it does not loop back early).
+ */
+function screenRemap(p: Record<string, any>, instance?: { duration: number }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (p.screenTime === 'component' || !instance) return undefined;
+  const D = PHONE.end;
+  const a = 0.8;
+  const b = 0.5;
+  const L = instance.duration;
+  if (L < a + b) return [kf(0, 0), kf(D, L)];
+  return [kf(0, 0), kf(a, a), kf(D - b, L - b), kf(D, L)];
+}
+
+function phoneLayers(p: Record<string, any>, motionKeys: ReturnType<typeof phoneMotion>, instance?: { duration: number }): LayerSpec[] { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { cx, cy, W, H } = PHONE;
+  const remap = screenRemap(p, instance);
+  return [
+    layer.rect({ name: 'aparelho', x: cx, y: cy, width: W, height: H, radius: 96, color: p.frame, ...shadowFx(p, { distance: 40, softness: 80, opacity: 0.45 }), keys: motionKeys() }),
+    ...(p.screenComp
+      ? // an animated UI: the precomp plays inside the screen, cut to its rounded corners
+        [layer.comp(String(p.screenComp), { name: 'tela', x: cx, y: cy, width: W - 36, height: H - 36, masks: [mask.rect({ name: 'recorte', width: W - 36, height: H - 36, roundness: 80 })], keys: motionKeys(), ...(remap ? { timeRemap: remap } : {}) })]
+      : assetSlot(p.screen, { name: 'tela', x: cx, y: cy, width: W - 36, height: H - 36, radius: 80, tint: p.screenColor, hint: p.screen || p.still ? undefined : 'sua tela aqui', keys: motionKeys() })),
+    layer.rect({ name: 'câmera', x: cx, y: cy - H / 2 + 52, width: 170, height: 46, radius: 23, color: p.frame, keys: motionKeys(-H / 2 + 52) }),
+  ];
+}
+
+/**
+ * Phone held by a hand (right by default). Coordinates are relative to the phone center (the device spans ±300 × ±620):
+ * the fingertips peek on the far edge (x < -300), the thumb pad and thumb wrap the near edge (x ≈ 300) in front of the
+ * screen, the wrist leaves the frame at the bottom right. Both hand layers sit on the phone center with the phone's
+ * keys, so they tilt, float and leave with it.
+ */
+export const phoneHand: ComponentModule = {
+  description: 'Celular na mão: o mesmo mockup do phone-frame (print ou composição animada na tela) segurado por uma mão desenhada — pontas dos dedos atrás, polegar na frente da borda, punho e manga saindo do quadro. Direita ou esquerda, cor da pele e da manga. Tela cheia 9:16.',
+  tags: ['mockup', 'celular', 'mão', 'produto', 'tela', 'app'],
+  width: 1080,
+  height: 1920,
+  duration: 4,
+  protectIn: 0.8,
+  protectOut: 0.5,
+  params: {
+    screen: { type: 'asset', default: '', label: 'Print da tela (imagem 9:19,5)' },
+    screenComp: { type: 'comp', default: '', label: 'Tela animada: composição do projeto (564×1204 enche sem distorcer); tem prioridade sobre a imagem' },
+    side: { type: 'enum', default: 'right', options: ['right', 'left'], label: 'Mão (direita: polegar à direita; esquerda: espelhada — a tela não espelha)' },
+    skin: { type: 'color', default: '#D9A07A', label: 'Cor da pele' },
+    sleeve: { type: 'color', default: C.blue, label: 'Cor da manga' },
+    frame: { type: 'color', default: C.night, label: 'Cor do aparelho' },
+    screenColor: { type: 'color', default: '#22314F', label: 'Cor da tela (sem imagem)' },
+    tilt: { type: 'number', default: -6, min: -30, max: 30, label: 'Inclinação na entrada (°)' },
+    float: { type: 'number', default: 14, min: 0, max: 120, label: 'Flutuação (px)' },
+    exit: { type: 'boolean', default: true, label: 'Sair no fim (desligado: fica parado no lugar)' },
+    still: { type: 'boolean', default: false, label: 'Parado o tempo todo (sem entrada, flutuação nem saída)' },
+    screenTime: { type: 'enum', default: 'layer', options: ['layer', 'component'], label: 'Tempo da tela animada: o da camada (sem esticar, padrão) ou o do componente (estica junto)' },
+    shadow: { type: 'number', default: 1, min: 0, max: 1, label: 'Força da sombra (0 = sem sombra)' },
+    thumb: { type: 'number', default: 1, min: 0, max: 1, label: 'Polegar na tela (1) ou recolhido na lateral (0) — anime para tirar o dedo da tela' },
+  },
+  instanceAware: true,
+  build(p, instance) {
+    const keys = phoneMotion(p, true);
+    const { cx, cy } = PHONE;
+    const mirror = p.side === 'left' ? -1 : 1;
+    const skin = String(p.skin);
+    const shade = (o: number) => v.fill('#000000', { opacity: o });
+    // a soft closed outline through the points (bezier smoothing)
+    const blob = (name: string, pts: [number, number][], paint: VectorItem) => v.group(name, [v.path(pts, { name: 'forma', closed: true, smooth: 0.6 }), paint]);
+    // fingertips on the far edge: index → pinky, smaller and slightly fanned toward the bottom
+    const tips: [number, number, number, number][] = [[-14, 112, 124, -9], [104, 118, 128, -4], [222, 110, 122, 2], [328, 92, 104, 9]];
+    const fingers = tips.map(([y, h, w, rot], i) =>
+      v.group(`dedo ${i + 1}`, [
+        // one paint per sub-group (a paint covers every shape before it in its group)
+        v.group('ponta', [v.rect(w, h, { name: 'r', roundness: h * 0.46 }), v.fill(skin)]),
+        v.group('sombra', [v.rect(w, h, { name: 'r', roundness: h * 0.46 }), shade(0.1)]),
+        v.group('dobra', [v.ellipse(w * 0.5, h * 0.18, { name: 'e', x: -w * 0.12, y: h * 0.3 }), shade(0.08)]),
+      ], { x: -300 - w * 0.5 + 64, y, rotation: rot }));
+    const back = layer.vector([v.group('mão · atrás', [
+      // forearm leaving the frame (bottom right), sleeve and cuff over it
+      blob('antebraço', [[180, 560], [395, 470], [520, 760], [600, 1010], [330, 1010], [262, 820]], v.fill(skin)),
+      blob('manga', [[248, 812], [488, 716], [640, 1040], [352, 1040]], v.fill(String(p.sleeve))),
+      // the cuff: a darker band inside the sleeve (inset from its ends so it never shades the background)
+      blob('punho', [[284, 822], [458, 752], [474, 790], [300, 860]], shade(0.22)),
+      // heel of the hand behind the phone's lower right corner
+      blob('palma', [[150, 330], [330, 280], [420, 420], [400, 600], [250, 660], [120, 560]], v.fill(skin)),
+      ...fingers,
+    ], { scaleX: mirror })], { name: 'mão (atrás)', x: cx, y: cy, keys: keys() });
+    // thumb: outline in its own frame (pointing up), then rotated over the near edge
+    const thumb = v.group('polegar', [
+      v.group('forma', [v.path([[-60, 150], [-64, 40], [-58, -70], [-44, -132], [0, -158], [44, -132], [56, -70], [60, 40], [64, 150]], { name: 'p', closed: true, smooth: 0.55 }), v.fill(skin)]),
+      v.group('unha', [v.rect(54, 66, { name: 'r', y: -112, roundness: 24 }), v.fill('#FFFFFF', { opacity: 0.32 })]),
+      v.group('dobra', [v.path([[-30, -12], [0, -4], [30, -12]], { name: 'p', smooth: 1 }), v.stroke('#000000', 4, { opacity: 0.16, cap: 'round' })]),
+    ], (() => {
+      // thumb 1: resting on the screen; 0: lifted to the side of the device, clear of the screen (for a dive into it)
+      const on = clampN(p.thumb, 0, 1, 1);
+      return { x: 248 + 126 * (1 - on), y: 262 + 40 * (1 - on), rotation: -32 * on };
+    })());
+    // the thumb pad (thenar) wraps the near edge and runs down into the forearm — no shadow, so it reads as one hand
+    const pad = layer.vector([v.group('mão · base', [
+      v.group('base do polegar', [v.ellipse(150, 330, { name: 'e' }), v.fill(skin)], { x: 352, y: 540, rotation: -14 }),
+    ], { scaleX: mirror })], { name: 'mão (base do polegar)', x: cx, y: cy, keys: keys() });
+    // the thumb rests on the screen, with a soft shadow on it
+    const front = layer.vector([v.group('mão · frente', [thumb], { scaleX: mirror })], {
+      name: 'mão (polegar)', x: cx, y: cy, ...shadowFx(p, { distance: 10, softness: 22, opacity: 0.3 }), keys: keys(),
+    });
+    // the pad over the thumb's root: the thumb grows out of it instead of ending in a cut
+    return [back, ...phoneLayers(p, keys, instance), front, pad];
+  },
+};
+
+/** Before/after: two images in the same frame, a slider reveals the "after" side; labels on each side. */
+export const beforeAfter: ComponentModule = {
+  description: 'Antes e depois: duas imagens no mesmo quadro e um divisor que desliza revelando o “depois”, com rótulos (reformas, edição, resultados).',
+  tags: ['comparação', 'imagem', 'resultado'],
+  width: 1000,
+  height: 1250,
+  duration: 4,
+  protectIn: 0.5,
+  protectOut: 0.4,
+  params: {
+    before: { type: 'asset', default: '', label: 'Imagem “antes”' },
+    after: { type: 'asset', default: '', label: 'Imagem “depois”' },
+    beforeLabel: { type: 'string', default: 'ANTES', label: 'Rótulo antes' },
+    afterLabel: { type: 'string', default: 'DEPOIS', label: 'Rótulo depois' },
+    accent: { type: 'color', default: C.white, label: 'Cor do divisor' },
+    radius: { type: 'number', default: 40, min: 0, max: 300, label: 'Arredondamento' },
+    textScale: { type: 'number', default: 1, min: 1, max: 2, step: 0.05, label: 'Tamanho do texto (1 = original; as receitas aumentam no 9:16, para Reels)' },
+  },
+  build(p) {
+    const W = 1000;
+    const H = 1250;
+    const end = 4;
+    const out = 3.6;
+    const r = clampN(p.radius, 0, 300, 40);
+    // labels grow with textScale (Reels): a bit lower so they keep their margin from the top
+    const ts = clampN(p.textScale, 1, 2, 1);
+    const labelSize = ts === 1 ? 44 : Math.round(44 * ts);
+    const labelY = ts === 1 ? 70 : 48 + labelSize / 2;
+    // divider position over time (x from the left edge)
+    const xs = [[0.5, 0.85], [1.4, 0.18], [2.4, 0.62], [3.2, 0.5]] as const;
+    const sx = (f: number) => f * W;
+    const fade = { opacity: [kf(0, 0, ease.out), kf(0.45, 1), kf(out, 1, ease.expoIn), kf(end, 0)] };
+    const slide = xs.map(([t, f], i) => kf(t, sx(f), i === xs.length - 1 ? ease.linear : ease.inOut));
+    // the "after" layer is masked by a rect from the divider to the right edge (mask in the layer's own space)
+    const maskX = xs.map(([t, f], i) => kf(t, (sx(f) + W) / 2 - W / 2, i === xs.length - 1 ? ease.linear : ease.inOut));
+    const maskW = xs.map(([t, f], i) => kf(t, Math.max(1, W - sx(f)), i === xs.length - 1 ? ease.linear : ease.inOut));
+    const after: LayerSpec[] = p.after
+      ? [layer.image(p.after, { name: 'depois', x: W / 2, y: H / 2, width: W, height: H })]
+      : [layer.vector([v.rect(W, H, { name: 'forma', roundness: r }), v.fill(v.linearGradient([C.mint, C.blue], { x1: -W / 2, y1: -H / 2, x2: W / 2, y2: H / 2 }), { name: 'cor' })], { name: 'depois', x: W / 2, y: H / 2 })];
+    for (const l of after) {
+      l.masks = [mask.rect({ name: 'revela', x: sx(0.85) / 2, width: W - sx(0.85), height: H }), mask.rect({ name: 'cantos', width: W, height: H, roundness: r, mode: 'intersect' })];
+      l.keyframes = { ...l.keyframes, 'masks.revela.x': maskX, 'masks.revela.width': maskW, ...fade };
+    }
+    const before: LayerSpec[] = p.before
+      ? [layer.image(p.before, { name: 'antes', x: W / 2, y: H / 2, width: W, height: H, masks: [mask.rect({ name: 'cantos', width: W, height: H, roundness: r })], keys: fade })]
+      : [layer.vector([v.rect(W, H, { name: 'forma', roundness: r }), v.fill(v.linearGradient(['#4B5563', '#1F2937'], { x1: -W / 2, y1: -H / 2, x2: W / 2, y2: H / 2 }), { name: 'cor' })], { name: 'antes', x: W / 2, y: H / 2, keys: fade })];
+    return [
+      ...before,
+      ...after,
+      layer.rect({ name: 'divisor', x: sx(0.85), y: H / 2, width: 8, height: H, color: p.accent, keys: { x: slide, ...fade } }),
+      layer.vector(
+        [v.circle(48, { name: 'pega' }), v.fill(p.accent, { name: 'cor' }), v.path([[-22, 0], [-10, -12]], { name: 'seta1' }), v.path([[-22, 0], [-10, 12]], { name: 'seta2' }), v.path([[22, 0], [10, -12]], { name: 'seta3' }), v.path([[22, 0], [10, 12]], { name: 'seta4' }), v.stroke(C.ink, 6, { name: 'traço' })],
+        { name: 'pega', x: sx(0.85), y: H / 2, effects: [fx.dropShadow({ distance: 6, softness: 16, opacity: 0.35 })], keys: { x: slide, ...fade, scale: [kf(0.3, 0, ease.backOut), kf(0.7, 1)] } },
+      ),
+      layer.text(p.beforeLabel, { name: 'rótulo antes', x: 48, y: labelY, size: labelSize, weight: 800, color: C.white, align: 'left', anchorX: 0, keys: { ...fade, ...motion.slideIn(48, labelY, -40, 0, 0.3, 0.5) } }),
+      layer.text(p.afterLabel, { name: 'rótulo depois', x: W - 48, y: labelY, size: labelSize, weight: 800, color: C.white, align: 'right', anchorX: 1, keys: { ...fade, ...motion.slideIn(W - 48, labelY, 40, 0, 0.3, 0.5) } }),
+    ];
+  },
+};
+
+/** Logo sting: a color disc wipes in, sparks burst, the logo (or name) pops and settles, a tagline follows. */
+export const logoSting: ComponentModule = {
+  description: 'Assinatura de marca (logo sting): um disco de cor cresce, faíscas explodem, o logo (ou nome) entra com pop e a frase aparece.',
+  tags: ['marca', 'logo', 'abertura', 'encerramento'],
+  width: 1080,
+  height: 1080,
+  duration: 3,
+  protectIn: 1.6,
+  protectOut: 0.4,
+  params: {
+    logo: { type: 'asset', default: '', label: 'Logo (imagem; vazio = usa o nome)' },
+    logoWidth: { type: 'number', default: 440, min: 20, max: 1000, label: 'Largura do logo' },
+    logoHeight: { type: 'number', default: 440, min: 20, max: 1000, label: 'Altura do logo' },
+    name: { type: 'string', default: 'Sua Marca', label: 'Nome (quando não há logo)' },
+    tagline: { type: 'string', default: 'sua frase aqui', label: 'Frase (vazio = sem)' },
+    color: { type: 'color', default: C.ink, label: 'Cor do disco' },
+    text: { type: 'color', default: C.cream, label: 'Cor do texto' },
+    sparks: { type: 'colors', default: [C.yellow, C.orange, C.mint], label: 'Cores das faíscas' },
+  },
+  build(p) {
+    const end = 3;
+    const out = 2.6;
+    const exit = { scale: [kf(out, 1, ease.expoIn), kf(end, 0.8)], opacity: [kf(out, 1, ease.expoIn), kf(end, 0)] };
+    const pop = { scale: [kf(0.55, 0, ease.backOut), kf(1.15, 1), kf(out, 1, ease.expoIn), kf(end, 0.8)], opacity: [kf(0.55, 0, ease.out), kf(0.75, 1), kf(out, 1, ease.expoIn), kf(end, 0)] };
+    const lw = clampN(p.logoWidth, 20, 1000, 440);
+    const lh = clampN(p.logoHeight, 20, 1000, 440);
+    const colors: string[] = (p.sparks as string[]).length ? p.sparks : [C.yellow];
+    return [
+      layer.ellipse({ name: 'disco', x: 540, y: 540, width: 1000, height: 1000, color: p.color, keys: { scale: [kf(0, 0, ease.expoOut), kf(0.7, 1), kf(out, 1, ease.expoIn), kf(end, 0)] } }),
+      layer.procedural('particles.burst', { name: 'faíscas', x: 540, y: 500, width: 1080, height: 1080, start: 0.6, duration: 1.6, params: { count: 70, colors, speed: 1100, gravity: 300, life: 1.1 } }),
+      p.logo
+        ? layer.image(p.logo, { name: 'logo', x: 540, y: p.tagline ? 500 : 540, width: lw, height: lh, keys: pop })
+        : layer.text(p.name, { name: 'nome', x: 540, y: p.tagline ? 500 : 540, size: 130, weight: 900, color: p.text, keys: pop }),
+      ...(p.tagline ? [layer.text(p.tagline, { name: 'frase', x: 540, y: p.logo ? 500 + lh / 2 + 70 : 640, size: 48, weight: 600, color: p.text, opacity: 0.85, keys: { ...motion.slideIn(540, p.logo ? 500 + lh / 2 + 70 : 640, 0, 30, 1.0, 0.5), opacity: [kf(1.0, 0, ease.out), kf(1.4, 0.85), kf(out, 0.85, ease.expoIn), kf(end, 0)] } })] : []),
+    ].map((l) => (l.name === 'disco' || l.name === 'faíscas' ? l : { ...l, keyframes: { ...exit, ...l.keyframes } }));
+  },
+};

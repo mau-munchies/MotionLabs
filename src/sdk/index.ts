@@ -1,0 +1,1004 @@
+/**
+ * Motionlabs SDK — build project.json in code. Pure functions, no DOM or Node APIs.
+ *
+ *   import { project, scene, layer, kf, ease, expr, path, textAnim, motion, transitions } from 'motionlabs/sdk';
+ *
+ * Conventions: pixels for positions/sizes, seconds for time, degrees for rotation.
+ * Keyframe times are relative to the LAYER start; layer start is relative to the SCENE start.
+ * Keyframes and expressions are keyed by property path: "x", "opacity", "color", "props.width", "props.fontSize"…
+ */
+import { ASPECT_SIZES, normalizeProject, uid } from '../model/project';
+import {
+  parseProject,
+  ProjectSchema,
+  TextAnimatorSchema,
+  TextSelectorSchema,
+  type AnimProp,
+  type Asset,
+  type Aspect,
+  type BlendMode,
+  type CursorProps,
+  type Easing,
+  type Expression,
+  type Keyframe,
+  type Layer,
+  type MotionPath,
+  type MotionPoint,
+  type Project,
+  type Scene,
+  type TextAnimator,
+  type TextAnimPhase,
+  type VectorItem,
+  type Comp,
+  type Effect,
+  type Mask,
+  type Matte,
+  type AudioClip,
+} from '../model/schema';
+import { finalizeNamed } from './fx';
+import { finalizeVector } from './vector';
+import { procedural as proceduralLayer } from './procedural';
+import { component as componentLayer } from './components';
+import type { BezierPathData, ComponentDef, ProceduralDef } from '../model/schema';
+import { BUILTIN_PROCEDURALS } from '../procedural/library';
+import { resolveComponent } from '../components/runtime';
+import { BUILTIN_COMPONENTS } from '../components/library';
+import { closestName, componentCycle } from './components';
+import { parseTime as parseTimeSpec, type TimeBase, type TimeSpec } from '../model/timeSpec';
+import { checkOptions, CAMERA_KEYS, COMP_KEYS, CURSOR_KEYS, IMAGE_KEYS, LAYER_KEYS, NULL_KEYS, PROJECT_KEYS, SHAPE_KEYS, TEXT_KEYS, VIDEO_KEYS } from './options';
+import { paramProblems } from '../procedural/params';
+import { getStyle, STYLE_IDS, type Brand, type BrandAssets, type StyleId } from '../styles';
+import { brandStyle, defineBrand } from '../styles/brand';
+
+export { defineProcedural } from './procedural';
+export type { ProceduralLayerOptions, ProceduralDefinition, Ctx, ProceduralApi, DrawFn } from './procedural';
+export { defineComponent } from './components';
+export { style, type StyleKit } from './style';
+export type { Brand, BrandAssets, Style, StyleId } from '../styles';
+export { defineBrand } from '../styles/brand';
+export { audioTrack, bar, beat, beatPulse, envelopeValues, onBeats, snapToBeat } from './audio';
+export type { TimeBase, TimeSpec } from '../model/timeSpec';
+export type { AudioTrackOptions, BeatGrid, BeatPulseOptions, OnBeatsOptions } from './audio';
+export type { ComponentLayerOptions, ComponentDefinition } from './components';
+export { v, finalizeVector } from './vector';
+export type { DrawOptions, Geometry, GroupTransform, ItemKeys, StopsInput } from './vector';
+export { fx, mask, finalizeNamed } from './fx';
+export { EditError, closeGap, cutOnBeat, deleteLayer, freeId, nextClip, sequence, slipVideo, split, splitInScene, splitLayer, transition, type ClipTransition, type SequenceOptions, type TransitionOptions } from './edit';
+export type { MaskOptions, Named } from './fx';
+
+export type {
+  Project, Scene, Layer, Keyframe, Easing, TextAnimator, TextAnimPhase, Asset, AnimProp, Expression, MotionPath, MotionPoint, BlendMode,
+  VectorItem, Comp, Effect, Mask, Matte,
+};
+
+// ---------- easing ----------
+export const ease = {
+  linear: { type: 'linear' } as Easing,
+  in: { type: 'easeIn' } as Easing,
+  out: { type: 'easeOut' } as Easing,
+  inOut: { type: 'easeInOut' } as Easing,
+  /** fast start, long soft landing — the default "motion design" curve */
+  expoOut: { type: 'cubicBezier', x1: 0.16, y1: 1, x2: 0.3, y2: 1 } as Easing,
+  /** slow start, fast exit — good for things leaving the frame */
+  expoIn: { type: 'cubicBezier', x1: 0.7, y1: 0, x2: 0.84, y2: 0 } as Easing,
+  /** overshoots a little and settles */
+  backOut: { type: 'cubicBezier', x1: 0.34, y1: 1.56, x2: 0.64, y2: 1 } as Easing,
+  bezier: (x1: number, y1: number, x2: number, y2: number): Easing => ({ type: 'cubicBezier', x1, y1, x2, y2 }),
+  /** physical spring (stretched to fit between the two keyframes) */
+  spring: (stiffness = 170, damping = 20, mass = 1): Easing => ({ type: 'spring', stiffness, damping, mass }),
+  /** lively spring with visible bounce */
+  bouncy: { type: 'spring', stiffness: 200, damping: 12, mass: 1 } as Easing,
+  /** calm spring, almost no bounce */
+  soft: { type: 'spring', stiffness: 170, damping: 22, mass: 1 } as Easing,
+  /** keeps the value until the next keyframe, then jumps (stop-motion, blinking, counters) */
+  hold: { type: 'hold' } as Easing,
+};
+
+// ---------- keyframes ----------
+/** Keyframes by property path: "x", "opacity", "color", "props.width", "props.fontSize"… */
+export type KeyMap = Record<string, Keyframe[]>;
+
+/** Keyframe at `time` (s, relative to the layer start). `easing` shapes the segment towards the NEXT keyframe. */
+export function kf(time: number, value: number | string, easing: Easing = ease.linear): Keyframe {
+  return { id: uid('kf'), time, value, easing };
+}
+
+/**
+ * Time in seconds from a flexible spec: 2.4 / "2.4s" / "f72" (frames) / "b12" (beats) / "bar3", and sums like
+ * "b12+f3". Needs { fps } — and { bpm, offset, beatsPerBar } for beats/bars (settings.beat). See timeline().
+ */
+export function parseTime(spec: TimeSpec, base: TimeBase): number {
+  return parseTimeSpec(spec, base);
+}
+
+/**
+ * Flexible time notation: think in frames or beats. `const T = timeline({ fps: 30, bpm: 120 })`, then
+ * `T.t('f72')` → 2.4 s, `T.t('b12')` → beat 12, `T.t('bar2+f3')`, and `T.kf('b4', 1, ease.out)` — a keyframe at beat 4.
+ * Use the same fps/beat you pass to project() (beat offset / beatsPerBar as in settings.beat).
+ */
+export function timeline(base: TimeBase): { t: (spec: TimeSpec) => number; kf: (spec: TimeSpec, value: number | string, easing?: Easing) => Keyframe } {
+  const t = (spec: TimeSpec) => parseTime(spec, base);
+  return { t, kf: (spec, value, easing = ease.linear) => kf(t(spec), value, easing) };
+}
+
+/** Merges keyframe maps (later maps win on equal property + time). */
+export function mergeKeys(...maps: (KeyMap | undefined | null | false)[]): KeyMap {
+  const out: KeyMap = {};
+  for (const m of maps) {
+    if (!m) continue;
+    for (const [prop, list] of Object.entries(m)) {
+      const cur = (out[prop] ?? []).filter((k) => !list.some((n) => Math.abs(n.time - k.time) < 1e-6));
+      out[prop] = [...cur, ...list.map((k) => ({ ...k, id: uid('kf') }))].sort((a, b) => a.time - b.time);
+    }
+  }
+  return out;
+}
+
+// ---------- expressions ----------
+/** Something with a layer id: a LayerSpec from `layer.*` or the id itself. */
+export type LayerRef = string | { id: string };
+const refId = (r: LayerRef) => (typeof r === 'string' ? r : r.id);
+
+/**
+ * Expression generators (pure, seeded). Attach with `expressions: { y: expr.wiggle(2, 20) }` or a list per path.
+ * Order on a property: posterize/loop change the time, link replaces the base value, wiggle/oscillate add on top.
+ */
+export const expr = {
+  /** smooth random drift of about ±`amp` around the value, ~`freq` changes per second */
+  wiggle: (freq: number, amp: number, seed = 1, octaves = 1): Expression => ({ type: 'wiggle', freq, amp, seed, octaves }),
+  /** periodic motion of ±`amp` at `freq` cycles per second; `phase` in cycles (0..1) */
+  oscillate: (freq: number, amp: number, phase = 0, wave: 'sine' | 'triangle' | 'square' | 'saw' = 'sine'): Expression =>
+    ({ type: 'oscillate', freq, amp, phase, wave }),
+  /** repeats the keyframes after the last one: cycle (restart), pingpong (back and forth), offset (keeps accumulating) */
+  loop: (mode: 'cycle' | 'pingpong' | 'offset' = 'cycle'): Expression => ({ type: 'loop', mode }),
+  /** value = `prop` of another layer of the same scene (at time − delay) × mult + add */
+  link: (layer: LayerRef, prop: string, o: { mult?: number; add?: number; delay?: number } = {}): Expression =>
+    ({ type: 'link', layer: refId(layer), prop, mult: o.mult ?? 1, add: o.add ?? 0, delay: o.delay ?? 0 }),
+  /** steps the animation at `fps` frames per second (stop-motion feel) */
+  posterize: (fps: number): Expression => ({ type: 'posterize', fps }),
+};
+
+// ---------- motion paths ----------
+export interface PathPoint {
+  /** seconds, relative to the layer start */
+  time: number;
+  x: number;
+  y: number;
+  /** bezier tangents relative to the point, in px (default 0 = straight segments) */
+  inX?: number;
+  inY?: number;
+  outX?: number;
+  outY?: number;
+  /** speed along the segment towards the NEXT point (default easeInOut) */
+  easing?: Easing;
+}
+
+function toMotionPath(points: PathPoint[], autoOrient: boolean): MotionPath {
+  return {
+    autoOrient,
+    points: points.map((p) => ({
+      id: uid('mp'),
+      time: p.time,
+      x: p.x,
+      y: p.y,
+      inX: p.inX ?? 0,
+      inY: p.inY ?? 0,
+      outX: p.outX ?? 0,
+      outY: p.outY ?? 0,
+      easing: p.easing ?? ease.inOut,
+    })),
+  };
+}
+
+const byTime = (points: PathPoint[]) => [...points].sort((a, b) => a.time - b.time);
+
+/**
+ * Curved position over time (replaces x/y). `path(points)` uses the tangents you give;
+ * `path.smooth(points)` computes Catmull-Rom tangents so the curve passes softly through every point.
+ * `autoOrient` rotates the layer to follow the direction of travel (added to its rotation).
+ */
+export const path = Object.assign(
+  (points: PathPoint[], o: { autoOrient?: boolean } = {}): MotionPath => toMotionPath(byTime(points), o.autoOrient ?? false),
+  {
+    smooth(points: PathPoint[], o: { autoOrient?: boolean } = {}): MotionPath {
+      const pts = byTime(points);
+      const withTangents = pts.map((p, i) => {
+        const prev = pts[i - 1] ?? p;
+        const next = pts[i + 1] ?? p;
+        // bezier handle = a third of the Catmull-Rom tangent (next − prev) / 2
+        const tx = (next.x - prev.x) / 6;
+        const ty = (next.y - prev.y) / 6;
+        return { ...p, inX: 0 - tx, inY: 0 - ty, outX: tx, outY: ty }; // 0 − t, not −t: no -0 in the JSON/tests
+      });
+      return toMotionPath(withTangents, o.autoOrient ?? false);
+    },
+  },
+);
+
+// ---------- layers ----------
+export interface LayerOptions {
+  /** explicit id, so other layers can reference it (parent, expr.link); default: generated */
+  id?: string;
+  name?: string;
+  x?: number;
+  y?: number;
+  /** seconds from the scene start (default 0) */
+  start?: number;
+  /** seconds (default: until the scene ends) */
+  duration?: number;
+  /** place the layer so it ENDS this many seconds before the scene ends (useful for transitions) */
+  fromEnd?: number;
+  anchorX?: number;
+  anchorY?: number;
+  scale?: number;
+  scaleX?: number;
+  scaleY?: number;
+  rotation?: number;
+  opacity?: number;
+  visible?: boolean;
+  locked?: boolean;
+  keys?: KeyMap;
+  /** layer of the same scene whose position/rotation/scale this one inherits (opacity is not inherited) */
+  parent?: LayerRef;
+  /** how the layer mixes with what is behind it */
+  blend?: BlendMode;
+  /** expressions by property path, e.g. { rotation: expr.wiggle(1, 8), y: [expr.loop(), expr.oscillate(0.5, 10)] } */
+  expressions?: Record<string, Expression | Expression[]>;
+  /** curved trajectory (see `path` / `path.smooth`); replaces x/y */
+  motionPath?: MotionPath;
+  /** effects applied in order (see `fx.*`); animate with "effects.<name>.<field>" */
+  effects?: Effect[];
+  /** masks in the layer's local space (see `mask.*`); animate with "masks.<name>.<field>" */
+  masks?: Mask[];
+  /** track matte: show this layer only where `layer` (same scene) is opaque (alpha) or bright (luma) */
+  matte?: { layer: LayerRef; mode?: Matte['mode'] };
+  /** blur along the movement (settings.shutterAngle / motionBlurSamples) */
+  motionBlur?: boolean;
+  /** how much the scene camera (layer.camera) moves this layer: 1 = fully (default), 0 = fixed on screen (HUD,
+   * captions), 0.3 = far background, 1.5 = foreground */
+  parallax?: number;
+}
+
+/** Text animator as you write it: every selector/phase field with a default may be left out (filled by project()). */
+export type TextAnimatorInput = import('zod').input<typeof TextAnimatorSchema>;
+/** Range selector as you write it (start 0, end 100, offset 0, shape square, amount 1 … by default). */
+export type TextSelectorInput = import('zod').input<typeof TextSelectorSchema>;
+
+/** A layer whose timing is resolved when it is added to a scene. */
+export type LayerSpec = Omit<Layer, 'duration' | 'start'> & { start: number; duration?: number; fromEnd?: number };
+
+function base(o: LayerOptions, name: string) {
+  const effects = o.effects ? finalizeNamed(o.effects, 'effects') : null;
+  const masks = o.masks ? finalizeNamed(o.masks, 'masks') : null;
+  return {
+    id: o.id ?? uid('ly'),
+    name: o.name ?? name,
+    visible: o.visible ?? true,
+    locked: o.locked ?? false,
+    start: o.start ?? 0,
+    duration: o.duration,
+    fromEnd: o.fromEnd,
+    anchorX: o.anchorX ?? 0.5,
+    anchorY: o.anchorY ?? 0.5,
+    x: o.x ?? 0,
+    y: o.y ?? 0,
+    scale: o.scale ?? 1,
+    scaleX: o.scaleX ?? 1,
+    scaleY: o.scaleY ?? 1,
+    rotation: o.rotation ?? 0,
+    opacity: o.opacity ?? 1,
+    // keyframes attached to effects/masks first; explicit keys win
+    keyframes: effects || masks ? mergeKeys(effects?.keys, masks?.keys, o.keys) : (o.keys ?? {}),
+    ...(o.parent !== undefined ? { parent: refId(o.parent) } : {}),
+    ...(o.blend ? { blendMode: o.blend } : {}),
+    ...(o.expressions ? { expressions: o.expressions } : {}),
+    ...(o.motionPath ? { motionPath: o.motionPath } : {}),
+    ...(effects ? { effects: effects.list } : {}),
+    ...(masks ? { masks: masks.list } : {}),
+    ...(o.matte ? { matte: { layer: refId(o.matte.layer), mode: o.matte.mode ?? 'alpha' } } : {}),
+    ...(o.motionBlur !== undefined ? { motionBlur: o.motionBlur } : {}),
+    ...(o.parallax !== undefined ? { parallax: o.parallax } : {}),
+    presetIn: null,
+    presetOut: null,
+  };
+}
+
+export interface TextOptions extends LayerOptions {
+  /** font size in px (the line height follows: lineHeight × size) */
+  size?: number;
+  /**
+   * font family. Bundled (no import needed): Inter, Anton, Bebas Neue, Archivo Black, Oswald, Space Grotesk, Playfair Display, DM Serif Display, Unbounded, JetBrains Mono — or the family of a font imported with importAssets.
+   * A weight the family does not have snaps to the nearest one it has.
+   */
+  font?: string;
+  /** 100–900 (Anton/Bebas Neue/Archivo Black/DM Serif Display only have 400) */
+  weight?: number;
+  color?: string;
+  lineHeight?: number;
+  letterSpacing?: number;
+  align?: 'left' | 'center' | 'right';
+  /** letter / word / line animation (see textAnim; a hand-written animator may leave defaulted fields out) */
+  animate?: TextAnimatorInput | TextAnimator | null;
+  /**
+   * text on a path (letters on the curve, rotated to it): `path` in the layer's local space ((0,0) = layer position),
+   * e.g. v.shape.circle(300) or v.shape.points([...], { smooth: 1 }); `offset` (px, animatable as "props.onPath.offset")
+   */
+  onPath?: { path: BezierPathData; offset?: number; align?: 'start' | 'center' | 'end'; baselineShift?: number } | null;
+  /**
+   * keep it inside a width: the size shrinks (never grows) until the longest line fits, measured with the font's real
+   * widths — `true` = 90% of the frame (or comp) width, `{ width, minSize }` for your own. Use it for names/titles
+   * that may get longer (a client's brand): the text keeps fitting when it changes.
+   */
+  fit?: true | { width?: number; minSize?: number } | null;
+}
+
+export interface ShapeOptions extends LayerOptions {
+  width: number;
+  height: number;
+  color?: string;
+  radius?: number;
+  stroke?: string;
+  strokeWidth?: number;
+}
+
+export interface ImageOptions extends LayerOptions {
+  /** drawn size; give one of width/height to keep the asset's aspect ratio (needs an Asset object) */
+  width?: number;
+  height?: number;
+  /** cover the given box (e.g. full frame) keeping the aspect ratio */
+  cover?: { width: number; height: number };
+}
+
+export interface CursorOptions extends LayerOptions {
+  /**
+   * The path, times local to the layer. The cursor is visible from the layer's `start`, resting on the first point
+   * until its time: to have it appear when it starts moving, set `start` to that moment (points from 0) or fade it in
+   * (`keys: motion.fadeIn(firstPointTime - 0.2, 0.2)`).
+   */
+  points: { time: number; x: number; y: number }[];
+  clicks?: number[];
+  size?: number;
+  color?: string;
+  rippleColor?: string;
+  style?: 'arrow' | 'dot' | 'touch';
+  smoothing?: boolean;
+}
+
+export interface CameraOptions extends LayerOptions {
+  /** zoom factor (2 = 2× closer); animate with keys.zoom (or keys.scale) */
+  zoom?: number;
+}
+
+export interface NullOptions extends LayerOptions {
+  /** size of the invisible handle shown in the editor, px */
+  size?: number;
+}
+
+export const layer = {
+  text(content: string, o: TextOptions = {}): LayerSpec {
+    if (typeof content !== 'string') throw new Error('layer.text(texto, opções): o 1º argumento é o texto, ex.: layer.text("Olá", { size: 120 })');
+    checkOptions('layer.text', o, TEXT_KEYS);
+    return {
+      ...base(o, content.split('\n')[0].slice(0, 30) || 'Texto'),
+      type: 'text',
+      props: {
+        content,
+        fontFamily: o.font ?? 'Inter',
+        fontSize: o.size ?? 80,
+        fontWeight: o.weight ?? 700,
+        lineHeight: o.lineHeight ?? 1.1,
+        letterSpacing: o.letterSpacing ?? 0,
+        align: o.align ?? 'center',
+        color: o.color ?? '#ffffff',
+        animator: o.animate ?? null,
+        ...(o.onPath ? { onPath: { offset: 0, align: 'start', baselineShift: 0, ...o.onPath } } : {}),
+        ...(o.fit ? { fit: o.fit } : {}),
+      },
+    } as LayerSpec;
+  },
+  rect(o: ShapeOptions): LayerSpec {
+    checkOptions('layer.rect', o, SHAPE_KEYS);
+    return shape('rect', o);
+  },
+  ellipse(o: ShapeOptions): LayerSpec {
+    checkOptions('layer.ellipse', o, SHAPE_KEYS);
+    return shape('ellipse', o);
+  },
+  image(asset: Asset | string, o: ImageOptions = {}): LayerSpec {
+    checkOptions('layer.image', o, IMAGE_KEYS);
+    const id = typeof asset === 'string' ? asset : asset.id;
+    const nat = typeof asset === 'string' ? null : [asset.width ?? 0, asset.height ?? 0];
+    let { width, height } = o;
+    if (o.cover && nat && nat[0] && nat[1]) {
+      const s = Math.max(o.cover.width / nat[0], o.cover.height / nat[1]);
+      width = Math.round(nat[0] * s);
+      height = Math.round(nat[1] * s);
+    } else if (nat && nat[0] && nat[1]) {
+      if (width && !height) height = Math.round((width * nat[1]) / nat[0]);
+      else if (height && !width) width = Math.round((height * nat[0]) / nat[1]);
+      else if (!width && !height) [width, height] = nat;
+    }
+    if (!width || !height) throw new Error(`layer.image(${id}): informe width e height (ou passe o objeto Asset com dimensões)`);
+    return {
+      ...base(o, typeof asset === 'string' ? 'Imagem' : asset.originalName.replace(/\.[^.]+$/, '')),
+      type: 'image',
+      props: { assetId: id, width, height },
+    } as LayerSpec;
+  },
+  cursor(o: CursorOptions): LayerSpec {
+    checkOptions('layer.cursor', o, CURSOR_KEYS);
+    const props: CursorProps = {
+      style: o.style ?? 'arrow',
+      size: o.size ?? 48,
+      color: o.color ?? '#ffffff',
+      points: o.points.map((p) => ({ id: uid('pt'), ...p })),
+      clicks: (o.clicks ?? []).map((time) => ({ id: uid('ck'), time })),
+      smoothing: o.smoothing ?? true,
+      rippleColor: o.rippleColor ?? '#ffffff',
+    };
+    return { ...base({ anchorX: 0, anchorY: 0, ...o }, 'Cursor'), type: 'cursor', props } as LayerSpec;
+  },
+  /**
+   * Vector shapes (AE shape layer) built with `v.*`; (0,0) of the items is the layer position.
+   * Animations attached to items (v.animate, v.lineDraw, draw options…) become layer keyframes;
+   * `o.keys` is merged on top.
+   */
+  vector(items: VectorItem[], o: LayerOptions = {}): LayerSpec {
+    if (!Array.isArray(items)) throw new Error('layer.vector(itens, opções): o 1º argumento é a lista de itens v.*, ex.: layer.vector([v.circle(80), v.fill("#fff")], { x: 540, y: 960 })');
+    checkOptions('layer.vector', o, LAYER_KEYS);
+    const { items: list, keys } = finalizeVector(items);
+    return { ...base({ ...o, keys: mergeKeys(keys, o.keys) }, 'Vetor'), type: 'vector', props: { items: list } } as LayerSpec;
+  },
+  /**
+   * Scene camera (2D): every layer of the scene moves with it by its `parallax`. `x`/`y` = the point of the world at
+   * the frame center (default: the frame center, so a new camera changes nothing — filled in by project());
+   * `zoom` (2 = 2×, keyframe it as "scale"), `rotation` rolls the view, `motionBlur` blurs whip pans and fast zooms.
+   * The first visible camera of the scene that is active at a time wins.
+   */
+  camera(o: CameraOptions = {}): LayerSpec {
+    checkOptions('layer.camera', o, CAMERA_KEYS);
+    const { zoom, keys, ...rest } = o;
+    // keys.zoom is the camera's scale
+    const k: KeyMap | undefined = keys ? { ...keys } : undefined;
+    if (k && 'zoom' in k) {
+      k.scale = k.zoom;
+      delete k.zoom;
+    }
+    const spec = { ...base({ ...rest, scale: zoom ?? rest.scale, keys: k }, 'Câmera'), type: 'camera', props: { centerX: NaN, centerY: NaN, ...(o.motionBlur ? { motionBlur: true } : {}) } } as LayerSpec & { motionBlur?: boolean };
+    delete spec.motionBlur; // a camera's motion blur lives in props (it blurs the layers, not itself)
+    // where project() puts the frame center (unknown here)
+    (spec as { __center?: { x: boolean; y: boolean } }).__center = { x: o.x === undefined, y: o.y === undefined };
+    return spec;
+  },
+  /** invisible controller: parent other layers to it (`parent: ctrl`) and animate it to move them together */
+  null(o: NullOptions = {}): LayerSpec {
+    checkOptions('layer.null', o, NULL_KEYS);
+    return { ...base(o, 'Null'), type: 'null', props: { size: o.size ?? 120 } } as LayerSpec;
+  },
+  /**
+   * Draws a composition (from `comp(...)`, listed in `project({ comps })`) as one layer.
+   * It plays from 0 at `speed` and loops; `timeRemap` (keyframes of comp time) takes over playback.
+   */
+  comp(c: Comp | string, o: CompLayerOptions = {}): LayerSpec {
+    checkOptions('layer.comp', o, COMP_KEYS);
+    const ref = typeof c === 'string' ? null : c;
+    const width = o.width ?? ref?.width;
+    const height = o.height ?? ref?.height;
+    if (!width || !height) throw new Error(`layer.comp(${typeof c === 'string' ? c : c.id}): informe width e height (ou passe o objeto Comp)`);
+    const keys = o.timeRemap ? mergeKeys(o.keys, { 'props.time': o.timeRemap }) : o.keys;
+    return {
+      ...base({ ...o, keys }, ref?.name ?? 'Composição'),
+      type: 'comp',
+      props: { compId: typeof c === 'string' ? c : c.id, width, height, time: 0, speed: o.speed ?? 1, loop: o.loop ?? true },
+    } as LayerSpec;
+  },
+  /**
+   * A video clip (asset of type "video": .mp4/.mov/.webm imported with importAssets). Sized like layer.image (width
+   * and/or height, or `cover`); plays from `trimIn` at `rate`; without `duration` it lasts until the clip ends.
+   * `timeRemap` (keyframes of source time, s) takes over playback (freeze, slow-mo, reverse — its audio is not mixed).
+   */
+  video(asset: Asset | string, o: VideoOptions = {}): LayerSpec {
+    checkOptions('layer.video', o, VIDEO_KEYS);
+    const ref = typeof asset === 'string' ? null : asset;
+    if (ref && ref.type !== 'video') throw new Error(`layer.video(${ref.id}): o asset é ${ref.type}, não vídeo`);
+    const { trimIn = 0, rate = 1, loop = false, volume = 1, muted = false, timeRemap, ...rest } = o;
+    const img = layer.image(asset, { ...rest, keys: undefined }) as Extract<Layer, { type: 'image' }>;
+    const keys = timeRemap ? mergeKeys(o.keys, { 'props.time': timeRemap }) : o.keys;
+    const left = ref?.duration ? (ref.duration - trimIn) / rate : undefined;
+    const duration = o.duration ?? (o.fromEnd === undefined && !loop && !timeRemap && left ? Math.round(left * 1000) / 1000 : undefined);
+    return {
+      ...base({ ...rest, keys, ...(duration !== undefined ? { duration } : {}) }, ref ? ref.originalName.replace(/.[^.]+$/, '') : 'Vídeo'),
+      type: 'video',
+      props: { assetId: img.props.assetId, width: img.props.width, height: img.props.height, trimIn, playbackRate: rate, loop, volume, muted, time: trimIn },
+    } as LayerSpec;
+  },
+  /** code that draws or generates as a pure function of (time, params, seed): built-in name or defineProcedural (see ./procedural) */
+  procedural: proceduralLayer,
+  /** instance of a parametrized component: built-in name or defineComponent (see ./components) */
+  component: componentLayer,
+};
+
+export interface VideoOptions extends ImageOptions {
+  /** seconds skipped at the start of the clip (default 0) */
+  trimIn?: number;
+  /** playback rate (default 1; 0.5 = slow motion) */
+  rate?: number;
+  /** repeat the trimmed clip (default false) */
+  loop?: boolean;
+  /** gain of the clip's audio in the export (default 1) */
+  volume?: number;
+  /** leave the clip's audio out of the export */
+  muted?: boolean;
+  /** time remap: keyframes of the source time in seconds (freeze, slow-mo, reverse); its audio is not mixed */
+  timeRemap?: Keyframe[];
+}
+
+export interface CompLayerOptions extends LayerOptions {
+  /** drawn size (default: the composition size) */
+  width?: number;
+  height?: number;
+  /** playback speed (default 1); ignored while time is remapped */
+  speed?: number;
+  /** repeat after the composition ends (default true) */
+  loop?: boolean;
+  /** time remap: keyframes of the composition time in seconds, e.g. [kf(0, 0), kf(1, 2, ease.inOut)] (freeze, slow-mo, reverse) */
+  timeRemap?: Keyframe[];
+}
+
+function shape(kind: 'rect' | 'ellipse', o: ShapeOptions): LayerSpec {
+  return {
+    ...base(o, kind === 'rect' ? 'Retângulo' : 'Elipse'),
+    type: 'shape',
+    props: {
+      shape: kind,
+      width: o.width,
+      height: o.height,
+      color: o.color ?? '#ffffff',
+      cornerRadius: o.radius ?? 0,
+      strokeColor: o.stroke ?? '#ffffff',
+      strokeWidth: o.strokeWidth ?? 0,
+    },
+  } as LayerSpec;
+}
+
+// ---------- scenes & project ----------
+type LayerArg = LayerSpec | LayerSpec[] | false | null | undefined;
+
+/** Resolves layer timing (start/duration/fromEnd) inside a timeline of `duration` seconds. */
+function placeLayers(layers: LayerArg[], duration: number): Layer[] {
+  const flat = layers.flat().filter(Boolean) as LayerSpec[];
+  return flat.map((spec) => {
+    const { fromEnd, ...l } = spec;
+    let start = l.start;
+    let dur = l.duration;
+    if (fromEnd !== undefined) {
+      dur = dur ?? fromEnd;
+      start = Math.max(0, duration - fromEnd);
+    }
+    return { ...l, start, duration: Math.max(1e-3, dur ?? duration - start) } as Layer;
+  });
+}
+
+/** A scene; layers are listed back-to-front (the last one is drawn on top). */
+export function scene(name: string, duration: number, layers: LayerArg[]): Scene;
+export function scene(o: { name: string; duration: number; layers: LayerArg[] }): Scene;
+export function scene(name: string | { name: string; duration: number; layers: LayerArg[] }, duration?: number, layers?: LayerArg[]): Scene {
+  // accept the object form too: scene({ name, duration, layers })
+  if (typeof name === 'object' && name !== null) {
+    checkOptions('scene', name, { name: 1, duration: 1, layers: 1 });
+    ({ name, duration, layers } = name);
+  }
+  if (typeof name !== 'string' || !(typeof duration === 'number' && duration > 0) || !Array.isArray(layers))
+    throw new Error('scene(nome, duração, camadas) — ex.: scene("Abertura", 3, [layer.text("Olá")]); também aceita scene({ name, duration, layers })');
+  return { id: uid('sc'), name, start: 0, duration, layers: placeLayers(layers, duration) };
+}
+
+/**
+ * A reusable composition (precomp) with its own canvas and timeline: layers use its coordinates
+ * ((0,0) = top-left of the comp) and its time. Draw it with `layer.comp(c)` and list it in `project({ comps })`.
+ */
+export function comp(name: string, o: { width: number; height: number; duration: number; id?: string }, layers: LayerArg[]): Comp {
+  return { id: o.id ?? uid('cp'), name, width: o.width, height: o.height, duration: o.duration, layers: placeLayers(layers, o.duration) };
+}
+
+export interface ProjectOptions {
+  name: string;
+  aspect?: Exclude<Aspect, 'custom'>;
+  /** 1 = 1080-based, 2 = 4K */
+  quality?: number;
+  width?: number;
+  height?: number;
+  fps?: number;
+  background?: string;
+  scenes: Scene[];
+  assets?: Asset[];
+  /** compositions drawn by `layer.comp` (see `comp`) */
+  comps?: Comp[];
+  /** procedurals defined for this project (see `defineProcedural`) */
+  procedurals?: ProceduralDef[];
+  /** components defined for this project (see `defineComponent`) */
+  components?: ComponentDef[];
+  /** soundtrack clips (see `audioTrack`) — played in the editor and mixed into the MP4 */
+  audio?: AudioClip[];
+  /** beat grid (see `beat`, `onBeats`, `beatPulse`); `motionlabs audio analyze --set-beat` finds it */
+  beat?: { bpm: number; offset?: number; beatsPerBar?: number };
+  /** named points in project time */
+  markers?: { time: number; label?: string; id?: string }[];
+  /** motion blur shutter in degrees (default 180) and sub-frame samples (default 8) */
+  /**
+   * ready-made style (src/styles: tech-ousado, premium-suave, varejo-energetico, editorial-elegante, ludico-jovem,
+   * minimal-corporativo): saved in settings.style; the background follows it when not given, recipes applied to the
+   * project take its colors and fonts for the params you leave out, and `style(id)` gives title/body/label helpers
+   */
+  style?: string;
+  /**
+   * brand kit (`defineBrand({...})` or a brand.json): its fonts, colors and "never" over its base style, embedded in
+   * project.brand. `assets` maps its logo/product to asset ids in `assets` (recipes then fill `logo`/the product on
+   * their own). Precedence: explicit > brand > style > engine — with both, the brand wins over `style`.
+   */
+  brand?: Brand & { assets?: BrandAssets };
+  shutterAngle?: number;
+  motionBlurSamples?: number;
+  /**
+   * color grade of the whole frame: `{ exposure, contrast, saturation, temperature, lut, lutAmount }` — `lut` is the id
+   * of an imported `.cube` asset (importAssets / `motionlabs assets <pasta> filme.cube`). See "Gradação de cor" in the guide.
+   */
+  grade?: { exposure?: number; contrast?: number; saturation?: number; temperature?: number; lut?: string; lutAmount?: number };
+  /**
+   * soundtrack mix: `ducking` lowers the music (audioTrack role "music") while voice/sfx clips play —
+   * `{ ducking: {} }` uses −10 dB, attack 0.08 s, release 0.35 s; `{ ducking: { amount: -14 } }` goes deeper
+   */
+  audioMix?: { ducking?: { amount?: number; attack?: number; release?: number } | null };
+  /** loudness target of the exported audio in LUFS (e.g. −14 for Reels/YouTube; two-pass loudnorm). Default: as mixed */
+  loudness?: number | null;
+}
+
+/** Frame size for an aspect ratio (1080-based). */
+export function frameSize(aspect: Exclude<Aspect, 'custom'> = '16:9', quality = 1): { width: number; height: number } {
+  const [w, h] = ASPECT_SIZES[aspect];
+  const even = (n: number) => Math.round((n * quality) / 2) * 2;
+  return { width: even(w), height: even(h) };
+}
+
+function checkStyle(id: string): StyleId {
+  if (!getStyle(id)) throw new Error(`project({ style: "${id}" }): estilo inexistente (existem: ${STYLE_IDS.join(', ')})`);
+  return id as StyleId;
+}
+
+/** Assembles and validates a project (throws with readable paths if something is wrong). */
+export function project(o: ProjectOptions): Project {
+  checkOptions('project', o, PROJECT_KEYS);
+  if (!Array.isArray(o.scenes) || !o.scenes.length) throw new Error('project({ name, scenes: [scene(...)], ... }): informe ao menos uma cena');
+  const size = o.width && o.height ? { width: o.width, height: o.height } : frameSize(o.aspect ?? '16:9', o.quality ?? 1);
+  const brand = o.brand ? { ...defineBrand(o.brand), assets: o.brand.assets ?? {} } : undefined;
+  if (brand)
+    for (const [k, v] of Object.entries(brand.assets))
+      for (const a of ([] as unknown[]).concat(v ?? []))
+        if (!(o.assets ?? []).some((x) => x.id === a))
+          throw new Error(`project({ brand }): brand.assets.${k} = "${String(a)}" não está em project({ assets: [...] }) (importe os arquivos da marca primeiro)`);
+  const p = {
+    version: 1 as const,
+    name: o.name,
+    settings: {
+      durationSec: o.scenes.reduce((s, x) => s + x.duration, 0),
+      aspect: o.width && o.height ? ('custom' as const) : (o.aspect ?? '16:9'),
+      width: size.width,
+      height: size.height,
+      fps: o.fps ?? 30,
+      background: o.background ?? (brand ? brandStyle(brand).palette.background : undefined) ?? getStyle(o.style)?.palette.background ?? '#0f1115',
+      ...(o.style !== undefined ? { style: checkStyle(o.style) } : {}),
+      ...(brand ? { brand: brand.id } : {}),
+      ...(o.shutterAngle !== undefined ? { shutterAngle: o.shutterAngle } : {}),
+      ...(o.motionBlurSamples !== undefined ? { motionBlurSamples: o.motionBlurSamples } : {}),
+    },
+    // layers pushed into scene.layers AFTER scene() (e.g. scene.layers.push(...transitions.stripes())) are still
+    // LayerSpecs without duration: place them with the scene's duration, like scene() would have
+    scenes: o.scenes.map((s) => ({ ...s, layers: placeLoose(s.layers, s.duration) })),
+    assets: o.assets ?? [],
+    comps: (o.comps ?? []).map((c) => ({ ...c, layers: placeLoose(c.layers, c.duration) })),
+    procedurals: o.procedurals ?? [],
+    components: o.components ?? [],
+    audio: o.audio ?? [],
+    markers: (o.markers ?? []).map((m) => ({ id: m.id ?? uid('mk'), time: m.time, label: m.label ?? '' })),
+    ...(brand ? { brand } : {}),
+  };
+  if (o.beat) (p.settings as Record<string, unknown>).beat = { offset: 0, beatsPerBar: 4, ...o.beat };
+  if (o.grade) {
+    if (o.grade.lut && !(o.assets ?? []).some((a) => a.id === o.grade!.lut && a.type === 'lut'))
+      throw new Error(`grade.lut: o asset ${o.grade.lut} não é um LUT (.cube) em project({ assets: [...] })`);
+    (p.settings as Record<string, unknown>).grade = { exposure: 0, contrast: 1, saturation: 1, temperature: 0, lutAmount: 1, ...o.grade };
+  }
+  if (o.loudness !== undefined) (p.settings as Record<string, unknown>).loudness = o.loudness;
+  if (o.audioMix) (p as Record<string, unknown>).audioMix = o.audioMix.ducking ? { ducking: { amount: -10, attack: 0.08, release: 0.35, ...o.audioMix.ducking } } : o.audioMix;
+  for (const c of p.audio)
+    if (!(o.assets ?? []).some((a) => a.id === c.assetId && a.type === 'audio'))
+      throw new Error(`trilha ${c.id}: o asset de áudio ${c.assetId} não está em project({ assets: [...] })`);
+  // the commonest mistake: drawing a comp without listing it
+  const known = new Set(p.comps.map((c) => c.id));
+  const cycle = componentCycle(p.components);
+  if (cycle) throw new Error(`componente ${cycle[0]} contém a si mesmo (${cycle.join(' → ')})`);
+  const ownProcedurals = new Set(p.procedurals.map((d) => d.name));
+  const ownComponents = new Set(p.components.map((d) => d.name));
+  for (const l of [...o.scenes.flatMap((s) => s.layers), ...p.comps.flatMap((c) => c.layers)]) {
+    if (l.type === 'comp' && !known.has(l.props.compId))
+      throw new Error(`camada "${l.name}" desenha a composição ${l.props.compId}, que não está em project({ comps: [...] })`);
+    if (l.type === 'procedural') {
+      const own = p.procedurals.find((d) => d.name === l.props.fn);
+      const builtin = BUILTIN_PROCEDURALS[l.props.fn];
+      if (!own && !builtin) {
+        const hint = closestName(l.props.fn, [...ownProcedurals, ...Object.keys(BUILTIN_PROCEDURALS)]);
+        throw new Error(`camada "${l.name}" usa o procedural "${l.props.fn}", que não está em project({ procedurals: [...] }) nem na biblioteca${hint ? ` — você quis dizer "${hint}"?` : ''}`);
+      }
+      const bad = paramProblems({ ...(builtin?.params ?? {}), ...(own?.params ?? {}) }, l.props.params ?? {});
+      if (bad.length) throw new Error(`camada "${l.name}" (procedural ${l.props.fn}): ${bad.map((b) => `${b.name}: ${b.message}`).join('; ')}`);
+    }
+    if (l.type === 'component') {
+      const mod = resolveComponent({ components: p.components } as never, l.props.ref);
+      if (!mod) {
+        const hint = closestName(l.props.ref, [...ownComponents, ...Object.keys(BUILTIN_COMPONENTS)]);
+        throw new Error(`camada "${l.name}" usa o componente "${l.props.ref}", que não está em project({ components: [...] }) nem na biblioteca${hint ? ` — você quis dizer "${hint}"?` : ''}`);
+      }
+      const bad = paramProblems(mod.params, l.props.params ?? {});
+      if (bad.length) throw new Error(`camada "${l.name}" (componente ${l.props.ref}): ${bad.map((b) => `${b.name}: ${b.message}`).join('; ')}`);
+    }
+  }
+  // cameras built with layer.camera(): center (and default position) = the frame (or composition) center
+  const centerCameras = (layers: LayerSpec[], w: number, h: number) => {
+    for (const l of layers) {
+      const auto = (l as { __center?: { x: boolean; y: boolean } }).__center;
+      if (l.type !== 'camera' || !auto) continue;
+      const props = l.props as { centerX: number; centerY: number };
+      if (Number.isNaN(props.centerX)) props.centerX = w / 2;
+      if (Number.isNaN(props.centerY)) props.centerY = h / 2;
+      if (auto.x) l.x = w / 2;
+      if (auto.y) l.y = h / 2;
+      delete (l as { __center?: unknown }).__center;
+    }
+  };
+  for (const s of o.scenes) centerCameras(s.layers as LayerSpec[], size.width, size.height);
+  for (const c of p.comps) centerCameras(c.layers as LayerSpec[], c.width, c.height);
+  const checked = ProjectSchema.safeParse(p);
+  if (!checked.success) throw new Error(`project(): projeto inválido\n${checked.error.issues.slice(0, 12).map((i) => `- ${issueWhere(p, i.path)}: ${i.message}`).join('\n')}`);
+  const parsed = checked.data;
+  normalizeProject(parsed);
+  return parsed;
+}
+
+/** Layers that already went through scene()/comp() stay as they are; loose LayerSpecs (and nested arrays) get placed. */
+function placeLoose(layers: unknown[], duration: number): Layer[] {
+  return (layers as LayerArg[]).flat(4).filter(Boolean).map((l) => {
+    const spec = l as LayerSpec;
+    return typeof spec.duration === 'number' && spec.fromEnd === undefined ? (spec as unknown as Layer) : placeLayers([spec], duration)[0];
+  });
+}
+
+/** "scenes[0].layers[3] "listras-1" · props.x" — the layer's name next to its path, so the error says which one. */
+function issueWhere(data: unknown, path: PropertyKey[]): string {
+  let node: unknown = data;
+  let at = '';
+  let named = '';
+  for (let k = 0; k < path.length; k++) {
+    const seg = path[k];
+    at += typeof seg === 'number' ? `[${seg}]` : `${at ? '.' : ''}${String(seg)}`;
+    node = node && typeof node === 'object' ? (node as Record<PropertyKey, unknown>)[seg as never] : undefined;
+    if (typeof seg === 'number' && path[k - 1] === 'layers' && node && typeof node === 'object' && 'name' in node) {
+      named = `${at} "${String((node as { name: unknown }).name)}"`;
+      const rest = path.slice(k + 1).map((x) => (typeof x === 'number' ? `[${x}]` : `.${String(x)}`)).join('').replace(/^\./, '');
+      if (!rest) return named;
+      // keep looking for a nested layer (comps inside comps are separate entries, so one level is enough)
+      return `${named} · ${rest}`;
+    }
+  }
+  return at || '(raiz)';
+}
+
+// ---------- text animation presets ----------
+type PhaseOpts = Partial<TextAnimPhase>;
+type AnimOpts = {
+  unit?: TextAnimator['unit']; order?: TextAnimator['order']; seed?: number; clip?: boolean; out?: TextAnimPhase | null;
+  /** range selector on top of the in/out phases (see textAnim.selector) */
+  selector?: TextSelectorInput | null;
+};
+
+function phase(defaults: TextAnimPhase, o: PhaseOpts = {}): TextAnimPhase {
+  return { ...defaults, ...o };
+}
+function animator(defaults: Omit<TextAnimator, 'in' | 'out'>, inn: TextAnimPhase, o: AnimOpts = {}): TextAnimator {
+  return { ...defaults, ...('unit' in o && o.unit ? { unit: o.unit } : {}), ...(o.order ? { order: o.order } : {}),
+    ...(o.seed !== undefined ? { seed: o.seed } : {}), ...(o.clip !== undefined ? { clip: o.clip } : {}), in: inn, out: o.out ?? null,
+    ...(o.selector ? { selector: TextSelectorSchema.parse(o.selector) } : {}) };
+}
+
+const P0: TextAnimPhase = { delay: 0, duration: 0.55, stagger: 0.035, easing: ease.expoOut, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 };
+
+/**
+ * Letter/word/line animations. x/y offsets are in LINE HEIGHTS (1 = one line), so they work at any font size.
+ * Each preset takes phase overrides ({ delay, duration, stagger, easing, ... }) plus { unit, order, clip, out }.
+ */
+export const textAnim = {
+  /** letters rise out of an invisible mask (the classic kinetic-type reveal) */
+  rise: (o: PhaseOpts & AnimOpts = {}) =>
+    animator({ unit: 'letter', order: 'forward', seed: 1, clip: true }, phase({ ...P0, y: 1.15 }, o), o),
+  /** words slide up through the mask */
+  words: (o: PhaseOpts & AnimOpts = {}) =>
+    animator({ unit: 'word', order: 'forward', seed: 1, clip: true }, phase({ ...P0, y: 1.15, stagger: 0.08, duration: 0.5 }, o), o),
+  /** letters pop from zero with a bouncy spring */
+  pop: (o: PhaseOpts & AnimOpts = {}) =>
+    animator({ unit: 'letter', order: 'forward', seed: 1, clip: false },
+      phase({ ...P0, duration: 0.6, stagger: 0.04, easing: ease.bouncy, scale: 0, rotation: -25, opacity: 0 }, o), o),
+  /** letters fall from above, spinning, in random order */
+  drop: (o: PhaseOpts & AnimOpts = {}) =>
+    animator({ unit: 'letter', order: 'random', seed: 7, clip: false },
+      phase({ ...P0, duration: 0.7, stagger: 0.05, easing: ease.spring(170, 14), y: -1.6, rotation: 40, opacity: 0 }, o), o),
+  /** letters scale up from the middle outwards */
+  center: (o: PhaseOpts & AnimOpts = {}) =>
+    animator({ unit: 'letter', order: 'center', seed: 1, clip: false },
+      phase({ ...P0, duration: 0.5, stagger: 0.04, easing: ease.spring(200, 16), scale: 0.2, opacity: 0 }, o), o),
+  /** letters appear one at a time */
+  typewriter: (o: PhaseOpts & AnimOpts = {}) =>
+    animator({ unit: 'letter', order: 'forward', seed: 1, clip: false },
+      phase({ ...P0, duration: 0.01, stagger: 0.045, easing: ease.linear, opacity: 0 }, o), o),
+  /**
+   * Range selector (AE text animator): a window over the units (start/end/offset in % of the text) that applies
+   * x/y/scale/rotation/opacity/blur/spread/color with a strength set by `shape`. Keyframe
+   * "props.animator.selector.offset" (or start/end) to sweep a highlight, a wave or a reveal. Alone:
+   * `animate: { unit: 'letter', order: 'forward', seed: 1, clip: false, in: null, out: null, selector: textAnim.selector({...}) }`,
+   * or on top of a preset: `textAnim.rise({ selector: { end: 30, color: '#FBC751' } })`.
+   */
+  selector: (o: TextSelectorInput = {}) => TextSelectorSchema.parse(o),
+  /** only a selector, no in/out phases (text is static apart from what the selector does) */
+  highlight: (selector: TextSelectorInput, o: Pick<AnimOpts, 'unit' | 'order' | 'seed'> = {}): TextAnimator => ({
+    unit: o.unit ?? 'letter', order: o.order ?? 'forward', seed: o.seed ?? 1, clip: false, in: null, out: null, selector: TextSelectorSchema.parse(selector),
+  }),
+  /** an OUT phase: units leave upward through the mask. Use as `textAnim.rise({ out: textAnim.exitUp() })` */
+  exitUp: (o: PhaseOpts = {}): TextAnimPhase => phase({ ...P0, delay: 0.05, duration: 0.32, stagger: 0.018, easing: ease.expoIn, y: -1.15 }, o),
+  /** an OUT phase: units fade and shrink */
+  exitFade: (o: PhaseOpts = {}): TextAnimPhase =>
+    phase({ ...P0, delay: 0, duration: 0.3, stagger: 0.02, easing: ease.expoIn, scale: 0.6, opacity: 0 }, o),
+};
+
+// ---------- layer motion recipes (return keyframe maps; combine with mergeKeys) ----------
+export const motion = {
+  /** fade in starting at `at` */
+  fadeIn: (at = 0, dur = 0.4, e = ease.expoOut): KeyMap => ({ opacity: [kf(at, 0, e), kf(at + dur, 1)] }),
+  fadeOut: (at: number, dur = 0.3, e = ease.expoIn): KeyMap => ({ opacity: [kf(at, 1, e), kf(at + dur, 0)] }),
+  /** move from (x+dx, y+dy) to (x, y) */
+  slideIn: (x: number, y: number, dx: number, dy: number, at = 0, dur = 0.6, e = ease.expoOut): KeyMap => ({
+    ...(dx ? { x: [kf(at, x + dx, e), kf(at + dur, x)] } : {}),
+    ...(dy ? { y: [kf(at, y + dy, e), kf(at + dur, y)] } : {}),
+  }),
+  /**
+   * Scale from 0 to `scale` (default 1) with a bouncy spring, optionally spinning in. Scale keyframes replace the
+   * layer's static `scale`: for a layer sized with `scale: 0.5`, pass it — `motion.popIn(0.2, 0.6, 0, ease.bouncy, 0.5)`
+   * or `motion.popIn({ at: 0.2, scale: 0.5 })` — or it pops to 1 (QA wave 4).
+   */
+  popIn: (
+    at: number | { at?: number; dur?: number; spin?: number; ease?: Easing; scale?: number } = 0,
+    dur = 0.6,
+    spin = 0,
+    e: Easing = ease.bouncy,
+    scale = 1,
+  ): KeyMap => {
+    const o = typeof at === 'object' ? { at: 0, dur: 0.6, spin: 0, ease: ease.bouncy as Easing, scale: 1, ...at } : { at, dur, spin, ease: e, scale };
+    return {
+      scale: [kf(o.at, 0, o.ease), kf(o.at + o.dur, o.scale)],
+      ...(o.spin ? { rotation: [kf(o.at, o.spin, o.ease), kf(o.at + o.dur, 0)] } : {}),
+    };
+  },
+  /** grow along X from 0 (set anchorX: 0 on the layer to grow from the left) */
+  growX: (at = 0, dur = 0.45, e = ease.expoOut): KeyMap => ({ scaleX: [kf(at, 0, e), kf(at + dur, 1)] }),
+  /** slow zoom + drift for photos */
+  kenBurns: (x: number, y: number, dur: number, zoom = 1.12, driftX = 0, driftY = -30): KeyMap => ({
+    scale: [kf(0, 1, ease.linear), kf(dur, zoom)],
+    ...(driftX ? { x: [kf(0, x, ease.inOut), kf(dur, x + driftX)] } : {}),
+    ...(driftY ? { y: [kf(0, y, ease.inOut), kf(dur, y + driftY)] } : {}),
+  }),
+  /** gentle up/down float (loops twice over `dur`) */
+  float: (y: number, dur: number, amp = 18): KeyMap => ({
+    y: [kf(0, y, ease.inOut), kf(dur / 4, y - amp, ease.inOut), kf((dur * 3) / 4, y + amp, ease.inOut), kf(dur, y)],
+  }),
+  /** continuous spin */
+  spin: (dur: number, degrees = 90, from = 0): KeyMap => ({ rotation: [kf(0, from), kf(dur, from + degrees)] }),
+  /** squash on impact at `at` (pair with a drop that lands at `at`) */
+  squash: (at: number, amount = 0.12): KeyMap => ({
+    scaleY: [kf(at, 1, ease.expoOut), kf(at + 0.08, 1 - amount, ease.soft), kf(at + 0.5, 1)],
+    scaleX: [kf(at, 1, ease.expoOut), kf(at + 0.08, 1 + amount / 2, ease.soft), kf(at + 0.5, 1)],
+  }),
+  /** horizontal scroll (marquees, waves) */
+  scrollX: (x: number, dur: number, distance: number): KeyMap => ({ x: [kf(0, x), kf(dur, x + distance)] }),
+};
+
+// ---------- transitions (cover layers placed at the END of the outgoing scene) ----------
+/**
+ * Scenes cut hard; a transition is a layer that covers the frame at the end of scene A,
+ * and scene B starts with a background of the same color. These helpers return that cover layer.
+ */
+export const transitions = {
+  /** circle grows from (cx, cy) until it covers the frame */
+  circle(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number }): LayerSpec {
+    const len = o.length ?? 0.45;
+    const cx = o.cx ?? o.width / 2;
+    const cy = o.cy ?? o.height / 2;
+    const r = Math.hypot(Math.max(cx, o.width - cx), Math.max(cy, o.height - cy)) * 2 + 40;
+    return layer.ellipse({ name: 'Transição · círculo', x: cx, y: cy, width: r, height: r, color: o.color, fromEnd: len,
+      keys: { scale: [kf(0, 0, ease.expoIn), kf(len - 1 / 30, 1)] } });
+  },
+  /** panel with rounded leading edge rises from the bottom (or slides from a side) */
+  bar(o: { color: string; width: number; height: number; from?: 'bottom' | 'top' | 'left' | 'right'; length?: number; radius?: number }): LayerSpec {
+    const len = o.length ?? 0.38;
+    const w = o.width + 160;
+    const h = o.height + 220;
+    const from = o.from ?? 'bottom';
+    const cx = o.width / 2;
+    const cy = o.height / 2;
+    const keys: KeyMap =
+      from === 'bottom' ? { y: [kf(0, cy + h, ease.expoIn), kf(len - 2 / 30, cy)] }
+      : from === 'top' ? { y: [kf(0, cy - h, ease.expoIn), kf(len - 2 / 30, cy)] }
+      : from === 'left' ? { x: [kf(0, cx - w, ease.expoIn), kf(len - 2 / 30, cx)] }
+      : { x: [kf(0, cx + w, ease.expoIn), kf(len - 2 / 30, cx)] };
+    return layer.rect({ name: 'Transição · barra', x: cx, y: cy, width: w, height: h, color: o.color, radius: o.radius ?? 160,
+      fromEnd: len, keys });
+  },
+  /** three diagonal stripes sweep across; the last color ends covering the frame */
+  stripes(o: { colors: [string, string, string]; width: number; height: number; length?: number; angle?: number }): LayerSpec[] {
+    const len = o.length ?? 0.5;
+    const ang = o.angle ?? -12;
+    const diag = Math.hypot(o.width, o.height);
+    return o.colors.map((color, i) => {
+      const t0 = i * 0.07;
+      const d = len - t0;
+      return layer.rect({ name: `Transição · faixa ${i + 1}`, x: o.width / 2, y: o.height / 2, width: diag * 1.4, height: diag * 1.2,
+        color, rotation: ang, fromEnd: d,
+        keys: { y: [kf(0, o.height / 2 + diag * 1.3, ease.expoIn), kf(d - 2 / 30, o.height / 2)] } });
+    });
+  },
+  /**
+   * An image (e.g. the wavy panel of svg.wavePanel) rises from below and covers the frame in the LAST `length` s of the
+   * scene (fromEnd), drifting slightly left. `width`/`height` = the FRAME size. Sizing: `fit: 'cover'` (default) scales
+   * the image (keeping its aspect) to at least 2× the frame width × 1.3× its height, so any asset works (2160×2400 for a
+   * 1080×1920 frame is drawn as is); `fit: 'native'` draws it at the asset's own size. It starts with its top edge just
+   * below the frame and ends with it 50 px above the frame top.
+   */
+  panel(asset: Asset, o: { width: number; height: number; length?: number; fit?: 'cover' | 'native' }): LayerSpec {
+    const len = o.length ?? 0.42;
+    const aw = asset.width ?? o.width * 2;
+    const ah = asset.height ?? o.height * 1.3;
+    const k = (o.fit ?? 'cover') === 'cover' ? Math.max((o.width * 2) / aw, (o.height * 1.3) / ah) : 1;
+    const w = aw * k;
+    const h = ah * k;
+    const restY = h / 2 - 50; // top edge just above the frame
+    return layer.image(asset, { name: 'Transição · painel', x: o.width / 2, y: o.height + h / 2, width: w, height: h, fromEnd: len,
+      keys: { y: [kf(0, o.height + h / 2 + 60, ease.expoIn), kf(len - 2 / 30, restY)], x: [kf(0, o.width / 2 + 200), kf(len, o.width / 2 - 160)] } });
+  },
+};
+
+// ---------- generated vector shapes (import with importSvgString from 'motionlabs/node') ----------
+function wavePath(width: number, period: number, amp: number, top: number, height: number) {
+  const pts: string[] = [];
+  for (let x = 0; x <= width; x += 4) pts.push(`${x},${(top + amp * Math.sin((2 * Math.PI * x) / period)).toFixed(2)}`);
+  return `M0,${height} L${pts.join(' L')} L${width},${height} Z`;
+}
+
+export const svg = {
+  /** seamless wave strip: shifting x by `period` loops perfectly */
+  waveStrip: (color: string, o: { width?: number; height?: number; period?: number; amplitude?: number } = {}) => {
+    const w = o.width ?? 2160, h = o.height ?? 320, p = o.period ?? 540, a = o.amplitude ?? 34;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${wavePath(w, p, a, a + 16, h)}" fill="${color}"/></svg>`;
+  },
+  /** tall panel with a wavy top edge, for transitions.panel */
+  wavePanel: (color: string, o: { width?: number; height?: number; period?: number; amplitude?: number } = {}) => {
+    const w = o.width ?? 2160, h = o.height ?? 2400, p = o.period ?? 540, a = o.amplitude ?? 46;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${wavePath(w, p, a, a + 24, h)}" fill="${color}"/></svg>`;
+  },
+  /** sticker / badge burst */
+  starburst: (color: string, o: { points?: number; size?: number; depth?: number } = {}) => {
+    const n = o.points ?? 16, s = o.size ?? 400, r = s / 2 - 6, ri = r * (1 - (o.depth ?? 0.14));
+    const pts: string[] = [];
+    for (let i = 0; i < n * 2; i++) {
+      const rr = i % 2 ? ri : r;
+      const a = (Math.PI * i) / n - Math.PI / 2;
+      pts.push(`${(s / 2 + rr * Math.cos(a)).toFixed(2)},${(s / 2 + rr * Math.sin(a)).toFixed(2)}`);
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><path d="M${pts.join(' L')} Z" fill="${color}" stroke="${color}" stroke-width="10" stroke-linejoin="round"/></svg>`;
+  },
+};

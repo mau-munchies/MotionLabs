@@ -1,0 +1,3225 @@
+{
+  "version": 1,
+  "name": "Showreel MOTION",
+  "settings": {
+    "durationSec": 12,
+    "aspect": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "background": "#0D0D0F",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8
+  },
+  "scenes": [
+    {
+      "id": "sc1",
+      "name": "01 Tipo",
+      "start": 0,
+      "duration": 2.4,
+      "layers": [
+        {
+          "id": "ly1",
+          "name": "fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1920,
+            "color": "#0D0D0F",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly4",
+          "name": "fantasma",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": -8,
+          "opacity": 0.08,
+          "keyframes": {
+            "x": [
+              {
+                "id": "k2",
+                "time": 0,
+                "value": 900,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "k3",
+                "time": 2.4,
+                "value": 200,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "text",
+          "props": {
+            "content": "MOVE MOVE MOVE",
+            "fontFamily": "Inter",
+            "fontSize": 520,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -4,
+            "align": "center",
+            "color": "#EFE9DD"
+          }
+        },
+        {
+          "id": "ly5",
+          "name": "partículas",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 1.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 700,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "procedural",
+          "props": {
+            "fn": "particles.burst",
+            "seed": 11,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "count": 130,
+              "colors": [
+                "#FF4A1C",
+                "#EFE9DD"
+              ],
+              "speed": 1500,
+              "drag": 3.2,
+              "gravity": 300,
+              "size": 14,
+              "life": 0.9,
+              "shape": "mix"
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly11",
+          "name": "DESIGN",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 700,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k6",
+                "time": 0,
+                "value": 2.6,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k7",
+                "time": 0.32,
+                "value": 1,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "k8",
+                "time": 2.4,
+                "value": 1.05,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "rotation": [
+              {
+                "id": "k9",
+                "time": 0,
+                "value": -6,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k10",
+                "time": 0.32,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "motionBlur": true,
+          "type": "text",
+          "props": {
+            "content": "DESIGN",
+            "fontFamily": "Inter",
+            "fontSize": 205,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -6,
+            "align": "center",
+            "color": "#EFE9DD"
+          }
+        },
+        {
+          "id": "ly12",
+          "name": "partículas",
+          "visible": true,
+          "locked": false,
+          "start": 0.33,
+          "duration": 1.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "procedural",
+          "props": {
+            "fn": "particles.burst",
+            "seed": 12,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "count": 130,
+              "colors": [
+                "#EFE9DD"
+              ],
+              "speed": 1500,
+              "drag": 3.2,
+              "gravity": 300,
+              "size": 14,
+              "life": 0.9,
+              "shape": "mix"
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly18",
+          "name": "QUE SE",
+          "visible": true,
+          "locked": false,
+          "start": 0.33,
+          "duration": 2.07,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k13",
+                "time": 0,
+                "value": 2.6,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k14",
+                "time": 0.32,
+                "value": 1,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "k15",
+                "time": 2.07,
+                "value": 1.05,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "rotation": [
+              {
+                "id": "k16",
+                "time": 0,
+                "value": 6,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k17",
+                "time": 0.32,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "motionBlur": true,
+          "type": "text",
+          "props": {
+            "content": "QUE SE",
+            "fontFamily": "Inter",
+            "fontSize": 205,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -6,
+            "align": "center",
+            "color": "#EFE9DD"
+          }
+        },
+        {
+          "id": "ly19",
+          "name": "partículas",
+          "visible": true,
+          "locked": false,
+          "start": 0.66,
+          "duration": 1.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1220,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "procedural",
+          "props": {
+            "fn": "particles.burst",
+            "seed": 13,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "count": 140,
+              "colors": [
+                "#FF4A1C",
+                "#EFE9DD"
+              ],
+              "speed": 1500,
+              "drag": 3.2,
+              "gravity": 300,
+              "size": 14,
+              "life": 0.9,
+              "shape": "mix"
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly25",
+          "name": "MEXE.",
+          "visible": true,
+          "locked": false,
+          "start": 0.66,
+          "duration": 1.7399999999999998,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1220,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k20",
+                "time": 0,
+                "value": 2.6,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k21",
+                "time": 0.32,
+                "value": 1,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "k22",
+                "time": 1.7399999999999998,
+                "value": 1.05,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "rotation": [
+              {
+                "id": "k23",
+                "time": 0,
+                "value": -6,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k24",
+                "time": 0.32,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "motionBlur": true,
+          "type": "text",
+          "props": {
+            "content": "MEXE.",
+            "fontFamily": "Inter",
+            "fontSize": 240,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -6,
+            "align": "center",
+            "color": "#FF4A1C"
+          }
+        },
+        {
+          "id": "ly28",
+          "name": "sublinhado",
+          "visible": true,
+          "locked": false,
+          "start": 0.95,
+          "duration": 1.45,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 140,
+          "y": 1385,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleX": [
+              {
+                "id": "k26",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k27",
+                "time": 0.45,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 800,
+            "height": 22,
+            "color": "#FF4A1C",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly29",
+          "name": "rótulo",
+          "visible": true,
+          "locked": false,
+          "start": 0.05,
+          "duration": 2.35,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 210,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "text",
+          "props": {
+            "content": "01 — TIPO",
+            "fontFamily": "Inter",
+            "fontSize": 58,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "letterSpacing": 10,
+            "align": "center",
+            "color": "#EFE9DD",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.4,
+                "stagger": 0.018,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.1,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly32",
+          "name": "cobertura círculo",
+          "visible": true,
+          "locked": false,
+          "start": 1.95,
+          "duration": 0.45,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1220,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k30",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "k31",
+                "time": 0.42,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 4800,
+            "height": 4800,
+            "color": "#FF4A1C",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc2",
+      "name": "02 Forma",
+      "start": 2.4,
+      "duration": 2.2,
+      "layers": [
+        {
+          "id": "ly33",
+          "name": "fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1920,
+            "color": "#FF4A1C",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly36",
+          "name": "fantasma",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 860,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": -8,
+          "opacity": 0.12,
+          "keyframes": {
+            "x": [
+              {
+                "id": "k34",
+                "time": 0,
+                "value": 200,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "k35",
+                "time": 2.2,
+                "value": 900,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "text",
+          "props": {
+            "content": "FORMA FORMA FORMA",
+            "fontFamily": "Inter",
+            "fontSize": 480,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -4,
+            "align": "center",
+            "color": "#0D0D0F"
+          }
+        },
+        {
+          "id": "ly37",
+          "name": "FORMA",
+          "visible": true,
+          "locked": false,
+          "start": 0.1,
+          "duration": 2.1,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1500,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "text",
+          "props": {
+            "content": "FORMA",
+            "fontFamily": "Inter",
+            "fontSize": 210,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -4,
+            "align": "center",
+            "color": "#0D0D0F",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 2,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.5,
+                "stagger": 0.04,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.1,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": {
+                "delay": 0.45,
+                "duration": 0.3,
+                "stagger": 0.02,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                },
+                "x": 0,
+                "y": -1.1,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              }
+            }
+          }
+        },
+        {
+          "id": "ly38",
+          "name": "partículas",
+          "visible": true,
+          "locked": false,
+          "start": 0.6,
+          "duration": 1,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 860,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "procedural",
+          "props": {
+            "fn": "particles.burst",
+            "seed": 21,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "count": 70,
+              "colors": [
+                "#0D0D0F",
+                "#EFE9DD"
+              ],
+              "speed": 1500,
+              "drag": 3.2,
+              "gravity": 300,
+              "size": 14,
+              "life": 0.9,
+              "shape": "mix"
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly39",
+          "name": "partículas",
+          "visible": true,
+          "locked": false,
+          "start": 1.05,
+          "duration": 1,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 860,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "procedural",
+          "props": {
+            "fn": "particles.burst",
+            "seed": 22,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "count": 70,
+              "colors": [
+                "#0D0D0F",
+                "#EFE9DD"
+              ],
+              "speed": 1500,
+              "drag": 3.2,
+              "gravity": 300,
+              "size": 14,
+              "life": 0.9,
+              "shape": "mix"
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly40",
+          "name": "partículas",
+          "visible": true,
+          "locked": false,
+          "start": 1.5,
+          "duration": 0.7,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 860,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "procedural",
+          "props": {
+            "fn": "particles.burst",
+            "seed": 23,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "count": 70,
+              "colors": [
+                "#0D0D0F",
+                "#EFE9DD"
+              ],
+              "speed": 1500,
+              "drag": 3.2,
+              "gravity": 300,
+              "size": 14,
+              "life": 0.9,
+              "shape": "mix"
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly41",
+          "name": "rótulo",
+          "visible": true,
+          "locked": false,
+          "start": 0.05,
+          "duration": 1.7500000000000002,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 210,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "text",
+          "props": {
+            "content": "02 — FORMA",
+            "fontFamily": "Inter",
+            "fontSize": 58,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "letterSpacing": 10,
+            "align": "center",
+            "color": "#0D0D0F",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.4,
+                "stagger": 0.018,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.1,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly42",
+          "name": "forma",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 860,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "rotation": [
+              {
+                "id": "k43",
+                "time": 0.3,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k44",
+                "time": 0.6,
+                "value": 90,
+                "easing": {
+                  "type": "hold"
+                }
+              },
+              {
+                "id": "k45",
+                "time": 0.75,
+                "value": 90,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k46",
+                "time": 1.05,
+                "value": 180,
+                "easing": {
+                  "type": "hold"
+                }
+              },
+              {
+                "id": "k47",
+                "time": 1.2,
+                "value": 180,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k48",
+                "time": 1.5,
+                "value": 270,
+                "easing": {
+                  "type": "hold"
+                }
+              },
+              {
+                "id": "k49",
+                "time": 1.55,
+                "value": 270,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k50",
+                "time": 1.8,
+                "value": 360,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scale": [
+              {
+                "id": "k51",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 200,
+                  "damping": 16,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "k52",
+                "time": 0.3,
+                "value": 1,
+                "easing": {
+                  "type": "hold"
+                }
+              },
+              {
+                "id": "k53",
+                "time": 1.72,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "k54",
+                "time": 2.12,
+                "value": 5.6,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "k55",
+                "time": 1.72,
+                "value": 860,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "k56",
+                "time": 2.12,
+                "value": 960,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "path",
+                "name": "morph",
+                "paths": [
+                  {
+                    "vertices": [
+                      [
+                        0,
+                        -250
+                      ],
+                      [
+                        250,
+                        0
+                      ],
+                      [
+                        0,
+                        250
+                      ],
+                      [
+                        -250,
+                        0
+                      ]
+                    ],
+                    "inTangents": [
+                      [
+                        -138.0711874576984,
+                        0
+                      ],
+                      [
+                        0,
+                        -138.0711874576984
+                      ],
+                      [
+                        138.0711874576984,
+                        0
+                      ],
+                      [
+                        0,
+                        138.0711874576984
+                      ]
+                    ],
+                    "outTangents": [
+                      [
+                        138.0711874576984,
+                        0
+                      ],
+                      [
+                        0,
+                        138.0711874576984
+                      ],
+                      [
+                        -138.0711874576984,
+                        0
+                      ],
+                      [
+                        0,
+                        -138.0711874576984
+                      ]
+                    ],
+                    "closed": true
+                  }
+                ],
+                "keys": [
+                  {
+                    "id": "pk_6f6afb53c2",
+                    "time": 0,
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            0,
+                            -250
+                          ],
+                          [
+                            250,
+                            0
+                          ],
+                          [
+                            0,
+                            250
+                          ],
+                          [
+                            -250,
+                            0
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            -138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            -138.0711874576984
+                          ],
+                          [
+                            138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            138.0711874576984
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            138.0711874576984
+                          ],
+                          [
+                            -138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            -138.0711874576984
+                          ]
+                        ],
+                        "closed": true
+                      }
+                    ],
+                    "easing": {
+                      "type": "easeInOut"
+                    }
+                  },
+                  {
+                    "id": "pk_64b346db7b",
+                    "time": 0.3,
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            0,
+                            -250
+                          ],
+                          [
+                            250,
+                            0
+                          ],
+                          [
+                            0,
+                            250
+                          ],
+                          [
+                            -250,
+                            0
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            -138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            -138.0711874576984
+                          ],
+                          [
+                            138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            138.0711874576984
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            138.0711874576984
+                          ],
+                          [
+                            -138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            -138.0711874576984
+                          ]
+                        ],
+                        "closed": true
+                      }
+                    ],
+                    "easing": {
+                      "type": "cubicBezier",
+                      "x1": 0.16,
+                      "y1": 1,
+                      "x2": 0.3,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "pk_1a3a65239e",
+                    "time": 0.6,
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            235,
+                            -235
+                          ],
+                          [
+                            235,
+                            235
+                          ],
+                          [
+                            -235,
+                            235
+                          ],
+                          [
+                            -235,
+                            -235
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "closed": true
+                      }
+                    ],
+                    "easing": {
+                      "type": "hold"
+                    }
+                  },
+                  {
+                    "id": "pk_35358ced73",
+                    "time": 0.75,
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            235,
+                            -235
+                          ],
+                          [
+                            235,
+                            235
+                          ],
+                          [
+                            -235,
+                            235
+                          ],
+                          [
+                            -235,
+                            -235
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "closed": true
+                      }
+                    ],
+                    "easing": {
+                      "type": "cubicBezier",
+                      "x1": 0.16,
+                      "y1": 1,
+                      "x2": 0.3,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "pk_dda6b78024",
+                    "time": 1.05,
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            1.9594348786357652e-14,
+                            -320
+                          ],
+                          [
+                            79.35100905948387,
+                            -109.2172942406179
+                          ],
+                          [
+                            304.3380852144491,
+                            -98.88543819998317
+                          ],
+                          [
+                            128.3926296998457,
+                            41.717294240617896
+                          ],
+                          [
+                            188.09128073359142,
+                            258.8854381999832
+                          ],
+                          [
+                            8.266365894244634e-15,
+                            135
+                          ],
+                          [
+                            -188.09128073359136,
+                            258.8854381999832
+                          ],
+                          [
+                            -128.3926296998457,
+                            41.71729424061791
+                          ],
+                          [
+                            -304.33808521444917,
+                            -98.88543819998313
+                          ],
+                          [
+                            -79.35100905948389,
+                            -109.21729424061789
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "closed": true
+                      }
+                    ],
+                    "easing": {
+                      "type": "hold"
+                    }
+                  },
+                  {
+                    "id": "pk_dc0bc0c25d",
+                    "time": 1.2,
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            1.9594348786357652e-14,
+                            -320
+                          ],
+                          [
+                            79.35100905948387,
+                            -109.2172942406179
+                          ],
+                          [
+                            304.3380852144491,
+                            -98.88543819998317
+                          ],
+                          [
+                            128.3926296998457,
+                            41.717294240617896
+                          ],
+                          [
+                            188.09128073359142,
+                            258.8854381999832
+                          ],
+                          [
+                            8.266365894244634e-15,
+                            135
+                          ],
+                          [
+                            -188.09128073359136,
+                            258.8854381999832
+                          ],
+                          [
+                            -128.3926296998457,
+                            41.71729424061791
+                          ],
+                          [
+                            -304.33808521444917,
+                            -98.88543819998313
+                          ],
+                          [
+                            -79.35100905948389,
+                            -109.21729424061789
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "closed": true
+                      }
+                    ],
+                    "easing": {
+                      "type": "cubicBezier",
+                      "x1": 0.16,
+                      "y1": 1,
+                      "x2": 0.3,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "pk_1e0524182a",
+                    "time": 1.5,
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            1.8369701987210297e-14,
+                            -300
+                          ],
+                          [
+                            259.8076211353316,
+                            149.99999999999994
+                          ],
+                          [
+                            -259.80762113533154,
+                            150.0000000000001
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "closed": true
+                      }
+                    ],
+                    "easing": {
+                      "type": "hold"
+                    }
+                  },
+                  {
+                    "id": "pk_919a544499",
+                    "time": 1.55,
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            1.8369701987210297e-14,
+                            -300
+                          ],
+                          [
+                            259.8076211353316,
+                            149.99999999999994
+                          ],
+                          [
+                            -259.80762113533154,
+                            150.0000000000001
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "closed": true
+                      }
+                    ],
+                    "easing": {
+                      "type": "cubicBezier",
+                      "x1": 0.16,
+                      "y1": 1,
+                      "x2": 0.3,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "pk_961ebdd244",
+                    "time": 1.8,
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            0,
+                            -250
+                          ],
+                          [
+                            250,
+                            0
+                          ],
+                          [
+                            0,
+                            250
+                          ],
+                          [
+                            -250,
+                            0
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            -138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            -138.0711874576984
+                          ],
+                          [
+                            138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            138.0711874576984
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            138.0711874576984
+                          ],
+                          [
+                            -138.0711874576984,
+                            0
+                          ],
+                          [
+                            0,
+                            -138.0711874576984
+                          ]
+                        ],
+                        "closed": true
+                      }
+                    ],
+                    "easing": {
+                      "type": "easeInOut"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "fill",
+                "name": "fill",
+                "color": "#0D0D0F",
+                "opacity": 1,
+                "rule": "nonzero"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc3",
+      "name": "03 Máscara",
+      "start": 4.6,
+      "duration": 2.2,
+      "layers": [
+        {
+          "id": "ly57",
+          "name": "fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1920,
+            "color": "#0D0D0F",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly62",
+          "name": "máscara topo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "x": [
+              {
+                "id": "k58",
+                "time": 0,
+                "value": -700,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k59",
+                "time": 0.55,
+                "value": 540,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scale": [
+              {
+                "id": "k60",
+                "time": 0.55,
+                "value": 1,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "k61",
+                "time": 2.2,
+                "value": 1.07,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "masks": [
+            {
+              "name": "metade",
+              "mode": "add",
+              "inverted": false,
+              "feather": 0,
+              "opacity": 1,
+              "shape": "rect",
+              "x": 0,
+              "y": -300,
+              "width": 1400,
+              "height": 600,
+              "roundness": 0
+            }
+          ],
+          "type": "text",
+          "props": {
+            "content": "MÁSCARA",
+            "fontFamily": "Inter",
+            "fontSize": 190,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -4,
+            "align": "center",
+            "color": "#EFE9DD"
+          }
+        },
+        {
+          "id": "ly67",
+          "name": "máscara base",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "x": [
+              {
+                "id": "k63",
+                "time": 0,
+                "value": 1780,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k64",
+                "time": 0.55,
+                "value": 540,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scale": [
+              {
+                "id": "k65",
+                "time": 0.55,
+                "value": 1,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "k66",
+                "time": 2.2,
+                "value": 1.07,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "masks": [
+            {
+              "name": "metade",
+              "mode": "add",
+              "inverted": false,
+              "feather": 0,
+              "opacity": 1,
+              "shape": "rect",
+              "x": 0,
+              "y": 300,
+              "width": 1400,
+              "height": 600,
+              "roundness": 0
+            }
+          ],
+          "type": "text",
+          "props": {
+            "content": "MÁSCARA",
+            "fontFamily": "Inter",
+            "fontSize": 190,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -4,
+            "align": "center",
+            "color": "#EFE9DD"
+          }
+        },
+        {
+          "id": "barra",
+          "name": "barra",
+          "visible": true,
+          "locked": false,
+          "start": 0.75,
+          "duration": 1,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "x": [
+              {
+                "id": "k68",
+                "time": 0,
+                "value": -700,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "k69",
+                "time": 0.9,
+                "value": 1780,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 560,
+            "height": 300,
+            "color": "#EFE9DD",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly71",
+          "name": "texto invertido",
+          "visible": true,
+          "locked": false,
+          "start": 0.75,
+          "duration": 1,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "matte": {
+            "layer": "barra",
+            "mode": "alpha"
+          },
+          "type": "text",
+          "props": {
+            "content": "MÁSCARA",
+            "fontFamily": "Inter",
+            "fontSize": 190,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -4,
+            "align": "center",
+            "color": "#0D0D0F"
+          }
+        },
+        {
+          "id": "ly72",
+          "name": "partículas",
+          "visible": true,
+          "locked": false,
+          "start": 0.55,
+          "duration": 1,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "procedural",
+          "props": {
+            "fn": "particles.burst",
+            "seed": 31,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "count": 120,
+              "colors": [
+                "#FF4A1C",
+                "#EFE9DD"
+              ],
+              "speed": 1700,
+              "drag": 3.2,
+              "gravity": 0,
+              "size": 14,
+              "life": 0.9,
+              "shape": "streak"
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly73",
+          "name": "apoio",
+          "visible": true,
+          "locked": false,
+          "start": 0.45,
+          "duration": 1.7500000000000002,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1180,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "text",
+          "props": {
+            "content": "revela · esconde",
+            "fontFamily": "Inter",
+            "fontSize": 60,
+            "fontWeight": 600,
+            "lineHeight": 1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#FF4A1C",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.45,
+                "stagger": 0.08,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.1,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly74",
+          "name": "rótulo",
+          "visible": true,
+          "locked": false,
+          "start": 0.05,
+          "duration": 1.7500000000000002,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 210,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "text",
+          "props": {
+            "content": "03 — MÁSCARA",
+            "fontFamily": "Inter",
+            "fontSize": 58,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "letterSpacing": 10,
+            "align": "center",
+            "color": "#EFE9DD",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.4,
+                "stagger": 0.018,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.1,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly77",
+          "name": "cobertura painel",
+          "visible": true,
+          "locked": false,
+          "start": 1.7500000000000002,
+          "duration": 0.45,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "y": [
+              {
+                "id": "k75",
+                "time": 0,
+                "value": 3120,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "k76",
+                "time": 0.38,
+                "value": 960,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1400,
+            "height": 2300,
+            "color": "#EFE9DD",
+            "cornerRadius": 160,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc4",
+      "name": "04 Zoom",
+      "start": 6.8,
+      "duration": 2.2,
+      "layers": [
+        {
+          "id": "ly78",
+          "name": "fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1920,
+            "color": "#EFE9DD",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly79",
+          "name": "túnel",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 900,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 0.5,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k80",
+                "time": 0,
+                "value": 0.5,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "k81",
+                "time": 2.2,
+                "value": 1.42,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "rotation": [
+              {
+                "id": "k82",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "k83",
+                "time": 2.2,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "ellipse",
+                "name": "ellipse",
+                "x": 0,
+                "y": 0,
+                "width": 160,
+                "height": 160
+              },
+              {
+                "type": "stroke",
+                "name": "stroke",
+                "color": "#0D0D0F",
+                "opacity": 1,
+                "width": 7,
+                "cap": "round",
+                "join": "round",
+                "miterLimit": 4,
+                "dash": [],
+                "dashOffset": 0
+              },
+              {
+                "type": "repeater",
+                "name": "repeater",
+                "copies": 9,
+                "offset": 0,
+                "x": 0,
+                "y": 0,
+                "anchorX": 0,
+                "anchorY": 0,
+                "scale": 1.42,
+                "rotation": 0,
+                "startOpacity": 1,
+                "endOpacity": 0.15,
+                "composite": "below"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly84",
+          "name": "partículas",
+          "visible": true,
+          "locked": false,
+          "start": 0.32,
+          "duration": 1.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 900,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "procedural",
+          "props": {
+            "fn": "particles.burst",
+            "seed": 41,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "count": 120,
+              "colors": [
+                "#FF4A1C",
+                "#0D0D0F"
+              ],
+              "speed": 1500,
+              "drag": 3.2,
+              "gravity": 0,
+              "size": 14,
+              "life": 0.9,
+              "shape": "mix"
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly91",
+          "name": "ZOOM",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.2,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 900,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k85",
+                "time": 0,
+                "value": 0.12,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k86",
+                "time": 0.32,
+                "value": 1,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "k87",
+                "time": 1.6,
+                "value": 1.1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "k88",
+                "time": 2.1500000000000004,
+                "value": 9,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "opacity": [
+              {
+                "id": "k89",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "hold"
+                }
+              },
+              {
+                "id": "k90",
+                "time": 0.03,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "motionBlur": true,
+          "type": "text",
+          "props": {
+            "content": "ZOOM",
+            "fontFamily": "Inter",
+            "fontSize": 250,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -8,
+            "align": "center",
+            "color": "#0D0D0F",
+            "animator": {
+              "unit": "letter",
+              "order": "center",
+              "seed": 1,
+              "clip": false,
+              "in": null,
+              "out": null,
+              "selector": {
+                "start": 25,
+                "end": 75,
+                "offset": 0,
+                "shape": "square",
+                "amount": 1,
+                "x": 0,
+                "y": 0,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1,
+                "blur": 0,
+                "spread": 0,
+                "color": "#FF4A1C"
+              }
+            }
+          }
+        },
+        {
+          "id": "ly92",
+          "name": "rótulo",
+          "visible": true,
+          "locked": false,
+          "start": 0.05,
+          "duration": 1.6500000000000001,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 210,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "text",
+          "props": {
+            "content": "04 — ZOOM",
+            "fontFamily": "Inter",
+            "fontSize": 58,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "letterSpacing": 10,
+            "align": "center",
+            "color": "#0D0D0F",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.4,
+                "stagger": 0.018,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.1,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly95",
+          "name": "portal anel",
+          "visible": true,
+          "locked": false,
+          "start": 1.7000000000000002,
+          "duration": 0.5,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 900,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k93",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "k94",
+                "time": 0.42,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 4400,
+            "height": 4400,
+            "color": "#FF4A1C",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly98",
+          "name": "portal disco",
+          "visible": true,
+          "locked": false,
+          "start": 1.7500000000000002,
+          "duration": 0.45,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 900,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k96",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "k97",
+                "time": 0.42,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 4400,
+            "height": 4400,
+            "color": "#0D0D0F",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc5",
+      "name": "05 Motion",
+      "start": 9,
+      "duration": 3,
+      "layers": [
+        {
+          "id": "ly99",
+          "name": "fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1920,
+            "color": "#0D0D0F",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly100",
+          "name": "onda de choque",
+          "visible": true,
+          "locked": false,
+          "start": 0.95,
+          "duration": 0.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 900,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k101",
+                "time": 0,
+                "value": 0.3,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k102",
+                "time": 0.7,
+                "value": 4.5,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "opacity": [
+              {
+                "id": "k103",
+                "time": 0,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "k104",
+                "time": 0.7,
+                "value": 0,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "ellipse",
+                "name": "ellipse",
+                "x": 0,
+                "y": 0,
+                "width": 300,
+                "height": 300
+              },
+              {
+                "type": "stroke",
+                "name": "stroke",
+                "color": "#FF4A1C",
+                "opacity": 1,
+                "width": 10,
+                "cap": "round",
+                "join": "round",
+                "miterLimit": 4,
+                "dash": [],
+                "dashOffset": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly105",
+          "name": "partículas",
+          "visible": true,
+          "locked": false,
+          "start": 0.95,
+          "duration": 1.3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 900,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "procedural",
+          "props": {
+            "fn": "particles.burst",
+            "seed": 51,
+            "width": 1080,
+            "height": 1080,
+            "params": {
+              "count": 220,
+              "colors": [
+                "#FF4A1C",
+                "#EFE9DD"
+              ],
+              "speed": 1900,
+              "drag": 3.2,
+              "gravity": 300,
+              "size": 12,
+              "life": 1.3,
+              "shape": "mix"
+            },
+            "clip": false,
+            "time": 0,
+            "speed": 1
+          }
+        },
+        {
+          "id": "ly108",
+          "name": "MOTION",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 900,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k106",
+                "time": 0.95,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k107",
+                "time": 1.4,
+                "value": 1.06,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "text",
+          "props": {
+            "content": "MOTION",
+            "fontFamily": "Inter",
+            "fontSize": 215,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": -6,
+            "align": "center",
+            "color": "#EFE9DD",
+            "animator": {
+              "unit": "letter",
+              "order": "random",
+              "seed": 4,
+              "clip": false,
+              "in": {
+                "delay": 0,
+                "duration": 0.5,
+                "stagger": 0.08,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": -0.2,
+                "scale": 3.4,
+                "rotation": -28,
+                "opacity": 0,
+                "blur": 0.4,
+                "spread": 0.6
+              },
+              "out": null,
+              "selector": {
+                "start": 16.6,
+                "end": 33.4,
+                "offset": 0,
+                "shape": "square",
+                "amount": 1,
+                "x": 0,
+                "y": 0,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1,
+                "blur": 0,
+                "spread": 0,
+                "color": "#FF4A1C"
+              }
+            }
+          }
+        },
+        {
+          "id": "ly111",
+          "name": "traço",
+          "visible": true,
+          "locked": false,
+          "start": 1.05,
+          "duration": 1.95,
+          "anchorX": 0,
+          "anchorY": 0.5,
+          "x": 160,
+          "y": 1080,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scaleX": [
+              {
+                "id": "k109",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.34,
+                  "y1": 1.56,
+                  "x2": 0.64,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "k110",
+                "time": 0.5,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 760,
+            "height": 20,
+            "color": "#FF4A1C",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly112",
+          "name": "SHOWREEL 2026",
+          "visible": true,
+          "locked": false,
+          "start": 1.2,
+          "duration": 1.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1190,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "type": "text",
+          "props": {
+            "content": "SHOWREEL 2026",
+            "fontFamily": "Inter",
+            "fontSize": 64,
+            "fontWeight": 700,
+            "lineHeight": 1,
+            "letterSpacing": 14,
+            "align": "center",
+            "color": "#EFE9DD",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.45,
+                "stagger": 0.025,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.1,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "comps": [],
+  "procedurals": [],
+  "components": [],
+  "audio": [],
+  "markers": []
+}

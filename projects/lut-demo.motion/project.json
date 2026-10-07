@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "name": "LUT demo",
+  "settings": {
+    "durationSec": 3,
+    "aspect": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "background": "#0f1115",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8,
+    "grade": {
+      "exposure": 0.1,
+      "contrast": 1,
+      "saturation": 1.05,
+      "temperature": 0,
+      "lut": "as_c1b48ca074",
+      "lutAmount": 0.9
+    }
+  },
+  "scenes": [
+    {
+      "id": "sc_7dfb3ee75c",
+      "name": "Grade",
+      "start": 0,
+      "duration": 3,
+      "layers": [
+        {
+          "id": "ly_d0d0c43187",
+          "name": "Retângulo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1920,
+            "color": "#2B3A55",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_c6a800bef2",
+          "name": "Elipse",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 300,
+          "y": 620,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 520,
+            "height": 520,
+            "color": "#F4C27A",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_77109e060a",
+          "name": "Retângulo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 760,
+          "y": 1180,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "rotation": [
+              {
+                "id": "kf_dd4db45c1a",
+                "time": 0,
+                "value": -8,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_6d09caf0e4",
+                "time": 3,
+                "value": 8,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 520,
+            "height": 520,
+            "color": "#6FB7C9",
+            "cornerRadius": 60,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_488a4d383e",
+          "name": "GRADE",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1580,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "GRADE",
+            "fontFamily": "Anton",
+            "fontSize": 210,
+            "fontWeight": 700,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5EFE2",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_82a2381e1e",
+          "name": "frio",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 300,
+          "y": 1180,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "effects": [
+            {
+              "type": "lut",
+              "name": "lut",
+              "assetId": "as_a0a59a8db1",
+              "amount": 1
+            }
+          ],
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 300,
+            "height": 300,
+            "color": "#E0786A",
+            "cornerRadius": 150,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "as_c1b48ca074",
+      "originalName": "teal-orange.cube",
+      "relativePath": "assets/c1b48ca074c3-teal-orange.cube",
+      "type": "lut",
+      "hash": "c1b48ca074c3c666ea4940842f0242220f339c3e37f6440315bc74dfff913b12"
+    },
+    {
+      "id": "as_a0a59a8db1",
+      "originalName": "frio.cube",
+      "relativePath": "assets/a0a59a8db199-frio.cube",
+      "type": "lut",
+      "hash": "a0a59a8db199a5e577d9a2a63f8c72070c4a2935901af5bfb91ea59f87a5d4ac"
+    }
+  ],
+  "comps": [],
+  "procedurals": [],
+  "components": [],
+  "audio": [],
+  "markers": []
+}

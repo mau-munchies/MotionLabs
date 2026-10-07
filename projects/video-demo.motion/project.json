@@ -1,0 +1,460 @@
+{
+  "version": 1,
+  "name": "Demo vídeo como camada",
+  "settings": {
+    "durationSec": 6.2,
+    "aspect": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "background": "#0f1115",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8
+  },
+  "scenes": [
+    {
+      "id": "sc_ed7403f91c",
+      "name": "Fundo em vídeo",
+      "start": 0,
+      "duration": 2.6,
+      "layers": [
+        {
+          "id": "ly_b2fb6c325b",
+          "name": "Clipe de fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_9f15b80618",
+                "time": 0,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_94eaf49388",
+                "time": 2.6,
+                "value": 1.1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_325f09cb68",
+                "time": 0,
+                "value": 960,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_93e09ef97b",
+                "time": 2.6,
+                "value": 920,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "video",
+          "props": {
+            "assetId": "as_6546c14118",
+            "width": 1080,
+            "height": 1920,
+            "trimIn": 0,
+            "playbackRate": 1,
+            "loop": false,
+            "volume": 1,
+            "muted": false,
+            "time": 0
+          }
+        },
+        {
+          "id": "ly_c84dce8393",
+          "name": "Vídeo é",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 806.4,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Vídeo é\numa camada",
+            "fontFamily": "Inter",
+            "fontSize": 150,
+            "fontWeight": 800,
+            "lineHeight": 1.05,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F5EFE2",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0.2,
+                "duration": 0.55,
+                "stagger": 0.035,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_5a870732aa",
+          "name": "corte · velocidade · máscara ·",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 2.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1113.6,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "corte · velocidade · máscara · áudio",
+            "fontFamily": "Inter",
+            "fontSize": 52,
+            "fontWeight": 600,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#F2C14E",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0.9,
+                "duration": 0.5,
+                "stagger": 0.08,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_154ca91d63",
+      "name": "Card com câmera lenta",
+      "start": 2.6,
+      "duration": 3.6,
+      "layers": [
+        {
+          "id": "ly_df8de87303",
+          "name": "Fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1080,
+            "height": 1920,
+            "color": "#FAF9F5",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_875241d1e9",
+          "name": "Card de vídeo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 844.8,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_ab8a5e9633",
+                "time": 0,
+                "value": 0.85,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_df8008f7de",
+                "time": 0.6,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "opacity": [
+              {
+                "id": "kf_fd4e2f2ad1",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_4070e1607d",
+                "time": 0.3,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "props.time": [
+              {
+                "id": "kf_c0bc993260",
+                "time": 0,
+                "value": 0.5,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_1a4563f159",
+                "time": 1,
+                "value": 1.5,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_aefd766cc9",
+                "time": 2.4,
+                "value": 1.9,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "dropShadow",
+              "name": "sombra",
+              "color": "#211812",
+              "opacity": 0.3,
+              "angle": 135,
+              "distance": 18,
+              "softness": 40
+            }
+          ],
+          "masks": [
+            {
+              "name": "canto",
+              "mode": "add",
+              "inverted": false,
+              "feather": 0,
+              "opacity": 1,
+              "shape": "rect",
+              "x": 0,
+              "y": 0,
+              "width": 920,
+              "height": 518,
+              "roundness": 48
+            }
+          ],
+          "presetIn": null,
+          "presetOut": null,
+          "type": "video",
+          "props": {
+            "assetId": "as_80aeabb439",
+            "width": 920,
+            "height": 518,
+            "trimIn": 0,
+            "playbackRate": 1,
+            "loop": false,
+            "volume": 1,
+            "muted": false,
+            "time": 0
+          }
+        },
+        {
+          "id": "ly_3ade70ccca",
+          "name": "time remap: câmera lenta",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3.6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1344,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "time remap: câmera lenta",
+            "fontFamily": "Inter",
+            "fontSize": 60,
+            "fontWeight": 700,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#211C17",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0.5,
+                "duration": 0.55,
+                "stagger": 0.035,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "as_6546c14118",
+      "originalName": "fundo.mp4",
+      "relativePath": "assets/6546c14118a2-fundo.mp4",
+      "type": "video",
+      "hash": "6546c14118a226626a11c08919185d3ef2c46efede030c79ab8f8c578390ca87",
+      "width": 540,
+      "height": 960,
+      "duration": 4,
+      "fps": 30,
+      "hasAudio": true
+    },
+    {
+      "id": "as_80aeabb439",
+      "originalName": "vida.mp4",
+      "relativePath": "assets/80aeabb43908-vida.mp4",
+      "type": "video",
+      "hash": "80aeabb439088c82eda8fe8f41c4aa588b625159f68c59147af1f2dff6febe00",
+      "width": 640,
+      "height": 360,
+      "duration": 4,
+      "fps": 30,
+      "hasAudio": false
+    }
+  ],
+  "comps": [],
+  "procedurals": [],
+  "components": [],
+  "audio": [],
+  "markers": []
+}

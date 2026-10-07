@@ -1,0 +1,153 @@
+{
+ "version": 1,
+ "name": "Procedural · demo",
+ "settings": {
+  "durationSec": 4,
+  "aspect": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "background": "#0E1116",
+  "shutterAngle": 180,
+  "motionBlurSamples": 8
+ },
+ "scenes": [
+  {
+   "id": "s1",
+   "name": "Demo",
+   "start": 0,
+   "duration": 4,
+   "layers": [
+    {
+     "id": "flow",
+     "name": "Fluxo (agente)",
+     "type": "procedural",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540.0,
+     "y": 960.0,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "fn": "demo.flow",
+      "seed": 3,
+      "width": 1080,
+      "height": 1920,
+      "params": {
+       "count": 260
+      },
+      "clip": true,
+      "time": 0,
+      "speed": 1
+     }
+    },
+    {
+     "id": "bars",
+     "name": "Barras",
+     "type": "procedural",
+     "visible": true,
+     "locked": false,
+     "start": 0.3,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540.0,
+     "y": 760,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "fn": "chart.bars",
+      "seed": 1,
+      "width": 800,
+      "height": 520,
+      "params": {
+       "values": [
+        32,
+        58,
+        41,
+        87,
+        66,
+        95
+       ],
+       "highlight": 5
+      },
+      "clip": false,
+      "time": 0,
+      "speed": 1
+     }
+    },
+    {
+     "id": "burst",
+     "name": "Explosão",
+     "type": "procedural",
+     "visible": true,
+     "locked": false,
+     "start": 1.2,
+     "duration": 2.8,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540.0,
+     "y": 1400,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "fn": "particles.burst",
+      "seed": 9,
+      "width": 900,
+      "height": 900,
+      "params": {
+       "count": 140,
+       "speed": 1400
+      },
+      "clip": false,
+      "time": 0,
+      "speed": 1
+     }
+    }
+   ]
+  }
+ ],
+ "assets": [],
+ "comps": [],
+ "procedurals": [
+  {
+   "name": "demo.flow",
+   "description": "Linhas seguindo um campo de ruído",
+   "params": {
+    "count": {
+     "type": "number",
+     "default": 200,
+     "min": 1,
+     "max": 2000
+    },
+    "color": {
+     "type": "color",
+     "default": "#7BDCB5"
+    },
+    "length": {
+     "type": "number",
+     "default": 40,
+     "min": 2,
+     "max": 200
+    }
+   },
+   "code": "defineProcedural({\n  draw(ctx, a) {\n    const { count, color, length } = a.params;\n    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineCap = 'round';\n    for (let i = 0; i < count; i++) {\n      let x = a.rand(i) * a.w, y = a.rand(i, 1) * a.h;\n      ctx.globalAlpha = 0.25 + 0.6 * a.rand(i, 2);\n      ctx.beginPath(); ctx.moveTo(x, y);\n      for (let s = 0; s < length; s++) {\n        const ang = a.noise(x / 260, y / 260 + a.t * 0.25) * Math.PI * 2;\n        x += Math.cos(ang) * 6; y += Math.sin(ang) * 6;\n        ctx.lineTo(x, y);\n      }\n      ctx.stroke();\n    }\n  },\n})"
+  }
+ ]
+}

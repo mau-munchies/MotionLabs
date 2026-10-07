@@ -1,0 +1,271 @@
+{
+  "version": 1,
+  "name": "Componentes · demo",
+  "settings": {
+    "durationSec": 6,
+    "aspect": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "background": "#0E1116",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "name": "Demo",
+      "start": 0,
+      "duration": 6,
+      "layers": [
+        {
+          "id": "stat",
+          "name": "Métrica",
+          "visible": true,
+          "locked": false,
+          "start": 0.2,
+          "duration": 5.5,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": -225,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "parent": "ly_51dddb24b1",
+          "type": "component",
+          "props": {
+            "ref": "stat-counter",
+            "params": {
+              "value": 12480,
+              "suffix": "",
+              "prefix": "+",
+              "percent": 82,
+              "label": "pedidos este mês"
+            },
+            "width": 720,
+            "height": 720
+          }
+        },
+        {
+          "id": "lt",
+          "name": "Crédito",
+          "visible": true,
+          "locked": false,
+          "start": 1,
+          "duration": 4.8,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 595,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "parent": "ly_51dddb24b1",
+          "type": "component",
+          "props": {
+            "ref": "lower-third",
+            "params": {
+              "name": "Mau Lima",
+              "role": "Motionlabs"
+            },
+            "width": 900,
+            "height": 220
+          }
+        },
+        {
+          "id": "selo",
+          "name": "Selo",
+          "visible": true,
+          "locked": false,
+          "start": 0.8,
+          "duration": 5,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 300,
+          "y": -595,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "parent": "ly_51dddb24b1",
+          "type": "component",
+          "props": {
+            "ref": "selo",
+            "params": {
+              "label": "v2"
+            },
+            "width": 300,
+            "height": 300
+          }
+        },
+        {
+          "id": "ly_51dddb24b1",
+          "name": "Grupo · push lento",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 6,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 925,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_e8a0107f9c",
+                "time": 1.9,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_690c58e19d",
+                "time": 5.95,
+                "value": 1.04,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "null",
+          "props": {
+            "size": 120
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "comps": [],
+  "procedurals": [],
+  "components": [
+    {
+      "name": "selo",
+      "description": "Selo redondo com texto (componente do projeto, template)",
+      "params": {
+        "label": {
+          "type": "string",
+          "default": "NOVO"
+        },
+        "color": {
+          "type": "color",
+          "default": "#FF7A45"
+        }
+      },
+      "width": 300,
+      "height": 300,
+      "duration": 2,
+      "protectIn": 0.6,
+      "protectOut": 0,
+      "layers": [
+        {
+          "type": "shape",
+          "name": "disco",
+          "x": 150,
+          "y": 150,
+          "props": {
+            "shape": "ellipse",
+            "width": 240,
+            "height": 240,
+            "color": "{{params.color}}",
+            "cornerRadius": 0,
+            "strokeColor": "#fff",
+            "strokeWidth": 6
+          },
+          "keyframes": {
+            "scale": [
+              {
+                "id": "k1",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 20,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "k2",
+                "time": 0.6,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "expressions": {
+            "rotation": {
+              "type": "oscillate",
+              "freq": 0.5,
+              "amp": 6,
+              "phase": 0,
+              "wave": "sine"
+            }
+          }
+        },
+        {
+          "type": "text",
+          "name": "texto",
+          "x": 150,
+          "y": 150,
+          "props": {
+            "content": "{{params.label}}",
+            "fontFamily": "Inter",
+            "fontSize": 64,
+            "fontWeight": 800,
+            "lineHeight": 1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#ffffff"
+          },
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "k3",
+                "time": 0.25,
+                "value": 0,
+                "easing": {
+                  "type": "easeOut"
+                }
+              },
+              {
+                "id": "k4",
+                "time": 0.6,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "audio": [],
+  "markers": []
+}

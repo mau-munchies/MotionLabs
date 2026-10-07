@@ -1,0 +1,196 @@
+/**
+ * "Mergulho na tela": the camera dives into the phone's screen (phone-frame / phone-hand instance) and the next scene
+ * starts with the same screen content filling the frame — a seamless cut.
+ *
+ *   pre-roll (0.4 s)  the instance settles: float → 0 and, with a hand, the thumb lifts off the screen to the side
+ *   dive (duration)   a still copy of the device (motion blur on) scales/moves with expoIn until the screen fills the
+ *                     frame; the bezel and the hand leave the frame by geometry. On top, the screen content itself
+ *                     (the same comp at the same time, no blur) rides with it: always sharp
+ *   next scene        the same comp fills the frame from the frame of the cut and settles with expoOut
+ *
+ * The original instance stays as it was until the dive (its timing, screen speed and entrance are untouched), then it
+ * is hidden; it no longer plays its exit (`exit: false`).
+ */
+import { z } from 'zod';
+import { BUILTIN_COMPONENTS } from '../../components/library';
+import { componentTime } from '../../components/runtime';
+import { valueAt } from '../../model/interpolate';
+import type { Layer, Project } from '../../model/schema';
+import { EditError, comp, ease, kf, layer, mask, project, scene, textAnim, type KeyMap, type LayerSpec } from '../../sdk';
+import { num } from '../helpers';
+import { aboveBackdrops } from '../placement';
+import { recipe, type EditContext } from '../types';
+
+/** the screen inside each phone component (component px; the device is centered in its 1080×1920 canvas) */
+const SCREENS: Record<string, { w: number; h: number; radius: number }> = {
+  'phone-frame': { w: 564, h: 1204, radius: 80 },
+  'phone-hand': { w: 564, h: 1204, radius: 80 },
+};
+const PRE = 0.4;
+/** the camera pill: 52 px below the device top (1240 px device centered in 1920), 170×46 */
+const NOTCH = { y: 960 - 620 + 52, w: 170, h: 46 };
+
+/** a layer spec as a placed Layer (ids, start/duration) */
+const placed = (spec: LayerSpec, duration: number): Layer => scene('·', duration, [spec]).layers[0];
+
+
+function dive(p: { duration: number; comp?: string; settle: number }, ctx: EditContext) {
+  const A = ctx.target;
+  if (A.type !== 'component' || !SCREENS[A.props.ref])
+    throw new EditError('o mergulho na tela funciona numa instância de phone-frame ou phone-hand (informe o id dela em layer)');
+  if (A.parent) throw new EditError('a instância não pode ter pai (parent): o mergulho calcula a posição no quadro');
+  const next = ctx.project.scenes[ctx.sceneIndex + 1];
+  if (!next) throw new EditError('o mergulho precisa de uma próxima cena: ela começa com a tela enchendo o quadro');
+  const ref = A.props.ref;
+  const mod = BUILTIN_COMPONENTS[ref];
+  const sc = SCREENS[ref];
+  const params = A.props.params as Record<string, unknown>;
+  const compId = p.comp || String(params.screenComp ?? '');
+  const asset = String(params.screen ?? '');
+  if (!compId && !asset) throw new EditError('a instância precisa de uma tela: screenComp (composição) ou screen (imagem)');
+  if (compId && !ctx.project.comps.some((c) => c.id === compId)) throw new EditError(`composição inexistente: ${compId}`);
+  const { width: W, height: H, fps } = ctx.project.settings;
+  const s = ctx.scene;
+  if (A.start + A.duration < s.duration - 1e-6) throw new EditError('a instância precisa ir até o fim da cena (o corte é o fim da cena)');
+  const T = s.duration - A.start; // the cut, in the instance's time
+  const t0 = T - p.duration; // dive starts
+  if (t0 - PRE < mod.protectIn)
+    throw new EditError(`cena curta demais para o mergulho: a instância precisa de ${(mod.protectIn + PRE + p.duration).toFixed(2)} s até o fim da cena (entrada + preparo + mergulho)`);
+  const f = A.props.width / mod.width;
+  if (Math.abs(A.props.height / mod.height - f) > 0.01) throw new EditError('a instância precisa manter a proporção do componente (width/height)');
+  const ectx = { scene: s };
+  const at = (path: string) => Number(valueAt(A, path, t0, ectx));
+  if (Math.abs(at('scaleX') - 1) > 1e-6 || Math.abs(at('scaleY') - 1) > 1e-6 || Math.abs(A.anchorX - 0.5) > 1e-6 || Math.abs(A.anchorY - 0.5) > 1e-6)
+    throw new EditError('a instância precisa de âncora central e sem esticar (scaleX/scaleY = 1)');
+
+  // 1) the instance: settles during the pre-roll, is hidden from the dive on, never plays its exit
+  params.exit = false;
+  const fl = Number(params.float ?? (mod.params.float as { default: number }).default);
+  if (fl) A.keyframes['props.params.float'] = [kf(t0 - PRE, fl, ease.inOut), kf(t0, 0)];
+  if (ref === 'phone-hand') A.keyframes['props.params.thumb'] = [kf(t0 - PRE, Number(params.thumb ?? 1), ease.inOut), kf(t0, 0)];
+  // the soft shadow fades out before the dive: with motion blur its gradient would band (8-bit sample accumulation)
+  A.keyframes['props.params.shadow'] = [kf(t0 - PRE, Number(params.shadow ?? 1), ease.inOut), kf(t0, 0)];
+  const op = at('opacity');
+  A.keyframes.opacity = [...(A.keyframes.opacity ?? []).filter((k) => k.time < t0 - 1e-3), kf(t0 - 1e-3, op, ease.hold), kf(t0, 0)];
+
+  // 2) the device copy that dives: still, no screen of its own (the screen layer covers it), motion blur on
+  const fill = Math.max(W / (sc.w * f), H / (sc.h * f));
+  const x0 = at('x');
+  const y0 = at('y');
+  const s0 = at('scale');
+  const r0 = at('rotation');
+  const ids = new Set(ctx.project.scenes.flatMap((x) => x.layers.map((l) => l.id)));
+  const freeId = (base: string) => {
+    let id = base;
+    for (let k = 2; ids.has(id); k++) id = `${base}${k}`;
+    ids.add(id);
+    return id;
+  };
+  const B: Layer = {
+    ...structuredClone(A),
+    id: freeId(`${A.id}_mergulho`),
+    name: `${A.name} · mergulho`,
+    start: A.start + t0,
+    duration: p.duration,
+    x: x0, y: y0, scale: s0, rotation: r0, opacity: op,
+    motionBlur: true,
+    expressions: undefined,
+    keyframes: {
+      x: [kf(0, x0, ease.expoIn), kf(p.duration, W / 2)],
+      y: [kf(0, y0, ease.expoIn), kf(p.duration, H / 2)],
+      scale: [kf(0, s0, ease.expoIn), kf(p.duration, fill)],
+      ...(Math.abs(r0) > 1e-6 ? { rotation: [kf(0, r0, ease.expoIn), kf(p.duration, 0)] } : {}),
+    },
+  } as Layer;
+  (B as Extract<Layer, { type: 'component' }>).props.params = { ...params, still: true, exit: false, float: 0, shadow: 0, screenComp: '', screen: '', ...(ref === 'phone-hand' ? { thumb: 0 } : {}) };
+
+  // 3) the screen content on top of the copy (parented: it rides the same zoom), at the time the instance showed it
+  const sw = sc.w * f;
+  const sh = sc.h * f;
+  const frames = Math.ceil(p.duration * fps);
+  // what the instance's screen shows at instance time t: the layer's own time (screenTime 'layer', default) or the
+  // stretched component time ('component')
+  const ct = (u: number) => (params.screenTime === 'component' ? Math.min(componentTime(mod, A.duration, t0 + u), mod.duration - 1 / fps) : t0 + u);
+  const remap = Array.from({ length: frames + 1 }, (_, k) => Math.min(k / fps, p.duration)).map((u) => kf(u, ct(u)));
+  const cut = ct(p.duration);
+  const screenOpts = { name: 'Mergulho · tela', x: 0, y: 0, width: sw, height: sh, parent: B.id, masks: [mask.rect({ name: 'cantos', width: sw, height: sh, roundness: sc.radius * f })] };
+  const O = placed(compId ? layer.comp(compId, { ...screenOpts, timeRemap: remap }) : layer.image(asset, screenOpts), p.duration);
+  O.id = freeId(`${A.id}_tela`);
+  O.start = A.start + t0;
+  O.duration = p.duration;
+
+  // the camera notch sits on the screen: keep it on top of the screen layer
+  const notch = placed(layer.rect({ name: 'Mergulho · câmera', x: 0, y: (-mod.height / 2 + NOTCH.y) * f, width: NOTCH.w * f, height: NOTCH.h * f, radius: (NOTCH.h / 2) * f,
+    color: String(params.frame ?? (mod.params.frame as { default: string }).default), parent: B.id }), p.duration);
+  notch.id = freeId(`${A.id}_camera`);
+  notch.start = A.start + t0;
+  notch.duration = p.duration;
+
+  const i = s.layers.indexOf(A);
+  s.layers.splice(i + 1, 0, B, O, notch);
+
+  // 4) the next scene starts with the same content filling the frame, from the frame of the cut, settling (expoOut)
+  const nd = next.duration;
+  const fullW = sw * fill;
+  const fullH = sh * fill;
+  const settle: KeyMap = p.settle > 0 ? { scale: [kf(0, 1, ease.expoOut), kf(Math.min(0.6, nd), 1 + p.settle)] } : {};
+  const N = placed(
+    compId
+      ? layer.comp(compId, { name: 'Tela (continua do mergulho)', x: W / 2, y: H / 2, width: fullW, height: fullH, timeRemap: [kf(0, cut), kf(nd, cut + nd)], keys: settle })
+      : layer.image(asset, { name: 'Tela (continua do mergulho)', x: W / 2, y: H / 2, width: fullW, height: fullH, keys: settle }),
+    nd,
+  );
+  N.id = freeId(`${A.id}_tela_cheia`);
+  next.layers.splice(aboveBackdrops(next, W, H), 0, N);
+
+  return {
+    added: [B, O, notch, N],
+    notes: [
+      `mergulho de ${p.duration} s até o fim da cena (preparo de ${PRE} s antes: ${ref === 'phone-hand' ? 'polegar sai da tela, ' : ''}flutuação para)`,
+      `a tela cresce até ${fill.toFixed(2)}× e a cena seguinte começa com ${compId ? `a composição ${compId}` : 'a mesma imagem'} enchendo o quadro`,
+    ],
+  };
+}
+
+/** test scene for the catalog sheet/tests: a phone in a hand showing a small animated app screen, then an empty scene */
+function previewBuild() {
+  const SW = 564;
+  const SH = 1204;
+  const card = (i: number, label: string, color: string) => [
+    layer.rect({ name: `Card ${i + 1}`, x: SW / 2, y: 420 + i * 230, width: SW - 64, height: 190, radius: 28, color: '#FFFFFF', keys: { opacity: [kf(0.2 + i * 0.25, 0, ease.out), kf(0.6 + i * 0.25, 1)] } }),
+    layer.rect({ name: `Card ${i + 1} · cor`, x: 72, y: 420 + i * 230, width: 14, height: 120, radius: 7, color }),
+    layer.text(label, { name: `Card ${i + 1} · texto`, x: SW / 2 + 12, y: 420 + i * 230, size: 60, weight: 700, color: '#14213D' }),
+  ];
+  const ui = comp('Tela do app', { width: SW, height: SH, duration: 6, id: 'cp_tela' }, [
+    layer.rect({ name: 'Fundo', x: SW / 2, y: SH / 2, width: SW, height: SH, color: '#F4F5F8' }),
+    layer.text('Hoje', { name: 'Título', x: SW / 2, y: 200, size: 96, weight: 800, color: '#14213D', animate: textAnim.rise({ delay: 0.1 }) }),
+    ...card(0, 'Reunião', '#3A5FA8'),
+    ...card(1, 'Foco', '#FF5A36'),
+    ...card(2, 'Treino', '#0A8266'),
+  ]);
+  const p: Project = project({
+    name: 'catalog · zoom-through-screen', aspect: '9:16', background: '#F4E9DC', comps: [ui],
+    scenes: [
+      scene('Celular', 3.6, [layer.component('phone-hand', { id: 'celular', name: 'Celular na mão', x: 540, y: 960, width: 1080, height: 1920, duration: 3.6, params: { screenComp: 'cp_tela' } })]),
+      scene('Tela', 2, []),
+    ],
+  });
+  return { project: p, layer: 'celular' };
+}
+
+const zoomThroughScreen = recipe({
+  id: 'zoom-through-screen', name: 'Mergulho na tela', category: 'transicao', tags: ['transição', 'celular', 'tela', 'zoom', 'mergulho', 'app', 'mockup', 'duas partes'], energy: 'intensa',
+  description: 'A câmera mergulha na tela do celular (phone-frame ou phone-hand): o aparelho e a mão saem do quadro, o conteúdo da tela fica nítido e a cena seguinte começa com ele enchendo o quadro, sem emenda. Precisa de uma cena seguinte; se posiciona no fim da cena (at é ignorado).',
+  target: 'layer',
+  accepts: ['component'],
+  params: z.object({
+    duration: num(0.7, 0.3, 2, 'duração do mergulho (s; termina no fim da cena)'),
+    comp: z.string().optional().describe('composição que enche a próxima cena (padrão: a screenComp da instância)'),
+    settle: num(0.04, 0, 0.15, 'quanto a tela ainda cresce no começo da próxima cena (fração; 0 = nada)'),
+  }),
+  apply: () => ({}),
+  edit: dive,
+  preview: { duration: 5.6, window: [2.4, 4.2], build: previewBuild },
+});
+
+export const SCREEN_RECIPES = [zoomThroughScreen];

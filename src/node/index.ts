@@ -1,0 +1,42 @@
+/**
+ * Motionlabs for Node — project files, assets, validation and rendering.
+ *
+ *   import { createProject, importAssets, writeProject, renderStills, renderVideo } from 'motionlabs/node';
+ */
+export * from './io';
+export { svgToVectorItems, vectorLayerFromSvg } from './svgImport';
+export type { SvgImportOptions } from './svgImport';
+export { lottieToLayers, lottieToScene } from './lottieImport';
+export type { LottieImport, LottieImportOptions } from './lottieImport';
+export { exportLottie, type LottieFileResult } from './lottieExport';
+export { projectToLottie, type LottieExport, type LottieExportOptions } from '../export/lottie';
+// motion catalog in scripts: apply recipes to the project object before writeProject (re-running the script rebuilds
+// everything, so `motionlabs apply` on the saved file would be lost). Not in the browser SDK: src/catalog imports it.
+export { applyRecipe, getRecipe, searchCatalog, formatSummaries, CATALOG, RecipeError, type ApplyOptions, type ApplyResult } from '../catalog';
+export { analyzeAsset, analyzeFile, analysisPath, decodeAudio, probeDuration, readAnalysis } from '../audio/decode';
+export { analyzeSamples, encodeWav, type AudioAnalysis } from '../audio/analyze';
+export { synthBeat } from '../audio/synth';
+// Rendering loads Playwright + the render server (seconds per process): the engine is imported on the first render
+// call, so scripts that only build and save a project never pay for it.
+import type * as Engine from './engine';
+const engine = () => import('./engine');
+/** Exports the project as MP4 (or another format) — see engine.renderVideo. */
+export const renderVideo = (...a: Parameters<typeof Engine.renderVideo>) => engineCall(async () => (await engine()).renderVideo(...a));
+/** Contact sheet of frames (PNG buffer) — see engine.renderStills. */
+export const renderStills = (...a: Parameters<typeof Engine.renderStills>) => engineCall(async () => (await engine()).renderStills(...a));
+/** Contact sheet written to a PNG file — see engine.writeStills. */
+export const writeStills = (...a: Parameters<typeof Engine.writeStills>) => engineCall(async () => (await engine()).writeStills(...a));
+/** Starts the render engine explicitly (renders start it on their own). */
+export const startEngine = () => engineCall(async () => (await engine()).startEngine());
+/** Stops the render engine if it was started (no-op otherwise). */
+export const stopEngine = () => stopEngineIfLoaded();
+export { stillTimes, type StillsOptions } from './engineState';
+export type { StillsResult, RenderResult } from './engine';
+import { engineCall, stopEngineIfLoaded } from './engineState';
+export * from '../sdk';
+export { ensureVideoFrames, prepareVideoFrames, probeVideo, videoFrameFile } from './video';
+// ready-made styles: the demo project of a style (hook, metric, testimonial, CTA)
+export { styleDemo } from '../styles/demo';
+export { reframeDir, reframeSize, reframeTarget, formatReframe, REFRAME_ASPECTS, type ReframeDirOptions, type ReframeResult, type ReframeAspect } from './reframe';
+export { reframeProject, type ReframeOptions, type ReframeReport } from '../model/reframe';
+export { applyBrand, brandsRoot, createBrand, formatBrand, listBrands, readBrand, updateBrand, type BrandKit } from './brand';

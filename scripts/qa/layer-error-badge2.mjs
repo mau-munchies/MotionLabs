@@ -1,0 +1,23 @@
+// QA: o selo aparece depois de um re-render do painel (selecionar camada) com o playhead no trecho que falha?
+import { chromium } from 'playwright';
+const PORT = process.env.E2E_PORT || 5194;
+const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch({ channel: 'msedge' }));
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+await page.goto(`http://127.0.0.1:${PORT}/`);
+await page.getByRole('button', { name: 'Abrir' }).first().click();
+await page.getByPlaceholder('…ou cole o caminho de uma pasta .motion').fill('D:/Motionlabs/projects/qa-badge.motion');
+await page.getByRole('button', { name: 'Abrir pasta' }).click();
+await page.waitForTimeout(1500);
+const ruler = await page.getByTestId('ruler').boundingBox();
+await page.mouse.click(ruler.x + 4 + 0.6 * (ruler.width - 8), ruler.y + ruler.height / 2);
+await page.waitForTimeout(800);
+const count = () => page.locator('[data-testid^="layer-error-"]').count();
+console.log('selos logo após o scrub para 6 s:', await count());
+await page.locator('li').filter({ has: page.getByText('Normal', { exact: true }) }).first().click({ position: { x: 20, y: 10 } });
+await page.waitForTimeout(500);
+console.log('selos após selecionar outra camada (re-render):', await count());
+const t = await page.locator('[data-testid^="layer-error-"]').first().getAttribute('title').catch(() => null);
+console.log('title do selo:', t);
+await page.getByTestId('play').click(); await page.waitForTimeout(2500); await page.getByTestId('play').click();
+console.log('selos após tocar 2.5 s:', await count());
+await browser.close();

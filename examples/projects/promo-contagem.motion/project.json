@@ -1,0 +1,950 @@
+{
+  "version": 1,
+  "name": "Promoção com contagem",
+  "settings": {
+    "durationSec": 13.8,
+    "aspect": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "background": "#111318",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8
+  },
+  "scenes": [
+    {
+      "id": "sc_1b58b2e545",
+      "name": "Oferta",
+      "start": 0,
+      "duration": 4.4,
+      "layers": [
+        {
+          "id": "ly_f2b2cee80d",
+          "name": "Fundo gradiente",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "expressions": {
+            "props.items.bg.items.fill.gradient.x1": {
+              "type": "oscillate",
+              "freq": 0.1,
+              "amp": 648,
+              "phase": 0,
+              "wave": "sine"
+            },
+            "props.items.bg.items.fill.gradient.y2": {
+              "type": "oscillate",
+              "freq": 0.1,
+              "amp": 768,
+              "phase": 0.25,
+              "wave": "sine"
+            },
+            "props.items.bg.items.fill.gradient.x2": {
+              "type": "oscillate",
+              "freq": 0.1,
+              "amp": 378,
+              "phase": 0.5,
+              "wave": "sine"
+            }
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "group",
+                "name": "bg",
+                "x": 0,
+                "y": 0,
+                "anchorX": 0,
+                "anchorY": 0,
+                "scale": 1,
+                "scaleX": 1,
+                "scaleY": 1,
+                "rotation": 0,
+                "opacity": 1,
+                "items": [
+                  {
+                    "type": "rect",
+                    "name": "rect",
+                    "x": 0,
+                    "y": 0,
+                    "width": 1296,
+                    "height": 2304,
+                    "roundness": 0
+                  },
+                  {
+                    "type": "fill",
+                    "name": "fill",
+                    "color": "#3B1F4A",
+                    "opacity": 1,
+                    "rule": "nonzero",
+                    "gradient": {
+                      "kind": "linear",
+                      "x1": -540,
+                      "y1": -960,
+                      "x2": 540,
+                      "y2": 960,
+                      "r": 0,
+                      "stops": [
+                        {
+                          "offset": 0,
+                          "color": "#3B1F4A"
+                        },
+                        {
+                          "offset": 1,
+                          "color": "#6A2148"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_42e34ac94a",
+          "name": "OFERTA",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 422.4,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "OFERTA",
+            "fontFamily": "Inter",
+            "fontSize": 150,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "fit": {
+              "width": 929
+            },
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "letter",
+              "order": "center",
+              "seed": 1,
+              "clip": false,
+              "in": {
+                "delay": 0.05,
+                "duration": 0.9,
+                "stagger": 0.03,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 0,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 0,
+                "blur": 0.5,
+                "spread": 1.2
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_94a29aeb62",
+          "name": "Preço com desconto",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1113.6,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_87b4edc2f2",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_190116cd2b",
+                "time": 0.12,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "component",
+          "props": {
+            "ref": "price-tag",
+            "params": {
+              "currency": "R$",
+              "old": "199,90",
+              "price": "129,90",
+              "badge": "-35%",
+              "color": "#FBC751",
+              "badgeColor": "#FF7A45",
+              "text": "#ffffff"
+            },
+            "width": 860,
+            "height": 520
+          }
+        },
+        {
+          "id": "ly_520246ad39",
+          "name": "Câmera · aproximação",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_477a6446a2",
+                "time": 0,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_e685b1ce1a",
+                "time": 4.4,
+                "value": 1.08,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_81afb9d289",
+                "time": 0,
+                "value": 540,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_0213138c4c",
+                "time": 4.4,
+                "value": 540,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_44a176dc73",
+                "time": 0,
+                "value": 960,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_ffe40a53dc",
+                "time": 4.4,
+                "value": 960,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "camera",
+          "props": {
+            "centerX": 540,
+            "centerY": 960
+          }
+        },
+        {
+          "id": "ly_0eaa8a2d03",
+          "name": "Transição · faixa 1",
+          "visible": true,
+          "locked": false,
+          "start": 3.9000000000000004,
+          "duration": 0.5,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": -12,
+          "opacity": 1,
+          "keyframes": {
+            "y": [
+              {
+                "id": "kf_8fda892d20",
+                "time": 0,
+                "value": 3823.779321106988,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_999e06f670",
+                "time": 0.43333333333333335,
+                "value": 960,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 3084.0700381152174,
+            "height": 2643.488604098758,
+            "color": "#F2C14E",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_c999b092f1",
+          "name": "Transição · faixa 2",
+          "visible": true,
+          "locked": false,
+          "start": 3.97,
+          "duration": 0.43,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": -12,
+          "opacity": 1,
+          "keyframes": {
+            "y": [
+              {
+                "id": "kf_8cc607a55a",
+                "time": 0,
+                "value": 3823.779321106988,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_6038ded7e5",
+                "time": 0.36333333333333334,
+                "value": 960,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 3084.0700381152174,
+            "height": 2643.488604098758,
+            "color": "#FF5A36",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_dc664cffe4",
+          "name": "Transição · faixa 3",
+          "visible": true,
+          "locked": false,
+          "start": 4.04,
+          "duration": 0.36,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": -12,
+          "opacity": 1,
+          "keyframes": {
+            "y": [
+              {
+                "id": "kf_851c6aa875",
+                "time": 0,
+                "value": 3823.779321106988,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_776a5ae659",
+                "time": 0.29333333333333333,
+                "value": 960,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 3084.0700381152174,
+            "height": 2643.488604098758,
+            "color": "#111318",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_4a7ef87e31",
+      "name": "Contagem",
+      "start": 4.4,
+      "duration": 5,
+      "layers": [
+        {
+          "id": "ly_c7ab844b6e",
+          "name": "Contagem regressiva",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 5,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_3b9a5aa023",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_cb63fa1bb1",
+                "time": 0.12,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "component",
+          "props": {
+            "ref": "countdown",
+            "params": {
+              "mode": "numbers",
+              "from": 3,
+              "clock": "02:14:30:05",
+              "units": "DIAS|HORAS|MIN|SEG",
+              "go": "AGORA",
+              "label": "ACABA EM",
+              "ring": true,
+              "color": "#FF5A36",
+              "goColor": "",
+              "text": "#F5F1E8",
+              "track": "#ffffff1f"
+            },
+            "width": 756,
+            "height": 756
+          }
+        },
+        {
+          "id": "ly_4788f07871",
+          "name": "Risco 1",
+          "visible": true,
+          "locked": false,
+          "start": 4.7,
+          "duration": 0.2999999999999998,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 729.6,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "x": [
+              {
+                "id": "kf_bb8accd307",
+                "time": 0,
+                "value": -756,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_fb5ed1c602",
+                "time": 0.26666666666666666,
+                "value": 1836,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "motionBlur": true,
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 972,
+            "height": 54,
+            "color": "#F2C14E",
+            "cornerRadius": 27,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_d977e4f30f",
+          "name": "Risco 2",
+          "visible": true,
+          "locked": false,
+          "start": 4.75,
+          "duration": 0.25,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 1190.4,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "x": [
+              {
+                "id": "kf_3a4d4481ae",
+                "time": 0,
+                "value": -756,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_0ff0f3830c",
+                "time": 0.21666666666666667,
+                "value": 1836,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "motionBlur": true,
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 972,
+            "height": 32.4,
+            "color": "#F5F1E8",
+            "cornerRadius": 16.2,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_6475081af7",
+          "name": "Painel",
+          "visible": true,
+          "locked": false,
+          "start": 4.8,
+          "duration": 0.19999999999999998,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 0,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "x": [
+              {
+                "id": "kf_c4636db0de",
+                "time": 0,
+                "value": -864,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_753cbd6abe",
+                "time": 0.16666666666666666,
+                "value": 540,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "motionBlur": true,
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1140,
+            "height": 1960,
+            "color": "#3B1F4A",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_f66841c873",
+      "name": "Chamada",
+      "start": 9.4,
+      "duration": 4.4,
+      "layers": [
+        {
+          "id": "ly_009de5a831",
+          "name": "Fundo gradiente",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "expressions": {
+            "props.items.bg.items.fill.gradient.x1": {
+              "type": "oscillate",
+              "freq": 0.1,
+              "amp": 648,
+              "phase": 0,
+              "wave": "sine"
+            },
+            "props.items.bg.items.fill.gradient.y2": {
+              "type": "oscillate",
+              "freq": 0.1,
+              "amp": 768,
+              "phase": 0.25,
+              "wave": "sine"
+            },
+            "props.items.bg.items.fill.gradient.x2": {
+              "type": "oscillate",
+              "freq": 0.1,
+              "amp": 378,
+              "phase": 0.5,
+              "wave": "sine"
+            }
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "group",
+                "name": "bg",
+                "x": 0,
+                "y": 0,
+                "anchorX": 0,
+                "anchorY": 0,
+                "scale": 1,
+                "scaleX": 1,
+                "scaleY": 1,
+                "rotation": 0,
+                "opacity": 1,
+                "items": [
+                  {
+                    "type": "rect",
+                    "name": "rect",
+                    "x": 0,
+                    "y": 0,
+                    "width": 1296,
+                    "height": 2304,
+                    "roundness": 0
+                  },
+                  {
+                    "type": "fill",
+                    "name": "fill",
+                    "color": "#3B1F4A",
+                    "opacity": 1,
+                    "rule": "nonzero",
+                    "gradient": {
+                      "kind": "linear",
+                      "x1": -540,
+                      "y1": -960,
+                      "x2": 540,
+                      "y2": 960,
+                      "r": 0,
+                      "stops": [
+                        {
+                          "offset": 0,
+                          "color": "#3B1F4A"
+                        },
+                        {
+                          "offset": 1,
+                          "color": "#111318"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_d000166ee0",
+          "name": "Título · Só hoje",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 480,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Só hoje",
+            "fontFamily": "Inter",
+            "fontSize": 120,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "fit": {
+              "width": 907
+            },
+            "align": "center",
+            "color": "#F5F1E8",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0,
+                "duration": 0.55,
+                "stagger": 0.035,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        },
+        {
+          "id": "ly_21d5ebabb1",
+          "name": "Botão de compra clicado",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 1152,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_5f4c50e35a",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_03ef66b9db",
+                "time": 0.12,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "component",
+          "props": {
+            "ref": "cta-button",
+            "params": {
+              "label": "Garantir oferta →",
+              "confirm": "Pedido feito ✓",
+              "color": "#FF7A45",
+              "doneColor": "#7BDCB5",
+              "text": "#ffffff",
+              "doneText": "",
+              "cursor": true,
+              "pointer": "touch"
+            },
+            "width": 1118.5714285714287,
+            "height": 455.7142857142858
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "comps": [],
+  "procedurals": [],
+  "components": [],
+  "audio": [],
+  "markers": []
+}

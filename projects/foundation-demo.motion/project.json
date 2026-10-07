@@ -1,0 +1,566 @@
+{
+ "version": 1,
+ "name": "Fundação · demo",
+ "settings": {
+  "durationSec": 4,
+  "aspect": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "background": "#14213D"
+ },
+ "scenes": [
+  {
+   "id": "s1",
+   "name": "Demo",
+   "start": 0,
+   "duration": 4,
+   "layers": [
+    {
+     "id": "l1",
+     "name": "Fundo",
+     "type": "shape",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540.0,
+     "y": 960.0,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "shape": "rect",
+      "width": 1080,
+      "height": 1920,
+      "color": "#14213D",
+      "cornerRadius": 0,
+      "strokeColor": "#ffffff",
+      "strokeWidth": 0
+     }
+    },
+    {
+     "id": "rig",
+     "name": "Órbita (null)",
+     "type": "null",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540.0,
+     "y": 560,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "rotation": [
+       {
+        "id": "k2",
+        "time": 0,
+        "value": 0,
+        "easing": {
+         "type": "linear"
+        }
+       },
+       {
+        "id": "k3",
+        "time": 4,
+        "value": 360,
+        "easing": {
+         "type": "easeInOut"
+        }
+       }
+      ]
+     },
+     "props": {
+      "size": 120
+     }
+    },
+    {
+     "id": "l5",
+     "name": "Ponto A",
+     "type": "shape",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 0,
+     "y": -230,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "shape": "ellipse",
+      "width": 90,
+      "height": 90,
+      "color": "#FF7A45",
+      "cornerRadius": 0,
+      "strokeColor": "#ffffff",
+      "strokeWidth": 0
+     },
+     "parent": "rig"
+    },
+    {
+     "id": "l6",
+     "name": "Ponto B",
+     "type": "shape",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 200,
+     "y": 115,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "shape": "ellipse",
+      "width": 70,
+      "height": 70,
+      "color": "#7BDCB5",
+      "cornerRadius": 0,
+      "strokeColor": "#ffffff",
+      "strokeWidth": 0
+     },
+     "parent": "rig",
+     "blendMode": "screen"
+    },
+    {
+     "id": "l7",
+     "name": "Ponto C",
+     "type": "shape",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": -200,
+     "y": 115,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "shape": "ellipse",
+      "width": 110,
+      "height": 110,
+      "color": "#FBC751",
+      "cornerRadius": 0,
+      "strokeColor": "#ffffff",
+      "strokeWidth": 0
+     },
+     "parent": "rig",
+     "blendMode": "screen"
+    },
+    {
+     "id": "l8",
+     "name": "Seta",
+     "type": "shape",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 0,
+     "y": 0,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "shape": "rect",
+      "width": 120,
+      "height": 36,
+      "color": "#FFFFFF",
+      "cornerRadius": 18,
+      "strokeColor": "#ffffff",
+      "strokeWidth": 0
+     },
+     "motionPath": {
+      "autoOrient": true,
+      "points": [
+       {
+        "id": "p1",
+        "time": 0,
+        "x": 120,
+        "y": 1080,
+        "inX": 0,
+        "inY": 0,
+        "outX": 260,
+        "outY": -260,
+        "easing": {
+         "type": "easeInOut"
+        }
+       },
+       {
+        "id": "p2",
+        "time": 1.6,
+        "x": 540,
+        "y": 1000,
+        "inX": -200,
+        "inY": -120,
+        "outX": 200,
+        "outY": 120,
+        "easing": {
+         "type": "easeInOut"
+        }
+       },
+       {
+        "id": "p3",
+        "time": 3.2,
+        "x": 960,
+        "y": 1080,
+        "inX": -260,
+        "inY": -260,
+        "outX": 0,
+        "outY": 0,
+        "easing": {
+         "type": "easeInOut"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "l24",
+     "name": "Sombra do botão",
+     "type": "shape",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 552.0,
+     "y": 1442,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 0.25,
+     "keyframes": {},
+     "props": {
+      "shape": "rect",
+      "width": 140,
+      "height": 140,
+      "color": "#000000",
+      "cornerRadius": 70,
+      "strokeColor": "#ffffff",
+      "strokeWidth": 0
+     },
+     "expressions": {
+      "props.width": {
+       "type": "link",
+       "layer": "btn",
+       "prop": "props.width",
+       "delay": 0.12
+      }
+     }
+    },
+    {
+     "id": "btn",
+     "name": "Botão",
+     "type": "shape",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540.0,
+     "y": 1420,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "props.width": [
+       {
+        "id": "k9",
+        "time": 0.3,
+        "value": 140,
+        "easing": {
+         "type": "spring",
+         "stiffness": 170,
+         "damping": 14,
+         "mass": 1
+        }
+       },
+       {
+        "id": "k10",
+        "time": 1.1,
+        "value": 620,
+        "easing": {
+         "type": "easeInOut"
+        }
+       }
+      ],
+      "props.cornerRadius": [
+       {
+        "id": "k11",
+        "time": 0.3,
+        "value": 70,
+        "easing": {
+         "type": "easeInOut"
+        }
+       },
+       {
+        "id": "k12",
+        "time": 1.1,
+        "value": 40,
+        "easing": {
+         "type": "easeInOut"
+        }
+       }
+      ]
+     },
+     "props": {
+      "shape": "rect",
+      "width": 140,
+      "height": 140,
+      "color": "#FF7A45",
+      "cornerRadius": 70,
+      "strokeColor": "#ffffff",
+      "strokeWidth": 0
+     }
+    },
+    {
+     "id": "l18",
+     "name": "Rótulo",
+     "type": "text",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540.0,
+     "y": 1422,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "opacity": [
+       {
+        "id": "k14",
+        "time": 0.8,
+        "value": 0,
+        "easing": {
+         "type": "easeInOut"
+        }
+       },
+       {
+        "id": "k15",
+        "time": 1.1,
+        "value": 1,
+        "easing": {
+         "type": "easeInOut"
+        }
+       }
+      ],
+      "props.letterSpacing": [
+       {
+        "id": "k16",
+        "time": 0.8,
+        "value": 24,
+        "easing": {
+         "type": "cubicBezier",
+         "x1": 0.16,
+         "y1": 1,
+         "x2": 0.3,
+         "y2": 1
+        }
+       },
+       {
+        "id": "k17",
+        "time": 1.6,
+        "value": 0,
+        "easing": {
+         "type": "easeInOut"
+        }
+       }
+      ]
+     },
+     "props": {
+      "content": "Get started",
+      "fontFamily": "Inter",
+      "fontSize": 64,
+      "fontWeight": 800,
+      "lineHeight": 1.05,
+      "letterSpacing": 0,
+      "align": "center",
+      "color": "#14213D"
+     }
+    },
+    {
+     "id": "l19",
+     "name": "Wiggle",
+     "type": "text",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 270,
+     "y": 1700,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "content": "wiggle",
+      "fontFamily": "Inter",
+      "fontSize": 70,
+      "fontWeight": 800,
+      "lineHeight": 1.05,
+      "letterSpacing": 0,
+      "align": "center",
+      "color": "#7BDCB5"
+     },
+     "expressions": {
+      "rotation": {
+       "type": "wiggle",
+       "freq": 3,
+       "amp": 8,
+       "seed": 2
+      },
+      "y": {
+       "type": "wiggle",
+       "freq": 2,
+       "amp": 14,
+       "seed": 5
+      }
+     }
+    },
+    {
+     "id": "l20",
+     "name": "Float",
+     "type": "text",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 540,
+     "y": 1700,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {},
+     "props": {
+      "content": "float",
+      "fontFamily": "Inter",
+      "fontSize": 70,
+      "fontWeight": 800,
+      "lineHeight": 1.05,
+      "letterSpacing": 0,
+      "align": "center",
+      "color": "#FBC751"
+     },
+     "expressions": {
+      "y": {
+       "type": "oscillate",
+       "freq": 1,
+       "amp": 22
+      }
+     }
+    },
+    {
+     "id": "l23",
+     "name": "Loop",
+     "type": "text",
+     "visible": true,
+     "locked": false,
+     "start": 0,
+     "duration": 4,
+     "anchorX": 0.5,
+     "anchorY": 0.5,
+     "x": 810,
+     "y": 1700,
+     "scale": 1,
+     "scaleX": 1,
+     "scaleY": 1,
+     "rotation": 0,
+     "opacity": 1,
+     "keyframes": {
+      "scale": [
+       {
+        "id": "k21",
+        "time": 0,
+        "value": 0.8,
+        "easing": {
+         "type": "easeInOut"
+        }
+       },
+       {
+        "id": "k22",
+        "time": 0.5,
+        "value": 1.2,
+        "easing": {
+         "type": "easeInOut"
+        }
+       }
+      ]
+     },
+     "props": {
+      "content": "loop",
+      "fontFamily": "Inter",
+      "fontSize": 70,
+      "fontWeight": 800,
+      "lineHeight": 1.05,
+      "letterSpacing": 0,
+      "align": "center",
+      "color": "#FF7A45"
+     },
+     "expressions": {
+      "scale": [
+       {
+        "type": "loop",
+        "mode": "pingpong"
+       },
+       {
+        "type": "posterize",
+        "fps": 8
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "assets": []
+}

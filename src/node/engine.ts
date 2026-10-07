@@ -1,0 +1,205 @@
+// Headless rendering engine: starts the app on a private port and drives the render page.
+import fs from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { chromium, type Browser } from 'playwright';
+import { createApp } from '../../server/app';
+import { createJob, ffmpegAvailable, ffmpegMissingMessage, runJob, type Job, type JobOptions } from '../../server/exporter';
+import { RENDER_CHROME_ARGS } from './chromeArgs';
+import { outputVideo } from '../../server/formats';
+import { readProject, resolveProjectDir } from './io';
+import { renderBundle } from './renderBundle';
+import { engineState, engineWork, stillTimes, type StillsOptions } from './engineState';
+
+export interface Engine {
+  baseUrl: string;
+  close(): Promise<void>;
+}
+
+let shared: Promise<Engine> | null = null;
+
+// engineWork, StillsOptions and stillTimes live in engineState.ts (light: no Playwright/server) and stay exported here
+export { engineWork, stillTimes, type StillsOptions } from './engineState';
+// anyone importing this module has loaded the engine: the CLI/motionlabs/node only stop it then
+engineState.loaded = true;
+export async function trackEngineWork<T>(work: () => Promise<T>): Promise<T> {
+  engineWork.inflight++;
+  try {
+    return await work();
+  } finally {
+    engineWork.inflight--;
+    engineWork.lastEnded = Date.now();
+  }
+}
+
+/** Starts (once per process) a private server that serves the render page and the asset files. */
+export function startEngine(): Promise<Engine> {
+  if (shared) return shared;
+  shared = (async () => {
+    const httpServer: Server = createServer();
+    let port = 0;
+    // a prebuilt render page starts in seconds; the dev server is the fallback
+    const prebuilt = await renderBundle();
+    const { app, vite } = await createApp({ baseUrl: () => `http://127.0.0.1:${port}`, httpServer, hmr: false, prebuilt });
+    httpServer.on('request', app);
+    await new Promise<void>((res) => httpServer.listen(0, '127.0.0.1', () => res()));
+    port = (httpServer.address() as AddressInfo).port;
+    return {
+      baseUrl: `http://127.0.0.1:${port}`,
+      async close() {
+        await vite?.close();
+        // keep-alive sockets from the browser would hold close() open for many seconds
+        httpServer.closeAllConnections?.();
+        await new Promise<void>((res) => httpServer.close(() => res()));
+        shared = null;
+      },
+    };
+  })();
+  return shared;
+}
+
+export async function stopEngine() {
+  // the browser first (its connections keep the server busy), each with a time limit: shutting down must never
+  // cost more than the work itself
+  await withTimeout(closeBrowser(), 5000);
+  if (shared) await withTimeout((await shared).close(), 3000);
+  shared = null;
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([p, new Promise<undefined>((res) => setTimeout(() => res(undefined), ms).unref())]);
+}
+
+let browserP: Promise<Browser> | null = null;
+export async function getBrowser(): Promise<Browser> {
+  if (!browserP) {
+    browserP = (async () => {
+      const errors: string[] = [];
+      for (const opts of [{}, { channel: 'chrome' }, { channel: 'msedge' }]) {
+        try {
+          return await chromium.launch({ ...opts, args: RENDER_CHROME_ARGS });
+        } catch (e) {
+          errors.push((e as Error).message.split('\n')[0]);
+        }
+      }
+      browserP = null;
+      throw new Error(`Não foi possível abrir um Chromium headless.\n${errors.join('\n')}\nRode: npx playwright install chromium`);
+    })();
+  }
+  return browserP;
+}
+
+async function closeBrowser() {
+  if (browserP) {
+    const b = await browserP.catch(() => null);
+    browserP = null;
+    await b?.close().catch(() => undefined);
+  }
+}
+
+// ---------- video ----------
+export interface RenderResult {
+  outPath: string;
+  frames: number;
+  durationSec: number;
+  width: number;
+  height: number;
+  seconds: number;
+  /** non-fatal problems, e.g. a soundtrack clip left out of the mix */
+  warnings: string[];
+  /** settings.loudness: target, the mix before and the exported file after (LUFS, integrated) */
+  loudness?: { target: number; before: number; after: number | null };
+}
+
+/** "Loudness: −14 LUFS (mix −21.3 → arquivo −14.1)" — the line the CLI and MCP print after a render */
+export function loudnessLine(l: NonNullable<RenderResult['loudness']>): string {
+  const f = (x: number) => x.toFixed(1).replace('.', ',');
+  return `Loudness: alvo ${f(l.target)} LUFS · mixagem ${f(l.before)} → arquivo ${l.after === null ? 'não medido' : `${f(l.after)} LUFS`}`;
+}
+
+async function renderVideoImpl(
+  dirOrFile: string,
+  outPath: string,
+  onProgress?: (frame: number, total: number, state: Job['state']) => void,
+  opts: JobOptions = {},
+): Promise<RenderResult> {
+  const dir = resolveProjectDir(dirOrFile);
+  if (!ffmpegAvailable().ok) throw new Error(ffmpegMissingMessage(dir));
+  const project = readProject(dir);
+  const engine = await startEngine();
+  const job = createJob(project, dir, path.resolve(outPath), opts);
+  const started = Date.now();
+  const timer = onProgress ? setInterval(() => onProgress(job.frame, job.total, job.state), 400) : null;
+  try {
+    await runJob(job, engine.baseUrl);
+  } finally {
+    if (timer) clearInterval(timer);
+  }
+  if (job.state !== 'done') throw new Error(`Render falhou: ${job.error ?? job.state}`);
+  onProgress?.(job.total, job.total, 'done');
+  // the file's own size and frames (a GIF is scaled down and has its own fps — QA P3-69)
+  const { durationSec } = job.project.settings;
+  const file = outputVideo(job.format, { ...job.project.settings, gif: job.gif });
+  return {
+    outPath: job.outPath, frames: file.frames, durationSec, width: file.width, height: file.height, seconds: (Date.now() - started) / 1000, warnings: job.warnings,
+    ...(job.loudness ? { loudness: job.loudness } : {}),
+  };
+}
+
+// ---------- stills / contact sheet ----------
+export interface StillsResult {
+  /** PNG of all frames in a labelled grid */
+  sheet: Buffer;
+  times: number[];
+  width: number;
+  height: number;
+}
+
+/** Renders frames with the same renderFrame used by the export and returns a labelled contact sheet. */
+async function renderStillsImpl(dirOrFile: string, opts: StillsOptions = {}): Promise<StillsResult> {
+  const dir = resolveProjectDir(dirOrFile);
+  const project = readProject(dir);
+  const { fps, durationSec } = project.settings;
+  const times = stillTimes(durationSec, fps, opts);
+  const engine = await startEngine();
+  const browser = await getBrowser();
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${engine.baseUrl}/render.html`);
+    await page.waitForFunction(() => (window as unknown as { __renderReady?: boolean }).__renderReady === true);
+    const dataUrl = await page.evaluate(
+      async ({ project, dir, times, columns, thumbWidth }) => {
+        const w = window as unknown as {
+          __project: unknown;
+          __prepare: (p: unknown, d: string) => Promise<void>;
+          __sheet: (t: number[], c: number, w: number) => Promise<string>;
+        };
+        w.__project = project;
+        await w.__prepare(project, dir);
+        return w.__sheet(times, columns, thumbWidth);
+      },
+      { project, dir, times, columns: opts.columns ?? 6, thumbWidth: opts.thumbWidth ?? 270 },
+    );
+    const sheet = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
+    return { sheet, times, width: project.settings.width, height: project.settings.height };
+  } finally {
+    await page.close().catch(() => undefined);
+  }
+}
+
+export async function writeStills(dirOrFile: string, outPng: string, opts: StillsOptions = {}) {
+  const r = await renderStills(dirOrFile, opts);
+  fs.mkdirSync(path.dirname(path.resolve(outPng)), { recursive: true });
+  fs.writeFileSync(outPng, r.sheet);
+  return { ...r, outPath: path.resolve(outPng) };
+}
+
+/** Renders a project to a video file (tracked: `motionlabs run` waits for it). */
+export function renderVideo(...args: Parameters<typeof renderVideoImpl>): ReturnType<typeof renderVideoImpl> {
+  return trackEngineWork(() => renderVideoImpl(...args));
+}
+/** Renders stills of a project (tracked: `motionlabs run` waits for it). */
+export function renderStills(...args: Parameters<typeof renderStillsImpl>): ReturnType<typeof renderStillsImpl> {
+  return trackEngineWork(() => renderStillsImpl(...args));
+}
