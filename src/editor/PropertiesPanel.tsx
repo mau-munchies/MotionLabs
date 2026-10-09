@@ -504,6 +504,16 @@ function KeyframeSection() {
       ) : (
         <ColorField label="Valor" value={kf.value} onChange={(v) => upd('value', (k) => void (k.value = v))} />
       )}
+      {typeof kf.value === 'number' && (
+        <label className="field checkbox" title="Contínuo: a curva passa por este keyframe sem parar — a velocidade que chega é a que sai (como o auto-bezier/continuous do After Effects). Numa mola, ela sai já em movimento.">
+          <input type="checkbox" data-testid="kf-continuous" checked={!!kf.continuous}
+            onChange={(e) => upd('continuous', (k) => {
+              if (e.target.checked) k.continuous = true;
+              else delete k.continuous;
+            })} />
+          <span>Passar sem parar (contínuo)</span>
+        </label>
+      )}
       {isLast ? (
         <p className="muted small-text">Último keyframe: a curva vale para o trecho até o próximo keyframe, e este não tem próximo.</p>
       ) : (

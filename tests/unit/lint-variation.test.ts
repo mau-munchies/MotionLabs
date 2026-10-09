@@ -74,7 +74,9 @@ describe('number-mismatch', () => {
         scene('Gráfico', 3, [layer.procedural('chart.counter', { x: 540, y: 900, width: 900, height: 300, params: { to: 4820, prefix: 'R$ ' } })]),
       ],
     });
-    expect(rule(p, 'number-mismatch')).toHaveLength(1);
+    const hit = rule(p, 'number-mismatch');
+    expect(hit).toHaveLength(1);
+    expect(hit[0].message).toMatch(/"R\$ 4\.820" \(cena 2/); // drawn as the counter draws it
   });
 });
 
@@ -110,6 +112,17 @@ describe('final-frame-fade', () => {
     // a backdrop or a tiny caption fading is not the main piece
     expect(rule(end(layer.text('© 2026', { x: 540, y: 1800, size: 24, keys: motion.fadeOut(2.5, 0.8, ease.linear) })), 'final-frame-fade')).toHaveLength(0);
     expect(rule(end(layer.rect({ x: 540, y: 960, width: 1080, height: 1920, color: '#222222', keys: { opacity: [kf(2.5, 1), kf(3.2, 0)] } })), 'final-frame-fade')).toHaveLength(0);
+  });
+
+  it('review: a line dimmed on purpose and holding is not a fade; neither is a piece under the cover that closes the clip', () => {
+    // kinetic type: the first line dims to 0.4 when the next one lands, and stays there
+    const dim = layer.text('Primeira linha', { x: 540, y: 1000, size: 110, keys: { opacity: [kf(0, 1), kf(1.2, 1, ease.expoOut), kf(1.6, 0.4)] } });
+    expect(rule(end(dim), 'final-frame-fade')).toHaveLength(0);
+    // the cofrinho clip: the card exits under a circle cover growing over the whole frame (the next clip comes after)
+    const fading = layer.text('Sua Marca', { x: 540, y: 1000, size: 120, keys: motion.fadeOut(2.5, 0.8, ease.linear) });
+    const cover = layer.ellipse({ name: 'Transição · círculo', x: 540, y: 960, width: 2400, height: 2400, color: '#FF5C8A', start: 2.55, duration: 0.45, keys: { scale: [kf(0, 0, ease.expoIn), kf(0.4, 1)] } });
+    const p = project({ name: 'f', aspect: '9:16', scenes: [scene('Fim', 3, [layer.text('Baixe agora', { x: 540, y: 600, size: 110 }), fading, cover])] });
+    expect(rule(p, 'final-frame-fade')).toHaveLength(0);
   });
 
   it('letters leaving on the last frame (animator.out) are flagged', () => {

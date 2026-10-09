@@ -204,9 +204,38 @@ function draw3DWithBlur(ctx: Ctx, layer: Layer, t: number, scene: Scene, env: Re
   const span = blur ? (settings.shutterAngle ?? 180) / 360 / settings.fps : 0;
   if (!span && layer.blendMode !== 'add') return draw3DLayer(ctx, layer, t, scene, env, registry, size);
   const plain = { ...layer, blendMode: undefined };
-  compositeSamples(ctx, t, span, span ? settings.motionBlurSamples ?? 8 : 1,
+  const n = span ? settings.motionBlurSamples ?? 8 : 1;
+  compositeSamples(ctx, t, span, n,
     (target, at) => draw3DLayer(target, plain, at, scene, env, registry, size),
-    layer.blendMode === 'add' ? 'add' : layer.blendMode ? COMPOSITE[layer.blendMode] : 'source-over');
+    layer.blendMode === 'add' ? 'add' : layer.blendMode ? COMPOSITE[layer.blendMode] : 'source-over',
+    shutterRegion(ctx, layer, t, span, n, scene, env, size));
+}
+
+/**
+ * Device-pixel box that every blur sample of a 3D layer can paint: the plane's padded box (the same padding
+ * draw3DLayer rasterizes, so halos and effects fit) projected at each sample time, unioned. null = whole canvas
+ * (a sample behind the eye, or nothing measurable).
+ */
+function shutterRegion(ctx: Ctx, layer: Layer, t: number, span: number, n: number, scene: Scene, env: RenderEnv, size: { w: number; h: number }) {
+  const ectx = { scene };
+  const T = ctx.getTransform();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const at = t + (n > 1 ? ((i + 0.5) / n - 0.5) * span : 0);
+    const box = layerBox(evaluatedLayer(layer, at, ectx), getMeasureCtx(), resolveLayer(layer, at, ectx), at);
+    const pad = Math.max(48, 0.2 * Math.max(box.w, box.h));
+    const { matrix, view, post } = projectPose(layer, at, scene, { width: size.w, height: size.h, perspective: env.project.settings.perspective });
+    for (const [x, y] of [[box.x - pad, box.y - pad], [box.x + box.w + pad, box.y - pad], [box.x + box.w + pad, box.y + box.h + pad], [box.x - pad, box.y + box.h + pad]]) {
+      const w = apply4(matrix, x, y);
+      if (view.f + w[2] < 1) return undefined;
+      let [px, py] = project3(view, w);
+      if (post) [px, py] = [post[0] * px + post[2] * py + post[4], post[1] * px + post[3] * py + post[5]];
+      const dx = T.a * px + T.c * py + T.e, dy = T.b * px + T.d * py + T.f;
+      x0 = Math.min(x0, dx); y0 = Math.min(y0, dy); x1 = Math.max(x1, dx); y1 = Math.max(y1, dy);
+    }
+  }
+  if (!Number.isFinite(x0)) return undefined;
+  return { x: x0 - 2, y: y0 - 2, w: x1 - x0 + 4, h: y1 - y0 + 4 };
 }
 
 function renderLayers(ctx: Ctx, scene: Scene, t: number, env: RenderEnv, registry: AssetRegistry, size = { w: env.project.settings.width, h: env.project.settings.height }) {

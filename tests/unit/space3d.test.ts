@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { apply4, defaultFocal, is3D, pose4, project3 } from '../../src/render/space3d';
 import { propKind } from '../../src/model/props';
 import type { Layer, Scene } from '../../src/model/schema';
-import { kf, layer, project, scene } from '../../src/sdk';
+import { ease, kf, layer, project, scene } from '../../src/sdk';
 import { validateProject } from '../../src/node/io';
 
 const sc = (layers: unknown[]): Scene => ({ id: 's', name: 's', start: 0, duration: 2, layers: layers as Layer[] });
@@ -63,6 +63,9 @@ describe('html layer', () => {
     expect(formatVar(76.6, 0)).toBe('77');
     expect(formatVar(3, 2)).toBe('3.00');
     expect(formatVar('#ff0000')).toBe('#ff0000');
+    expect(formatVar(10.55, 2, 'pt-BR')).toBe('10,55');
+    expect(formatVar(4820, 0, 'pt-BR')).toBe('4.820');
+    expect(formatVar(4820.5, undefined, 'en-US')).toBe('4,820.5');
   });
 
   it('layer.html validates; its vars are animatable', () => {
@@ -151,5 +154,52 @@ describe('cursor planes', () => {
     expect(pressed[0] / raster[0]).toBeCloseTo(0.82, 8);
     expect(pressed[12]).toBe(raster[12]); expect(pressed[12]).toBeGreaterThan(0);
     expect(pressed[14]).toBe(80);
+  });
+});
+
+describe('lint sees 3D layers as they are drawn', () => {
+  it('a swapping card face is content (not "faint"), and a far 3D plane is measured by its projection', async () => {
+    const { lintProject } = await import('../../src/node/lint');
+    const flip = project({ name: 'flip', aspect: '9:16', scenes: [scene('s', 3, [
+      layer.rect({ name: 'fundo', x: 540, y: 960, width: 1080, height: 1920, color: '#0b0d14' }),
+      layer.null({ id: 'card', x: 540, y: 960, keys: { rotationY: [kf(0, 0), kf(1.4, 0, ease.inOut), kf(1.9, 180)] } }),
+      layer.rect({ name: 'frente', parent: 'card', width: 700, height: 900, color: '#22262f', keys: { opacity: [kf(0, 1, ease.hold), kf(1.65, 0)] } }),
+      layer.rect({ name: 'verso', parent: 'card', width: 700, height: 900, color: '#e04a2a', rotationY: 180, keys: { opacity: [kf(0, 0, ease.hold), kf(1.65, 1)] } }),
+    ])] });
+    expect(lintProject(flip).filter((i) => i.rule === 'empty-first-frame')).toEqual([]);
+    // the same small rect far away in z covers less of the frame than flat: empty-frame sees the projected size
+    const far = (z: number) => project({ name: 'far', aspect: '9:16', scenes: [scene('s', 2, [
+      layer.rect({ x: 540, y: 960, width: 600, height: 800, color: '#ffffff', z }),
+    ])] });
+    expect(lintProject(far(0)).some((i) => i.rule === 'empty-frame')).toBe(false);
+    expect(lintProject(far(6000)).some((i) => i.rule === 'empty-frame')).toBe(true);
+  });
+});
+
+describe('depth order across 3D groups (QA v1.1 P2)', () => {
+  it('two groups (null + children) are sorted against each other, far first, whatever the timeline order', async () => {
+    const { depthOrder } = await import('../../src/render/space3d');
+    const p = project({ name: 'groups', scenes: [scene('s', 1, [
+      layer.null({ id: 'near', z: 0, rotationY: 10 }),
+      layer.rect({ id: 'near-card', parent: 'near', width: 10, height: 10 }),
+      layer.null({ id: 'far', z: 600, rotationY: 10 }),
+      layer.rect({ id: 'far-card', parent: 'far', width: 10, height: 10 }),
+    ])] });
+    const drawn = depthOrder(p.scenes[0], 0).map((l) => l.id).filter((id) => id.endsWith('card'));
+    expect(drawn).toEqual(['far-card', 'near-card']);
+  });
+});
+
+describe('depth order with a 3D camera (QA v1.1 P1)', () => {
+  it('a backdrop projected only by the 3D camera keeps its timeline place under the 3D planes', async () => {
+    const { depthOrder } = await import('../../src/render/space3d');
+    const p = project({ name: 'cam', scenes: [scene('s', 2, [
+      layer.rect({ id: 'bg', x: 960, y: 540, width: 1920, height: 1080 }),
+      layer.camera({ mode: '3d', fov: 40 } as never),
+      layer.null({ id: 'g', rotationY: -20, rotationX: 8, z: 100 }),
+      layer.rect({ id: 'card', parent: 'g', width: 400, height: 300 }),
+    ])] });
+    const ids = depthOrder(p.scenes[0], 1.2).map((l) => l.id);
+    expect(ids.indexOf('bg')).toBeLessThan(ids.indexOf('card'));
   });
 });

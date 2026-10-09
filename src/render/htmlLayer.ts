@@ -24,16 +24,26 @@ async function substitute(text: string, vars: HtmlProps['vars'], asset: (id: str
   for (const id of new Set(ids)) urls.set(id, await asset(id));
   return text
     .replace(/\{\{\s*asset:([\w-]+)\s*\}\}/g, (_, id) => urls.get(id) ?? '')
-    .replace(/\{\{\s*([\w-]+)\s*(?::\s*(\d+)\s*)?\}\}/g, (all, name: string, dec?: string) => {
+    .replace(/\{\{\s*([\w-]+)\s*(?::\s*(\d+)\s*)?(?::\s*([A-Za-z]{2,3}(?:-[A-Za-z]{2})?)\s*)?\}\}/g, (all, name: string, dec?: string, locale?: string) => {
       if (!(name in vars)) return all;
-      const v = formatVar(vars[name], dec === undefined ? undefined : Number(dec));
+      const v = formatVar(vars[name], dec === undefined ? undefined : Number(dec), locale);
       return escape ? esc(v) : v;
     });
 }
 
-/** a var as text: numbers with `decimals` places, or by default at most 2 (no trailing zeros); strings as they are */
-export function formatVar(v: number | string, decimals?: number): string {
+/**
+ * a var as text: numbers with `decimals` places, or by default at most 2 (no trailing zeros); strings as they are.
+ * With a `locale` ("pt-BR" in `{{price:2:pt-BR}}`) the number uses that language's separators (10,55 · 4.820).
+ */
+export function formatVar(v: number | string, decimals?: number, locale?: string): string {
   if (typeof v !== 'number') return v;
+  if (locale) {
+    try {
+      return new Intl.NumberFormat(locale, { minimumFractionDigits: decimals ?? 0, maximumFractionDigits: decimals ?? 2 }).format(v);
+    } catch {
+      /* unknown locale: plain formatting below */
+    }
+  }
   if (decimals !== undefined) return v.toFixed(Math.min(decimals, 10));
   return String(Math.round(v * 100) / 100);
 }

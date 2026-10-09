@@ -229,28 +229,49 @@ function planeRoot(l: Layer, scene: Scene, t: number): { layer: Layer; time: num
   return { layer: cur, time };
 }
 
-/** a run of consecutive 3D layers is drawn far → near (by the depth of each one's 3D group origin; stable) */
+/**
+ * Draw order of a scene: runs of consecutive layers of the SAME kind are drawn far → near (stable):
+ * - real 3D layers (own or inherited rotationX/rotationY/z) sort among themselves, by their 3D group's depth;
+ * - plain layers that are in perspective only because the scene camera is 3D sort among themselves (an orbit puts them
+ *   at different depths).
+ * A change of kind (a backdrop followed by a 3D group, a title over 3D cards) and any non-perspective layer keep the
+ * timeline order; nulls and cameras (never drawn) do not end a run.
+ */
 export function depthOrder(scene: Scene, t: number, settings?: ProjectionSettings): Layer[] {
   const out: Layer[] = [];
   let run: { l: Layer; z: number }[] = [];
+  let runKind: '3d' | 'camera' | null = null;
+  /** nulls/cameras met inside a run: kept after it (they are not drawn; the timeline order around them is kept) */
+  let held: Layer[] = [];
   const flush = () => {
     run.sort((a, b) => b.z - a.z);
     for (const r of run) out.push(r.l);
+    out.push(...held);
     run = [];
+    held = [];
+    runKind = null;
   };
   for (const l of scene.layers) {
-    if (l.type !== 'camera' && l.type !== 'null' && usesPerspective(l, layerLocalTime(scene, l, t), scene)) {
-      const lt = layerLocalTime(scene, l, t);
-      // Siblings with the same accumulated lag share group depth; delayed siblings use their sampled group pose.
-      const root = planeRoot(l, scene, t);
-      const world = pose4(root.layer, root.time, { scene });
-      const projection = settings ? projectPose(l, lt, scene, settings, world) : null;
-      const z = projection ? apply4(projection.matrix, 0, 0)[2] + projection.view.f : apply4(world, 0, 0)[2];
-      run.push({ l, z: isLayerActive(l, lt) ? z : 0 });
-    } else {
+    if (l.type === 'null' || l.type === 'camera') {
+      if (run.length) held.push(l);
+      else out.push(l);
+      continue;
+    }
+    const lt = layerLocalTime(scene, l, t);
+    const kind = is3D(l, scene) ? '3d' : usesPerspective(l, lt, scene) ? 'camera' : null;
+    if (!kind) {
       flush();
       out.push(l);
+      continue;
     }
+    if (kind !== runKind) flush();
+    runKind = kind;
+    // Siblings with the same accumulated lag share group depth; delayed siblings use their sampled group pose.
+    const root = planeRoot(l, scene, t);
+    const world = pose4(root.layer, root.time, { scene });
+    const projection = settings ? projectPose(l, lt, scene, settings, world) : null;
+    const z = projection ? apply4(projection.matrix, 0, 0)[2] + projection.view.f : apply4(world, 0, 0)[2];
+    run.push({ l, z: isLayerActive(l, lt) ? z : 0 });
   }
   flush();
   return out;

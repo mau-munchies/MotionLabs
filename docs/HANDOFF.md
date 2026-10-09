@@ -1,5 +1,21 @@
 # Handoff — Motionlabs v1.1 (gerente: sessão PrincipalDev; continuação possível no Codex/Astra)
 
+## Retomada Claude — 09/10/2026 (tarde)
+
+- Revisado o trabalho do Astra (08–09/10): typecheck, 1083 unitários, 75/75 e2e, regressão 505/0/0 conferidos.
+  Commit `7485627` no branch **v1.1** (não enviado ao GitHub; `main` intacto). Videoteste/ fora do git.
+- **Lint vê o 3D:** `worldRect` usa a projeção do render para camadas em perspectiva (3D ou câmera 3D); `faint`
+  passou a amostrar a vida toda da camada (faces que trocam, como card-flip, não somem do lint). Teste em space3d.test.ts.
+- **Motion blur 3D otimizado:** `compositeSamples` só aloca/lê a região que o plano ocupa no obturador
+  (`shutterRegion` em renderFrame.ts). Orvo nativo: 12 quadros 29,0 s → 17,4 s, imagens idênticas.
+- Revisão visual das 7 receitas novas (item 6): word-swap e card-flip-3d bons; ui-panel-3d, prompt-typing,
+  cta-bounce e title-sheen pequenos/parados no 9:16; depth-stack com card sobreposto e rótulo "Seu" cortado.
+  Correções passadas à sessão `motionlabs-2a`. QA prática das features → `motionlabs-23` (relatório em
+  exports/qa-v1.1-pratica.md). Revisão do item 7 (lint da variação) → `motionlabs-6b`.
+- Catálogo: 144 receitas (137 da v1.0 + 7 novas).
+- Próximo (plano combinado com o Mau): fechar itens 6/7, depois refazer saas/app com agente novo e avaliação às
+  cegas (meta ≥ 8,5, menos variação); depois fidelidade do Orvo (cenas 6, 13, 9); CHANGELOG/1.1.0; 4B fica p/ 1.2.
+
 > **Para quem continuar (Claude ou GPT Astra no Codex):** leia esta seção, depois `docs/PLANO-V1.1.md` e `AGENTS.md`.
 > O motor: `project.json` → MP4 determinístico. Mapa em `AGENTS.md`. O Mau (dono) fala pt-BR; respostas curtas e honestas.
 

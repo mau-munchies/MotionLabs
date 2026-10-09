@@ -30,8 +30,13 @@ grade dão erro dizendo como criá-la (`motionlabs audio analyze --set-beat`). N
 
 1. **Entenda a marca e o objetivo**: cores (hex), fontes, logo, produto, tom, formato (9:16 Reels/Stories, 16:9, 1:1, 4:5) e duração.
 2. **Storyboard antes do JSON**: liste cenas com tempo, texto exato e o movimento de cada uma. Mantenha **4–8 cenas em 15 s**.
+   Anote do briefing **o que ele pede no gancho** (ex.: "mão segurando o celular", o nome do app) e **os números** — um
+   valor por coisa, igual em todas as cenas.
 3. **Crie o projeto** (`project_create` / `motionlabs init`) e **importe assets** (`asset_import` / `motionlabs assets`). Guarde os ids retornados.
 4. **Monte o projeto inteiro** e grave (`project_write` / `writeProject`). Erros voltam com o caminho exato (`scenes[2].layers[0].props.fontSize`).
+   **Preencha `settings.hook`** com os nomes das camadas que mostram o que o briefing pede no gancho:
+   `"hook": { "mustShow": ["Celular na mão", "Título"], "by": 1.5 }` (SDK: `project({ …, hook: { mustShow: [...] } })`).
+   Sem ele o lint não tem como saber o que o gancho deve mostrar — `hook-missing` só confere o que está listado ali.
    Antes de animar à mão, procure uma receita pronta na **biblioteca de motion** (`motion_catalog_search` → `motion_apply`).
 5. **Lint de motion** (`project_lint` / `motionlabs lint`): corrija os avisos (`warn`) antes de olhar frames — é instantâneo.
 6. **QA visual obrigatório**: `render_stills` com `every: 0.25` nas cenas novas. **Olhe a imagem.** Corrija e repita (checklist abaixo).
@@ -621,7 +626,7 @@ do preview e do export — **o jeito certo de fazer telas de produto, janelas de
 cards de interface** (em vez de dezenas de retângulos e textos). Determinística: sem scripts; animações/transições CSS
 ficam desligadas. O que se mexe vem de `vars`, animáveis por keyframe (`keys: { 'props.vars.progress': [kf(0, 0), kf(2, 100)] }`)
 e que chegam ao markup como variável CSS (`width: calc(var(--progress) * 1%)`) e como texto (`{{progress}}`; `{{n:0}}` =
-0 casas, padrão até 2). `{{asset:<id>}}` insere uma imagem do projeto; as fontes importadas no projeto (e as embutidas
+0 casas, padrão até 2; `{{preco:2:pt-BR}}` = separadores do idioma, "10,55", "4.820"). `{{asset:<id>}}` insere uma imagem do projeto; as fontes importadas no projeto (e as embutidas
 citadas no CSS, ex. `font-family: Inter`) funcionam dentro. A caixa é `width × height` px; posição/escala/3D/efeitos são
 os da camada, como em qualquer outra — combine com **Planos 3D** para a tela inclinada em perspectiva.
 - Rasteriza na resolução em que aparece (zoom/3D continuam nítidos). Cada valor novo de `vars` é uma nova rasterização

@@ -19,6 +19,7 @@ import { canonicalPath } from '../model/props';
 import type { Easing, Keyframe, Layer, Project, Scene, TextAnimator, VectorItem } from '../model/schema';
 import { rankCount, splitUnits, unitRanks } from '../model/textAnimator';
 import { apply, layerPose, type Mat } from '../render/geometry';
+import { apply4, project3, projectPose, usesPerspective, type ProjectionSettings } from '../render/space3d';
 import { vectorBounds } from '../render/vector';
 import { bundledFamily, textWidthEm } from '../render/textMetrics';
 import { activeSpans, scrambleEnd, swapEnd, typingEnd } from '../model/textAnimatorLive';
@@ -410,11 +411,35 @@ function estimateBox(layer: Layer, charWidth: number, localT: number): { x: numb
   return { x: -layer.anchorX * w, y: -layer.anchorY * h, w, h };
 }
 
+/** frame settings of the project being linted (3D layers are measured through the render's own projection) */
+let projection: ProjectionSettings | null = null;
+
+/** screen point of local (x, y) for a layer seen in perspective (3D plane or 3D camera) */
+function projector(layer: Layer, localT: number, scene: Scene): ((x: number, y: number) => [number, number]) | null {
+  if (!projection || !usesPerspective(layer, localT, scene)) return null;
+  const { matrix: m, view, post } = projectPose(layer, localT, scene, projection);
+  return (x, y) => {
+    const [px, py] = project3(view, apply4(m, x, y));
+    return post ? apply(post, px, py) : [px, py];
+  };
+}
+
 function worldRect(layer: Layer, localT: number, scene: Scene, charWidth: number): { rect: Rect; matrix: Mat; layer: Layer } {
   const ev = evaluatedLayer(layer, localT, { scene });
-  const { matrix } = layerPose(layer, localT, { scene });
+  let { matrix } = layerPose(layer, localT, { scene });
   const b = estimateBox(ev, charWidth, localT);
-  const pts = [apply(matrix, b.x, b.y), apply(matrix, b.x + b.w, b.y), apply(matrix, b.x + b.w, b.y + b.h), apply(matrix, b.x, b.y + b.h)];
+  const proj = projector(layer, localT, scene);
+  let pts: [number, number][];
+  if (proj) {
+    pts = [proj(b.x, b.y), proj(b.x + b.w, b.y), proj(b.x + b.w, b.y + b.h), proj(b.x, b.y + b.h)];
+    // affine stand-in for the rules that read scale (text size on screen…): the projected box edges per local unit
+    const o = proj(0, 0);
+    const ex = [(pts[1][0] - pts[0][0]) / (b.w || 1), (pts[1][1] - pts[0][1]) / (b.w || 1)];
+    const ey = [(pts[3][0] - pts[0][0]) / (b.h || 1), (pts[3][1] - pts[0][1]) / (b.h || 1)];
+    matrix = [ex[0], ex[1], ey[0], ey[1], o[0], o[1]];
+  } else {
+    pts = [apply(matrix, b.x, b.y), apply(matrix, b.x + b.w, b.y), apply(matrix, b.x + b.w, b.y + b.h), apply(matrix, b.x, b.y + b.h)];
+  }
   return {
     rect: {
       x0: Math.min(...pts.map((p) => p[0])),
@@ -1456,11 +1481,20 @@ function componentMotion(project: Project, layer: Extract<Layer, { type: 'compon
 }
 
 /** opacity × color alpha below 0.35 at mid-window: a ghost layer whose slow drift nobody reads as motion */
+/**
+ * A layer that is faint for its WHOLE life (a watermark, a ghosted texture) — sampled across its window, not only at
+ * the middle: faces that swap (a card flip shows the front, then the back) are faint for half of it and still content.
+ */
 function faint(layer: Layer, sc: Scene): boolean {
-  const lt = windowEnd(layer, sc) / 2;
-  const op = numAt(layer, 'opacity', lt, { scene: sc });
-  const color = 'color' in layer.props ? valueAt(layer, 'color', lt, { scene: sc }) : null;
-  return op * (typeof color === 'string' && color.startsWith('#') ? hexToRgb(color)[3] : 1) < 0.35;
+  const end = windowEnd(layer, sc);
+  let most = 0;
+  for (let i = 0; i <= 8; i++) {
+    const lt = (end * i) / 8 - (i === 8 ? 1e-3 : 0);
+    const op = numAt(layer, 'opacity', lt, { scene: sc });
+    const color = 'color' in layer.props ? valueAt(layer, 'color', lt, { scene: sc }) : null;
+    most = Math.max(most, op * (typeof color === 'string' && color.startsWith('#') ? hexToRgb(color)[3] : 1));
+  }
+  return most < 0.35;
 }
 
 /** a layer whose box covers ≥ 90% of the frame (a background, not content) */
@@ -1948,6 +1982,7 @@ function ruleAudioKeyframes({ project, issues }: Ctx) {
 /** Design checks on the JSON alone. Text widths are measured for bundled fonts, estimated otherwise — confirm with render_stills. */
 export function lintProject(project: Project, opts: LintOptions = {}): LintIssue[] {
   const ctx: Ctx = { project, th: { ...DEFAULT_THRESHOLDS, ...opts.thresholds }, issues: [], dir: opts.dir };
+  projection = { width: project.settings.width, height: project.settings.height, perspective: project.settings.perspective };
   ruleEasing(ctx);
   ruleSimultaneous(ctx);
   ruleHolds(ctx);
@@ -2090,6 +2125,12 @@ export function quantitiesIn(text: string): { unit: string; value: number; digit
   return out;
 }
 
+/** 4820.5 → "4.820,5" (as the counters draw it; at most 2 decimals, so it reads back as the same amount) */
+const ptBR = (v: number) => {
+  const [i, f] = String(Math.abs(v)).split('.');
+  return `${v < 0 ? '-' : ''}${i.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${f ? `,${f.slice(0, 2)}` : ''}`;
+};
+
 /** the params of a component / procedural layer with the module's defaults filled in */
 function paramsOf(project: Project, layer: Layer): Record<string, unknown> {
   const raw = ((layer as unknown as { props: { params?: Record<string, unknown> } }).props.params ?? {}) as Record<string, unknown>;
@@ -2121,7 +2162,7 @@ function ruleNumbers({ project, issues }: Ctx) {
       const pre = typeof p.prefix === 'string' ? p.prefix : '';
       const suf = typeof p.suffix === 'string' ? p.suffix : '';
       const label = typeof p.label === 'string' ? p.label : '';
-      if (typeof value === 'number' && /[$€£%]/.test(pre + suf)) add(`${pre}${String(value).replace('.', ',')}${suf} ${label}`, si, `${at}.props.params`, l.name, time);
+      if (typeof value === 'number' && /[$€£%]/.test(pre + suf)) add(`${pre}${ptBR(value)}${suf} ${label}`, si, `${at}.props.params`, l.name, time);
     }
   });
   const seen = new Set<string>();
@@ -2220,11 +2261,16 @@ function ruleFinalFrame({ project, th, issues }: Ctx) {
   sc.layers.forEach((layer, li) => {
     const lt = tEnd - sc.start - layer.start;
     if (!isShown(layer) || lt < 0 || lt >= windowEnd(layer, sc) || !principal(layer, sc, lt, minFont)) return;
+    // under a transition cover closing the video (the clip goes on in the next one): what fades beneath is not seen
+    const frame = { width: W, height: H };
+    if (sc.layers.slice(li + 1).some((c) => isTransientCover(c, sc, tEnd - sc.start, frame, th.charWidth))) return;
     const at = `scenes[${si}].layers[${li}]`;
     const op = worldOpacity(layer, sc, lt);
     let why: string | null = null;
     let fix = 'Termine a saída antes (ou tire o fade-out): no último quadro a peça principal fica inteira, opacidade 1, parada ~0,6 s.';
-    if (op > 0.05 && op < 0.9 && peak(layer, sc, lt) >= 0.9) why = `com opacidade ${op.toFixed(2)} (esmaecendo)`;
+    // fading NOW (still going down): a line dimmed on purpose and holding (kinetic type: the earlier words at 0.4) is fine
+    const falling = (l: Layer, scene: Scene, t: number) => worldOpacity(l, scene, t) < worldOpacity(l, scene, Math.max(0, t - 0.15)) - 0.02;
+    if (op > 0.05 && op < 0.9 && peak(layer, sc, lt) >= 0.9 && falling(layer, sc, lt)) why = `com opacidade ${op.toFixed(2)} (esmaecendo)`;
     else if (op >= 0.9 && layer.type === 'text' && layer.props.animator?.out) {
       const a = layer.props.animator;
       const out = a.out!;
@@ -2250,7 +2296,7 @@ function ruleFinalFrame({ project, th, issues }: Ctx) {
           const ilt = c - l.start;
           if (!isShown(l) || ilt < 0 || ilt >= windowEnd(l, inner) || l.type === 'null' || l.type === 'camera') return false;
           const o = worldOpacity(l, inner, ilt);
-          return o > 0.05 && o < 0.9 && peak(l, inner, ilt) >= 0.9;
+          return o > 0.05 && o < 0.9 && peak(l, inner, ilt) >= 0.9 && falling(l, inner, ilt);
         });
         if (fading) {
           why = `saindo (a saída do próprio componente: "${fading.name}" com opacidade ${worldOpacity(fading, inner, c - fading.start).toFixed(2)})`;

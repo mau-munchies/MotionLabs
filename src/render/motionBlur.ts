@@ -1,17 +1,26 @@
 import { addLinear } from './fxLight';
 import type { Ctx } from './geometry';
 
+/** Device-pixel rectangle of the target canvas. */
+export interface DeviceRect { x: number; y: number; w: number; h: number }
+
 /** Average complete projected layers in premultiplied float, then blend once over the scene.
- * Full-frame buffers deliberately include every projected sample, even when a plane crosses the frame edge.
+ * Only `region` (device pixels: everything every sample can paint — the caller passes the union of the projected
+ * plane over the shutter) is allocated, read and blended; without it, the whole canvas.
  * Allocations are local so nested compositions cannot overwrite an outer layer's samples.
  */
 export function compositeSamples(ctx: Ctx, t: number, span: number, count: number,
-  draw: (target: Ctx, at: number) => void, blend: GlobalCompositeOperation | 'add') {
-  const w = ctx.canvas.width, h = ctx.canvas.height;
+  draw: (target: Ctx, at: number) => void, blend: GlobalCompositeOperation | 'add', region?: DeviceRect) {
+  const cw = ctx.canvas.width, ch = ctx.canvas.height;
+  const rx = Math.max(0, Math.floor(region?.x ?? 0)), ry = Math.max(0, Math.floor(region?.y ?? 0));
+  const w = Math.min(cw, Math.ceil(region ? region.x + region.w : cw)) - rx;
+  const h = Math.min(ch, Math.ceil(region ? region.y + region.h : ch)) - ry;
+  if (w <= 0 || h <= 0) return;
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const sample = canvas.getContext('2d', { willReadFrequently: true })!;
-  const base = ctx.getTransform();
+  const T = ctx.getTransform();
+  const base = new DOMMatrix([T.a, T.b, T.c, T.d, T.e - rx, T.f - ry]);
   const n = span ? Math.max(2, Math.round(count)) : 1;
   const sum = new Float32Array(w * h * 4);
   for (let i = 0; i < n; i++) {
@@ -40,15 +49,15 @@ export function compositeSamples(ctx: Ctx, t: number, span: number, count: numbe
     out.data[k + 3] = Math.round(alpha / n);
   }
   if (blend === 'add') {
-    const below = ctx.getImageData(0, 0, w, h);
+    const below = ctx.getImageData(rx, ry, w, h);
     addLinear(below.data, out.data);
-    ctx.putImageData(below, 0, 0);
+    ctx.putImageData(below, rx, ry);
   } else {
     sample.putImageData(out, 0, 0);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = blend;
-    ctx.drawImage(canvas, 0, 0);
+    ctx.drawImage(canvas, rx, ry);
     ctx.restore();
   }
 }
