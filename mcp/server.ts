@@ -843,7 +843,9 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
             text:
               `Crie um vídeo com as ferramentas motionlabs. Briefing:\n${brief}\n\n` +
               '1. Leia motion_guide. 2. Escreva um storyboard curto (cenas, tempos, texto exato, motion de cada uma). ' +
-              '3. project_create e asset_import (marca, fontes, imagens). 4. Monte o projeto e grave com project_write. ' +
+              '3. project_create e asset_import (marca, fontes, imagens). 4. Monte o projeto e grave com project_write — ' +
+              'com settings.hook = { mustShow: [nomes das camadas que mostram o que o briefing pede no gancho], by: 1.5 } ' +
+              '(o lint avisa se não aparecerem a tempo) e os mesmos números em todas as cenas. ' +
               '5. render_stills a cada 0.25–0.5 s, olhe a imagem e corrija (legibilidade, contraste, cortes, transições). ' +
               '6. render_video e informe o caminho do MP4 e o que ficou pendente.',
           },

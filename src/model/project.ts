@@ -78,9 +78,12 @@ export function cleanFontFamily(family: string): string {
  */
 function cleanFontFamilies(p: Project): void {
   const text = (width: number) => (l: { type?: unknown; props?: unknown }) => {
-    const props = l.props as { fontFamily?: unknown; fit?: unknown } | undefined;
+    const props = l.props as { fontFamily?: unknown; fit?: unknown; content?: unknown; spans?: unknown } | undefined;
     if (l.type !== 'text' || !props) return;
     if (typeof props.fontFamily === 'string') props.fontFamily = cleanFontFamily(props.fontFamily);
+    // rich text written without content: content is the spans' joined text
+    if (!props.content && Array.isArray(props.spans) && props.spans.length)
+      props.content = (props.spans as { text?: unknown }[]).map((s) => (typeof s.text === 'string' ? s.text : '')).join('');
     if (props.fit === true) props.fit = { width: Math.round(width * FIT_SAFE_FRACTION) };
     else if (props.fit && typeof props.fit === 'object' && !(props.fit as { width?: unknown }).width)
       props.fit = { ...(props.fit as object), width: Math.round(width * FIT_SAFE_FRACTION) };
@@ -299,7 +302,7 @@ export function newProceduralLayer(project: Project, scene: Scene, fn = 'particl
 /** A camera at rest: centered on the frame, so adding it changes nothing until it moves or zooms. */
 export function newCameraLayer(project: Project, scene: Scene): Layer {
   const { width, height } = project.settings;
-  return { ...baseLayer('Câmera', scene), x: width / 2, y: height / 2, type: 'camera', props: { centerX: width / 2, centerY: height / 2 } };
+  return { ...baseLayer('Câmera', scene), x: width / 2, y: height / 2, type: 'camera', props: { mode: '2d', fov: 40, orbitX: 0, orbitY: 0, dolly: 0, centerX: width / 2, centerY: height / 2 } };
 }
 
 export function cloneLayer(layer: Layer): Layer {

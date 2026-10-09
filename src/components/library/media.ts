@@ -1,6 +1,6 @@
 import { ease, fx, kf, layer, mask, motion, v, type LayerSpec, type VectorItem } from '../../sdk';
 import type { ComponentModule } from '../runtime';
-import { C, assetSlot, clampN } from './util';
+import { C, assetSlot, clampN, holdAtEnd } from './util';
 
 /** Phone mockup with a screenshot slot: rises in with a slight tilt, floats, drops out. Full 9:16 frame. */
 export const phoneFrame: ComponentModule = {
@@ -243,6 +243,7 @@ export const logoSting: ComponentModule = {
     color: { type: 'color', default: C.ink, label: 'Cor do disco' },
     text: { type: 'color', default: C.cream, label: 'Cor do texto' },
     sparks: { type: 'colors', default: [C.yellow, C.orange, C.mint], label: 'Cores das faíscas' },
+    exit: { type: 'boolean', default: true, label: 'Sair no fim (desligado: o logo fica inteiro no último quadro — fim de vídeo)' },
   },
   build(p) {
     const end = 3;
@@ -252,7 +253,7 @@ export const logoSting: ComponentModule = {
     const lw = clampN(p.logoWidth, 20, 1000, 440);
     const lh = clampN(p.logoHeight, 20, 1000, 440);
     const colors: string[] = (p.sparks as string[]).length ? p.sparks : [C.yellow];
-    return [
+    const layers = [
       layer.ellipse({ name: 'disco', x: 540, y: 540, width: 1000, height: 1000, color: p.color, keys: { scale: [kf(0, 0, ease.expoOut), kf(0.7, 1), kf(out, 1, ease.expoIn), kf(end, 0)] } }),
       layer.procedural('particles.burst', { name: 'faíscas', x: 540, y: 500, width: 1080, height: 1080, start: 0.6, duration: 1.6, params: { count: 70, colors, speed: 1100, gravity: 300, life: 1.1 } }),
       p.logo
@@ -260,5 +261,7 @@ export const logoSting: ComponentModule = {
         : layer.text(p.name, { name: 'nome', x: 540, y: p.tagline ? 500 : 540, size: 130, weight: 900, color: p.text, keys: pop }),
       ...(p.tagline ? [layer.text(p.tagline, { name: 'frase', x: 540, y: p.logo ? 500 + lh / 2 + 70 : 640, size: 48, weight: 600, color: p.text, opacity: 0.85, keys: { ...motion.slideIn(540, p.logo ? 500 + lh / 2 + 70 : 640, 0, 30, 1.0, 0.5), opacity: [kf(1.0, 0, ease.out), kf(1.4, 0.85), kf(out, 0.85, ease.expoIn), kf(end, 0)] } })] : []),
     ].map((l) => (l.name === 'disco' || l.name === 'faíscas' ? l : { ...l, keyframes: { ...exit, ...l.keyframes } }));
+    // exit off (the video's last frame): disc, logo and tagline hold from `out` on
+    return p.exit === false ? holdAtEnd(layers, out) : layers;
   },
 };

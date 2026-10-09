@@ -28,6 +28,7 @@ import {
   type Scene,
   type TextAnimator,
   type TextAnimPhase,
+  type TextSpan,
   type VectorItem,
   type Comp,
   type Effect,
@@ -45,7 +46,7 @@ import { resolveComponent } from '../components/runtime';
 import { BUILTIN_COMPONENTS } from '../components/library';
 import { closestName, componentCycle } from './components';
 import { parseTime as parseTimeSpec, type TimeBase, type TimeSpec } from '../model/timeSpec';
-import { checkOptions, CAMERA_KEYS, COMP_KEYS, CURSOR_KEYS, IMAGE_KEYS, LAYER_KEYS, NULL_KEYS, PROJECT_KEYS, SHAPE_KEYS, TEXT_KEYS, VIDEO_KEYS } from './options';
+import { checkOptions, CAMERA_KEYS, COMP_KEYS, CURSOR_KEYS, HTML_KEYS, IMAGE_KEYS, LAYER_KEYS, NULL_KEYS, PROJECT_KEYS, SHAPE_KEYS, TEXT_KEYS, VIDEO_KEYS } from './options';
 import { paramProblems } from '../procedural/params';
 import { getStyle, STYLE_IDS, type Brand, type BrandAssets, type StyleId } from '../styles';
 import { brandStyle, defineBrand } from '../styles/brand';
@@ -92,6 +93,12 @@ export const ease = {
   soft: { type: 'spring', stiffness: 170, damping: 22, mass: 1 } as Easing,
   /** keeps the value until the next keyframe, then jumps (stop-motion, blinking, counters) */
   hold: { type: 'hold' } as Easing,
+  /** passes the target and comes back once; overshoot 1.70158 ≈ 10 % past it, 3 ≈ 20 % */
+  back: (overshoot = 1.70158): Easing => ({ type: 'back', overshoot }),
+  /** wobbles around the target and settles; amplitude ≥ 1, period in fractions of the segment (0.3 = lively) */
+  elastic: (amplitude = 1, period = 0.3): Easing => ({ type: 'elastic', amplitude, period }),
+  /** falls onto the target and bounces `bounces` times (restitution 0..1 = height kept per bounce) */
+  bounce: (bounces = 3, restitution = 0.5): Easing => ({ type: 'bounce', bounces, restitution }),
 };
 
 // ---------- keyframes ----------
@@ -99,8 +106,12 @@ export const ease = {
 export type KeyMap = Record<string, Keyframe[]>;
 
 /** Keyframe at `time` (s, relative to the layer start). `easing` shapes the segment towards the NEXT keyframe. */
-export function kf(time: number, value: number | string, easing: Easing = ease.linear): Keyframe {
-  return { id: uid('kf'), time, value, easing };
+/**
+ * A keyframe. `{ continuous: true }` makes the curve pass through it without stopping (the speed arriving = the speed
+ * leaving, AE "continuous"), e.g. a path x: [kf(0, 0, ease.out), kf(0.5, 300, ease.linear, { continuous: true }), kf(1, 900)].
+ */
+export function kf(time: number, value: number | string, easing: Easing = ease.linear, o: { continuous?: boolean } = {}): Keyframe {
+  return { id: uid('kf'), time, value, easing, ...(o.continuous ? { continuous: true } : {}) };
 }
 
 /**
@@ -234,12 +245,20 @@ export interface LayerOptions {
   scaleX?: number;
   scaleY?: number;
   rotation?: number;
+  /** 3D tilt (degrees) around the horizontal axis — top edge goes away for positive values. Makes the layer a 3D plane */
+  rotationX?: number;
+  /** 3D turn (degrees) around the vertical axis — the right edge goes away for positive values */
+  rotationY?: number;
+  /** depth in px: + farther (smaller, toward the center), − closer. Perspective: project({ perspective }) */
+  z?: number;
   opacity?: number;
   visible?: boolean;
   locked?: boolean;
   keys?: KeyMap;
   /** layer of the same scene whose position/rotation/scale this one inherits (opacity is not inherited) */
   parent?: LayerRef;
+  /** Follow the parent pose this many seconds late (>= 0); own animation and camera stay current. */
+  lag?: number;
   /** how the layer mixes with what is behind it */
   blend?: BlendMode;
   /** expressions by property path, e.g. { rotation: expr.wiggle(1, 8), y: [expr.loop(), expr.oscillate(0.5, 10)] } */
@@ -286,10 +305,14 @@ function base(o: LayerOptions, name: string) {
     scaleX: o.scaleX ?? 1,
     scaleY: o.scaleY ?? 1,
     rotation: o.rotation ?? 0,
+    ...(o.rotationX ? { rotationX: o.rotationX } : {}),
+    ...(o.rotationY ? { rotationY: o.rotationY } : {}),
+    ...(o.z ? { z: o.z } : {}),
     opacity: o.opacity ?? 1,
     // keyframes attached to effects/masks first; explicit keys win
     keyframes: effects || masks ? mergeKeys(effects?.keys, masks?.keys, o.keys) : (o.keys ?? {}),
     ...(o.parent !== undefined ? { parent: refId(o.parent) } : {}),
+    ...(o.lag !== undefined ? { lag: o.lag } : {}),
     ...(o.blend ? { blendMode: o.blend } : {}),
     ...(o.expressions ? { expressions: o.expressions } : {}),
     ...(o.motionPath ? { motionPath: o.motionPath } : {}),
@@ -330,6 +353,13 @@ export interface TextOptions extends LayerOptions {
    * that may get longer (a client's brand): the text keeps fitting when it changes.
    */
   fit?: true | { width?: number; minSize?: number } | null;
+  /**
+   * what x/y (through anchorX/anchorY) hold: 'line' (default) = the advance box; 'ink' = the painted glyphs, so
+   * anchor: 'left' puts the first letter's ink exactly on x and the vertical center is what you see
+   */
+  box?: 'line' | 'ink';
+  /** horizontal anchor shortcut: 'left' = x is the text's left edge (anchorX 0), 'right' = its right edge (1) */
+  anchor?: 'left' | 'center' | 'right';
 }
 
 export interface ShapeOptions extends LayerOptions {
@@ -365,6 +395,15 @@ export interface CursorOptions extends LayerOptions {
 }
 
 export interface CameraOptions extends LayerOptions {
+  /** 2D by default; supplying a 3D option/key enables 3D unless mode is explicit. */
+  mode?: '2d' | '3d';
+  /** Horizontal field of view in degrees (1..179; default 40). */
+  fov?: number;
+  /** Orbit around x/y/z, degrees. */
+  orbitX?: number;
+  orbitY?: number;
+  /** Pixels toward the target; negative moves away. */
+  dolly?: number;
   /** zoom factor (2 = 2× closer); animate with keys.zoom (or keys.scale) */
   zoom?: number;
 }
@@ -374,15 +413,38 @@ export interface NullOptions extends LayerOptions {
   size?: number;
 }
 
+export interface HtmlOptions extends LayerOptions {
+  /** box in px (CSS px = layer px) */
+  width: number;
+  height: number;
+  /** styles for the markup (no scripts; CSS animations/transitions are switched off — animate with vars) */
+  css?: string;
+  /**
+   * animatable values: each reaches the markup as a CSS custom property (`var(--progress)`) and as `{{progress}}`
+   * text; keyframe them with keys: { 'props.vars.progress': [kf(0, 0), kf(1, 100)] }
+   */
+  vars?: Record<string, number | string>;
+}
+
 export const layer = {
-  text(content: string, o: TextOptions = {}): LayerSpec {
-    if (typeof content !== 'string') throw new Error('layer.text(texto, opções): o 1º argumento é o texto, ex.: layer.text("Olá", { size: 120 })');
+  /**
+   * Text. Rich text: pass runs instead of a string — `layer.text(['Made for the way you ', { text: 'think', color:
+   * '#FBC751', italic: true }], …)` — each with its color/weight/italic, flowing on the same line ("\n" breaks anywhere).
+   */
+  text(text: string | (string | TextSpan)[], o: TextOptions = {}): LayerSpec {
+    if (typeof text !== 'string' && !Array.isArray(text))
+      throw new Error('layer.text(texto, opções): o 1º argumento é o texto (ou uma lista de trechos), ex.: layer.text("Olá", { size: 120 })');
     checkOptions('layer.text', o, TEXT_KEYS);
+    const spans = Array.isArray(text) ? text.map((s) => (typeof s === 'string' ? { text: s } : s)) : null;
+    const content = spans ? spans.map((s) => s.text).join('') : (text as string);
+    const anchorX = o.anchorX ?? (o.anchor === 'left' ? 0 : o.anchor === 'right' ? 1 : undefined);
     return {
-      ...base(o, content.split('\n')[0].slice(0, 30) || 'Texto'),
+      ...base({ ...o, ...(anchorX !== undefined ? { anchorX } : {}) }, content.split('\n')[0].slice(0, 30) || 'Texto'),
       type: 'text',
       props: {
         content,
+        ...(spans ? { spans } : {}),
+        ...(o.box ? { box: o.box } : {}),
         fontFamily: o.font ?? 'Inter',
         fontSize: o.size ?? 80,
         fontWeight: o.weight ?? 700,
@@ -450,25 +512,41 @@ export const layer = {
     return { ...base({ ...o, keys: mergeKeys(keys, o.keys) }, 'Vetor'), type: 'vector', props: { items: list } } as LayerSpec;
   },
   /**
-   * Scene camera (2D): every layer of the scene moves with it by its `parallax`. `x`/`y` = the point of the world at
+   * Scene camera (2D by default): every layer of the scene moves with it by its `parallax`. `x`/`y` = the point of the world at
    * the frame center (default: the frame center, so a new camera changes nothing — filled in by project());
    * `zoom` (2 = 2×, keyframe it as "scale"), `rotation` rolls the view, `motionBlur` blurs whip pans and fast zooms.
+   * With mode: '3d' (or fov/orbitX/orbitY/dolly), x/y/z is the orbit target. fov is horizontal degrees (default 40),
+   * orbitX/orbitY rotate around it, and positive dolly moves toward it in px (negative moves away). Animate using
+   * keys.fov/orbitX/orbitY/dolly; JSON paths are props.fov/props.orbitX/props.orbitY/props.dolly. Parallax 0 stays fixed.
+   * The rest eye distance is project.perspective (or its width-based default); dolly stops 1 px before the target.
    * The first visible camera of the scene that is active at a time wins.
    */
   camera(o: CameraOptions = {}): LayerSpec {
     checkOptions('layer.camera', o, CAMERA_KEYS);
-    const { zoom, keys, ...rest } = o;
+    const { zoom, keys, mode, fov, orbitX, orbitY, dolly, ...rest } = o;
     // keys.zoom is the camera's scale
     const k: KeyMap | undefined = keys ? { ...keys } : undefined;
     if (k && 'zoom' in k) {
       k.scale = k.zoom;
       delete k.zoom;
     }
-    const spec = { ...base({ ...rest, scale: zoom ?? rest.scale, keys: k }, 'Câmera'), type: 'camera', props: { centerX: NaN, centerY: NaN, ...(o.motionBlur ? { motionBlur: true } : {}) } } as LayerSpec & { motionBlur?: boolean };
+    const cameraKeys = ['fov', 'orbitX', 'orbitY', 'dolly'];
+    const has3D = [fov, orbitX, orbitY, dolly].some(v => v !== undefined) || cameraKeys.some(p => k?.[p] || k?.['props.' + p]);
+    for (const p of cameraKeys) if (k?.[p]) { k['props.' + p] = k[p]; delete k[p]; }
+    const spec = { ...base({ ...rest, scale: zoom ?? rest.scale, keys: k }, 'Câmera'), type: 'camera', props: { mode: mode ?? (has3D ? '3d' : '2d'), fov: fov ?? 40, orbitX: orbitX ?? 0, orbitY: orbitY ?? 0, dolly: dolly ?? 0, centerX: NaN, centerY: NaN, ...(o.motionBlur ? { motionBlur: true } : {}) } } as LayerSpec & { motionBlur?: boolean };
     delete spec.motionBlur; // a camera's motion blur lives in props (it blurs the layers, not itself)
     // where project() puts the frame center (unknown here)
     (spec as { __center?: { x: boolean; y: boolean } }).__center = { x: o.x === undefined, y: o.y === undefined };
     return spec;
+  },
+  /**
+   * HTML/CSS as a layer — interface mockups, dashboards, code editors, cards — drawn by the browser, deterministic.
+   * Animate it with `vars` (CSS custom properties / {{name}}) and the usual transform keys; `{{asset:<id>}}` inserts an
+   * image asset; the project's font assets (and bundled fonts named in the CSS) work inside.
+   */
+  html(markup: string, o: HtmlOptions): LayerSpec {
+    checkOptions('layer.html', o, HTML_KEYS);
+    return { ...base(o, 'HTML'), type: 'html', props: { width: o.width, height: o.height, html: markup, css: o.css ?? '', vars: o.vars ?? {} } } as LayerSpec;
   },
   /** invisible controller: parent other layers to it (`parent: ctrl`) and animate it to move them together */
   null(o: NullOptions = {}): LayerSpec {
@@ -638,6 +716,10 @@ export interface ProjectOptions {
    */
   brand?: Brand & { assets?: BrandAssets };
   shutterAngle?: number;
+  /** motion blur only on the layers moving fast in each frame (settings.autoMotionBlur) */
+  autoMotionBlur?: boolean;
+  /** focal length (px) for 3D layers (rotationX/rotationY/z): smaller = stronger perspective; default ≈ 1.39 × width */
+  perspective?: number;
   motionBlurSamples?: number;
   /**
    * color grade of the whole frame: `{ exposure, contrast, saturation, temperature, lut, lutAmount }` — `lut` is the id
@@ -651,6 +733,11 @@ export interface ProjectOptions {
   audioMix?: { ducking?: { amount?: number; attack?: number; release?: number } | null };
   /** loudness target of the exported audio in LUFS (e.g. −14 for Reels/YouTube; two-pass loudnorm). Default: as mixed */
   loudness?: number | null;
+  /**
+   * what the briefing asks to see in the hook: layer names (or ids) that must be whole on screen by `by` s (default
+   * 1.5) — the lint rule hook-missing checks it. Ex.: `hook: { mustShow: ['Celular na mão', 'Título'] }`
+   */
+  hook?: { mustShow: string[]; by?: number };
 }
 
 /** Frame size for an aspect ratio (1080-based). */
@@ -689,6 +776,8 @@ export function project(o: ProjectOptions): Project {
       ...(o.style !== undefined ? { style: checkStyle(o.style) } : {}),
       ...(brand ? { brand: brand.id } : {}),
       ...(o.shutterAngle !== undefined ? { shutterAngle: o.shutterAngle } : {}),
+      ...(o.autoMotionBlur !== undefined ? { autoMotionBlur: o.autoMotionBlur } : {}),
+      ...(o.perspective !== undefined ? { perspective: o.perspective } : {}),
       ...(o.motionBlurSamples !== undefined ? { motionBlurSamples: o.motionBlurSamples } : {}),
     },
     // layers pushed into scene.layers AFTER scene() (e.g. scene.layers.push(...transitions.stripes())) are still
@@ -709,6 +798,7 @@ export function project(o: ProjectOptions): Project {
     (p.settings as Record<string, unknown>).grade = { exposure: 0, contrast: 1, saturation: 1, temperature: 0, lutAmount: 1, ...o.grade };
   }
   if (o.loudness !== undefined) (p.settings as Record<string, unknown>).loudness = o.loudness;
+  if (o.hook) (p.settings as Record<string, unknown>).hook = { by: 1.5, ...o.hook };
   if (o.audioMix) (p as Record<string, unknown>).audioMix = o.audioMix.ducking ? { ducking: { amount: -10, attack: 0.08, release: 0.35, ...o.audioMix.ducking } } : o.audioMix;
   for (const c of p.audio)
     if (!(o.assets ?? []).some((a) => a.id === c.assetId && a.type === 'audio'))
@@ -798,15 +888,25 @@ type AnimOpts = {
   unit?: TextAnimator['unit']; order?: TextAnimator['order']; seed?: number; clip?: boolean; out?: TextAnimPhase | null;
   /** range selector on top of the in/out phases (see textAnim.selector) */
   selector?: TextSelectorInput | null;
+  /** later, swap the text for another (see textAnim.swap): `textAnim.rise({ swap: { to: 'depois', at: 1.6 } })` */
+  swap?: SwapInput | null;
 };
+type TypingCaret = { color?: string; width?: number; blink?: number };
+type SwapInput = { to: string; at: number; duration?: number; stagger?: number; y?: number; easing?: Easing; color?: string };
+type ScrambleInput = { delay?: number; duration?: number; stagger?: number; glyphs?: number; charset?: string; together?: boolean; color?: string };
 
 function phase(defaults: TextAnimPhase, o: PhaseOpts = {}): TextAnimPhase {
   return { ...defaults, ...o };
 }
-function animator(defaults: Omit<TextAnimator, 'in' | 'out'>, inn: TextAnimPhase, o: AnimOpts = {}): TextAnimator {
+function animator(defaults: Omit<TextAnimator, 'in' | 'out'>, inn: TextAnimPhase | null, o: AnimOpts = {}): TextAnimator {
   return { ...defaults, ...('unit' in o && o.unit ? { unit: o.unit } : {}), ...(o.order ? { order: o.order } : {}),
     ...(o.seed !== undefined ? { seed: o.seed } : {}), ...(o.clip !== undefined ? { clip: o.clip } : {}), in: inn, out: o.out ?? null,
-    ...(o.selector ? { selector: TextSelectorSchema.parse(o.selector) } : {}) };
+    ...(o.selector ? { selector: TextSelectorSchema.parse(o.selector) } : {}),
+    ...(o.swap ? { swap: swapSpec(o.swap) } : {}) };
+}
+function swapSpec(s: SwapInput): NonNullable<TextAnimator['swap']> {
+  if (typeof s.to !== 'string' || typeof s.at !== 'number') throw new Error('swap: { to: "texto novo", at: segundos } — ex.: textAnim.swap("depois", 1.5)');
+  return TextAnimatorSchema.shape.swap.unwrap().unwrap().parse(s);
 }
 
 const P0: TextAnimPhase = { delay: 0, duration: 0.55, stagger: 0.035, easing: ease.expoOut, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 };
@@ -834,10 +934,39 @@ export const textAnim = {
   center: (o: PhaseOpts & AnimOpts = {}) =>
     animator({ unit: 'letter', order: 'center', seed: 1, clip: false },
       phase({ ...P0, duration: 0.5, stagger: 0.04, easing: ease.spring(200, 16), scale: 0.2, opacity: 0 }, o), o),
-  /** letters appear one at a time */
-  typewriter: (o: PhaseOpts & AnimOpts = {}) =>
-    animator({ unit: 'letter', order: 'forward', seed: 1, clip: false },
-      phase({ ...P0, duration: 0.01, stagger: 0.045, easing: ease.linear, opacity: 0 }, o), o),
+  /**
+   * Typing: characters appear in order at `cps` per second (or spread over `duration` s; `stagger` = seconds per
+   * character, the old option) after `delay`; spaces cost no time. `caret: true` (or { color, width, blink }) draws a
+   * text cursor after the last typed character — solid while typing, blinking (`blink` s period, 0 = steady) before
+   * and after. Ex.: `textAnim.typewriter({ cps: 14, delay: 0.4, caret: { color: '#FBC751' } })`.
+   */
+  typewriter: (o: { cps?: number; duration?: number; stagger?: number; delay?: number; caret?: boolean | TypingCaret | null } & Omit<AnimOpts, 'unit' | 'order' | 'clip'> = {}): TextAnimator =>
+({
+      ...animator({ unit: 'letter', order: 'forward', seed: 1, clip: false }, null, o),
+      typing: {
+        delay: o.delay ?? 0,
+        ...(o.duration ? { duration: o.duration } : { cps: o.cps ?? 1 / (o.stagger ?? 0.045) }),
+        caret: o.caret ? { blink: 1, ...(o.caret === true ? {} : o.caret) } : null,
+      },
+    }),
+  /**
+   * Scramble (decode): each letter cycles through `glyphs` random characters of `charset` for `duration` s, then settles
+   * — a wave (`stagger` s between letters, in `order`), or `together: true`: all start scrambled and settle one by one.
+   * Seeded (`seed`): the same frames on every render. `color` tints the letters while they scramble.
+   */
+  scramble: (o: ScrambleInput & Omit<AnimOpts, 'clip'> = {}): TextAnimator => ({
+    ...animator({ unit: 'letter', order: 'forward', seed: 1, clip: false }, null, o),
+    scramble: TextAnimatorSchema.shape.scramble.unwrap().unwrap().parse({
+      delay: o.delay, duration: o.duration, stagger: o.stagger, glyphs: o.glyphs, charset: o.charset, together: o.together, color: o.color,
+    }),
+  }),
+  /**
+   * Swap the text for `to` at `at` s (layer time), letter by letter: the old letters rise out, the new ones rise in
+   * (through a mask; `clip: false` = rise + fade). The new text keeps the old one's alignment edge. On an entrance:
+   * `textAnim.rise({ swap: { to: 'depois', at: 1.6 } })`.
+   */
+  swap: (to: string, at: number, o: Omit<SwapInput, 'to' | 'at'> & Omit<AnimOpts, 'swap'> = {}): TextAnimator =>
+    animator({ unit: 'letter', order: 'forward', seed: 1, clip: true }, null, { ...o, swap: { ...o, to, at } as SwapInput }),
   /**
    * Range selector (AE text animator): a window over the units (start/end/offset in % of the text) that applies
    * x/y/scale/rotation/opacity/blur/spread/color with a strength set by `shape`. Keyframe

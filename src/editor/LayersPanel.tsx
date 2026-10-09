@@ -8,7 +8,7 @@ import { duplicateSelection } from './actions';
 import { Section } from './ui';
 import { Icon, type IconName } from './Icon';
 
-const ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', image: 'image', cursor: 'cursor', null: 'diamond', vector: 'circle', comp: 'film', procedural: 'sparkle', component: 'layers', camera: 'camera', video: 'play' };
+const ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', image: 'image', cursor: 'cursor', null: 'diamond', vector: 'circle', comp: 'film', procedural: 'sparkle', component: 'layers', camera: 'camera', video: 'play', html: 'layers' };
 
 export function LayersPanel() {
   // drawing errors live outside the store: re-render when they change

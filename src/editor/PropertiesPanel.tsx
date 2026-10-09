@@ -594,6 +594,14 @@ export function PropertiesPanel() {
         )}
       </Section>
 
+      {layer.type !== 'camera' && (
+        <Section title="Plano 3D">
+          <AnimNumber layer={layer} scene={scene} prop="rotationX" localT={localT} label="Rotação X" suffix="°" step={1} precision={1} tooltip="Inclina o plano em torno do eixo horizontal" />
+          <AnimNumber layer={layer} scene={scene} prop="rotationY" localT={localT} label="Rotação Y" suffix="°" step={1} precision={1} tooltip="Gira o plano em torno do eixo vertical" />
+          <AnimNumber layer={layer} scene={scene} prop="z" localT={localT} label="Profundidade" suffix="px" tooltip="Positivo afasta; negativo aproxima. Num null, move também os filhos." />
+        </Section>
+      )}
+
       <VectorSection layer={layer} localT={localT} />
       <CompSection layer={layer} localT={localT} />
       <ProceduralSection layer={layer} localT={localT} />
@@ -604,8 +612,24 @@ export function PropertiesPanel() {
       <MasksSection layer={layer} scene={scene} localT={localT} />
 
       {layer.type === 'camera' && (
-        <Section title="Câmera 2D">
+        <Section title="Câmera">
           <p className="muted small-text">Não aparece no vídeo. A posição é o ponto mostrado no centro do quadro: mova para fazer pan, use Escala para zoom (2 = 2×) e Rotação para inclinar a cena. Camadas seguem a câmera conforme a Paralaxe delas.</p>
+          <label className="field checkbox">
+            <input type="checkbox" data-testid="camera-3d" checked={layer.props.mode === '3d'} onChange={(e) => set('camera-mode', (l) => {
+              if (l.type !== 'camera') return;
+              l.props.mode = e.target.checked ? '3d' : '2d';
+              l.props.fov ??= 40; l.props.orbitX ??= 0; l.props.orbitY ??= 0; l.props.dolly ??= 0;
+            })} />
+            <span>Câmera 3D</span>
+          </label>
+          {layer.props.mode === '3d' && <>
+            <p className="muted small-text">X/Y e Alvo Z definem o ponto observado. Órbita gira ao redor dele; dolly positivo aproxima. Camadas com paralaxe zero ficam fixas na tela.</p>
+            <AnimNumber layer={layer} scene={scene} prop="props.orbitX" localT={localT} label="Órbita X" suffix="°" precision={1} tooltip="Órbita vertical ao redor do ponto observado" />
+            <AnimNumber layer={layer} scene={scene} prop="props.orbitY" localT={localT} label="Órbita Y" suffix="°" precision={1} tooltip="Órbita horizontal ao redor do ponto observado" />
+            <AnimNumber layer={layer} scene={scene} prop="props.dolly" localT={localT} label="Dolly" suffix="px" tooltip="Positivo aproxima a câmera do alvo; negativo afasta. A distância mínima do alvo é 1 px." />
+            <AnimNumber layer={layer} scene={scene} prop="props.fov" localT={localT} label="Campo de visão" suffix="°" min={1} max={179} precision={1} tooltip="Campo de visão horizontal: menor amplia a imagem, maior abre o enquadramento" />
+            <AnimNumber layer={layer} scene={scene} prop="z" localT={localT} label="Alvo Z" suffix="px" tooltip="Profundidade do ponto observado pela câmera" />
+          </>}
           <label className="field checkbox" title="Desfoque de movimento em todas as camadas que seguem a câmera: chicotadas (whip pan) e zooms rápidos ficam com rastro, como numa câmera real">
             <input type="checkbox" data-testid="camera-blur" checked={!!layer.props.motionBlur}
               onChange={(e) => set('camblur', (l) => void (l.type === 'camera' && (l.props.motionBlur = e.target.checked || undefined)))} />

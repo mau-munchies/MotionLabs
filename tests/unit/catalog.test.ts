@@ -261,3 +261,51 @@ describe('P3-74 cursor-click: the label fits its button', () => {
         expect(t.props.fontSize).toBeGreaterThanOrEqual(Math.ceil((aspect === '9:16' ? 0.031 : 0.026) * p.settings.height));
       });
 });
+
+// v1.1 item 6: recipes that use the new features by default (3D planes, light, back/bounce easings, live text)
+describe('v1.1 recipes: 3D, light, easings and live text, lint-clean in 9:16, 16:9 and 1:1', () => {
+  const ids = ['ui-panel-3d', 'card-flip-3d', 'depth-stack', 'title-sheen', 'cta-bounce', 'word-swap', 'prompt-typing'];
+  for (const id of ids)
+    for (const aspect of ['9:16', '16:9', '1:1'] as const)
+      it(`${id} · ${aspect}`, () => {
+        const r = getRecipe(id)!;
+        const p = project({ name: id, aspect, background: '#0E1016', scenes: [scene('a', r.preview?.duration ?? 4, [])] });
+        applyRecipe(p, id, {}, { scene: 0 });
+        expect(valid(p)).toEqual([]);
+        const warnings = lintProject(p, { rules: { pacing: false, 'empty-frame': false, 'empty-first-frame': false } }).filter((i) => i.severity !== 'info');
+        expect(warnings.map((w) => `${w.rule} ${w.path}: ${w.message}`)).toEqual([]);
+      });
+
+  it('they use the features: 3D props on a null with children, edgeGlow/bloom/sheen, back easing, swap/typing/spans', () => {
+    const make = (id: string, params: Record<string, unknown> = {}) => {
+      const p = project({ name: id, aspect: '9:16', background: '#0E1016', scenes: [scene('a', getRecipe(id)!.preview?.duration ?? 4, [])] });
+      return applyRecipe(p, id, params, { scene: 0 }).added;
+    };
+    const panel = make('ui-panel-3d');
+    const group = panel.find((l) => l.type === 'null')!;
+    expect(Object.keys(group.keyframes)).toEqual(expect.arrayContaining(['z', 'rotationY', 'rotationX']));
+    expect(group.keyframes.rotationY.some((k) => k.continuous)).toBe(true);
+    expect(panel.filter((l) => l.parent === group.id).length).toBeGreaterThanOrEqual(3);
+    expect(panel.find((l) => l.name === 'Painel')!.effects![0].type).toBe('edgeGlow');
+
+    const flip = make('card-flip-3d');
+    const card = flip.find((l) => l.name === 'Card 3D')!;
+    expect(card.keyframes.rotationY.map((k) => k.value)).toEqual(expect.arrayContaining([0, 180]));
+    expect(flip.find((l) => l.name === 'Verso (lado)')!.rotationY).toBe(180);
+
+    const stack = make('depth-stack', { items: 'A|B|C' });
+    expect(stack.filter((l) => l.type === 'null' && l.keyframes.z?.length).length).toBe(3);
+
+    expect(make('title-sheen').find((l) => l.name === 'Título')!.effects![0].type).toBe('sheen');
+    const cta = make('cta-bounce').find((l) => l.name === 'Botão')!;
+    expect(cta.keyframes.scale[0].easing).toEqual({ type: 'back', overshoot: 2.5 });
+    expect(cta.effects![0].type).toBe('bloom');
+
+    const swap = make('word-swap').filter((l) => l.type === 'text' && l.name.startsWith('Palavra')) as Extract<Layer, { type: 'text' }>[];
+    expect(swap.map((l) => l.props.animator?.swap?.to).filter(Boolean)).toEqual(['edita', 'publica']);
+
+    const prompt = make('prompt-typing').find((l) => l.name === 'Prompt') as Extract<Layer, { type: 'text' }>;
+    expect(prompt.props.animator?.typing?.caret).toBeTruthy();
+    expect(prompt.props.spans?.some((s) => s.color && /lançamento/.test(s.text))).toBe(true);
+  });
+});

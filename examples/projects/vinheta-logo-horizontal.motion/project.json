@@ -13,13 +13,13 @@
   },
   "scenes": [
     {
-      "id": "sc_3ae8d4ca50",
+      "id": "sc_c9864d8b95",
       "name": "Vinheta",
       "start": 0,
       "duration": 4,
       "layers": [
         {
-          "id": "ly_83161aba26",
+          "id": "ly_3ef0bc773b",
           "name": "Bokeh",
           "visible": true,
           "locked": false,
@@ -37,7 +37,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_af5c77acdc",
+                "id": "kf_1f4559ef1e",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -49,7 +49,7 @@
                 }
               },
               {
-                "id": "kf_1737c6805b",
+                "id": "kf_96abe837e0",
                 "time": 0.8,
                 "value": 0.25,
                 "easing": {
@@ -80,7 +80,7 @@
           }
         },
         {
-          "id": "ly_8f4f1abdab",
+          "id": "ly_31b6c3078f",
           "name": "Assinatura de logo com faíscas",
           "visible": true,
           "locked": false,
@@ -98,7 +98,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_1cba8c2c06",
+                "id": "kf_b61fd67d2c",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -110,7 +110,7 @@
                 }
               },
               {
-                "id": "kf_acbb400d15",
+                "id": "kf_92d0763afc",
                 "time": 0.12,
                 "value": 1,
                 "easing": {
@@ -136,7 +136,8 @@
                 "#FBC751",
                 "#FF7A45",
                 "#7BDCB5"
-              ]
+              ],
+              "exit": false
             },
             "width": 918,
             "height": 918

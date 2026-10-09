@@ -5,6 +5,7 @@ import { getStyle, STYLE_IDS, STYLES } from '../styles';
 import { styleTextPass } from '../styles/apply';
 import { ASPECTS, type Aspect } from '../model/schema';
 import { useEditor } from '../state/store';
+import { defaultFocal } from '../render/space3d';
 import { ColorField, Modal, NumberField } from './ui';
 
 const QUALITY: Record<string, number> = { '720p': 2 / 3, '1080p': 1, '4K': 2 };
@@ -116,6 +117,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               <option key={f} value={f}>{f}</option>
             ))}
           </select>
+        </label>
+
+        <NumberField label="Perspectiva 3D" suffix="px" value={st.perspective ?? defaultFocal(st.width)} min={1} step={10} precision={1} testId="perspective"
+          tooltip="Distância focal: menor acentua a perspectiva; maior deixa os planos mais achatados"
+          onChange={(v) => commit((p) => void (p.settings.perspective = v), 'perspective')} />
+        {st.perspective !== undefined && <button className="small" data-testid="perspective-reset" onClick={() => commit((p) => void delete p.settings.perspective)}>Perspectiva automática</button>}
+        <label className="field checkbox">
+          <input type="checkbox" data-testid="auto-motion-blur" checked={!!st.autoMotionBlur} onChange={(e) => commit((p) => void (p.settings.autoMotionBlur = e.target.checked))} />
+          <span>Desfoque automático em movimentos rápidos</span>
         </label>
 
         <NumberField label="Obturador" suffix="°" value={st.shutterAngle ?? 180} min={0} max={720} step={15} precision={0}

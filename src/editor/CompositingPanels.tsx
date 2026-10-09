@@ -69,6 +69,7 @@ function uniqueIn(list: { name: string }[], base: string) {
 // ---------- effects ----------
 const FX_LABEL: Record<Effect['type'], string> = {
   blur: 'Desfoque', dropShadow: 'Sombra', glow: 'Brilho (glow)', colorAdjust: 'Ajuste de cor', tint: 'Tingir', echo: 'Eco (rastro)', glitch: 'Glitch (RGB + fatias)', lut: 'LUT (.cube)',
+  bloom: 'Bloom (luz)', edgeGlow: 'Borda luminosa (neon)', sheen: 'Faixa de luz (sheen)',
 };
 const NEW_FX: Record<Effect['type'], (name: string) => Effect> = {
   blur: (name) => ({ type: 'blur', name, radius: 12 }),
@@ -79,8 +80,11 @@ const NEW_FX: Record<Effect['type'], (name: string) => Effect> = {
   echo: (name) => ({ type: 'echo', name, count: 5, delay: 0.05, decay: 0.6 }),
   glitch: (name) => ({ type: 'glitch', name, amount: 0.08, rgbSplit: 14, slices: 7, times: [], every: 1, start: 0.3, duration: 0.22, seed: 1 }),
   lut: (name) => ({ type: 'lut', name, assetId: '', amount: 1 }),
+  bloom: (name) => ({ type: 'bloom', name, threshold: 0.6, intensity: 1, radius: 40, scales: 4, color: null }),
+  edgeGlow: (name) => ({ type: 'edgeGlow', name, width: 12, color: '#7CF7FF', color2: null, angle: 0, intensity: 1, inner: 0.35, outer: 1 }),
+  sheen: (name) => ({ type: 'sheen', name, angle: 20, width: 80, color: '#FFFFFF', intensity: 0.8, progress: 0.5 }),
 };
-const FX_BASE: Record<Effect['type'], string> = { blur: 'desfoque', dropShadow: 'sombra', glow: 'brilho', colorAdjust: 'ajuste', tint: 'tinta', echo: 'eco', glitch: 'glitch', lut: 'lut' };
+const FX_BASE: Record<Effect['type'], string> = { blur: 'desfoque', dropShadow: 'sombra', glow: 'brilho', colorAdjust: 'ajuste', tint: 'tinta', echo: 'eco', glitch: 'glitch', lut: 'lut', bloom: 'bloom', edgeGlow: 'neon', sheen: 'sheen' };
 
 export function EffectsSection({ layer, localT }: { layer: Layer; localT: number }) {
   const [kind, setKind] = useState<Effect['type']>('dropShadow');
@@ -92,7 +96,7 @@ export function EffectsSection({ layer, localT }: { layer: Layer; localT: number
   const edit = (name: string, fn: (e: Effect) => void) => commitLayer(layer.id, (l) => { const e = l.effects?.find((x) => x.name === name); if (e) fn(e); });
   return (
     <Section title="Efeitos">
-      {list.length === 0 && <p className="muted small-text">Sombra, brilho, desfoque, ajuste de cor, tingir, eco e glitch — aplicados em ordem. Tudo animável.</p>}
+      {list.length === 0 && <p className="muted small-text">Sombra, brilho, bloom, borda luminosa, faixa de luz, desfoque, ajuste de cor, tingir, eco e glitch — aplicados em ordem. Tudo animável.</p>}
       {list.map((fx, i) => {
         const p = `effects.${fx.name}`;
         return (
@@ -125,6 +129,37 @@ export function EffectsSection({ layer, localT }: { layer: Layer; localT: number
                   <AnimField layer={layer} localT={localT} path={`${p}.intensity`} label="Intensidade" step={0.05} min={0} />
                   <label className="field checkbox"><input type="checkbox" checked={!!fx.color} onChange={(ev) => edit(fx.name, (e) => { if (e.type === 'glow') e.color = ev.target.checked ? '#FFFFFF' : null; })} /><span>Cor própria do brilho</span></label>
                   {fx.color && <AnimColorField layer={layer} localT={localT} path={`${p}.color`} label="Cor" />}
+                </>
+              )}
+              {fx.type === 'bloom' && (
+                <>
+                  <AnimField layer={layer} localT={localT} path={`${p}.threshold`} label="Limiar" step={0.01} min={0} max={1} tip="Brilho (0–1) a partir do qual a luz transborda" />
+                  <AnimField layer={layer} localT={localT} path={`${p}.intensity`} label="Intensidade" step={0.05} min={0} />
+                  <AnimField layer={layer} localT={localT} path={`${p}.radius`} label="Raio" min={0} />
+                  <NumberField label="Escalas" value={fx.scales} min={2} max={5} onChange={(v) => edit(fx.name, (e) => { if (e.type === 'bloom') e.scales = Math.max(2, Math.min(5, Math.round(v))); })} />
+                  <label className="field checkbox"><input type="checkbox" checked={!!fx.color} onChange={(ev) => edit(fx.name, (e) => { if (e.type === 'bloom') e.color = ev.target.checked ? '#FFFFFF' : null; })} /><span>Tingir o bloom</span></label>
+                  {fx.color && <AnimColorField layer={layer} localT={localT} path={`${p}.color`} label="Cor" />}
+                </>
+              )}
+              {fx.type === 'edgeGlow' && (
+                <>
+                  <AnimColorField layer={layer} localT={localT} path={`${p}.color`} label="Cor" />
+                  <label className="field checkbox"><input type="checkbox" checked={!!fx.color2} onChange={(ev) => edit(fx.name, (e) => { if (e.type === 'edgeGlow') e.color2 = ev.target.checked ? '#B06CFF' : null; })} /><span>Degradê (2ª cor)</span></label>
+                  {fx.color2 && <AnimColorField layer={layer} localT={localT} path={`${p}.color2`} label="Cor 2" />}
+                  {fx.color2 && <AnimField layer={layer} localT={localT} path={`${p}.angle`} label="Direção" suffix="°" tip="0° = da esquerda para a direita" />}
+                  <AnimField layer={layer} localT={localT} path={`${p}.width`} label="Alcance" min={0} />
+                  <AnimField layer={layer} localT={localT} path={`${p}.intensity`} label="Intensidade" step={0.05} min={0} />
+                  <AnimField layer={layer} localT={localT} path={`${p}.outer`} label="Halo externo" step={0.05} min={0} max={2} />
+                  <AnimField layer={layer} localT={localT} path={`${p}.inner`} label="Brilho interno" step={0.05} min={0} max={2} />
+                </>
+              )}
+              {fx.type === 'sheen' && (
+                <>
+                  <AnimField layer={layer} localT={localT} path={`${p}.progress`} label="Progresso" step={0.01} min={0} max={1} tip="Anime de 0 a 1 para a faixa atravessar a camada" />
+                  <AnimField layer={layer} localT={localT} path={`${p}.angle`} label="Direção" suffix="°" tip="0° = para a direita, 90° = para baixo" />
+                  <AnimField layer={layer} localT={localT} path={`${p}.width`} label="Largura" min={0} />
+                  <AnimColorField layer={layer} localT={localT} path={`${p}.color`} label="Cor" />
+                  <AnimField layer={layer} localT={localT} path={`${p}.intensity`} label="Intensidade" step={0.05} min={0} />
                 </>
               )}
               {fx.type === 'colorAdjust' && (

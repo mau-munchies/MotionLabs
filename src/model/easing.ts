@@ -80,6 +80,75 @@ export function springSettleTime(stiffness: number, damping: number, mass: numbe
 }
 
 /**
+ * Spring from 0 to 1 that starts with velocity `v0` (in units of the 0→1 distance per second): the same oscillator
+ * as springPosition, with x(0) = 0 and x'(0) = v0.
+ */
+export function springPositionV(t: number, stiffness: number, damping: number, mass: number, v0: number): number {
+  if (!v0) return springPosition(t, stiffness, damping, mass);
+  const w0 = Math.sqrt(stiffness / mass);
+  const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+  // y = x − 1: y(0) = −1, y'(0) = v0
+  if (zeta < 1) {
+    const wd = w0 * Math.sqrt(1 - zeta * zeta);
+    const B = (v0 - zeta * w0) / wd;
+    return 1 + Math.exp(-zeta * w0 * t) * (-Math.cos(wd * t) + B * Math.sin(wd * t));
+  }
+  if (zeta === 1) return 1 + Math.exp(-w0 * t) * (-1 + (v0 - w0) * t);
+  const s = Math.sqrt(zeta * zeta - 1);
+  const r1 = -w0 * (zeta - s);
+  const r2 = -w0 * (zeta + s);
+  const c1 = (v0 + r2) / (r1 - r2);
+  return 1 + c1 * Math.exp(r1 * t) + (-1 - c1) * Math.exp(r2 * t);
+}
+
+/** "back out": past the target by about overshoot/17 and back (Penner) */
+export function backOut(s: number): EaseFn {
+  return (p) => {
+    if (p <= 0) return 0;
+    if (p >= 1) return 1;
+    const q = p - 1;
+    return 1 + (s + 1) * q * q * q + s * q * q;
+  };
+}
+
+/** elastic out: decaying sine around the target; period in fractions of the segment */
+export function elasticOut(amplitude: number, period: number): EaseFn {
+  const a = Math.max(1, amplitude);
+  const sh = (period / (2 * Math.PI)) * Math.asin(1 / a);
+  return (p) => {
+    if (p <= 0) return 0;
+    if (p >= 1) return 1;
+    return a * Math.pow(2, -10 * p) * Math.sin(((p - sh) * 2 * Math.PI) / period) + 1;
+  };
+}
+
+/** bounce out: falls (accelerating) onto the target, then `n` bounces, each `e` × the height of the previous */
+export function bounceOut(n: number, e: number): EaseFn {
+  // in "fall time" units: the fall takes 1; bounce k (k = 1..n) takes 2·e^k (height e^(2k))
+  const parts: { start: number; half: number; h: number }[] = [];
+  let t = 1;
+  for (let k = 1; k <= n; k++) {
+    const half = Math.pow(e, k);
+    parts.push({ start: t, half, h: half * half });
+    t += 2 * half;
+  }
+  const total = t;
+  return (p) => {
+    if (p <= 0) return 0;
+    if (p >= 1) return 1;
+    const x = p * total;
+    if (x < 1) return x * x;
+    for (const b of parts) {
+      if (x <= b.start + 2 * b.half) {
+        const u = (x - b.start - b.half) / b.half; // −1..1, top of the bounce at 0
+        return 1 - b.h * (1 - u * u);
+      }
+    }
+    return 1;
+  };
+}
+
+/**
  * Spring easing stretched to fit the segment: p=0 → start, p=1 → spring has settled.
  * Overshoot is preserved, so a bouncy spring goes past the target and comes back.
  */
@@ -121,6 +190,24 @@ export function easingFn(e: Easing): EaseFn {
     }
     case 'hold':
       return HOLD;
+    case 'back': {
+      const key = `bk|${e.overshoot}`;
+      let fn = fnCache.get(key);
+      if (!fn) fnCache.set(key, (fn = backOut(e.overshoot)));
+      return fn;
+    }
+    case 'elastic': {
+      const key = `el|${e.amplitude}|${e.period}`;
+      let fn = fnCache.get(key);
+      if (!fn) fnCache.set(key, (fn = elasticOut(e.amplitude, e.period)));
+      return fn;
+    }
+    case 'bounce': {
+      const key = `bo|${e.bounces}|${e.restitution}`;
+      let fn = fnCache.get(key);
+      if (!fn) fnCache.set(key, (fn = bounceOut(e.bounces, e.restitution)));
+      return fn;
+    }
   }
 }
 
@@ -134,6 +221,9 @@ export const EASING_LABELS: Record<Easing['type'], string> = {
   cubicBezier: 'Curva bezier personalizada',
   hold: 'Segurar (salta no próximo keyframe)',
   spring: 'Mola (spring)',
+  back: 'Passa do ponto e volta (back)',
+  elastic: 'Elástico (balança em volta do alvo)',
+  bounce: 'Quique (bounce)',
 };
 
 export function defaultEasing(type: Easing['type']): Easing {
@@ -142,6 +232,12 @@ export function defaultEasing(type: Easing['type']): Easing {
       return { type, x1: 0.25, y1: 0.1, x2: 0.25, y2: 1 };
     case 'spring':
       return { type, stiffness: 180, damping: 22, mass: 1 };
+    case 'back':
+      return { type, overshoot: 1.70158 };
+    case 'elastic':
+      return { type, amplitude: 1, period: 0.3 };
+    case 'bounce':
+      return { type, bounces: 3, restitution: 0.5 };
     default:
       return { type } as Easing;
   }

@@ -51,6 +51,9 @@ export function HierarchyFields({ layer, scene }: { layer: Layer; scene: Scene }
           ))}
         </select>
       </label>
+      {layer.parent && <NumberField label="Atraso" suffix="s" testId="parent-lag" value={layer.lag ?? 0} min={0} step={0.01} precision={3}
+        tooltip="Segue a transformação do pai com este atraso. A animação própria e a câmera mantêm o tempo atual."
+        onBegin={begin} onEnd={end} onChange={v => set('lag', l => void (l.lag = v))} />}
       <label className="field" title="Como as cores desta camada se misturam com o que está atrás">
         <span className="field-label">Mistura</span>
         <select value={layer.blendMode ?? 'normal'} onChange={(e) => set('blend', (l) => void (l.blendMode = e.target.value as BlendMode))}>

@@ -100,7 +100,8 @@ function out(json: boolean, human: string, data: unknown) {
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { values: o, positionals: args } = parseArgs({
-    args: rest,
+    // `run <script> …`: everything after the script path belongs to the script (its own flags pass through untouched)
+    args: cmd === 'run' ? rest.slice(0, 1) : rest,
     allowPositionals: true,
     options: {
       help: { type: 'boolean', short: 'h', default: false },

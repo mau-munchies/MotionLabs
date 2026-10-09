@@ -18,6 +18,10 @@ import { evaluateVector } from '../render/vector';
 import { BLEND_MODES, type Asset, type BezierPathData, type Comp, type Easing, type Gradient, type Keyframe, type Layer, type Mask, type PathKey, type Project, type Scene, type VectorItem } from '../model/schema';
 import { ellipse as ellipsePath, estimateTextWidth, morphAt, parseColor, pathFromCubics, prepareMorph, rect as rectPath, segments, splitCubic, TEXT_BASELINE_EM, type BezierPath } from '../vector';
 
+/** easings Lottie's cubic tangents can't express (overshoot shapes, continuous speed): baked frame by frame */
+const bakedEasing = (k: { easing?: { type: string }; continuous?: boolean }) =>
+  k.continuous === true || ['spring', 'back', 'elastic', 'bounce'].includes(k.easing?.type ?? '');
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
 
@@ -105,7 +109,7 @@ class Exporter {
     const keys = keyframesFor(L, path);
     const b = base ?? Number(baseValue(L, path));
     const at = (t: number) => Number(valueAt(L, path, t, ctx));
-    if (expressionsFor(L, path).length || keys?.some((k) => k.easing?.type === 'spring')) return { base: b, baked: true, at };
+    if (expressionsFor(L, path).length || keys?.some((k) => bakedEasing(k))) return { base: b, baked: true, at };
     if (keys && keys.length > 1) return { base: b, keys, at };
     if (keys?.length === 1) return { base: Number(keys[0].value), at: () => Number(keys[0].value) };
     return { base: b, at: () => b };
@@ -177,7 +181,7 @@ class Exporter {
   colorProp(L: Layer, path: string, ctx: EvalContext, duration: number, where: string): Prop {
     const keys = keyframesFor(L, path);
     const base = String(baseValue(L, path));
-    if (expressionsFor(L, path).length || keys?.some((k) => k.easing?.type === 'spring')) {
+    if (expressionsFor(L, path).length || keys?.some((k) => bakedEasing(k))) {
       this.stats.baked++;
       this.warn(`${where} · ${path}: assado quadro a quadro (expressão ou spring)`);
       return this.bakeColor(L, path, ctx, duration);
@@ -220,6 +224,7 @@ class Exporter {
     for (const L of [...list].reverse()) {
       const where = `camada "${L.name}"`;
       if (L.parent && !ind.has(L.parent)) this.warn(`${where}: pai ${L.parent} não está na mesma cena — ignorado`);
+      if (L.parent && (L.lag ?? 0) > 0) this.warn(`${where}: lag do pai não é exportado para Lottie; use vídeo para preservar o atraso`);
       const conv = this.layer(L, ind.get(L.id)!, offset, until, ctx, where);
       if (!conv) continue;
       const { json, shift } = conv;
@@ -262,6 +267,7 @@ class Exporter {
     if (!cams.length) return null;
     if (cams.length > 1) this.warn('mais de uma câmera na cena: exportada só a primeira');
     const cam = cams[0] as Extract<Layer, { type: 'camera' }>;
+    if (cam.props.mode === '3d') this.warn('câmera 3D: órbita, dolly e campo de visão não são exportados para Lottie; use vídeo para preservar a perspectiva');
     const d = cam.duration;
     const where = `câmera "${cam.name}"`;
     if (cam.motionPath?.points.length) this.warn(`${where}: trajetória curva da câmera ignorada (usado x/y)`);
@@ -410,7 +416,7 @@ class Exporter {
     ks.a = shift ?? { a: 0, k: [0, 0, 0] };
     const mp = L.motionPath;
     const xExpr = expressionsFor(L, 'x').length || expressionsFor(L, 'y').length;
-    if (mp && mp.points.length > 1 && !xExpr && !mp.points.some((p) => p.easing?.type === 'spring')) {
+    if (mp && mp.points.length > 1 && !xExpr && !mp.points.some((p) => bakedEasing(p))) {
       // spatial bezier keyframes: AE moves along the curve at a speed set by the temporal easing — same as ours
       ks.p = {
         a: 1,
@@ -579,7 +585,7 @@ class Exporter {
       for (const p of src) shapes.push({ a: 0, k: shapeOf(p) as never });
     } else {
       const sameCounts = keys.every((k) => k.paths.length === keys[0].paths.length && k.paths.every((p, i) => p.vertices.length === keys[0].paths[i].vertices.length));
-      const spring = keys.some((k) => k.easing?.type === 'spring');
+      const spring = keys.some((k) => bakedEasing(k));
       if (sameCounts && !spring && (it.morph === 'index' || keys.length >= 2)) {
         if (it.morph !== 'index') this.warn(`${where}: morph "auto" (por comprimento) exportado como vértice-a-vértice (o Lottie só faz assim)`);
         for (let i = 0; i < keys[0].paths.length; i++)
@@ -764,7 +770,7 @@ class Exporter {
       let pt: Prop;
       if (m.shape === 'path' && m.keys && m.keys.length > 1) {
         const keys = [...m.keys].sort((a, b) => a.time - b.time);
-        const same = keys.every((k) => k.paths[0]?.vertices.length === keys[0].paths[0]?.vertices.length) && !keys.some((k) => k.easing?.type === 'spring');
+        const same = keys.every((k) => k.paths[0]?.vertices.length === keys[0].paths[0]?.vertices.length) && !keys.some((k) => bakedEasing(k));
         if (keys.some((k) => k.paths.length > 1)) this.warn(`${w}: máscara com vários contornos — exportado o primeiro`);
         if (same)
           pt = { a: 1, k: keys.map((k, j) => ({ t: r4(k.time * this.fps), s: [shapeOf(shiftPath(k.paths[0] as BezierPath, shift[0], shift[1]))], ...(j < keys.length - 1 ? this.easingOf([k.easing ?? { type: 'easeInOut' }]) : {}) })) };

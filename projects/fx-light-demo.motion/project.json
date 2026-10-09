@@ -1,0 +1,860 @@
+{
+  "version": 1,
+  "name": "Luz e VFX",
+  "settings": {
+    "durationSec": 9,
+    "aspect": "16:9",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "background": "#07080C",
+    "shutterAngle": 180,
+    "motionBlurSamples": 8
+  },
+  "scenes": [
+    {
+      "id": "sc_2cf670a711",
+      "name": "Neon",
+      "start": 0,
+      "duration": 3,
+      "layers": [
+        {
+          "id": "ly_bdd529e937",
+          "name": "Fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1920,
+            "height": 1080,
+            "color": "#07080C",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_df32784fe8",
+          "name": "Painel",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "effects.neon.intensity": [
+              {
+                "id": "kf_61c999f17e",
+                "time": 0.2,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_61fb10e493",
+                "time": 0.9,
+                "value": 1.2,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scale": [
+              {
+                "id": "kf_765d01cc5a",
+                "time": 0,
+                "value": 0.94,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_b25072076d",
+                "time": 0.7,
+                "value": 1,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_a5ca7756fb",
+                "time": 3,
+                "value": 1.05,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "edgeGlow",
+              "name": "neon",
+              "width": 36,
+              "color": "#3EC5FF",
+              "color2": "#8E6CFF",
+              "angle": 0,
+              "intensity": 0,
+              "inner": 0.3,
+              "outer": 1.1
+            }
+          ],
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1100,
+            "height": 440,
+            "color": "#11131A",
+            "cornerRadius": 64,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_68e8587686",
+          "name": "Título",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "effects.brilho.progress": [
+              {
+                "id": "kf_abd5508ac6",
+                "time": 1.3,
+                "value": 0,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_615fc23c88",
+                "time": 2.2,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scale": [
+              {
+                "id": "kf_ac491ca4f4",
+                "time": 0.7,
+                "value": 1,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_ca965f95e1",
+                "time": 3,
+                "value": 1.05,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "sheen",
+              "name": "brilho",
+              "angle": 20,
+              "width": 160,
+              "color": "#ffffff",
+              "intensity": 1.4,
+              "progress": 0
+            }
+          ],
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Luz de verdade",
+            "fontFamily": "Inter",
+            "fontSize": 120,
+            "fontWeight": 800,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#8FA2FF",
+            "animator": {
+              "unit": "letter",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 0.3,
+                "duration": 0.55,
+                "stagger": 0.03,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_aca58daf5f",
+      "name": "Bloom",
+      "start": 3,
+      "duration": 3,
+      "layers": [
+        {
+          "id": "ly_91599c3497",
+          "name": "Fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1920,
+            "height": 1080,
+            "color": "#07080C",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_5075bd3650",
+          "name": "Sol",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 640,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "effects.luz.intensity": [
+              {
+                "id": "kf_83fd56aca1",
+                "time": 0.1,
+                "value": 0,
+                "easing": {
+                  "type": "easeOut"
+                }
+              },
+              {
+                "id": "kf_16b07b8e69",
+                "time": 1.1,
+                "value": 2.4,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_4447e41ccf",
+                "time": 2,
+                "value": 1.8,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_6cbc64ac78",
+                "time": 2.9,
+                "value": 2.8,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scale": [
+              {
+                "id": "kf_60834c1964",
+                "time": 0,
+                "value": 0.9,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_d7835b84ca",
+                "time": 3,
+                "value": 1.12,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "bloom",
+              "name": "luz",
+              "threshold": 0.15,
+              "intensity": 0,
+              "radius": 180,
+              "scales": 5
+            }
+          ],
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 300,
+            "height": 300,
+            "color": "#FF6A10",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_1427b159ff",
+          "name": "Palavra",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 1250,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "effects.luz.intensity": [
+              {
+                "id": "kf_456b7791ca",
+                "time": 0.6,
+                "value": 0.6,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_f0477dc4b9",
+                "time": 1.6,
+                "value": 1.6,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_e80346a742",
+                "time": 2.6,
+                "value": 0.8,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_c1a8f9b476",
+                "time": 0,
+                "value": 1300,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_66f090937f",
+                "time": 3,
+                "value": 1220,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "bloom",
+              "name": "luz",
+              "threshold": 0.5,
+              "intensity": 0.6,
+              "radius": 90,
+              "scales": 4,
+              "color": "#8E6CFF"
+            }
+          ],
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "BLOOM",
+            "fontFamily": "Inter",
+            "fontSize": 200,
+            "fontWeight": 900,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#FFFFFF",
+            "animator": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "sc_b6a2a062d7",
+      "name": "Adição",
+      "start": 6,
+      "duration": 3,
+      "layers": [
+        {
+          "id": "ly_b5c5daad87",
+          "name": "Fundo",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 540,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 1920,
+            "height": 1080,
+            "color": "#07080C",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_d98d3d83e0",
+          "name": "Vermelho",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 810,
+          "y": 400,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_877573b842",
+                "time": 0.1,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_1be3ef0255",
+                "time": 0.8,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_18cc61bc97",
+                "time": 0.9,
+                "value": 765,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_f6cea9356d",
+                "time": 2.9,
+                "value": 847.5,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_80c9aa5df8",
+                "time": 0.9,
+                "value": 376,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_9d578fe5d3",
+                "time": 2.9,
+                "value": 420,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "blendMode": "add",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 460,
+            "height": 460,
+            "color": "#FF2A2A",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_3768e3bfea",
+          "name": "Verde",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 1110,
+          "y": 400,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_813d4f4f78",
+                "time": 0.25,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_6bd59fea1d",
+                "time": 0.9500000000000001,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_e09a62f8cb",
+                "time": 0.9,
+                "value": 1155,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_7cb3b0e87b",
+                "time": 2.9,
+                "value": 1072.5,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_777853449d",
+                "time": 0.9,
+                "value": 376,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_373d1b5ef1",
+                "time": 2.9,
+                "value": 420,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "blendMode": "add",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 460,
+            "height": 460,
+            "color": "#2AFF5A",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_2add51f31d",
+          "name": "Azul",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 650,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_59bb659c1a",
+                "time": 0.4,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_e0035006d1",
+                "time": 1.1,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_214c4cf638",
+                "time": 0.9,
+                "value": 960,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_7e831af9bf",
+                "time": 2.9,
+                "value": 960,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_32b3ea6cd7",
+                "time": 0.9,
+                "value": 701,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_605baed99c",
+                "time": 2.9,
+                "value": 607.5,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "blendMode": "add",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "ellipse",
+            "width": 460,
+            "height": 460,
+            "color": "#2A6BFF",
+            "cornerRadius": 0,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_73f8810f82",
+          "name": "Pílula",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 930,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "effects.brilho.progress": [
+              {
+                "id": "kf_85c8ff530f",
+                "time": 1.4,
+                "value": 0,
+                "easing": {
+                  "type": "easeInOut"
+                }
+              },
+              {
+                "id": "kf_69198bffe4",
+                "time": 2.2,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "edgeGlow",
+              "name": "edgeGlow",
+              "width": 18,
+              "color": "#3EC5FF",
+              "angle": 0,
+              "intensity": 0.9,
+              "inner": 0.2,
+              "outer": 1
+            },
+            {
+              "type": "sheen",
+              "name": "brilho",
+              "angle": 0,
+              "width": 120,
+              "color": "#ffffff",
+              "intensity": 0.8,
+              "progress": 0
+            }
+          ],
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 520,
+            "height": 110,
+            "color": "#1C1E24",
+            "cornerRadius": 55,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "comps": [],
+  "procedurals": [],
+  "components": [],
+  "audio": [],
+  "markers": []
+}

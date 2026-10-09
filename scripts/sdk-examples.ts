@@ -37,7 +37,8 @@ export const EXAMPLES: Record<string, () => unknown> = {
     const s = style('tech-ousado');
     return project({ name: 'Estilo', aspect: '9:16', style: 'tech-ousado', scenes: [scene('Abertura', 3, [s.label('V2.0 · beta', { x: 540, y: 700 }), s.title('Chegou', { x: 540, y: 860 }), ...s.finish({ width: W, height: H })])] });
   },
-  'kf': () => layer.text('Oi', { x: 540, y: 960, keys: { opacity: [kf(0, 0, ease.expoOut), kf(0.5, 1)] } }),
+  'kf': () => layer.text('Oi', { x: 540, y: 960, keys: { opacity: [kf(0, 0, ease.expoOut), kf(0.5, 1)],
+    x: [kf(0, 200, ease.out), kf(0.6, 540, ease.linear, { continuous: true }), kf(1.2, 900)] } }), // passes 540 without stopping
   'timeline': () => { const T = timeline({ fps: 30, bpm: 120 }); return layer.text('NA BATIDA', { x: 540, y: 960, start: T.t('b4'), keys: { scale: [T.kf('f0', 0.8, ease.out), T.kf('b1', 1)] } }); },
   'parseTime': () => layer.rect({ x: 540, y: 960, start: parseTime('f45', { fps: 30 }), width: 200, height: 200 }),
   'mergeKeys': () => layer.text('Oi', { x: 540, y: 960, keys: mergeKeys(motion.fadeIn(0.2), motion.slideIn(540, 960, 0, 80, 0.2)) }),
@@ -55,6 +56,9 @@ export const EXAMPLES: Record<string, () => unknown> = {
   'ease.bouncy': () => ({ scale: [kf(0, 0, ease.bouncy), kf(0.7, 1)] }),
   'ease.soft': () => ({ y: [kf(0, 1100, ease.soft), kf(0.8, 960)] }),
   'ease.hold': () => ({ opacity: [kf(0, 1, ease.hold), kf(0.5, 0, ease.hold), kf(1, 1)] }), // blink
+  'ease.back': () => ({ scale: [kf(0, 0.5, ease.back(3)), kf(0.5, 1)] }), // ~20 % past, then back
+  'ease.elastic': () => ({ rotation: [kf(0, -20, ease.elastic(1.4, 0.25)), kf(0.9, 0)] }),
+  'ease.bounce': () => ({ y: [kf(0, 200, ease.bounce(3, 0.45)), kf(0.9, 960)] }), // drops and bounces on the floor
 
   // ---------- expressions ----------
   'expr.wiggle': () => layer.text('?', { x: 540, y: 960, expressions: { rotation: expr.wiggle(2, 6) } }),
@@ -74,13 +78,18 @@ export const EXAMPLES: Record<string, () => unknown> = {
   'layer.image': () => layer.image(photo, { x: 540, y: 960, cover: { width: W, height: H }, keys: motion.kenBurns(540, 960, 4) }),
   'layer.cursor': () => layer.cursor({ points: [{ time: 0, x: 900, y: 1500 }, { time: 0.8, x: 540, y: 1000 }], clicks: [1], size: 70 }),
   'layer.vector': () => layer.vector([v.ring(110, { width: 16, color: '#FBC751', draw: { at: 0.2 } })], { x: 540, y: 600 }),
+  'layer.html': () => layer.html('<strong>{{progress:0}}%</strong>', {
+    width: 360, height: 160, x: 540, y: 960,
+    css: '.ml-html{background:#14213D;color:white;font:700 64px Inter;padding:32px}',
+    vars: { progress: 0 }, keys: { 'props.vars.progress': [kf(0, 0), kf(2, 100)] },
+  }),
   'layer.null': () => {
     const ctrl = layer.null({ id: 'grupo', x: 540, y: 960, keys: motion.float(960, 4) });
     return [ctrl, layer.text('A', { x: -100, y: 0, parent: ctrl }), layer.text('B', { x: 100, y: 0, parent: ctrl })];
   },
   'layer.camera': () => [
-    // the camera pushes in and rolls a little; the HUD (parallax 0) stays on screen, the background moves less
-    layer.camera({ zoom: 1, keys: { zoom: [kf(0, 1, ease.inOut), kf(3, 1.4)], rotation: [kf(0, 0, ease.inOut), kf(3, -4)] }, motionBlur: true }),
+    // the 3D camera orbits and moves toward its target; the HUD stays fixed, the background moves less
+    layer.camera({ mode: '3d', fov: 40, keys: { orbitY: [kf(0, -15, ease.inOut), kf(3, 15)], dolly: [kf(0, 0), kf(3, 180)] }, motionBlur: true }),
     layer.rect({ x: 540, y: 960, width: 1400, height: 2400, color: '#14213D', parallax: 0.4 }),
     layer.text('PERTO', { x: 540, y: 960, size: 160, weight: 900 }),
     layer.text('ao vivo', { x: 540, y: 1780, size: 40, parallax: 0 }),
@@ -96,7 +105,10 @@ export const EXAMPLES: Record<string, () => unknown> = {
   'textAnim.pop': () => layer.text('UAU', { x: 540, y: 960, size: 200, animate: textAnim.pop() }),
   'textAnim.drop': () => layer.text('CAIU', { x: 540, y: 960, animate: textAnim.drop() }),
   'textAnim.center': () => layer.text('foco', { x: 540, y: 960, animate: textAnim.center() }),
-  'textAnim.typewriter': () => layer.text('digitando…', { x: 540, y: 960, animate: textAnim.typewriter({ stagger: 0.06 }) }),
+  'textAnim.typewriter': () =>
+    layer.text('npm install motionlabs', { x: 120, y: 960, size: 56, font: 'JetBrains Mono', anchor: 'left', animate: textAnim.typewriter({ cps: 14, delay: 0.3, caret: { color: '#FBC751' } }) }),
+  'textAnim.scramble': () => layer.text('DECODING', { x: 540, y: 960, size: 120, animate: textAnim.scramble({ duration: 0.7, stagger: 0.05, color: '#FBC751' }) }),
+  'textAnim.swap': () => layer.text('antes', { x: 540, y: 960, size: 140, animate: textAnim.swap('depois', 1.5) }),
   'textAnim.selector': () =>
     layer.text('destaque varrendo', { x: 540, y: 960, size: 90, weight: 800,
       animate: textAnim.rise({ selector: textAnim.selector({ end: 25, shape: 'smooth', color: '#FBC751', scale: 1.15 }) }),
@@ -165,6 +177,9 @@ export const EXAMPLES: Record<string, () => unknown> = {
   'fx.blur': () => layer.text('foco', { x: 540, y: 960, effects: [fx.blur(20, { name: 'desfoque' })], keys: { 'effects.desfoque.radius': [kf(0, 20), kf(0.6, 0)] } }),
   'fx.dropShadow': () => layer.rect({ x: 540, y: 960, width: 500, height: 300, radius: 30, effects: [fx.dropShadow({ distance: 24, softness: 40, opacity: 0.4 })] }),
   'fx.glow': () => layer.text('NEON', { x: 540, y: 960, color: '#7BDCB5', effects: [fx.glow({ radius: 30, intensity: 1.2 })] }),
+  'fx.bloom': () => layer.ellipse({ x: 540, y: 960, width: 300, height: 300, color: '#FF6A10', effects: [fx.bloom({ threshold: 0.2, intensity: 2, radius: 160, scales: 5 })] }),
+  'fx.edgeGlow': () => layer.rect({ x: 540, y: 960, width: 700, height: 300, radius: 60, color: '#11131A', effects: [fx.edgeGlow({ color: '#3EC5FF', color2: '#8E6CFF', width: 30 })] }),
+  'fx.sheen': () => layer.text('Chegou', { x: 540, y: 960, size: 160, color: '#8FA2FF', effects: [fx.sheen({ at: 0.8, duration: 0.9, width: 160 })] }),
   'fx.colorAdjust': () => layer.image(photo, { x: 540, y: 960, width: 900, effects: [fx.colorAdjust({ saturation: 0, contrast: 1.2 })] }),
   'fx.tint': () => layer.image(photo, { x: 540, y: 960, width: 900, effects: [fx.tint('#3A5FA8', 0.6)] }),
   'fx.echo': () => layer.ellipse({ x: 540, y: 960, width: 120, height: 120, keys: motion.slideIn(540, 960, -400, 0), effects: [fx.echo({ count: 5 })] }),

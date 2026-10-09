@@ -16,11 +16,13 @@ import { clipVolumeAt } from '../audio/envelope';
 import { type Style } from '../styles';
 import { projectBrand, projectStyle } from '../styles/brand';
 import { canonicalPath } from '../model/props';
-import type { Easing, Keyframe, Layer, Project, Scene, VectorItem } from '../model/schema';
+import type { Easing, Keyframe, Layer, Project, Scene, TextAnimator, VectorItem } from '../model/schema';
 import { rankCount, splitUnits, unitRanks } from '../model/textAnimator';
 import { apply, layerPose, type Mat } from '../render/geometry';
 import { vectorBounds } from '../render/vector';
 import { bundledFamily, textWidthEm } from '../render/textMetrics';
+import { activeSpans, scrambleEnd, swapEnd, typingEnd } from '../model/textAnimatorLive';
+import { lineEms } from '../model/textFit';
 import { BUNDLED_FONTS } from '../render/bundledFonts';
 import { cleanFontFamily } from '../model/project';
 import { videoAudioSkipped } from '../audio/videoAudio';
@@ -58,6 +60,12 @@ export const LINT_RULES = [
   'pixel-flash',
   /** (review) a layer that threw while drawing — the sheet shows a red placeholder instead of it */
   'layer-error',
+  // v1.1 — the agent's variation (blind revalidation): what the briefing asks in the hook, numbers that contradict each
+  // other between scenes, a mouse pointer in a phone video, a last frame still fading
+  'hook-missing',
+  'number-mismatch',
+  'cursor-on-phone',
+  'final-frame-fade',
 ] as const;
 export type LintRule = (typeof LINT_RULES)[number];
 
@@ -203,11 +211,26 @@ function keyframeIntervals(path: string, kfs: Keyframe[] | undefined, frame: Fra
   return { fast, slow };
 }
 
-function textSteps(layer: Layer): number {
+function textSteps(layer: Layer, content?: string): number {
   if (layer.type !== 'text' || !layer.props.animator) return 0;
   const a = layer.props.animator;
-  const n = splitUnits(layer.props.content.split('\n'), a.unit).length;
+  const n = splitUnits((content ?? layer.props.content).split('\n'), a.unit).length;
   return rankCount(unitRanks(n, a.order, a.seed));
+}
+
+/** When a text's letters are all in (layer-local): after the entrance phase, the typing and the scramble. */
+function textEntryEnd(layer: Layer): number {
+  if (layer.type !== 'text' || !layer.props.animator) return 0;
+  const a = layer.props.animator;
+  let end = a.in ? a.in.delay + a.in.duration + Math.max(0, textSteps(layer) - 1) * a.in.stagger : 0;
+  if (a.typing) end = Math.max(end, typingEnd(a.typing, layer.props.content));
+  if (a.scramble) end = Math.max(end, scrambleEnd(a.scramble, textSteps(layer)));
+  return end;
+}
+
+/** When a text's first letters show (layer-local): the latest start of its entrance / typing / scramble. */
+function textEntryStart(a: TextAnimator): number {
+  return Math.max(a.in?.delay ?? 0, a.typing?.delay ?? 0, a.scramble?.delay ?? 0);
 }
 
 interface Changes {
@@ -246,6 +269,9 @@ function layerChanges(layer: Layer, scene: Scene, frame: Frame, inherit: boolean
     const a = layer.props.animator;
     const steps = textSteps(layer);
     if (a.in) main.push([a.in.delay, a.in.delay + a.in.duration + Math.max(0, steps - 1) * a.in.stagger]);
+    if (a.typing) main.push([a.typing.delay, typingEnd(a.typing, layer.props.content)]);
+    if (a.scramble) main.push([a.scramble.delay, scrambleEnd(a.scramble, steps)]);
+    if (a.swap) main.push([a.swap.at, swapEnd(a.swap, steps, textSteps(layer, a.swap.to))]);
     if (a.out) {
       const total = a.out.duration + Math.max(0, steps - 1) * a.out.stagger;
       main.push([layer.duration - a.out.delay - total, layer.duration - a.out.delay]);
@@ -291,7 +317,7 @@ function layerChanges(layer: Layer, scene: Scene, frame: Frame, inherit: boolean
   if (inherit && layer.parent && depth < 8) {
     const parent = scene.layers.find((l) => l.id === layer.parent);
     if (parent && parent.id !== layer.id) {
-      const shift = parent.start - layer.start;
+      const shift = parent.start - layer.start + (layer.lag ?? 0);
       const pc = layerChanges(parent, scene, frame, true, depth + 1);
       main.push(...pc.main.map(([a, b]): Interval => [a + shift, b + shift]));
       ambient.push(...pc.ambient.map(([a, b]): Interval => [a + shift, b + shift]));
@@ -358,8 +384,15 @@ function estimateBox(layer: Layer, charWidth: number, localT: number): { x: numb
         return { x: Math.min(...xs) - px, y: Math.min(...ys) - py, w: Math.max(...xs) - Math.min(...xs) + 2 * px, h: Math.max(...ys) - Math.min(...ys) + 2 * py };
       }
       const lines = p.content.split('\n');
-      w = Math.max(1, ...lines.map((l) => (textWidthEm(l, p.fontFamily, p.fontWeight) ?? charWidth * l.length) * p.fontSize + p.letterSpacing * Math.max(0, l.length - 1)));
+      // rich text: each run with its weight
+      const ems = activeSpans(p) ? lineEms(p) : lines.map((l) => ({ line: l, em: textWidthEm(l, p.fontFamily, p.fontWeight) ?? charWidth * l.length }));
+      w = Math.max(1, ...ems.map(({ line: l, em }) => em * p.fontSize + p.letterSpacing * Math.max(0, l.length - 1)));
+      // a swap: the box holds both texts (the new one may be longer)
+      const to = p.animator?.swap?.to;
+      if (to) w = Math.max(w, ...to.split('\n').map((l) => (textWidthEm(l, p.fontFamily, p.fontWeight) ?? charWidth * l.length) * p.fontSize + p.letterSpacing * Math.max(0, l.length - 1)));
       h = lines.length * p.fontSize * p.lineHeight;
+      // box: 'ink' — the glyphs (ascender to descender ≈ 0.95 em on the last line) instead of the full line heights
+      if (p.box === 'ink') h = Math.max(1, (lines.length - 1) * p.fontSize * p.lineHeight + p.fontSize * 0.95);
       break;
     }
     case 'shape':
@@ -423,7 +456,8 @@ export function minDamping(stiffness: number, mass: number, limit: number): numb
 
 function easingOvershoot(e: Easing): number {
   if (e.type === 'spring') return springOvershoot(e.stiffness, e.damping, e.mass);
-  if (e.type !== 'cubicBezier' || (e.y1 >= 0 && e.y1 <= 1 && e.y2 >= 0 && e.y2 <= 1)) return 0;
+  const shaped = e.type === 'back' || e.type === 'elastic' || e.type === 'bounce';
+  if (!shaped && (e.type !== 'cubicBezier' || (e.y1 >= 0 && e.y1 <= 1 && e.y2 >= 0 && e.y2 <= 1))) return 0;
   const f = easingFn(e);
   let over = 0;
   for (let i = 1; i < 400; i++) {
@@ -655,7 +689,7 @@ function smallChange(layer: Layer, scene: Scene, [a, b]: Interval): boolean {
 function textRest(layer: Layer, scene: Scene, frame: Frame): Interval | null {
   const end = windowEnd(layer, scene);
   const a = layer.type === 'text' ? layer.props.animator : null;
-  const from = a?.in ? Math.min(end, a.in.delay + a.in.duration + Math.max(0, textSteps(layer) - 1) * a.in.stagger) : 0;
+  const from = a ? Math.min(end, textEntryEnd(layer)) : 0;
   // the animator's letters and effects (a blur) always count; transform changes (its own or a parent's) only when they
   // are not a small pulse
   const all = layerChanges(layer, scene, frame, true).main;
@@ -1743,7 +1777,7 @@ function ruleEmptyFirstFrame({ project, th, issues }: Ctx) {
       if (l.type === 'text') {
         const c = valueAt(l, 'color', lt, { scene: sc });
         if (typeof c === 'string' && c.startsWith('#') && bg.startsWith('#') && contrastRatio(c, bg) < 1.5) continue;
-        if (l.props.animator?.in && lt < l.props.animator.in.delay) continue;
+        if (l.props.animator && lt < textEntryStart(l.props.animator)) continue;
       }
       sum += rectArea(clipRect(worldRect(l, lt, sc, th.charWidth).rect, frame)) / (frame.width * frame.height);
     }
@@ -1821,6 +1855,8 @@ function contentCoverage(project: Project, sc: Scene, t: number, charWidth: numb
       if (typeof c === 'string' && c.startsWith('#') && bgColor.startsWith('#') && contrastRatio(c, bgColor) < 1.5) continue;
       const a = l.props.animator?.in;
       if (a && lt < a.delay + Math.min(0.1, a.duration * 0.5)) continue; // the first letters read ~0.1 s into the entrance
+      const ty = l.props.animator?.typing ?? l.props.animator?.scramble;
+      if (ty && lt < ty.delay + 0.1) continue; // typing / scramble: the same for the first characters
     }
     sum += f;
   }
@@ -1930,7 +1966,305 @@ export function lintProject(project: Project, opts: LintOptions = {}): LintIssue
   ruleEmptyFirstFrame(ctx);
   ruleComponentFrame(ctx);
   ruleStyle(ctx);
+  ruleHook(ctx);
+  ruleNumbers(ctx);
+  ruleCursorOnPhone(ctx);
+  ruleFinalFrame(ctx);
   return finalizeIssues(ctx.issues, opts);
+}
+
+// ---------- the agent's variation (v1.1): hook, numbers, pointer on a phone, last frame ----------
+
+/** the layer's opacity × its parents' (parent chain inside the scene) */
+function worldOpacity(layer: Layer, scene: Scene, localT: number, depth = 0): number {
+  const o = numAt(layer, 'opacity', localT, { scene });
+  const parent = layer.parent && depth < 16 ? scene.layers.find((l) => l.id === layer.parent) : undefined;
+  if (!parent) return o;
+  return o * worldOpacity(parent, scene, localT + layer.start - parent.start, depth + 1);
+}
+
+/** on screen at layer time `lt`: shown, opacity > 0.5, letters in (text), at least half of its box inside the frame */
+function onScreen(layer: Layer, scene: Scene, lt: number, frame: Frame, charWidth: number): boolean {
+  if (!isShown(layer) || lt < 0 || lt >= windowEnd(layer, scene)) return false;
+  if (layer.type === 'text' && lt < textEntryEnd(layer) - 1e-6) return false;
+  if (worldOpacity(layer, scene, lt) <= 0.5) return false;
+  const r = worldRect(layer, lt, scene, charWidth).rect;
+  const a = rectArea(r);
+  return a > 0 && rectArea(clipRect(r, frame)) / a >= 0.5;
+}
+
+/**
+ * hook-missing: `settings.hook.mustShow` lists what the briefing asks to see in the hook (layer names or ids); each must be
+ * on screen by `settings.hook.by` s (revalidation: "o gancho não mostra mão+celular antes de 2,2 s").
+ */
+function ruleHook({ project, th, issues }: Ctx) {
+  const hook = project.settings.hook;
+  if (!hook) return;
+  const { width, height, fps, durationSec } = project.settings;
+  const frame = { width, height };
+  const by = hook.by ?? 1.5;
+  for (const want of hook.mustShow) {
+    const key = want.trim().toLowerCase();
+    const found: { layer: Layer; scene: Scene; at: string }[] = [];
+    each(project, (l, sc, _si, _li, at) => {
+      if (l.id === want || l.name.trim().toLowerCase() === key) found.push({ layer: l, scene: sc, at });
+    });
+    if (!found.length) {
+      issues.push({
+        rule: 'hook-missing', severity: 'warn', path: 'settings.hook.mustShow', time: 0,
+        message: `settings.hook pede "${want}" no gancho, mas nenhuma camada tem esse nome ou id`,
+        fix: 'Use o nome (ou o id) exato da camada que mostra o que o briefing pede no gancho — ou crie essa camada na cena 1.',
+      });
+      continue;
+    }
+    let first = Infinity;
+    let where = found[0];
+    for (const f of found) {
+      const s0 = f.scene.start + f.layer.start;
+      const stop = Math.min(durationSec, s0 + windowEnd(f.layer, f.scene));
+      for (let k = Math.max(0, Math.ceil(s0 * fps - 1e-6)); k / fps < stop && k / fps < first; k++) {
+        if (!onScreen(f.layer, f.scene, k / fps - s0, frame, th.charWidth)) continue;
+        if (k / fps < first) {
+          first = k / fps;
+          where = f;
+        }
+        break;
+      }
+    }
+    if (first <= by + 1e-6) continue;
+    issues.push({
+      rule: 'hook-missing', severity: 'warn', path: where.at, layer: where.layer.name, time: r2(Number.isFinite(first) ? first : 0),
+      message: Number.isFinite(first)
+        ? `"${want}" (pedido no gancho) só aparece inteiro em ${fmt(first)} — o briefing quer até ${by} s`
+        : `"${want}" (pedido no gancho) nunca fica visível de verdade (opacidade > 0,5, dentro do quadro, letras já entradas)`,
+      fix: `Traga "${want}" para o começo: entrando entre 0 e ${r2(Math.max(0.2, by - 0.6))} s e inteiro até ${by} s (start/delay menores, entrada mais curta), sem depender de outra cena.`,
+    });
+  }
+}
+
+/** a money / percent quantity read from a text */
+interface Quantity {
+  unit: string;
+  value: number;
+  /** the digits, sorted ("2.480" and "4.820" are the same digits swapped) */
+  digits: string;
+  /** the word that labels it ("saldo", "economia"), lowercase without accents */
+  keyword: string | null;
+  scene: number;
+  path: string;
+  layer: string;
+  raw: string;
+  time: number;
+}
+
+const QTY_RE = /(R\$|US\$|€|£|\$)?\s?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s?(%|mil\b|k\b|mi\b|milh(?:ão|ões)\b|M\b|bi\b)?/g;
+const QTY_STOP = new Set(['por', 'com', 'ate', 'mais', 'menos', 'apenas', 'para', 'pra', 'seu', 'sua', 'seus', 'suas', 'the', 'for', 'and', 'you', 'your', 'uma', 'dos', 'das', 'nos', 'nas', 'sao', 'tem', 'foi', 'era', 'reais', 'real', 'mes', 'ano', 'dia', 'off', 'mil']);
+const plainWord = (w: string) => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+function parseAmount(s: string): number {
+  const last = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+  if (last < 0) return Number(s);
+  const tail = s.slice(last + 1);
+  // "2.480" / "1,280,000": thousands; "4,8" / "49,90": decimals
+  if (tail.length === 3) return Number(s.replace(/[.,]/g, ''));
+  return Number(`${s.slice(0, last).replace(/[.,]/g, '')}.${tail}`);
+}
+
+/** money and percent amounts in a text, each with the word that labels it (the one before it, else the one after) */
+export function quantitiesIn(text: string): { unit: string; value: number; digits: string; keyword: string | null; raw: string }[] {
+  const out: { unit: string; value: number; digits: string; keyword: string | null; raw: string }[] = [];
+  for (const line of text.split('\n')) {
+    for (const m of line.matchAll(QTY_RE)) {
+      const [raw, cur, num, suf] = m;
+      const unit = cur ? (cur === 'US$' ? '$' : cur) : suf === '%' ? '%' : '';
+      if (!unit) continue;
+      const mult = !suf || suf === '%' ? 1 : /^(mil|k)$/i.test(suf) ? 1e3 : /^bi$/i.test(suf) ? 1e9 : 1e6;
+      const value = parseAmount(num) * mult;
+      if (!Number.isFinite(value)) continue;
+      const words = (s: string) => (s.match(/\p{L}{3,}/gu) ?? []).map(plainWord).filter((w) => !QTY_STOP.has(w));
+      const before = words(line.slice(0, m.index));
+      const after = words(line.slice((m.index ?? 0) + raw.length));
+      out.push({ unit, value, digits: num.replace(/\D/g, '').split('').sort().join(''), keyword: before.at(-1) ?? after[0] ?? null, raw: raw.trim() });
+    }
+  }
+  return out;
+}
+
+/** the params of a component / procedural layer with the module's defaults filled in */
+function paramsOf(project: Project, layer: Layer): Record<string, unknown> {
+  const raw = ((layer as unknown as { props: { params?: Record<string, unknown> } }).props.params ?? {}) as Record<string, unknown>;
+  let defs: Record<string, { default?: unknown }> | undefined;
+  if (layer.type === 'component') defs = resolveComponent(project, layer.props.ref)?.params as never;
+  if (layer.type === 'procedural') defs = (BUILTIN_PROCEDURALS as Record<string, { params?: Record<string, { default?: unknown }> }>)[layer.props.fn]?.params;
+  const out: Record<string, unknown> = {};
+  for (const [k, d] of Object.entries(defs ?? {})) out[k] = d?.default;
+  return { ...out, ...raw };
+}
+
+/**
+ * number-mismatch: the same amount told two ways in different scenes ("R$ 2.480 no saldo × R$ 4.820 no gráfico").
+ * Conservative: same unit AND (the same label word before it, or the same digits in another order).
+ */
+function ruleNumbers({ project, issues }: Ctx) {
+  const qs: Quantity[] = [];
+  const add = (text: string, si: number, path: string, layer: string, time: number) => {
+    for (const q of quantitiesIn(text)) qs.push({ ...q, scene: si, path, layer, time });
+  };
+  each(project, (l, sc, si, _li, at) => {
+    if (!isShown(l)) return;
+    const time = r2(sc.start + l.start);
+    if (l.type === 'text') add(l.props.content, si, `${at}.props.content`, l.name, time);
+    else if (l.type === 'component' || l.type === 'procedural') {
+      // counters and stats: prefix + final value + suffix, labelled by their caption
+      const p = paramsOf(project, l);
+      const value = [p.to, p.value, p.target].find((v) => typeof v === 'number');
+      const pre = typeof p.prefix === 'string' ? p.prefix : '';
+      const suf = typeof p.suffix === 'string' ? p.suffix : '';
+      const label = typeof p.label === 'string' ? p.label : '';
+      if (typeof value === 'number' && /[$€£%]/.test(pre + suf)) add(`${pre}${String(value).replace('.', ',')}${suf} ${label}`, si, `${at}.props.params`, l.name, time);
+    }
+  });
+  const seen = new Set<string>();
+  for (let i = 0; i < qs.length; i++)
+    for (let j = 0; j < i; j++) {
+      const a = qs[j];
+      const b = qs[i];
+      if (a.scene === b.scene || a.unit !== b.unit || Math.abs(a.value - b.value) < 1e-9) continue;
+      const sameLabel = !!a.keyword && a.keyword === b.keyword;
+      const swapped = a.unit !== '%' && a.digits.length >= 3 && a.digits === b.digits;
+      if (!sameLabel && !swapped) continue;
+      const key = `${a.path}|${b.path}|${a.raw}|${b.raw}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      issues.push({
+        rule: 'number-mismatch', severity: 'warn', path: b.path, layer: b.layer, time: b.time,
+        message: `"${b.raw}" (cena ${b.scene + 1}, "${b.layer}") contradiz "${a.raw}" (cena ${a.scene + 1}, "${a.layer}")` +
+          (sameLabel ? ` — os dois rotulados "${a.keyword}"` : ' — os mesmos dígitos em outra ordem'),
+        fix: 'Use o mesmo valor nas duas cenas (o espectador compara: saldo, gráfico e contador contam a mesma história) — ou mude o rótulo se forem coisas diferentes.',
+      });
+    }
+}
+
+/** cursor-on-phone: a mouse arrow in a tall (phone) video — nobody uses a mouse on a phone; use a touch */
+function ruleCursorOnPhone({ project, issues }: Ctx) {
+  const { width: W, height: H, aspect } = project.settings;
+  if (H < W * 1.2) return;
+  const flag = (path: string, layer: string, time: number, fix: string) =>
+    issues.push({
+      rule: 'cursor-on-phone', severity: 'warn', path, layer, time,
+      message: `cursor de mouse (seta) num vídeo ${aspect} — no celular ninguém usa mouse: soa como gravação de computador`,
+      fix,
+    });
+  each(project, (l, sc, _si, _li, at) => {
+    if (!isShown(l)) return;
+    const time = r2(sc.start + l.start);
+    if (l.type === 'cursor' && l.props.style === 'arrow') flag(`${at}.props.style`, l.name, time, 'Troque por toque: props.style = "touch" (dedo com onda no clique).');
+    if (l.type === 'component') {
+      const mod = resolveComponent(project, l.props.ref);
+      if (!mod) return;
+      let comp;
+      try {
+        comp = expandComponent(mod, l.props.ref, l.props.params as Record<string, unknown>);
+      } catch {
+        return;
+      }
+      if (!comp.layers.some((x) => x.type === 'cursor' && x.props.style === 'arrow')) return;
+      const param = 'pointer' in (mod.params ?? {}) ? 'pointer' : 'style';
+      flag(`${at}.props.params.${param}`, l.name, time, `Troque por toque: params.${param} = "touch" no componente ${l.props.ref}.`);
+    }
+  });
+  (project.comps ?? []).forEach((c, ci) =>
+    c.layers.forEach((l, li) => {
+      if (l.type === 'cursor' && isShown(l) && l.props.style === 'arrow')
+        flag(`comps[${ci}].layers[${li}].props.style`, l.name, 0, 'Troque por toque: props.style = "touch" (dedo com onda no clique).');
+    }),
+  );
+}
+
+const BACKDROP_FN = /^(grid|texture|pattern|light|particles|bg|background|transition)\./;
+const BACKDROP_REF = /background|backdrop|^bg-|texture|grain|transition|wipe|leak/;
+
+/**
+ * final-frame-fade: on the LAST frame a main piece (title, logo, counter, component) is still fading or its letters
+ * are leaving ("a contagem esmaecendo no último quadro"). Movement at the end is final-hold's.
+ */
+function ruleFinalFrame({ project, th, issues }: Ctx) {
+  const { durationSec: D, fps, width: W, height: H } = project.settings;
+  const tEnd = D - 1 / fps;
+  const si = project.scenes.findIndex((sc) => tEnd >= sc.start - 1e-9 && tEnd < sc.start + sc.duration - 1e-9);
+  const sc = project.scenes[si];
+  if (!sc) return;
+  const F = W * H;
+  const peak = (l: Layer, scene: Scene, end: number) => {
+    let m = 0;
+    for (let t = 0; t <= end; t += 0.1) m = Math.max(m, worldOpacity(l, scene, Math.min(t, end)));
+    return m;
+  };
+  const principal = (l: Layer, scene: Scene, lt: number, minFont: number): boolean => {
+    switch (l.type) {
+      case 'text':
+        return l.props.fontSize >= minFont;
+      case 'image':
+      case 'vector':
+        return rectArea(worldRect(l, lt, scene, th.charWidth).rect) < 0.6 * F;
+      case 'component':
+        // components are pieces, even when big (a logo sting filling a square frame) — backdrops and transitions aside
+        return !BACKDROP_REF.test(l.props.ref);
+      case 'procedural':
+        return !BACKDROP_FN.test(l.props.fn) && rectArea(worldRect(l, lt, scene, th.charWidth).rect) < 0.6 * F;
+      default:
+        return false;
+    }
+  };
+  const minFont = H * (H > W ? th.tinyPortrait : th.tinyLandscape);
+  sc.layers.forEach((layer, li) => {
+    const lt = tEnd - sc.start - layer.start;
+    if (!isShown(layer) || lt < 0 || lt >= windowEnd(layer, sc) || !principal(layer, sc, lt, minFont)) return;
+    const at = `scenes[${si}].layers[${li}]`;
+    const op = worldOpacity(layer, sc, lt);
+    let why: string | null = null;
+    let fix = 'Termine a saída antes (ou tire o fade-out): no último quadro a peça principal fica inteira, opacidade 1, parada ~0,6 s.';
+    if (op > 0.05 && op < 0.9 && peak(layer, sc, lt) >= 0.9) why = `com opacidade ${op.toFixed(2)} (esmaecendo)`;
+    else if (op >= 0.9 && layer.type === 'text' && layer.props.animator?.out) {
+      const a = layer.props.animator;
+      const out = a.out!;
+      const total = out.duration + Math.max(0, textSteps(layer) - 1) * out.stagger;
+      const start = layer.duration - out.delay - total;
+      if (lt > start + 1e-6 && lt < layer.duration - out.delay - 1e-6) {
+        why = 'com as letras saindo (animator.out)';
+        fix = 'Tire a saída do texto final (animator.out = null) ou termine a camada antes do fim: o último quadro mostra a mensagem inteira.';
+      }
+    } else if (op >= 0.9 && layer.type === 'component') {
+      // the component's own exit (fade/shrink at its end) running on the last frame
+      const mod = resolveComponent(project, layer.props.ref);
+      let comp;
+      try {
+        comp = mod ? expandComponent(mod, layer.props.ref, layer.props.params as Record<string, unknown>) : null;
+      } catch {
+        comp = null;
+      }
+      if (mod && comp) {
+        const c = componentTime(mod, layer.duration, lt);
+        const inner = { id: comp.id, name: comp.name, start: 0, duration: comp.duration, layers: comp.layers } as Scene;
+        const fading = comp.layers.find((l) => {
+          const ilt = c - l.start;
+          if (!isShown(l) || ilt < 0 || ilt >= windowEnd(l, inner) || l.type === 'null' || l.type === 'camera') return false;
+          const o = worldOpacity(l, inner, ilt);
+          return o > 0.05 && o < 0.9 && peak(l, inner, ilt) >= 0.9;
+        });
+        if (fading) {
+          why = `saindo (a saída do próprio componente: "${fading.name}" com opacidade ${worldOpacity(fading, inner, c - fading.start).toFixed(2)})`;
+          fix = 'exit' in (mod.params ?? {}) ? 'Desligue a saída: params.exit = false — a peça fica inteira no último quadro.' : 'Estenda a camada além do fim do vídeo ou termine o vídeo antes da saída do componente.';
+        }
+      }
+    }
+    if (!why) return;
+    issues.push({
+      rule: 'final-frame-fade', severity: 'warn', path: at, layer: layer.name, time: r2(tEnd),
+      message: `no último quadro "${layer.name}" está ${why} — o vídeo termina com a peça sumindo`,
+      fix,
+    });
+  });
 }
 
 // ---------- pixels ----------

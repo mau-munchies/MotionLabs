@@ -4,8 +4,10 @@ import { numAt } from '../model/interpolate';
 import { motionPathPolyline } from '../model/motionPath';
 import type { Layer, Project, Scene } from '../model/schema';
 import { assets, ensureFonts } from '../render/assets';
-import { apply, cursorPosition, hitTest, invert, layerCorners, layerPose, parentMatrix, type Mat } from '../render/geometry';
+import { cursorPosition, hitTest, invert, layerCorners, layerPose, parentMatrix, type Mat } from '../render/geometry';
 import { renderFrame } from '../render/renderFrame';
+import { depthOrder, usesPerspective, type PlaneMap } from '../render/space3d';
+import { movePlane, planeInteraction, positionPlane, projectedLines, transformPlane } from './planeInteraction';
 import { useEditor } from '../state/store';
 import { useAssetsVersion, useElementSize } from './hooks';
 import { markFrame, previewScale, reportRenderTime, stopMeter } from './previewPerf';
@@ -19,14 +21,14 @@ type Drag =
       kind: 'move';
       start: [number, number];
       /** inv: inverse of the parent's matrix, to turn world deltas into the layer's own (parent) space */
-      items: { id: string; x: number; y: number; inv: Mat; points?: MovePoint[]; pathPoints?: MovePoint[] }[];
+      items: { id: string; x: number; y: number; inv: Mat; plane?: PlaneMap | null; points?: MovePoint[]; pathPoints?: MovePoint[] }[];
       moved: boolean;
     }
-  | { kind: 'mpoint'; id: string; pointId: string; start: [number, number]; orig: [number, number]; inv: Mat }
-  | { kind: 'mhandle'; id: string; pointId: string; side: 'in' | 'out'; start: [number, number]; orig: [number, number]; inv: Mat; mirror: boolean }
-  | { kind: 'scale'; id: string; anchor: [number, number]; startDist: number; startScale: number }
-  | { kind: 'rotate'; id: string; anchor: [number, number]; startAngle: number; startRot: number }
-  | { kind: 'point'; id: string; pointId: string; start: [number, number]; orig: [number, number] };
+  | { kind: 'mpoint'; id: string; pointId: string; start: [number, number]; orig: [number, number]; plane: PlaneMap }
+  | { kind: 'mhandle'; id: string; pointId: string; side: 'in' | 'out'; start: [number, number]; orig: [number, number]; plane: PlaneMap; mirror: boolean; oppositeLength: number }
+  | { kind: 'scale'; id: string; anchor: [number, number]; startDist: number; startScale: number; plane?: PlaneMap }
+  | { kind: 'rotate'; id: string; anchor: [number, number]; startAngle: number; startRot: number; plane?: PlaneMap }
+  | { kind: 'point'; id: string; pointId: string; start: [number, number]; orig: [number, number]; plane: PlaneMap };
 
 const HANDLE = 7;
 const ROT_OFFSET = 26;
@@ -38,7 +40,7 @@ function localDelta(inv: Mat, dx: number, dy: number): [number, number] {
 
 function activeLayers(project: Project, time: number) {
   const scene = project.scenes[sceneIndexAt(project, time)];
-  return scene.layers
+  return depthOrder(scene, time, project.settings)
     .map((layer) => ({ layer, localT: layerLocalTime(scene, layer, time) }))
     .filter(({ layer, localT }) => isLayerActive(layer, localT));
 }
@@ -59,7 +61,7 @@ export function Preview() {
   const markerCorners = (layer: Layer, localT: number): [number, number][] =>
     layer.type === 'camera'
       ? [[-60, -40], [60, -40], [60, 40], [-60, 40]].map(([x, y]) => [width / 2 + x, height / 2 + y] as [number, number])
-      : layerCorners(layer, localT, ectx);
+      : planes.get(layer.id)?.corners ?? layerCorners(layer, localT, ectx);
   const pad = 40;
   const k = Math.max(0.01, Math.min((size.w - pad * 2) / width, (size.h - pad * 2) / height));
   const dispW = Math.round(width * k);
@@ -134,13 +136,18 @@ export function Preview() {
   const active = useMemo(() => activeLayers(project, time), [project, time]);
   const scene: Scene = project.scenes[sceneIndexAt(project, time)];
   const ectx = useMemo(() => ({ scene }), [scene]);
-  const pathTools = usePathTools({ k, scene, ectx, active });
+  const planes = useMemo(() => new Map(active.filter(({ layer, localT }) => usesPerspective(layer, localT, scene))
+    .map(({ layer, localT }) => [layer.id, planeInteraction(layer, localT, scene, project.settings)])), [active, scene, project.settings]);
+  const pick = (layer: Layer, localT: number, x: number, y: number, padding: number) =>
+    planes.has(layer.id) ? planes.get(layer.id)!.hit(x, y, padding) : hitTest(layer, localT, x, y, padding, ectx);
+  const pathTools = usePathTools({ k, scene, ectx, active, settings: project.settings });
   const selectedActive = active.filter(({ layer }) => selected.includes(layer.id));
   const single = selectedActive.length === 1 && selected.length === 1 ? selectedActive[0] : null;
 
   const handles = useMemo(() => {
     if (!single || single.layer.type === 'cursor') return null;
-    const c = layerCorners(single.layer, single.localT, ectx).map(([x, y]) => [x * k, y * k] as [number, number]);
+    const c = markerCorners(single.layer, single.localT).map(([x, y]) => [x * k, y * k] as [number, number]);
+    if (c.length !== 4) return null;
     const midTop: [number, number] = [(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2];
     const midBot: [number, number] = [(c[3][0] + c[2][0]) / 2, (c[3][1] + c[2][1]) / 2];
     let ux = midTop[0] - midBot[0];
@@ -149,20 +156,20 @@ export function Preview() {
     ux /= len;
     uy /= len;
     return { corners: c, rot: [midTop[0] + ux * ROT_OFFSET, midTop[1] + uy * ROT_OFFSET] as [number, number], midTop };
-  }, [single, k, ectx]);
+  }, [single, k, ectx, planes, width, height]);
 
   // motion path overlay (in world space; path points live in the parent's space)
   const motion = useMemo(() => {
     const l = single?.layer;
     if (!l || !l.motionPath?.points.length) return null;
-    const pm = parentMatrix(l, single!.localT, ectx);
-    const w = (x: number, y: number) => apply(pm, x, y);
+    const plane = positionPlane(l, single!.localT, scene, project.settings);
+    const w = plane.project;
     return {
-      pm,
-      line: motionPathPolyline(l.motionPath).map(([x, y]) => w(x, y)).map(([x, y]) => `${x * k},${y * k}`).join(' '),
+      plane,
+      lines: projectedLines(motionPathPolyline(l.motionPath).map(([x, y]) => w(x, y)), k),
       points: l.motionPath.points.map((q) => ({ q, p: w(q.x, q.y), hin: w(q.x + q.inX, q.y + q.inY), hout: w(q.x + q.outX, q.y + q.outY) })),
     };
-  }, [single, k, ectx]);
+  }, [single, k, scene, project.settings]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -176,27 +183,31 @@ export function Preview() {
     if (pathTools.onPointerDown(e, wx, wy)) return;
 
     // 1. transform handles of a single selected layer
-    if (single && handles && !single.layer.locked) {
+    if (single && handles && !pathTools.info && !single.layer.locked) {
       const pose = layerPose(single.layer, single.localT, ectx);
-      const anchor: [number, number] = [pose.matrix[4], pose.matrix[5]];
-      if (Math.hypot(sx - handles.rot[0], sy - handles.rot[1]) <= HANDLE + 3) {
+      const plane = planes.has(single.layer.id) ? transformPlane(single.layer, single.localT, scene, p.settings) : undefined;
+      const point = plane ? plane.unproject(wx, wy) : [wx, wy];
+      const anchor: [number, number] = plane ? [0, 0] : [pose.matrix[4], pose.matrix[5]];
+      if (point && Math.hypot(sx - handles.rot[0], sy - handles.rot[1]) <= HANDLE + 3) {
         s.beginGesture();
         drag.current = {
           kind: 'rotate',
           id: single.layer.id,
           anchor,
-          startAngle: Math.atan2(wy - anchor[1], wx - anchor[0]),
+          startAngle: Math.atan2(point[1] - anchor[1], point[0] - anchor[0]),
+          plane,
           startRot: numAt(single.layer, 'rotation', single.localT),
         };
         return;
       }
-      if (handles.corners.some(([cx, cy]) => Math.abs(sx - cx) <= HANDLE + 2 && Math.abs(sy - cy) <= HANDLE + 2)) {
+      if (point && handles.corners.some(([cx, cy]) => Math.abs(sx - cx) <= HANDLE + 2 && Math.abs(sy - cy) <= HANDLE + 2)) {
         s.beginGesture();
         drag.current = {
           kind: 'scale',
           id: single.layer.id,
           anchor,
-          startDist: Math.max(1, Math.hypot(wx - anchor[0], wy - anchor[1])),
+          startDist: Math.max(1, Math.hypot(point[0] - anchor[0], point[1] - anchor[1])),
+          plane,
           startScale: numAt(single.layer, 'scale', single.localT),
         };
         return;
@@ -205,38 +216,40 @@ export function Preview() {
 
     // 2a. motion path points and bezier handles
     if (motion && single && !single.layer.locked) {
-      const inv = invert(motion.pm);
-      const hitAt = (pt: [number, number]) => Math.hypot(pt[0] * k - sx, pt[1] * k - sy) <= HANDLE + 3;
+      const plane = motion.plane;
+      const hitAt = (pt: [number, number] | null) => !!pt && !!plane.unproject(wx, wy) && Math.hypot(pt[0] * k - sx, pt[1] * k - sy) <= HANDLE + 3;
       for (const { q, p: pt, hin, hout } of motion.points) {
+        if (!pt) continue;
         for (const [side, h] of [['out', hout], ['in', hin]] as const) {
           if ((side === 'out' ? q.outX || q.outY : q.inX || q.inY) && hitAt(h)) {
             s.beginGesture();
             drag.current = { kind: 'mhandle', id: single.layer.id, pointId: q.id, side, start: [wx, wy],
-              orig: side === 'out' ? [q.outX, q.outY] : [q.inX, q.inY], inv, mirror: !e.altKey };
+              orig: side === 'out' ? [q.outX, q.outY] : [q.inX, q.inY], plane, mirror: !e.altKey, oppositeLength: side === 'out' ? Math.hypot(q.inX, q.inY) : Math.hypot(q.outX, q.outY) };
             return;
           }
         }
         if (hitAt(pt)) {
           s.beginGesture();
-          drag.current = { kind: 'mpoint', id: single.layer.id, pointId: q.id, start: [wx, wy], orig: [q.x, q.y], inv };
+          drag.current = { kind: 'mpoint', id: single.layer.id, pointId: q.id, start: [wx, wy], orig: [q.x, q.y], plane };
           return;
         }
       }
     }
 
     // 2b. cursor path points
-    if (single?.layer.type === 'cursor' && !single.layer.locked) {
-      const pt = single.layer.props.points.find((q) => Math.hypot(q.x * k - sx, q.y * k - sy) <= HANDLE + 3);
+    if (single?.layer.type === 'cursor' && !single.layer.locked && cursorPath) {
+      const plane = cursorPath.plane;
+      const pt = cursorPath.points.find(({ p }) => p && plane.unproject(wx, wy) && Math.hypot(p[0] * k - sx, p[1] * k - sy) <= HANDLE + 3)?.q;
       if (pt) {
         s.beginGesture();
-        drag.current = { kind: 'point', id: single.layer.id, pointId: pt.id, start: [wx, wy], orig: [pt.x, pt.y] };
+        drag.current = { kind: 'point', id: single.layer.id, pointId: pt.id, start: [wx, wy], orig: [pt.x, pt.y], plane };
         return;
       }
     }
 
     // 3. layers, top-most first
     // the camera sits at the frame center: never pick it by clicking the canvas (select it in Camadas)
-    const hit = [...active].reverse().find(({ layer, localT }) => !layer.locked && layer.type !== 'camera' && hitTest(layer, localT, wx, wy, 4 / k, ectx));
+    const hit = [...active].reverse().find(({ layer, localT }) => !layer.locked && layer.type !== 'camera' && pick(layer, localT, wx, wy, 4 / k));
     if (!hit) {
       s.selectLayers([]);
       return;
@@ -258,6 +271,7 @@ export function Preview() {
         x: numAt(layer, 'x', localT),
         y: numAt(layer, 'y', localT),
         inv: invert(parentMatrix(layer, localT, ectx)),
+        plane: planes.has(layer.id) ? movePlane(layer, localT, scene, p.settings, [wx, wy]) : undefined,
         points: layer.type === 'cursor' ? layer.props.points.map((q) => ({ id: q.id, x: q.x, y: q.y })) : undefined,
         pathPoints: layer.motionPath?.points.length ? layer.motionPath.points.map((q) => ({ id: q.id, x: q.x, y: q.y })) : undefined,
       }));
@@ -299,7 +313,10 @@ export function Preview() {
           if (!hit) continue;
           const localT = layerLocalTime(hit.scene, hit.layer, t);
           const l = hit.layer;
-          const [ldx, ldy] = localDelta(it.inv, dx, dy);
+          const from = it.plane?.unproject(...d.start);
+          const to = it.plane?.unproject(d.start[0] + dx, d.start[1] + dy);
+          if (it.plane !== undefined && (!from || !to)) continue;
+          const [ldx, ldy] = from && to ? [to[0] - from[0], to[1] - from[1]] : localDelta(it.inv, dx, dy);
           if (l.motionPath && it.pathPoints) {
             // a layer on a motion path moves with its whole path
             for (const q of l.motionPath.points) {
@@ -313,8 +330,8 @@ export function Preview() {
             for (const q of l.props.points) {
               const o = it.points.find((x) => x.id === q.id);
               if (o) {
-                q.x = Math.round(o.x + dx);
-                q.y = Math.round(o.y + dy);
+                q.x = Math.round(o.x + ldx);
+                q.y = Math.round(o.y + ldy);
               }
             }
           } else {
@@ -324,12 +341,16 @@ export function Preview() {
         }
       });
     } else if (d.kind === 'scale') {
-      const dist = Math.hypot(wx - d.anchor[0], wy - d.anchor[1]);
+      const point = d.plane ? d.plane.unproject(wx, wy) : [wx, wy];
+      if (!point) return;
+      const dist = Math.hypot(point[0] - d.anchor[0], point[1] - d.anchor[1]);
       let v = (d.startScale * dist) / d.startDist;
       v = e.shiftKey ? Math.round(v * 20) / 20 : Math.round(v * 1000) / 1000;
       withLayer(d.id, (l, lt) => setAnimatedValue(l, 'scale', Math.max(0.01, v), lt, fps));
     } else if (d.kind === 'rotate') {
-      const a = Math.atan2(wy - d.anchor[1], wx - d.anchor[0]);
+      const point = d.plane ? d.plane.unproject(wx, wy) : [wx, wy];
+      if (!point) return;
+      const a = Math.atan2(point[1] - d.anchor[1], point[0] - d.anchor[0]);
       let v = d.startRot + ((a - d.startAngle) * 180) / Math.PI;
       v = e.shiftKey ? Math.round(v / 15) * 15 : Math.round(v * 10) / 10;
       withLayer(d.id, (l, lt) => setAnimatedValue(l, 'rotation', v, lt, fps));
@@ -340,7 +361,9 @@ export function Preview() {
         if (Math.abs(dx) > Math.abs(dy)) dy = 0;
         else dx = 0;
       }
-      const [ldx, ldy] = localDelta(d.inv, dx, dy);
+      const start = d.plane.unproject(...d.start), end = d.plane.unproject(d.start[0] + dx, d.start[1] + dy);
+      if (!start || !end) return;
+      const [ldx, ldy] = [end[0] - start[0], end[1] - start[1]];
       withLayer(d.id, (l) => {
         const q = l.motionPath?.points.find((x) => x.id === d.pointId);
         if (!q) return;
@@ -356,7 +379,7 @@ export function Preview() {
           q.outY = hy;
           // smooth point: the opposite handle mirrors the direction, keeping its own length (Alt breaks it)
           if (d.mirror) {
-            const len = Math.hypot(q.inX, q.inY) || Math.hypot(hx, hy);
+            const len = d.oppositeLength || Math.hypot(hx, hy);
             const n = Math.hypot(hx, hy) || 1;
             q.inX = Math.round((-hx / n) * len);
             q.inY = Math.round((-hy / n) * len);
@@ -365,7 +388,7 @@ export function Preview() {
           q.inX = hx;
           q.inY = hy;
           if (d.mirror) {
-            const len = Math.hypot(q.outX, q.outY) || Math.hypot(hx, hy);
+            const len = d.oppositeLength || Math.hypot(hx, hy);
             const n = Math.hypot(hx, hy) || 1;
             q.outX = Math.round((-hx / n) * len);
             q.outY = Math.round((-hy / n) * len);
@@ -379,6 +402,9 @@ export function Preview() {
         if (Math.abs(dx) > Math.abs(dy)) dy = 0;
         else dx = 0;
       }
+      const from = d.plane.unproject(...d.start), to = d.plane.unproject(d.start[0] + dx, d.start[1] + dy);
+      if (!from || !to) return;
+      dx = to[0] - from[0]; dy = to[1] - from[1];
       withLayer(d.id, (l) => {
         if (l.type !== 'cursor') return;
         const q = l.props.points.find((x) => x.id === d.pointId);
@@ -399,7 +425,7 @@ export function Preview() {
 
   const onDoubleClick = (e: React.MouseEvent) => {
     const [wx, wy] = toWorld(e);
-    const hit = [...active].reverse().find(({ layer, localT }) => !layer.locked && layer.type !== 'camera' && hitTest(layer, localT, wx, wy, 0, ectx));
+    const hit = [...active].reverse().find(({ layer, localT }) => !layer.locked && layer.type !== 'camera' && pick(layer, localT, wx, wy, 0));
     if (hit?.layer.type === 'text') {
       useEditor.getState().selectLayers([hit.layer.id]);
       setTimeout(() => (document.querySelector('[data-testid="text-content"]') as HTMLTextAreaElement | null)?.focus(), 0);
@@ -413,14 +439,15 @@ export function Preview() {
     if (c.points.length === 0) return null;
     const t0 = c.points[0].time;
     const t1 = c.points[c.points.length - 1].time;
-    const pts: string[] = [];
+    const plane = positionPlane(single.layer, single.localT, scene, project.settings);
+    const pts: ([number, number] | null)[] = [];
     const n = 60;
     for (let i = 0; i <= n; i++) {
       const [x, y] = cursorPosition(c, t0 + ((t1 - t0) * i) / n, [0, 0]);
-      pts.push(`${x * k},${y * k}`);
+      pts.push(plane.project(x, y));
     }
-    return { line: pts.join(' '), points: c.points };
-  }, [single, k]);
+    return { plane, lines: projectedLines(pts, k), points: c.points.map(q => ({ q, p: plane.project(q.x, q.y) })) };
+  }, [single, k, scene, project.settings]);
 
   return (
     <div className="preview" ref={wrapRef}>
@@ -441,6 +468,7 @@ export function Preview() {
             .filter(({ layer }) => (layer.type === 'null' || layer.type === 'camera') && layer.visible)
             .map(({ layer, localT }) => {
               const c = markerCorners(layer, localT).map(([x, y]) => [x * k, y * k]);
+              if (c.length !== 4) return null;
               const cx = (c[0][0] + c[2][0]) / 2;
               const cy = (c[0][1] + c[2][1]) / 2;
               return (
@@ -461,16 +489,16 @@ export function Preview() {
           ))}
           {motion && (
             <g data-testid="motion-path">
-              <polyline points={motion.line} className="motion-path" />
-              {motion.points.map(({ q, p, hin, hout }, i) => (
+              {motion.lines.map((line, i) => <polyline key={i} points={line} className="motion-path" />)}
+              {motion.points.map(({ q, p, hin, hout }, i) => p && (
                 <g key={q.id}>
-                  {(q.inX !== 0 || q.inY !== 0) && (
+                  {hin && (q.inX !== 0 || q.inY !== 0) && (
                     <>
                       <line x1={p[0] * k} y1={p[1] * k} x2={hin[0] * k} y2={hin[1] * k} className="tangent-line" />
                       <circle cx={hin[0] * k} cy={hin[1] * k} r={HANDLE - 2} className="tangent-handle" />
                     </>
                   )}
-                  {(q.outX !== 0 || q.outY !== 0) && (
+                  {hout && (q.outX !== 0 || q.outY !== 0) && (
                     <>
                       <line x1={p[0] * k} y1={p[1] * k} x2={hout[0] * k} y2={hout[1] * k} className="tangent-line" />
                       <circle cx={hout[0] * k} cy={hout[1] * k} r={HANDLE - 2} className="tangent-handle" />
@@ -483,12 +511,12 @@ export function Preview() {
             </g>
           )}
           {cursorPath && (
-            <g>
-              <polyline points={cursorPath.line} className="cursor-path" />
-              {cursorPath.points.map((q, i) => (
+            <g data-testid="cursor-path">
+              {cursorPath.lines.map((line, i) => <polyline key={i} points={line} className="cursor-path" />)}
+              {cursorPath.points.map(({ q, p }, i) => p && (
                 <g key={q.id}>
-                  <circle cx={q.x * k} cy={q.y * k} r={HANDLE} className="cursor-point" />
-                  <text x={q.x * k + 10} y={q.y * k - 10} className="cursor-point-label">{i + 1}</text>
+                  <circle cx={p[0] * k} cy={p[1] * k} r={HANDLE} className="cursor-point" />
+                  <text x={p[0] * k + 10} y={p[1] * k - 10} className="cursor-point-label">{i + 1}</text>
                 </g>
               ))}
             </g>

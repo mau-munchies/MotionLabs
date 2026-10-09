@@ -1,9 +1,10 @@
 // Canvas tools for vector paths: the bezier pen and vertex/handle editing.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { findLayer, uid } from '../model/project';
+import { findLayer, layerLocalTime, uid } from '../model/project';
 import type { BezierPathData, Layer, Project, Scene } from '../model/schema';
-import { apply, invert, layerPose, type Mat } from '../render/geometry';
-import type { EvalContext } from '../model/interpolate';
+import type { Point2 } from '../render/space3d';
+import { composePlane, contentPlane, projectedLines } from './planeInteraction';
+import { evaluatedLayer, type EvalContext } from '../model/interpolate';
 import { useEditor } from '../state/store';
 import { editablePaths, findItem, itemMatrix, mutateEditable, newPenPath, removeVertex, toggleSmooth } from './pathEditing';
 
@@ -25,8 +26,8 @@ function uniqueItemName(layer: Layer, base: string) {
   return `${base}${n}`;
 }
 
-export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext; active: Active }) {
-  const { k, ectx, active } = opts;
+export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext; active: Active; settings: Project['settings'] }) {
+  const { k, ectx, active, scene, settings } = opts;
   const tool = useEditor((s) => s.tool);
   const pathEdit = useEditor((s) => s.pathEdit);
   const editVertex = useEditor((s) => s.editVertex);
@@ -46,10 +47,13 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
     if (!a) return null;
     const hit = findItem(a.layer, target.item);
     if (!hit) return null;
-    const M = itemMatrix(layerPose(a.layer, a.localT, ectx).matrix, hit.groups);
+    const evaluated = findItem(evaluatedLayer(a.layer, a.localT, ectx), target.item);
+    if (!evaluated) return null;
+    const groups = itemMatrix([1, 0, 0, 1, 0, 0], evaluated.groups);
+    const map = composePlane(contentPlane(a.layer, a.localT, scene, settings), groups);
     const e = editablePaths(hit.item, a.localT, fps);
-    return { M, inv: invert(M), paths: e?.paths ?? null, localT: a.localT, layer: a.layer, between: !e };
-  }, [target, active, ectx, fps]);
+    return { map, paths: e?.paths ?? null, localT: a.localT, layer: a.layer, between: !e };
+  }, [target, active, ectx, fps, scene, settings]);
 
   const edit = (fn: (paths: BezierPathData[]) => void, liveOnly = false) => {
     if (!target || !info) return;
@@ -63,10 +67,10 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
     else s.commit(run);
   };
 
-  const toLocal = (wx: number, wy: number): [number, number] => apply(info!.inv, wx, wy);
-  const toScreen = (lx: number, ly: number): [number, number] => {
-    const [x, y] = apply(info!.M, lx, ly);
-    return [x * k, y * k];
+  const toLocal = (wx: number, wy: number) => info!.map.unproject(wx, wy);
+  const toScreen = (lx: number, ly: number): Point2 | null => {
+    const p = info!.map.project(lx, ly);
+    return p && info!.map.unproject(...p) ? [p[0] * k, p[1] * k] : null;
   };
 
   /** Returns true when the event was handled by a path tool. */
@@ -76,9 +80,12 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
     const sy = wy * k;
 
     if (tool === 'pen') {
+      if (info?.layer.locked) return true;
       // start a new path (in the selected vector layer, or a new layer whose local space is the frame)
       if (!pen || !info?.paths) {
         const sel = s.selectedLayerIds.length === 1 ? active.find((a) => a.layer.id === s.selectedLayerIds[0] && a.layer.type === 'vector') : undefined;
+        const start = sel ? contentPlane(sel.layer, sel.localT, scene, settings).unproject(wx, wy) : [wx, wy];
+        if (!start || sel?.layer.locked) return true;
         let layerId = sel?.layer.id ?? '';
         let name = '';
         s.commit((p) => {
@@ -87,7 +94,7 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
           if (sel) {
             const hit = findLayer(p, sel.layer.id);
             if (!hit || hit.layer.type !== 'vector') return;
-            const [lx, ly] = apply(invert(layerPose(sel.layer, sel.localT, { scene: opts.scene }).matrix), wx, wy);
+            const [lx, ly] = start;
             name = uniqueItemName(hit.layer, 'caminho');
             hit.layer.props.items.push({ type: 'path', name, paths: [newPenPath(lx, ly)] });
           } else {
@@ -100,6 +107,10 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
                 { type: 'stroke', name: 'traço', color: '#FFFFFF', opacity: 1, width: 8, cap: 'round', join: 'round', miterLimit: 4, dash: [], dashOffset: 0 },
               ] },
             };
+            const local = contentPlane(layer, layerLocalTime(sc, layer, s.time), sc, p.settings).unproject(wx, wy);
+            if (!local) return;
+            const first = layer.props.items[0];
+            if (first.type === 'path') first.paths = [newPenPath(...local)];
             name = 'caminho1';
             layerId = layer.id;
             sc.layers.push(layer);
@@ -113,14 +124,16 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
         return true;
       }
       const path = info.paths[0];
-      const [fx, fy] = toScreen(...path.vertices[0]);
-      if (path.vertices.length >= 3 && Math.hypot(fx - sx, fy - sy) <= HIT + 3) {
+      const first = toScreen(...path.vertices[0]);
+      if (first && path.vertices.length >= 3 && Math.hypot(first[0] - sx, first[1] - sy) <= HIT + 3) {
         edit((ps) => void (ps[0].closed = true));
         setPen(null);
         s.setStatus('Forma fechada. Clique de novo para começar outra, ou V para voltar à seleção.');
         return true;
       }
-      const [lx, ly] = toLocal(wx, wy);
+      const local = toLocal(wx, wy);
+      if (!local) return true;
+      const [lx, ly] = local;
       s.beginGesture();
       edit((ps) => {
         ps[0].vertices.push([Math.round(lx * 100) / 100, Math.round(ly * 100) / 100]);
@@ -132,6 +145,7 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
     }
 
     if (!pathEdit || !info?.paths) return false;
+    if (info.layer.locked) return true;
     // handles first (they sit on top of vertices), then vertices
     for (let pi = 0; pi < info.paths.length; pi++) {
       const p = info.paths[pi];
@@ -140,7 +154,9 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
         for (const side of ['out', 'in'] as const) {
           const tg = side === 'out' ? p.outTangents[vi] : p.inTangents[vi];
           if (Math.hypot(tg[0], tg[1]) < 0.01) continue;
-          const [hx, hy] = toScreen(vx + tg[0], vy + tg[1]);
+          const handle = toScreen(vx + tg[0], vy + tg[1]);
+          if (!handle || !toLocal(wx, wy)) continue;
+          const [hx, hy] = handle;
           if (Math.hypot(hx - sx, hy - sy) <= HIT) {
             s.beginGesture();
             drag.current = { kind: 'handle', path: pi, vertex: vi, side, mirror: !e.altKey };
@@ -153,14 +169,18 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
     for (let pi = 0; pi < info.paths.length; pi++) {
       const p = info.paths[pi];
       for (let vi = 0; vi < p.vertices.length; vi++) {
-        const [px, py] = toScreen(...p.vertices[vi]);
+        const point = toScreen(...p.vertices[vi]);
+        if (!point) continue;
+        const [px, py] = point;
         if (Math.hypot(px - sx, py - sy) > HIT) continue;
         s.setEditVertex({ path: pi, vertex: vi });
         if (e.altKey) {
           edit((ps) => toggleSmooth(ps[pi], vi));
           return true;
         }
-        const [lx, ly] = toLocal(wx, wy);
+        const local = toLocal(wx, wy);
+        if (!local) return true;
+        const [lx, ly] = local;
         s.beginGesture();
         drag.current = { kind: 'vertex', path: pi, vertex: vi, grab: [p.vertices[vi][0] - lx, p.vertices[vi][1] - ly] };
         return true;
@@ -172,7 +192,9 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
   const onPointerMove = (e: React.PointerEvent, wx: number, wy: number): boolean => {
     const d = drag.current;
     if (!d || !info) return false;
-    const [lx, ly] = toLocal(wx, wy);
+    const local = toLocal(wx, wy);
+    if (!local || info.layer.locked) return true;
+    const [lx, ly] = local;
     const r = (v: number) => Math.round(v * 100) / 100;
     edit((ps) => {
       const p = ps[d.path];
@@ -219,7 +241,7 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
         s.setStatus('Caminho concluído.');
         return;
       }
-      if (s.pathEdit && s.editVertex && (e.key === 'Delete' || e.key === 'Backspace') && info?.paths) {
+      if (s.pathEdit && s.editVertex && (e.key === 'Delete' || e.key === 'Backspace') && info?.paths && !info.layer.locked) {
         const { path, vertex } = s.editVertex;
         edit((ps) => {
           if (!ps[path]) return;
@@ -236,7 +258,7 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
   let overlay: ReactNode = null;
   if (info?.paths) {
     const outlines = info.paths.map((p, pi) => {
-      const pts: string[] = [];
+      const pts: (Point2 | null)[] = [];
       const n = p.vertices.length;
       const segs = p.closed ? n : n - 1;
       for (let i = 0; i < segs; i++) {
@@ -249,19 +271,23 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
           const u = 1 - t;
           const x = u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * b[0];
           const y = u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * b[1];
-          pts.push(toScreen(x, y).join(','));
+          pts.push(toScreen(x, y));
         }
       }
-      return <polyline key={`o${pi}`} points={pts.join(' ')} className="edit-path-outline" />;
+      return projectedLines(pts).map((line, i) => <polyline key={`o${pi}-${i}`} points={line} className="edit-path-outline" />);
     });
     const handles = info.paths.flatMap((p, pi) =>
       p.vertices.map((v, vi) => {
-        const [x, y] = toScreen(...v);
+        const point = toScreen(...v);
+        if (!point) return null;
+        const [x, y] = point;
         const sel = editVertex?.path === pi && editVertex.vertex === vi;
         const parts: ReactNode[] = [];
         for (const [side, tg] of [['in', p.inTangents[vi]], ['out', p.outTangents[vi]]] as const) {
           if (Math.hypot(tg[0], tg[1]) < 0.01) continue;
-          const [hx, hy] = toScreen(v[0] + tg[0], v[1] + tg[1]);
+          const handle = toScreen(v[0] + tg[0], v[1] + tg[1]);
+          if (!handle) continue;
+          const [hx, hy] = handle;
           parts.push(<line key={`l-${side}`} x1={x} y1={y} x2={hx} y2={hy} className="tangent-line" />);
           parts.push(<circle key={`c-${side}`} cx={hx} cy={hy} r={4.5} className="tangent-handle" />);
         }

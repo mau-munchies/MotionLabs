@@ -22,6 +22,7 @@ projects/*
 !projects/video-demo.motion/
 !projects/cofrinho-depoimento.motion/
 !projects/lut-demo.motion/
+!projects/fx-light-demo.motion/
 
 # per-project caches (video frames) and tool caches
 .cache/

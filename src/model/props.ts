@@ -7,7 +7,7 @@
  */
 import type { Layer } from './schema';
 
-export const TRANSFORM_PATHS = ['x', 'y', 'scale', 'scaleX', 'scaleY', 'rotation', 'opacity', 'anchorX', 'anchorY'] as const;
+export const TRANSFORM_PATHS = ['x', 'y', 'scale', 'scaleX', 'scaleY', 'rotation', 'opacity', 'anchorX', 'anchorY', 'rotationX', 'rotationY', 'z'] as const;
 const ALIASES: Record<string, string> = { color: 'props.color' };
 
 export type PropKind = 'number' | 'color';
@@ -53,7 +53,14 @@ export function getPath(layer: Layer, path: string): unknown {
 
 export function setPath(layer: Layer, path: string, value: unknown): boolean {
   const loc = locate(layer, path);
-  if (!loc) return false;
+  if (!loc) {
+    // Optional 3D transforms must be writable before their first static edit.
+    if (path === 'rotationX' || path === 'rotationY' || path === 'z') {
+      layer[path] = Number(value);
+      return true;
+    }
+    return false;
+  }
   (loc.parent as Record<string | number, unknown>)[loc.key as never] = value as never;
   return true;
 }
@@ -63,10 +70,12 @@ export function propKind(layer: Layer, path: string): PropKind | null {
   const canon = canonicalPath(path);
   // structural fields are not animatable even if numeric: timing, ids, and the `time` of list items
   // (keyframe/motion-point times). A plain prop called `time` — the comp time remap "props.time" — is animatable.
-  if (/^(start|duration)$/.test(canon) || /\.id$/.test(canon)) return null;
+  if (/^(start|duration|lag)$/.test(canon) || /\.id$/.test(canon)) return null;
   if (/\.time$/.test(canon) && isListItemField(layer, canon)) return null;
   const v = getPath(layer, canon);
   if (typeof v === 'number') return 'number';
+  // optional transform fields (rotationX/rotationY/z) are animatable before they are first set
+  if (v === undefined && (TRANSFORM_PATHS as readonly string[]).includes(canon)) return 'number';
   if (typeof v === 'string' && COLOR_RE.test(v)) return 'color';
   return null;
 }

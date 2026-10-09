@@ -7,6 +7,7 @@ import type { Effect, Layer, Mask, Project, Scene } from '../model/schema';
 import { toPath2DCommands } from '../vector';
 import { layerCorners, layerPose, type Ctx } from './geometry';
 import { pathAt } from './vector';
+import { addLinear, bloom, edgeGlow, fromLight, linearColor, sheen, toLight, type LightBuf } from './fxLight';
 import type { EvalContext } from '../model/interpolate';
 
 export interface RenderEnv {
@@ -228,6 +229,27 @@ function applyGlitch(content: Ctx, fx: Extract<Effect, { type: 'glitch' }>, t: n
   content.putImageData(out, r.x, r.y);
 }
 
+/** a CSS color as linear rgb, through the canvas parser (any CSS color the schema accepts) */
+function cssLinear(c: Ctx, color: string): [number, number, number] {
+  c.save();
+  c.fillStyle = '#000000';
+  c.fillStyle = color;
+  const v = String(c.fillStyle);
+  c.restore();
+  return linearColor(v);
+}
+
+/** runs a linear-light effect on the layer's pixels inside the dirty rect */
+function inLight(content: Ctx, run: (buf: LightBuf) => void) {
+  const r = area(content);
+  if (r.w <= 0 || r.h <= 0) return;
+  const img = content.getImageData(r.x, r.y, r.w, r.h);
+  const buf = toLight(img.data, r.w, r.h);
+  run(buf);
+  fromLight(buf, img.data);
+  content.putImageData(img, r.x, r.y);
+}
+
 function applyEffect(content: Ctx, fx: Effect, base: DOMMatrix, layerScale = 1, t = 0, env?: RenderEnv) {
   if (fx.hidden) return;
   const W = content.canvas.width;
@@ -309,6 +331,20 @@ function applyEffect(content: Ctx, fx: Effect, base: DOMMatrix, layerScale = 1, 
     case 'glitch':
       applyGlitch(content, fx, t, s);
       return;
+    case 'bloom':
+      if (fx.intensity <= 0 || fx.radius <= 0) return;
+      inLight(content, (buf) => bloom(buf, { threshold: fx.threshold, intensity: fx.intensity, radius: fx.radius * s, scales: fx.scales,
+        color: fx.color ? cssLinear(content, fx.color) : null }));
+      return;
+    case 'edgeGlow':
+      if (fx.intensity <= 0 || fx.width <= 0) return;
+      inLight(content, (buf) => edgeGlow(buf, { width: fx.width * s, color: cssLinear(content, fx.color), color2: fx.color2 ? cssLinear(content, fx.color2) : null,
+        angle: fx.angle, intensity: fx.intensity, inner: fx.inner, outer: fx.outer }));
+      return;
+    case 'sheen':
+      if (fx.intensity <= 0 || fx.width <= 0 || fx.progress <= 0 || fx.progress >= 1) return;
+      inLight(content, (buf) => sheen(buf, { angle: fx.angle, width: fx.width * s, color: cssLinear(content, fx.color), intensity: fx.intensity, progress: fx.progress }));
+      return;
     case 'lut': {
       // the layer's own pixels through a .cube LUT (inside the dirty rect); missing/loading LUT = no change
       const lut = fx.assetId && env?.lut ? env.lut(fx.assetId) : null;
@@ -325,7 +361,8 @@ function applyEffect(content: Ctx, fx: Effect, base: DOMMatrix, layerScale = 1, 
 
 /** Does this layer need offscreen compositing? */
 export function needsCompositing(l: Layer): boolean {
-  return !!((l.effects && l.effects.some((e) => !e.hidden)) || (l.masks && l.masks.some((m) => !m.hidden)) || l.matte || l.motionBlur);
+  // the `add` blend sums in linear light: done here, over the pixels below (a canvas 'lighter' sums sRGB values)
+  return !!((l.effects && l.effects.some((e) => !e.hidden)) || (l.masks && l.masks.some((m) => !m.hidden)) || l.matte || l.motionBlur || l.blendMode === 'add');
 }
 
 /**
@@ -430,12 +467,20 @@ export function drawComposited(
 
   for (const fx of evaluated.effects ?? []) applyEffect(content, fx, base, layerScale, localT, env);
 
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (blend) ctx.globalCompositeOperation = blend;
   const r = area(content);
-  ctx.drawImage(content.canvas, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
-  ctx.restore();
+  if (layer.blendMode === 'add') {
+    if (r.w > 0 && r.h > 0) {
+      const below = ctx.getImageData(r.x, r.y, r.w, r.h);
+      addLinear(below.data, content.getImageData(r.x, r.y, r.w, r.h).data);
+      ctx.putImageData(below, r.x, r.y);
+    }
+  } else {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (blend) ctx.globalCompositeOperation = blend;
+    ctx.drawImage(content.canvas, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
+    ctx.restore();
+  }
   release(content);
   region = outer;
 }
@@ -486,7 +531,8 @@ function dirtyRect(
   let pad = 4;
   for (const fx of evaluated.effects ?? []) {
     if (fx.hidden) continue;
-    if (fx.type === 'blur' || fx.type === 'glow') pad += 1.6 * fx.radius * s;
+    if (fx.type === 'blur' || fx.type === 'glow' || fx.type === 'bloom') pad += 1.6 * fx.radius * s;
+    else if (fx.type === 'edgeGlow') pad += 1.6 * fx.width * s;
     else if (fx.type === 'dropShadow') pad += (Math.abs(fx.distance) + 1.6 * fx.softness) * s;
     else if (fx.type === 'glitch') pad += fx.amount * (x1 - x0) + fx.rgbSplit * s;
   }

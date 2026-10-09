@@ -95,6 +95,11 @@ export function critique(project: Project, issues: LintIssue[]): Critique {
   for (const i of has('transition-gap')) add('transitions', true, `lacuna depois da transição em ${i.time?.toFixed(2)} s`, i.fix);
   for (const i of [...has('pacing'), ...has('long-hold')]) add('polish', true, i.message, i.fix);
   for (const i of has('final-hold')) add('cta', false, i.message, i.fix);
+  // v1.1: what cost points in the blind revalidation
+  for (const i of has('final-frame-fade')) add('cta', true, i.message, i.fix);
+  for (const i of has('hook-missing')) add('brief', true, i.message, i.fix);
+  for (const i of has('number-mismatch')) add('metric', true, i.message, i.fix);
+  for (const i of has('cursor-on-phone')) add('polish', true, i.message, i.fix);
   if (has('simultaneous-start').length) add('features', false, `${has('simultaneous-start').length}× várias camadas começando juntas (sem hierarquia de entrada)`, 'stagger 0,06–0,15 s entre peças; veja "Troca de estado" em Receitas');
   if (has('crossfade-only').length) add('transitions', true, 'só dissolves entre cenas', 'use uma família de transição (catálogo: circle/iris/zoom-through-screen/wipe)');
   const slow = [...has('contrast'), ...has('reading-time')];

@@ -1,4 +1,195 @@
-# Handoff — Motionlabs v2 (gerente: sessão PrincipalDev)
+# Handoff — Motionlabs v1.1 (gerente: sessão PrincipalDev; continuação possível no Codex/Astra)
+
+> **Para quem continuar (Claude ou GPT Astra no Codex):** leia esta seção, depois `docs/PLANO-V1.1.md` e `AGENTS.md`.
+> O motor: `project.json` → MP4 determinístico. Mapa em `AGENTS.md`. O Mau (dono) fala pt-BR; respostas curtas e honestas.
+
+## Orvo nativo — retomada 09/10/2026, 07h24
+
+- Limite renovado; revisão automática voltou a funcionar. Benchmark anterior concluído, inclusive Orvo light (5,6).
+- Variante independente projects/orvo-clone-native.motion; gerador projects/orvo-clone/build-native.ts.
+  Todos os 15 vídeos de tela substituídos: 27 camadas HTML (incluindo estados), zero video/zero assets de vídeo.
+  Há uma comp do toggle para manter o bloom depois da projeção, como no original. Originais preservados.
+- Markup real, sem scripts/imagens de quadros; estilos numéricos viram vars e mudanças de DOM viram estados na
+  timeline. A digitação revela spans de caracteres; jogos/cursor têm posições animadas. Poses são keyframes 3D.
+  Conteúdo pode ser editado no HTML e timing/keyframes no editor; gerador usa helpers legados só no build.
+- CSS/motor têm z opostos: conversão inverte rotationX/Y. Perspectiva 1600; padding 150 preserva halos. Figtree 700 importada.
+- QA visual: folhas orvo-native-first/more/interactive/toggle.png, comparadas com orvo-legacy-*.png em
+  exports/revalidation-20261009/. Não são pixels idênticos: diferenças de rasterização e discretização em 30 fps.
+- Etapa parcial (9 telas) aprovada: render completo 364,3 s; régua 5,6/10; 14 tempos em 3 páginas/ordem inversa
+  sem diferenças. Arquivos orvo-native.mp4/.md/.json; native-partial-determinism.json; snapshot/hash parcial preservados.
+- Etapa COMPLETA em validação: render/benchmark/determinismo rodam sequencialmente em uma execução.
+  Logs: orvo-native-complete-render.log, orvo-native-complete-bench.log, native-determinism.log.
+  Destinos: orvo-native-complete.mp4/.md/.json e native-determinism.json (32 tempos × 3 páginas).
+  Auditoria de estrutura/hash: native-structure.json. Não alterar o JSON enquanto o render estiver em andamento.
+- Nenhuma mudança no motor/schema. Próximo: fechar QA completo e atualizar docs/REVALIDACAO-V1.1.md e PLANO.
+  Depois melhorar enquadramento/movimento do clone frente ao original (nota ainda baixa) e revalidar saas/app às cegas.
+
+## Revalidação dos clones — 09/10/2026, retomada 03h21
+
+- Renderização NOVA dos projetos existentes com o motor atual, sem alterar seus fontes. Saídas em
+  exports/revalidation-20261009/; cada clone tem MP4, *-render.log, *-bench.log, relatório .md/.json, curvas e folha.
+  inputs.json registra hashes dos projetos e parâmetros: motion, 640 px, até 30 fps, cortes auto, limiar 0.18.
+- Revalidação concluída: G1 8,9; Dexatel 8,9; Orvo 5,6; Orvo light 5,6. Mesmas notas arredondadas anteriores.
+  Relatório consolidado em docs/REVALIDACAO-V1.1.md; logs/MP4s/relatórios detalhados em exports/revalidation-20261009/.
+  Limite de uso interrompeu a leitura dos resultados; retomado às 07h24. Não repetir estes renders sem mudanças.
+- Estes resultados medem compatibilidade/fidelidade dos clones EXISTENTES. Não são novas notas de qualidade
+  de vídeos refeitos com as features v1.1 e não substituem avaliação às cegas de saas/app.
+- Auditoria Orvo: 15 camadas video (telas pré-renderizadas), 101 text, zero html no clone atual; a variante
+  orvo-clone-light.motion também mantém as 15 telas em vídeo. Portanto, critério 4A+5 ainda não cumprido.
+  Fontes editáveis da UI estão em projects/orvo-clone/ui/ui.html (SHOTS, funções puras de t); render.mjs é o
+  pipeline legado WebM. Migrar para layer.html + vars/keyframes/planos 3D em nova variante, preservando os originais.
+- Sem mudança de código do motor/schema nesta rodada. Checks aprovados do checkpoint de lag continuam válidos.
+
+## Retomada automática e lag — 09/10/2026
+
+- Mau autorizou continuar enquanto dorme. Heartbeat ativo neste chat: `retomar-motionlabs`, a cada hora.
+  Respeitar os limites da conta; continuar quando houver capacidade e manter checkpoint. Sem commit/push/rebaseline.
+- Repositório correto: D:\Motionlabs. O cwd D:\motion-lab-local é outro projeto.
+- Câmera concluída: typecheck, 1077 unitários, 73/73 e2e, regressão 505/0/0.
+  Logs persistentes: exports/qa-camera3d-full-e2e.log e exports/qa-camera3d-regress.log.
+- Implementado `layer.lag` opcional >= 0 em segundos. `src/model/parenting.ts` define a amostragem da pose completa
+  do pai no tempo atrasado. Cada ligação soma seu atraso; animação própria, visibilidade, opacidade e câmera ficam
+  no tempo atual. Keyframes antes do início mantêm o primeiro valor; expressões mantêm semântica temporal normal.
+- Integrado a geometry (2D), space3d (3D e profundidade), planos de edição/motionPath/cursor, SDK e painel de
+  hierarquia (campo Atraso), lint de intervalos herdados. Lottie avisa que não exporta lag. Guia/schema/SDK atualizados.
+- QA lag: typecheck limpo; 1082 unitários na suíte completa + teste adicional de Lottie/sem pai aprovado
+  (6/6 no arquivo parent-lag). 2/2 e2e focados: pixels contra pose manual 2D/3D, seek determinístico,
+  arraste com undo e save/reopen. Screenshot exports/qa-parent-lag.png.
+- **Validação final concluída:** typecheck e git diff --check limpos; 1082 unitários na suíte completa e
+  6/6 focados após adicionar o caso Lottie/sem pai (1083 casos distintos aprovados); 75/75 e2e;
+  regressão 505 quadros, 0 diferentes, 0 ausentes. Baseline preservada. Logs exports/qa-parent-lag-*.log.
+  Rótulo ajustado para Atraso, captura reinspecionada e 2/2 e2e focados repetidos após o ajuste.
+- Studio iniciado na porta 5173 (PID 5476 nesta rodada), HTTP /api/config confirmado com projetos em D:\Motionlabs\projects.
+  MCP stdio de outros clientes precisa de reconexão para carregar o schema novo; conexões preservadas.
+- Próximos: revalidações dos briefings e clones. Protocolos em docs/PLANO-V1.1.md e docs/TESTE-COMPARATIVO.md.
+  Bancada histórica D:\Motionlabs-bench (fora dos roots graváveis; leitura disponível). Fontes de clones em
+  projects/g1-vinheta.motion, dexatel-teste2.motion, orvo-clone.motion e orvo-clone-light.motion;
+  vídeos originais em Videoteste/ (nunca adicionar ao Git). Avaliação às cegas ainda não repetida.
+
+## Câmera 3D — continuação de 08/10/2026
+
+- **Validação concluída em 09/10:** 1077 unitários, 73/73 e2e, 505 quadros/0 diferenças/0 ausentes. Logs em exports/qa-camera3d-*.log.
+
+- Implementado modo explícito `camera.props.mode: '3d'`: órbita X/Y, dolly e FOV horizontal; x/y/z é o alvo.
+  Câmera 2D continua padrão. Schema acrescenta defaults mode=2d, fov=40, orbitX/Y=0, dolly=0.
+- `cameraProjection/projectPose/usesPerspective` em space3d compartilham a transformação com render, profundidade,
+  seleção e gestos. Planos sem transformações 3D entram na perspectiva quando a câmera está em 3D; HUD p=0 não.
+  Caneta criando nova camada também converte o primeiro ponto pelo plano no tempo atual.
+- SDK aceita mode/fov/orbitX/orbitY/dolly e aliases de keyframes; painel e timeline expõem os campos animáveis.
+  Lottie avisa da limitação; lint geométrico continua 2D (validar enquadramento com stills/pixels).
+- QA: `tests/unit/camera3d.test.ts` e `tests/e2e/camera3d.spec.ts`: matemática, compatibilidade, HUD, blur,
+  seleção/arraste, controles/keyframes, save/reopen e caneta. Captura: `exports/qa-camera3d.png`.
+- Schema e referência SDK regenerados; validação final em andamento (ver checkpoint acima).
+- Próximos: lag no parenting e revalidações dos briefings/clones; modelos GLB/OBJ depois. Sem commit/push.
+
+## Cursor em perspectiva — continuação de 08/10/2026
+
+- Cursor 3D integrado ao renderer e ao editor. `pose4` usa a posição da trajetória e o aperto do clique; `rasterPose4`
+  deixa o aperto para o raster local, evitando aplicá-lo duas vezes. O raster limpa os pontos do cursor para não
+  deslocar novamente seu desenho dentro do buffer. A margem local inclui a onda completa de clique.
+- Preview: pontos/linha da trajetória passam pelo plano do pai na profundidade atual; arraste de pontos e da
+  trajetória inteira converte o mouse por esse plano. Corrigido também o arraste 2D sob pais/câmera. Um undo por gesto.
+- QA: `tests/e2e/space3d-cursor.spec.ts` mede posição nos pixels, press único, onda sem corte, blur automático/opt-out,
+  determinismo em seeks e edição sob pais/câmera em 2D/3D. Dois unitários comparam a transformação ao cursor 2D e
+  cobrem fallback para x/y animados. Captura local: `exports/qa-space3d-cursor.png`.
+- **Validação final:** typecheck e git diff --check limpos; 1072/1072 unitários; regressão 505 quadros, 0 diferentes
+  e 0 ausentes. E2E: 68/69 na suíte completa; SVG excedeu o timeout durante uma pausa/demora anormal da execução
+  (16 min). Reexecutado isoladamente, sem alteração de código/timeout: passou em 8,2 s. Todos os 69 casos aprovados
+  ao considerar essa reexecução. Captura do cursor inspecionada; baseline preservada.
+- Próxima etapa: câmera 3D completa (órbita/dolly/fov); depois lag no parenting e revalidações dos briefings/clones.
+  Sem mudança de schema, commit ou push. Não regravar baseline para esconder diferenças.
+
+## Caneta, vértices e trajetórias em perspectiva — continuação de 08/10/2026
+
+- Caneta e edição de vértices/tangentes agora convertem entre coordenadas locais e perspectiva. Grupos vetoriais
+  aninhados usam os valores animados do quadro atual, com pais e câmera. Planos atrás do olho/de perfil não aceitam
+  geometria inválida; contornos são interrompidos em pontos não projetáveis.
+- Pontos e alças de `motionPath` usam o plano do pai na profundidade atual da camada. O mapa fica fixo durante o
+  gesto. Corrigido encurtamento cumulativo da alça oposta por arredondamento: seu comprimento é capturado no início.
+- Arquivos: `src/editor/planeInteraction.ts`, `usePathTools.tsx`, `Preview.tsx`.
+  QA em `tests/e2e/space3d-paths.spec.ts`; captura local `exports/qa-space3d-paths.png` inspecionada.
+- **Validação final:** typecheck limpo; 1070/1070 unitários; 65/65 e2e; regressão com 505 quadros, 0 diferentes
+  e 0 ausentes. Baseline preservada; git diff --check limpo.
+- Próximos: integrar a camada `cursor` e seus controles de pontos ao 3D (o renderer tem tratamento próprio de posição
+  e aperto), câmera 3D completa, lag e revalidações dos briefings/clones. A v1.1 inteira não está concluída.
+  Sem alteração de schema ou renderer nesta rodada; nenhum commit/push. Preservar baseline e arquivos anteriores.
+
+## Seleção em perspectiva — continuação de 08/10/2026
+
+- **Validação final:** typecheck limpo; 1070/1070 unitários; 61/61 e2e completos; regressão 505 quadros, 0 diferentes
+  e 0 ausentes. Baseline preservada. Captura da seleção em perspectiva inspecionada visualmente.
+
+- Seleção, alças, clique/duplo clique, arraste, escala e rotação da camada agora usam a projeção 3D com pais e câmera.
+  Clique respeita profundidade e rejeita planos de perfil/atrás do olho; gesto continua sendo um passo de undo.
+- Matemática: `planeMap` em `src/render/space3d.ts` faz projeção/inversa exata; `src/editor/planeInteraction.ts`
+  aplica caixas e captura os planos de translação/escala/rotação no início do gesto. `depthOrder` foi movida, sem mudar
+  a regra, do renderer para space3d e compartilhada com o editor.
+- QA: `tests/e2e/space3d-selection.spec.ts` cobre seleção por profundidade, limites projetados, arraste sob pai/câmera,
+  escala/rotação e undo. Captura local: `exports/qa-space3d-selection.png`.
+- Limite restante do preview: caneta/vértices vetoriais e pontos/alças de trajetórias ainda usam geometria 2D.
+  Próxima integração do preview deve aplicar a projeção também a esses controles; câmera 3D completa e lag permanecem
+  pendentes, seguidos das revalidações de saas/app/clones. Nenhum commit/push nesta rodada.
+
+## Continuação Codex — 08/10/2026
+
+- **Validação desta entrega:** typecheck limpo; unitários 1067/1067; e2e completos 58/58; regressão 505 quadros,
+  0 diferentes e 0 ausentes. Baseline preservada. QA visual do editor: `exports/qa-space3d-editor.png` (local/ignorado).
+
+- Retomada em `D:/Motionlabs` (`D:/motion-lab-local` é outro projeto). Todas as alterações anteriores preservadas;
+  nenhum commit/push. As sessões dev2/dev3/QA citadas no histórico são do Claude, não agentes ativos nesta sessão.
+- O código recebido estava além da tabela antiga: camada HTML e as quatro regras de variação do lint já implementadas.
+- Integração corrigida: JSDoc de `layer.null` recolocado; exemplo executável de `layer.html` incluído; SDK.md regenerado.
+- Editor: seção Plano 3D (rotationX, rotationY, z), keyframes e nomes na timeline; perspectiva com reset automático e
+  autoMotionBlur nas configurações. Corrigido `setPath`: a primeira edição de transformações 3D opcionais era ignorada.
+- Render: motion blur dos planos depois da projeção, em Float32 com alfa pré-multiplicado, incluindo pais e câmera 2D;
+  automático por deslocamento das bordas projetadas; false por camada prevalece. HTML aguarda todos os rasters amostrados.
+  Blend add em planos passa pela soma em luz linear. Código novo: `src/render/motionBlur.ts`.
+- Testes novos: `space3d-editor.spec.ts` (edição, undo, keyframes, save/reopen), `space3d-blur.spec.ts` (média dos
+  quadros projetados, determinismo, movimento do pai, auto/opt-out, HTML, câmera e add). Unitário cobre edição opcional.
+- Próximos passos (atualizados na seção acima): câmera 3D com órbita/dolly/fov e lag no parenting continuam pendentes do plano. Só depois, revalidação dos clones e saas/app.
+  GLB/OBJ é a etapa 4B posterior. Não considerar o plano v1.1 inteiro concluído.
+- Custo: blur 3D faz uma rasterização/projeção por amostra e usa buffers do tamanho do quadro; otimização futura deve
+  manter os testes de pixels. Não atualizar a baseline para esconder diferenças.
+
+## Onde estamos (07/10/2026, noite)
+- v1.0.0 publicada (tag `v1.0.0`, repo privado mau-munchies/MotionLabs). **Não commitar/pushar sem o Mau pedir.**
+- Mudanças locais ainda sem commit: alça para redimensionar a timeline na vertical (`src/editor/Timeline.tsx`,
+  `src/editor/styles.css`, `tests/e2e/timeline-resize.spec.ts` — verde) e este handoff + `docs/PLANO-V1.1.md`.
+- `Videoteste/` (vídeos de terceiros dos testes de clonagem) está fora do git por estar não rastreado — **nunca adicionar**.
+  Projetos de teste/clientes ficam em `projects/` (git-ignored): g1-vinheta, dexatel-teste2, orvo-clone, cursed-*, grail-ad.
+- **Etapa 1 do plano v1.1 em andamento** (ver tabela abaixo).
+
+## Etapa 1+ — quem faz o quê (atualizado 07/10 noite)
+| Item | Dono | Estado |
+|---|---|---|
+| 0 régua `scripts/bench-clone.ts` | QA | **pronto** — base: g1 8,9 · Dexatel 8,9 · Orvo 5,6 (modo motion). Uso: `node bin/motionlabs.mjs run scripts/bench-clone.ts <orig.mp4> <clone.mp4> --out rel.md [--mode full] [--cuts auto|t1,t2]` |
+| 1 fluidez | PrincipalDev | **pronto** — easings `back`/`elastic`/`bounce`; keyframe `continuous`; mola com velocidade herdada; `settings.autoMotionBlur`; testes `fluidity.test.ts` |
+| 2 luz/VFX | dev3 | **pronto** — `fx.bloom`, `fx.edgeGlow`, `fx.sheen`, blend `add` em luz linear (`src/render/fxLight.ts`), presets, demo `projects/fx-light-demo.motion` (na regressão) |
+| 3 texto vivo | dev2 | **pronto** — `props.spans`, animadores `typing`/`scramble`/`swap`, `box: 'ink'`, `anchor` no SDK; e2e `textlive.spec.ts` |
+| 4A planos 3D | PrincipalDev | **pronto (núcleo)** — `rotationX`/`rotationY`/`z` em qualquer camada/null + `settings.perspective`; `src/render/space3d.ts` (homografia exata por pixel na CPU, determinística); ordem por profundidade por grupo 3D; demo `projects/space3d-demo.motion`; testes `space3d.test.ts`. Falta: motion blur em camadas 3D, campos no painel do editor |
+| 7 lint da variação do agente | dev2 | em andamento (hook-missing, number-mismatch, cursor-on-phone, final-frame-fade; corrigindo saída de logo-sting/cta nos modelos) |
+| 6 receitas com as features novas | dev3 | passado |
+| QA exploratória das novidades + régua no clone de luz | QA | passado |
+| 5 camada de interface (HTML/CSS) | PrincipalDev | próximo |
+| 4B modelos 3D (GLB/OBJ) | — | depois |
+
+Estado dos testes no fim desta atualização: typecheck limpo · vitest 1016/1016 · regress 505 quadros / 0 diferentes.
+`motionlabs run` agora repassa ao script tudo o que vem depois do caminho dele.
+
+## Como trabalhar (vale também para o Astra)
+- Antes de dar algo por pronto: `npm run typecheck`, `npm test`, e2e da área (`npx playwright test tests/e2e/<arquivo>`),
+  `node bin/motionlabs.mjs run scripts/regress.ts check` (**0 diferentes**; `save` só se a mudança visual for intencional
+  e aprovada). Schema mudou → `npm run schema`.
+- Nova capacidade para agentes entra em 3 lugares: SDK (`src/sdk`), MCP/CLI se fizer sentido, `docs/AGENT_GUIDE.md`.
+- Regra central: a saída de `renderFrame` depende só de (projeto, tempo) — nada de `Date.now()`, random sem semente,
+  estado acumulado.
+- No Windows: escreva arquivos com LF (`.gitattributes` já força); PowerShell 5.1 corrompe UTF-8 em edição em massa.
+- Time (sessões Claude locais): dev2, dev3, QA — só existem enquanto houver créditos Claude. No Astra, faça os itens
+  você mesmo, um de cada vez, na ordem da tabela, rodando os testes acima a cada um.
+
+---
+
+# (anterior) Handoff — Motionlabs v2
 
 > Leia isto ao retomar. Atualize ao fim de cada etapa. Plano completo: `docs/PLANO-V2.md` (registro de execução no fim).
 > Mau (dono) pediu em 06/10/2026, ~01h: **continuar gerenciando todas as fases sem parar e manter o time sempre ocupado**.
@@ -160,6 +351,15 @@
   clipe); dev3 → screenDive + labelSize sem efeito + countdown "99:99:99:99"/"abc" (P3-60) + placeholder do phone-hand;
   QA → reteste da UI de gradação. Registrado: fileira de criação cortada a 390 px sem indicação de rolagem (P3, editor).
 - **Aguardando o Mau:** aprovar estilos prontos + crítico automático; pacotes para fonte variável e whisper.
+
+## v1.0.0 PUBLICADA (07/10, ~03:10)
+- Repositório privado **github.com/mau-munchies/MotionLabs**, branch `main` @ a7e6156, tag `v1.0.0`.
+- Bateria final na árvore congelada: tsc limpo, vitest 975/975, e2e 50/50, regress 466/0, schema em dia; QA: fumaça
+  no editor + modelos somente leitura verdes. CHANGELOG.md com "Conhecidos".
+- Regras: material de cliente (Miss Coco, Venna) nunca entra no repo (`projects/*` ignorado, exceto os 13 projetos da
+  regressão); **nenhum commit/push sem o Mau pedir**. LF forçado por `.gitattributes`.
+- Revalidação às cegas (07/10): Motionlabs 7,55 de média (saas 8,35 em 1º nos dois avaliadores; app 6,75), Remotion
+  7,2, HyperFrames 7,2 — ver docs/TESTE-COMPARATIVO.md.
 
 ## Estado 07/10 — v1 COMPLETA em funcionalidades (decisão do Mau: v1 completa antes de lançar; git + tag v1.0.0 no fim)
 - Feito: crítico automático no `review` (`src/node/critic.ts`, calibrado nas 4 ondas: erro médio ~0,25), estilos prontos

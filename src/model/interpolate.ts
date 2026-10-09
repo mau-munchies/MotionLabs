@@ -1,4 +1,4 @@
-import { easingFn } from './easing';
+import { easingFn, springPositionV, springSettleTime } from './easing';
 import { fbm1, hashString, wave } from './ml';
 import { motionPathAt } from './motionPath';
 import { canonicalPath, getPath, propKind, setPath } from './props';
@@ -29,6 +29,43 @@ export function lerpColor(a: string, b: string, t: number): string {
   );
 }
 
+/**
+ * Speed (value per second) the curve has when passing a `continuous` keyframe: the slope between its neighbours
+ * (Catmull-Rom), 0 where the value turns around (no overshoot past a peak) or at the first/last keyframe.
+ */
+export function continuousSlope(kfs: Keyframe[], i: number): number {
+  const prev = kfs[i - 1], cur = kfs[i], next = kfs[i + 1];
+  if (!prev || !next) return 0;
+  const [vp, vc, vn] = [prev.value, cur.value, next.value];
+  if (typeof vp !== 'number' || typeof vc !== 'number' || typeof vn !== 'number') return 0;
+  if ((vc - vp) * (vn - vc) <= 0) return 0;
+  const dt = next.time - prev.time;
+  return dt > 0 ? (vn - vp) / dt : 0;
+}
+
+/** slope (value/s) of segment i→i+1 at its start (end = false) or end, from its easing */
+function easedSlope(kfs: Keyframe[], i: number, end: boolean): number {
+  const a = kfs[i], b = kfs[i + 1];
+  if (typeof a.value !== 'number' || typeof b.value !== 'number') return 0;
+  const span = b.time - a.time;
+  if (span <= 0) return 0;
+  const f = easingFn(a.easing);
+  const h = 1e-4;
+  const d = end ? (f(1) - f(1 - h)) / h : (f(h) - f(0)) / h;
+  return (d * (b.value - a.value)) / span;
+}
+
+/** numeric segment with at least one continuous end: cubic Hermite with matched speeds */
+function hermiteSegment(kfs: Keyframe[], i: number, p: number): number {
+  const a = kfs[i], b = kfs[i + 1];
+  const va = a.value as number, vb = b.value as number;
+  const span = b.time - a.time;
+  const ma = a.continuous ? continuousSlope(kfs, i) : easedSlope(kfs, i, false);
+  const mb = b.continuous ? continuousSlope(kfs, i + 1) : easedSlope(kfs, i, true);
+  const p2 = p * p, p3 = p2 * p;
+  return (2 * p3 - 3 * p2 + 1) * va + (p3 - 2 * p2 + p) * span * ma + (-2 * p3 + 3 * p2) * vb + (p3 - p2) * span * mb;
+}
+
 export function interpolateKeyframes(kfs: Keyframe[], t: number): number | string {
   if (kfs.length === 1 || t <= kfs[0].time) return kfs[0].value;
   const last = kfs[kfs.length - 1];
@@ -39,6 +76,18 @@ export function interpolateKeyframes(kfs: Keyframe[], t: number): number | strin
   const b = kfs[i + 1];
   const span = b.time - a.time;
   const p = span <= 0 ? 1 : (t - a.time) / span;
+  if (typeof a.value === 'number' && typeof b.value === 'number' && span > 0 && (a.continuous || b.continuous)) {
+    const dv = b.value - a.value;
+    if (a.easing.type === 'spring' && dv !== 0) {
+      // the spring leaves with the speed it arrived with (stretched like springEase: p=1 ↔ the rest spring has settled)
+      if (!a.continuous) return a.value + dv * easingFn(a.easing)(p);
+      const { stiffness: k, damping: c, mass: m } = a.easing;
+      const settle = springSettleTime(k, c, m);
+      const v0 = (continuousSlope(kfs, i) * span) / dv / settle;
+      return p >= 1 ? b.value : a.value + dv * springPositionV(p * settle, k, c, m, v0);
+    }
+    if (a.easing.type !== 'hold' && a.easing.type !== 'spring') return hermiteSegment(kfs, i, p);
+  }
   const e = easingFn(a.easing)(p);
   if (typeof a.value === 'number' && typeof b.value === 'number') return a.value + (b.value - a.value) * e;
   if (typeof a.value === 'string' && typeof b.value === 'string') return lerpColor(a.value, b.value, Math.min(1, Math.max(0, e)));

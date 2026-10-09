@@ -3,6 +3,8 @@
  * that existing videos still render identically.
  *   npx motionlabs run scripts/regress.ts save   [projectDirs...]
  *   npx motionlabs run scripts/regress.ts check  [projectDirs...]
+ * With project dirs, `save` only replaces THOSE projects in the baseline (the others keep their hashes) and `check`
+ * only compares them — add a new fixed project without re-baselining the rest.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -26,6 +28,8 @@ const dirs = dirsArg.length
       'projects/textpath-demo.motion', 'projects/audio-demo.motion', 'projects/cmp-showreel.motion', 'projects/video-demo.motion',
       // determinism: big counter text under texture.grain (a GPU canvas there made frames differ between runs)
       'projects/cofrinho-depoimento.motion', 'projects/lut-demo.motion',
+      // v1.1 light: bloom, edgeGlow, sheen and the linear `add` blend (scripts/fx-light-demo.ts)
+      'projects/fx-light-demo.motion',
     ].filter((d) =>
       fs.existsSync(path.join(ROOT, d, 'project.json')),
     );
@@ -62,11 +66,18 @@ async function hashes(): Promise<Record<string, string>> {
 }
 
 const current = await hashes();
+const mine = (k: string) => !dirsArg.length || dirs.includes(k.slice(0, k.lastIndexOf('#')));
 if (mode === 'save') {
-  fs.writeFileSync(BASELINE, JSON.stringify(current, null, 1));
-  console.log(`baseline salva: ${Object.keys(current).length} frames de ${dirs.length} projetos`);
+  // given dirs: replace only theirs, keep every other project's hashes
+  const kept: Record<string, string> = dirsArg.length && fs.existsSync(BASELINE)
+    ? Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(BASELINE, 'utf8')) as Record<string, string>).filter(([k]) => !mine(k)))
+    : {};
+  fs.writeFileSync(BASELINE, JSON.stringify({ ...kept, ...current }, null, 1));
+  console.log(`baseline salva: ${Object.keys(current).length} frames de ${dirs.length} projetos${dirsArg.length ? ` (${Object.keys(kept).length} de outros projetos mantidos)` : ''}`);
 } else {
-  const base: Record<string, string> = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
+  const base: Record<string, string> = Object.fromEntries(
+    Object.entries(JSON.parse(fs.readFileSync(BASELINE, 'utf8')) as Record<string, string>).filter(([k]) => mine(k)),
+  );
   const diffs = Object.keys(base).filter((k) => current[k] !== base[k]);
   const missing = Object.keys(base).filter((k) => !(k in current));
   console.log(`${Object.keys(base).length} frames comparados · ${diffs.length} diferentes · ${missing.length} ausentes`);

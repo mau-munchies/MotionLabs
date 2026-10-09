@@ -1,7 +1,9 @@
+import { parentLocalTime } from '../model/parenting';
 import { easingFn } from '../model/easing';
 import { onPathBox } from './textPath';
 import { evaluatedLayer, resolveLayer, type EvalContext, type ResolvedTransform } from '../model/interpolate';
-import type { CursorProps, Layer, Scene, TextProps } from '../model/schema';
+import type { CursorProps, Layer, Scene, TextProps, TextSpan } from '../model/schema';
+import { activeSpans, spanLines } from '../model/textAnimatorLive';
 import { fontCss } from './assets';
 import { vectorBounds } from './vector';
 
@@ -45,12 +47,26 @@ export function getMeasureCtx(): Ctx {
   return measureCtx;
 }
 
+/** A style run of rich text inside one line: characters [start, end) of the line. */
+export interface TextRun {
+  start: number;
+  end: number;
+  /** CSS font of the run (weight / italic of its span) */
+  font: string;
+  color: string | null;
+  width: number;
+}
+
 export interface TextLayout {
   lines: string[];
   widths: number[];
   width: number;
   height: number;
   lineHeightPx: number;
+  /** rich text (props.spans): the runs of each line; absent for plain text */
+  runs?: TextRun[][];
+  /** box: 'ink' — the painted glyphs' bounds in the line box's space ((0,0) = its top-left corner) */
+  ink?: Box;
 }
 
 export function applyTextStyle(ctx: Ctx, p: TextProps) {
@@ -58,20 +74,146 @@ export function applyTextStyle(ctx: Ctx, p: TextProps) {
   (ctx as unknown as { letterSpacing: string }).letterSpacing = `${p.letterSpacing}px`;
 }
 
+/** CSS font of a span: its weight and italic over the layer's family and size */
+export function spanFont(p: TextProps, s: Pick<TextSpan, 'weight' | 'italic'>): string {
+  return `${s.italic ? 'italic ' : ''}${fontCss(s.weight ?? p.fontWeight, p.fontSize, p.fontFamily)}`;
+}
+
 export function layoutText(ctx: Ctx, p: TextProps): TextLayout {
   ctx.save();
   applyTextStyle(ctx, p);
-  const lines = p.content.split('\n');
-  const widths = lines.map((l) => ctx.measureText(l).width);
-  ctx.restore();
+  const spans = activeSpans(p);
+  let lines: string[];
+  let widths: number[];
+  let runs: TextRun[][] | undefined;
+  if (spans) {
+    // rich text: each run measured with its own font; a line's width is the sum (letter spacing follows every glyph)
+    const segs = spanLines(spans);
+    lines = segs.map((l) => l.map((s) => s.text).join(''));
+    runs = segs.map((l) => {
+      let at = 0;
+      return l.map((s) => {
+        const font = spanFont(p, s);
+        ctx.font = font;
+        const r = { start: at, end: at + s.text.length, font, color: s.color ?? null, width: ctx.measureText(s.text).width };
+        at = r.end;
+        return r;
+      });
+    });
+    widths = runs.map((rs) => rs.reduce((w, r) => w + r.width, 0));
+  } else {
+    lines = p.content.split('\n');
+    widths = lines.map((l) => ctx.measureText(l).width);
+  }
   const lineHeightPx = p.fontSize * p.lineHeight;
-  return {
+  const t: TextLayout = {
     lines,
     widths,
     width: Math.max(1, ...widths),
     height: Math.max(1, lines.length * lineHeightPx),
     lineHeightPx,
+    ...(runs ? { runs } : {}),
   };
+  if (p.box === 'ink') {
+    applyTextStyle(ctx, p);
+    t.ink = inkBounds(ctx, t, p.align);
+  }
+  ctx.restore();
+  return t;
+}
+
+/** x of line `i` inside the line box (alignment) */
+export function lineOffset(t: TextLayout, i: number, align: TextProps['align']): number {
+  const lw = t.widths[i];
+  return align === 'left' ? 0 : align === 'right' ? t.width - lw : (t.width - lw) / 2;
+}
+
+/** Tight bounds of the painted glyphs (canvas actualBoundingBox), drawn as renderFrame draws them (baseline middle). */
+function inkBounds(ctx: Ctx, t: TextLayout, align: TextProps['align']): Box {
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  const base = ctx.font;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  t.lines.forEach((line, i) => {
+    const cy = (i + 0.5) * t.lineHeightPx;
+    const pieces = t.runs ? t.runs[i].map((r) => ({ s: line.slice(r.start, r.end), font: r.font, at: r.start })) : [{ s: line, font: base, at: 0 }];
+    for (const pc of pieces) {
+      if (!pc.s.trim()) continue;
+      const x = lineOffset(t, i, align) + prefixWidth(ctx, t, i, pc.at);
+      ctx.font = pc.font;
+      const m = ctx.measureText(pc.s);
+      ctx.font = base;
+      x0 = Math.min(x0, x - m.actualBoundingBoxLeft);
+      x1 = Math.max(x1, x + m.actualBoundingBoxRight);
+      y0 = Math.min(y0, cy - m.actualBoundingBoxAscent);
+      y1 = Math.max(y1, cy + m.actualBoundingBoxDescent);
+    }
+  });
+  if (!Number.isFinite(x0) || !Number.isFinite(y0)) return { x: 0, y: 0, w: t.width, h: t.height };
+  return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
+}
+
+/** Top-left of the line box inside the layer box (they differ with box: 'ink'). */
+export function textOrigin(t: TextLayout, box: Box): Box {
+  return t.ink ? { x: box.x - t.ink.x, y: box.y - t.ink.y, w: t.width, h: t.height } : box;
+}
+
+/** Width of the first `k` characters of line `li` (rich text: run by run). The context font must be the layer's. */
+export function prefixWidth(ctx: Ctx, t: TextLayout, li: number, k: number): number {
+  const line = t.lines[li];
+  const runs = t.runs?.[li];
+  if (!runs) return ctx.measureText(line.slice(0, k)).width;
+  const base = ctx.font;
+  let w = 0;
+  for (const r of runs) {
+    if (k >= r.end) {
+      w += r.width;
+      continue;
+    }
+    if (k > r.start) {
+      ctx.font = r.font;
+      w += ctx.measureText(line.slice(r.start, k)).width;
+    }
+    break;
+  }
+  ctx.font = base;
+  return w;
+}
+
+/** The run that character `k` of line `li` belongs to (rich text), else undefined. */
+export function runAt(t: TextLayout, li: number, k: number): TextRun | undefined {
+  return t.runs?.[li]?.find((r) => k >= r.start && k < r.end);
+}
+
+/**
+ * Draws characters [a, b) of line `li` starting at x (baseline/alignment already set on the context). Rich text: each
+ * run with its font, and its color through `fill` (default: the run's color, else the current fill).
+ */
+export function fillLineRange(ctx: Ctx, t: TextLayout, li: number, a: number, b: number, x: number, y: number, fill?: (runColor: string | null) => string) {
+  const line = t.lines[li];
+  const runs = t.runs?.[li];
+  if (!runs) {
+    ctx.fillText(a === 0 && b >= line.length ? line : line.slice(a, b), x, y);
+    return;
+  }
+  const font = ctx.font;
+  const style = ctx.fillStyle;
+  let cx = x;
+  for (const r of runs) {
+    const s = Math.max(a, r.start);
+    const e = Math.min(b, r.end);
+    if (e <= s) continue;
+    ctx.font = r.font;
+    ctx.fillStyle = fill ? fill(r.color) : (r.color ?? style);
+    const piece = line.slice(s, e);
+    ctx.fillText(piece, cx, y);
+    cx += s === r.start && e === r.end ? r.width : ctx.measureText(piece).width;
+  }
+  ctx.font = font;
+  ctx.fillStyle = style;
 }
 
 // ---------- Cursor path ----------
@@ -122,6 +264,11 @@ export interface Box {
   h: number;
 }
 
+/** Local raster margin for perspective planes, including the full cursor click wave. */
+export function planePadding(layer: Layer, box: Box): number {
+  return Math.max(48, 0.2 * Math.max(box.w, box.h), layer.type === 'cursor' ? 1.4 * layer.props.size : 0);
+}
+
 /**
  * Content box in the layer's local (pre-transform) space. Pass the evaluated layer (animated props applied)
  * and, when anchors are animated, the resolved anchors.
@@ -133,7 +280,10 @@ export function layerBox(layer: Layer, ctx: Ctx = getMeasureCtx(), anchor?: { an
     case 'text': {
       if (layer.props.onPath && layer.props.onPath.path.vertices.length > 1) return onPathBox(layer.props);
       const t = layoutText(ctx, layer.props);
-      return { x: -ax * t.width, y: -ay * t.height, w: t.width, h: t.height };
+      // box: 'ink' — the anchors measure the painted glyphs
+      const w = t.ink ? t.ink.w : t.width;
+      const h = t.ink ? t.ink.h : t.height;
+      return { x: -ax * w, y: -ay * h, w, h };
     }
     case 'shape':
     case 'image':
@@ -154,7 +304,8 @@ export function layerBox(layer: Layer, ctx: Ctx = getMeasureCtx(), anchor?: { an
       return { x: -60, y: -40, w: 120, h: 80 };
     case 'comp':
     case 'procedural':
-    case 'component': {
+    case 'component':
+    case 'html': {
       const { width: w, height: h } = layer.props;
       return { x: -ax * w, y: -ay * h, w, h };
     }
@@ -201,7 +352,7 @@ export function layerPose(layer: Layer, localT: number, ctx: EvalContext = {}): 
   if (layer.parent && ctx.scene && depth < 16) {
     const parent = ctx.scene.layers.find((l) => l.id === layer.parent);
     if (parent && parent.id !== layer.id) {
-      const parentT = localT + layer.start - parent.start;
+      const parentT = parentLocalTime(layer, parent, localT);
       matrix = mul(layerPose(parent, parentT, { ...ctx, depth: depth + 1 }).matrix, matrix);
     }
   }
@@ -235,6 +386,7 @@ export function cameraView(layer: Layer, localT: number, ctx: EvalContext): Mat 
   const hit = activeCamera(ctx.scene, layer.start + localT);
   if (!hit) return null;
   const { cam } = hit;
+  if (cam.props.mode === '3d') return null; // perspective is applied by space3d, once, before projection
   const r = resolveLayer(cam, hit.localT, { ...ctx, depth: 1 });
   const cx = cam.props.centerX;
   const cy = cam.props.centerY;
@@ -275,6 +427,6 @@ export function parentMatrix(layer: Layer, localT: number, ctx: EvalContext = {}
   if (!layer.parent || !ctx.scene) return view ?? IDENTITY;
   const parent = ctx.scene.layers.find((l) => l.id === layer.parent);
   if (!parent || parent.id === layer.id) return view ?? IDENTITY;
-  const chain = layerPose(parent, localT + layer.start - parent.start, { ...ctx, depth: 1 }).matrix;
+  const chain = layerPose(parent, parentLocalTime(layer, parent, localT), { ...ctx, depth: 1 }).matrix;
   return view ? mul(view, chain) : chain;
 }

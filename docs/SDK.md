@@ -24,17 +24,18 @@ Keyframes ficam na camada e o tempo é relativo ao início dela; a cena define o
 - **style**: [`style`](#style)
 - **brand**: [`defineBrand`](#definebrand)
 - **Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo**: [`createProject`](#createproject) · [`importAssets`](#importassets) · [`importSvgString`](#importsvgstring) · [`readProject`](#readproject) · [`writeProject`](#writeproject) · [`validateProject`](#validateproject) · [`resolveProjectDir`](#resolveprojectdir) · [`renderStills`](#renderstills) · [`writeStills`](#writestills) · [`renderVideo`](#rendervideo) · [`stopEngine`](#stopengine) · [`vectorLayerFromSvg`](#vectorlayerfromsvg) · [`svgToVectorItems`](#svgtovectoritems) · [`lottieToScene`](#lottietoscene) · [`lottieToLayers`](#lottietolayers) · [`exportLottie`](#exportlottie) · [`projectToLottie`](#projecttolottie) · [`analyzeAsset`](#analyzeasset) · [`readAnalysis`](#readanalysis) · [`synthBeat`](#synthbeat) · [`encodeWav`](#encodewav) · [`applyRecipe`](#applyrecipe) · [`searchCatalog`](#searchcatalog) · [`getRecipe`](#getrecipe) · [`reframeDir`](#reframedir) · [`reframeProject`](#reframeproject) · [`createBrand`](#createbrand) · [`applyBrand`](#applybrand) · [`listBrands`](#listbrands) · [`readBrand`](#readbrand) · [`updateBrand`](#updatebrand)
-- **Opções**: [`LayerOptions`](#layeroptions) · [`TextOptions`](#textoptions) · [`ShapeOptions`](#shapeoptions) · [`ImageOptions`](#imageoptions) · [`CursorOptions`](#cursoroptions) · [`CameraOptions`](#cameraoptions) · [`NullOptions`](#nulloptions) · [`VideoOptions`](#videooptions) · [`CompLayerOptions`](#complayeroptions) · [`ProjectOptions`](#projectoptions) · [`DrawOptions`](#drawoptions) · [`GroupTransform`](#grouptransform) · [`ProceduralLayerOptions`](#procedurallayeroptions) · [`ProceduralDefinition`](#proceduraldefinition) · [`ComponentLayerOptions`](#componentlayeroptions) · [`ComponentDefinition`](#componentdefinition) · [`OnBeatsOptions`](#onbeatsoptions) · [`BeatPulseOptions`](#beatpulseoptions) · [`AudioTrackOptions`](#audiotrackoptions) · [`SplitOptions`](#splitoptions) · [`TransitionOptions`](#transitionoptions) · [`SequenceOptions`](#sequenceoptions) · [`CreateOptions`](#createoptions) · [`ImportOptions`](#importoptions) · [`SvgImportOptions`](#svgimportoptions) · [`LottieImportOptions`](#lottieimportoptions) · [`LottieExportOptions`](#lottieexportoptions) · [`BeatSynthOptions`](#beatsynthoptions) · [`AnalyzeOptions`](#analyzeoptions) · [`ApplyOptions`](#applyoptions) · [`ReframeDirOptions`](#reframediroptions) · [`ReframeOptions`](#reframeoptions)
+- **Opções**: [`LayerOptions`](#layeroptions) · [`TextOptions`](#textoptions) · [`ShapeOptions`](#shapeoptions) · [`ImageOptions`](#imageoptions) · [`CursorOptions`](#cursoroptions) · [`CameraOptions`](#cameraoptions) · [`NullOptions`](#nulloptions) · [`HtmlOptions`](#htmloptions) · [`VideoOptions`](#videooptions) · [`CompLayerOptions`](#complayeroptions) · [`ProjectOptions`](#projectoptions) · [`DrawOptions`](#drawoptions) · [`GroupTransform`](#grouptransform) · [`ProceduralLayerOptions`](#procedurallayeroptions) · [`ProceduralDefinition`](#proceduraldefinition) · [`ComponentLayerOptions`](#componentlayeroptions) · [`ComponentDefinition`](#componentdefinition) · [`OnBeatsOptions`](#onbeatsoptions) · [`BeatPulseOptions`](#beatpulseoptions) · [`AudioTrackOptions`](#audiotrackoptions) · [`SplitOptions`](#splitoptions) · [`TransitionOptions`](#transitionoptions) · [`SequenceOptions`](#sequenceoptions) · [`CreateOptions`](#createoptions) · [`ImportOptions`](#importoptions) · [`SvgImportOptions`](#svgimportoptions) · [`LottieImportOptions`](#lottieimportoptions) · [`LottieExportOptions`](#lottieexportoptions) · [`BeatSynthOptions`](#beatsynthoptions) · [`AnalyzeOptions`](#analyzeoptions) · [`ApplyOptions`](#applyoptions) · [`ReframeDirOptions`](#reframediroptions) · [`ReframeOptions`](#reframeoptions)
 
 ## Projeto, cenas e camadas
 
 ### kf
-Keyframe at `time` (s, relative to the layer start). `easing` shapes the segment towards the NEXT keyframe.
+A keyframe. `{ continuous: true }` makes the curve pass through it without stopping (the speed arriving = the speed leaving, AE "continuous"), e.g. a path x: [kf(0, 0, ease.out), kf(0.5, 300, ease.linear, { continuous: true }), kf(1, 900)].
 ```ts
-kf(time: number, value: number | string, easing: Easing = ease.linear): Keyframe
+kf(time: number, value: number | string, easing: Easing = ease.linear, o: { continuous?: boolean } = {}): Keyframe
 ```
 ```ts
-layer.text('Oi', { x: 540, y: 960, keys: { opacity: [kf(0, 0, ease.expoOut), kf(0.5, 1)] } })
+layer.text('Oi', { x: 540, y: 960, keys: { opacity: [kf(0, 0, ease.expoOut), kf(0.5, 1)],
+    x: [kf(0, 200, ease.out), kf(0.6, 540, ease.linear, { continuous: true }), kf(1.2, 900)] } }) // passes 540 without stopping
 ```
 
 ### parseTime
@@ -214,6 +215,33 @@ ease.hold: { type: 'hold' } as Easing
 ({ opacity: [kf(0, 1, ease.hold), kf(0.5, 0, ease.hold), kf(1, 1)] }) // blink
 ```
 
+### ease.back
+passes the target and comes back once; overshoot 1.70158 ≈ 10 % past it, 3 ≈ 20 %
+```ts
+ease.back(overshoot = 1.70158): Easing
+```
+```ts
+({ scale: [kf(0, 0.5, ease.back(3)), kf(0.5, 1)] }) // ~20 % past, then back
+```
+
+### ease.elastic
+wobbles around the target and settles; amplitude ≥ 1, period in fractions of the segment (0.3 = lively)
+```ts
+ease.elastic(amplitude = 1, period = 0.3): Easing
+```
+```ts
+({ rotation: [kf(0, -20, ease.elastic(1.4, 0.25)), kf(0.9, 0)] })
+```
+
+### ease.bounce
+falls onto the target and bounces `bounces` times (restitution 0..1 = height kept per bounce)
+```ts
+ease.bounce(bounces = 3, restitution = 0.5): Easing
+```
+```ts
+({ y: [kf(0, 200, ease.bounce(3, 0.45)), kf(0.9, 960)] }) // drops and bounces on the floor
+```
+
 ### expr
 Expression generators (pure, seeded). Attach with `expressions: { y: expr.wiggle(2, 20) }` or a list per path. Order on a property: posterize/loop change the time, link replaces the base value, wiggle/oscillate add on top.
 
@@ -284,9 +312,9 @@ layer.ellipse({ width: 60, height: 60, motionPath: path.smooth([{ time: 0, x: 10
 Layer builders. Every builder takes the common LayerOptions (x, y, start, duration, keys, parent, effects, masks…) plus its own.
 
 ### layer.text
-text layer; `size`/`weight`/`font`/`color` (not fontSize/fontWeight); `animate` takes a textAnim preset
+Text. Rich text: pass runs instead of a string — `layer.text(['Made for the way you ', { text: 'think', color: '#FBC751', italic: true }], …)` — each with its color/weight/italic, flowing on the same line ("\n" breaks anywhere).
 ```ts
-layer.text(content: string, o: TextOptions = {}): LayerSpec
+layer.text(text: string | (string | TextSpan)[], o: TextOptions = {}): LayerSpec
 ```
 Opções: [`TextOptions`](#textoptions)
 ```ts
@@ -344,19 +372,33 @@ layer.vector([v.ring(110, { width: 16, color: '#FBC751', draw: { at: 0.2 } })], 
 ```
 
 ### layer.camera
-Scene camera (2D): every layer of the scene moves with it by its `parallax`. `x`/`y` = the point of the world at the frame center (default: the frame center, so a new camera changes nothing — filled in by project()); `zoom` (2 = 2×, keyframe it as "scale"), `rotation` rolls the view, `motionBlur` blurs whip pans and fast zooms. The first visible camera of the scene that is active at a time wins.
+Scene camera (2D by default): every layer of the scene moves with it by its `parallax`. `x`/`y` = the point of the world at the frame center (default: the frame center, so a new camera changes nothing — filled in by project()); `zoom` (2 = 2×, keyframe it as "scale"), `rotation` rolls the view, `motionBlur` blurs whip pans and fast zooms. With mode: '3d' (or fov/orbitX/orbitY/dolly), x/y/z is the orbit target. fov is horizontal degrees (default 40), orbitX/orbitY rotate around it, and positive dolly moves toward it in px (negative moves away). Animate using keys.fov/orbitX/orbitY/dolly; JSON paths are props.fov/props.orbitX/props.orbitY/props.dolly. Parallax 0 stays fixed. The rest eye distance is project.perspective (or its width-based default); dolly stops 1 px before the target. The first visible camera of the scene that is active at a time wins.
 ```ts
 layer.camera(o: CameraOptions = {}): LayerSpec
 ```
 Opções: [`CameraOptions`](#cameraoptions)
 ```ts
 [
-    // the camera pushes in and rolls a little; the HUD (parallax 0) stays on screen, the background moves less
-    layer.camera({ zoom: 1, keys: { zoom: [kf(0, 1, ease.inOut), kf(3, 1.4)], rotation: [kf(0, 0, ease.inOut), kf(3, -4)] }, motionBlur: true }),
+    // the 3D camera orbits and moves toward its target; the HUD stays fixed, the background moves less
+    layer.camera({ mode: '3d', fov: 40, keys: { orbitY: [kf(0, -15, ease.inOut), kf(3, 15)], dolly: [kf(0, 0), kf(3, 180)] }, motionBlur: true }),
     layer.rect({ x: 540, y: 960, width: 1400, height: 2400, color: '#14213D', parallax: 0.4 }),
     layer.text('PERTO', { x: 540, y: 960, size: 160, weight: 900 }),
     layer.text('ao vivo', { x: 540, y: 1780, size: 40, parallax: 0 }),
   ]
+```
+
+### layer.html
+HTML/CSS as a layer — interface mockups, dashboards, code editors, cards — drawn by the browser, deterministic. Animate it with `vars` (CSS custom properties / {{name}}) and the usual transform keys; `{{asset:<id>}}` inserts an image asset; the project's font assets (and bundled fonts named in the CSS) work inside.
+```ts
+layer.html(markup: string, o: HtmlOptions): LayerSpec
+```
+Opções: [`HtmlOptions`](#htmloptions)
+```ts
+layer.html('<strong>{{progress:0}}%</strong>', {
+    width: 360, height: 160, x: 540, y: 960,
+    css: '.ml-html{background:#14213D;color:white;font:700 64px Inter;padding:32px}',
+    vars: { progress: 0 }, keys: { 'props.vars.progress': [kf(0, 0), kf(2, 100)] },
+  })
 ```
 
 ### layer.null
@@ -459,12 +501,30 @@ layer.text('foco', { x: 540, y: 960, animate: textAnim.center() })
 ```
 
 ### textAnim.typewriter
-letters appear one at a time
+Typing: characters appear in order at `cps` per second (or spread over `duration` s; `stagger` = seconds per character, the old option) after `delay`; spaces cost no time. `caret: true` (or { color, width, blink }) draws a text cursor after the last typed character — solid while typing, blinking (`blink` s period, 0 = steady) before and after. Ex.: `textAnim.typewriter({ cps: 14, delay: 0.4, caret: { color: '#FBC751' } })`.
 ```ts
-textAnim.typewriter(o: PhaseOpts & AnimOpts = {})
+textAnim.typewriter(o: { cps?: number; duration?: number; stagger?: number; delay?: number; caret?: boolean | TypingCaret | null } & Omit<AnimOpts, 'unit' | 'order' | 'clip'> = {}): TextAnimator
 ```
 ```ts
-layer.text('digitando…', { x: 540, y: 960, animate: textAnim.typewriter({ stagger: 0.06 }) })
+layer.text('npm install motionlabs', { x: 120, y: 960, size: 56, font: 'JetBrains Mono', anchor: 'left', animate: textAnim.typewriter({ cps: 14, delay: 0.3, caret: { color: '#FBC751' } }) })
+```
+
+### textAnim.scramble
+Scramble (decode): each letter cycles through `glyphs` random characters of `charset` for `duration` s, then settles — a wave (`stagger` s between letters, in `order`), or `together: true`: all start scrambled and settle one by one. Seeded (`seed`): the same frames on every render. `color` tints the letters while they scramble.
+```ts
+textAnim.scramble(o: ScrambleInput & Omit<AnimOpts, 'clip'> = {}): TextAnimator
+```
+```ts
+layer.text('DECODING', { x: 540, y: 960, size: 120, animate: textAnim.scramble({ duration: 0.7, stagger: 0.05, color: '#FBC751' }) })
+```
+
+### textAnim.swap
+Swap the text for `to` at `at` s (layer time), letter by letter: the old letters rise out, the new ones rise in (through a mask; `clip: false` = rise + fade). The new text keeps the old one's alignment edge. On an entrance: `textAnim.rise({ swap: { to: 'depois', at: 1.6 } })`.
+```ts
+textAnim.swap(to: string, at: number, o: Omit<SwapInput, 'to' | 'at'> & Omit<AnimOpts, 'swap'> = {}): TextAnimator
+```
+```ts
+layer.text('antes', { x: 540, y: 960, size: 140, animate: textAnim.swap('depois', 1.5) })
 ```
 
 ### textAnim.selector
@@ -1018,6 +1078,33 @@ fx.glitch(o: Opts<Fx<'glitch'>> = {}): Effect
 ```
 ```ts
 layer.text('ERRO 404', { x: 540, y: 960, size: 200, font: 'Anton', effects: [fx.glitch({ times: [0.5, 1.4], duration: 0.24 })] })
+```
+
+### fx.bloom
+light bloom in linear light: what is brighter than `threshold` (0..1) bleeds light at `scales` levels (2–5) up to `radius` px; `color` tints it. Bright parts glow without clipping to flat white — use it instead of stacking blurred circles. `fx.bloom({ threshold: 0.5, intensity: 1.4, radius: 80 })`
+```ts
+fx.bloom(o: Opts<Fx<'bloom'>> = {}): Effect
+```
+```ts
+layer.ellipse({ x: 540, y: 960, width: 300, height: 300, color: '#FF6A10', effects: [fx.bloom({ threshold: 0.2, intensity: 2, radius: 160, scales: 5 })] })
+```
+
+### fx.edgeGlow
+luminous edge from the layer's alpha (neon panels, glowing outlines of shapes, text, images): a crisp rim plus an outer halo and an inner wash reaching `width` px; `color2` makes it a gradient along `angle`. `fx.edgeGlow({ color: '#7CF7FF', color2: '#B06CFF', width: 18 })`
+```ts
+fx.edgeGlow(o: Opts<Fx<'edgeGlow'>> = {}): Effect
+```
+```ts
+layer.rect({ x: 540, y: 960, width: 700, height: 300, radius: 60, color: '#11131A', effects: [fx.edgeGlow({ color: '#3EC5FF', color2: '#8E6CFF', width: 30 })] })
+```
+
+### fx.sheen
+a band of light sweeping across the layer (cut by its alpha): animate `progress` 0 → 1. With `at`/`duration` the sweep keyframes are made for you: `fx.sheen({ at: 1.2, duration: 0.8 })` (title shine, CTA gleam)
+```ts
+fx.sheen(o: Opts<Fx<'sheen'>> & { at?: number; duration?: number } = {}): Effect
+```
+```ts
+layer.text('Chegou', { x: 540, y: 960, size: 160, color: '#8FA2FF', effects: [fx.sheen({ at: 0.8, duration: 0.9, width: 160 })] })
 ```
 
 ### mask
@@ -1636,11 +1723,15 @@ updateBrand('minha-marca', { palette: { accent: '#B7C26A' } }).brand.palette // 
 | `scaleX?` | `number` |  |
 | `scaleY?` | `number` |  |
 | `rotation?` | `number` |  |
+| `rotationX?` | `number` | 3D tilt (degrees) around the horizontal axis — top edge goes away for positive values. Makes the layer a 3D plane |
+| `rotationY?` | `number` | 3D turn (degrees) around the vertical axis — the right edge goes away for positive values |
+| `z?` | `number` | depth in px: + farther (smaller, toward the center), − closer. Perspective: project({ perspective }) |
 | `opacity?` | `number` |  |
 | `visible?` | `boolean` |  |
 | `locked?` | `boolean` |  |
 | `keys?` | `KeyMap` |  |
 | `parent?` | `LayerRef` | layer of the same scene whose position/rotation/scale this one inherits (opacity is not inherited) |
+| `lag?` | `number` | Follow the parent pose this many seconds late (>= 0); own animation and camera stay current. |
 | `blend?` | `BlendMode` | how the layer mixes with what is behind it |
 | `expressions?` | `Record<string, Expression \| Expression[]>` | expressions by property path, e.g. { rotation: expr.wiggle(1, 8), y: [expr.loop(), expr.oscillate(0.5, 10)] } |
 | `motionPath?` | `MotionPath` | curved trajectory (see `path` / `path.smooth`); replaces x/y |
@@ -1665,6 +1756,8 @@ Inclui também tudo de [`LayerOptions`](#layeroptions).
 | `animate?` | `TextAnimatorInput \| TextAnimator \| null` | letter / word / line animation (see textAnim; a hand-written animator may leave defaulted fields out) |
 | `onPath?` | `{ path: BezierPathData` | text on a path (letters on the curve, rotated to it): `path` in the layer's local space ((0,0) = layer position), e.g. v.shape.circle(300) or v.shape.points([...], { smooth: 1 }); `offset` (px, animatable as "props.onPath.offset") |
 | `fit?` | `true \| { width?: number` | keep it inside a width: the size shrinks (never grows) until the longest line fits, measured with the font's real widths — `true` = 90% of the frame (or comp) width, `{ width, minSize }` for your own. Use it for names/titles that may get longer (a client's brand): the text keeps fitting when it changes. |
+| `box?` | `'line' \| 'ink'` | what x/y (through anchorX/anchorY) hold: 'line' (default) = the advance box; 'ink' = the painted glyphs, so anchor: 'left' puts the first letter's ink exactly on x and the vertical center is what you see |
+| `anchor?` | `'left' \| 'center' \| 'right'` | horizontal anchor shortcut: 'left' = x is the text's left edge (anchorX 0), 'right' = its right edge (1) |
 
 ### ShapeOptions
 Inclui também tudo de [`LayerOptions`](#layeroptions).
@@ -1705,6 +1798,11 @@ Inclui também tudo de [`LayerOptions`](#layeroptions).
 
 | opção | tipo | descrição |
 |---|---|---|
+| `mode?` | `'2d' \| '3d'` | 2D by default; supplying a 3D option/key enables 3D unless mode is explicit. |
+| `fov?` | `number` | Horizontal field of view in degrees (1..179; default 40). |
+| `orbitX?` | `number` | Orbit around x/y/z, degrees. |
+| `orbitY?` | `number` |  |
+| `dolly?` | `number` | Pixels toward the target; negative moves away. |
 | `zoom?` | `number` | zoom factor (2 = 2× closer); animate with keys.zoom (or keys.scale) |
 
 ### NullOptions
@@ -1713,6 +1811,16 @@ Inclui também tudo de [`LayerOptions`](#layeroptions).
 | opção | tipo | descrição |
 |---|---|---|
 | `size?` | `number` | size of the invisible handle shown in the editor, px |
+
+### HtmlOptions
+Inclui também tudo de [`LayerOptions`](#layeroptions).
+
+| opção | tipo | descrição |
+|---|---|---|
+| `width` | `number` | box in px (CSS px = layer px) |
+| `height` | `number` |  |
+| `css?` | `string` | styles for the markup (no scripts; CSS animations/transitions are switched off — animate with vars) |
+| `vars?` | `Record<string, number \| string>` | animatable values: each reaches the markup as a CSS custom property (`var(--progress)`) and as `{{progress}}` text; keyframe them with keys: { 'props.vars.progress': [kf(0, 0), kf(1, 100)] } |
 
 ### VideoOptions
 Inclui também tudo de [`ImageOptions`](#imageoptions).
@@ -1759,10 +1867,13 @@ Inclui também tudo de [`LayerOptions`](#layeroptions).
 | `style?` | `string` | ready-made style (src/styles: tech-ousado, premium-suave, varejo-energetico, editorial-elegante, ludico-jovem, minimal-corporativo): saved in settings.style; the background follows it when not given, recipes applied to the project take its colors and fonts for the params you leave out, and `style(id)` gives title/body/label helpers |
 | `brand?` | `Brand & { assets?: BrandAssets }` | brand kit (`defineBrand({...})` or a brand.json): its fonts, colors and "never" over its base style, embedded in project.brand. `assets` maps its logo/product to asset ids in `assets` (recipes then fill `logo`/the product on their own). Precedence: explicit > brand > style > engine — with both, the brand wins over `style`. |
 | `shutterAngle?` | `number` |  |
+| `autoMotionBlur?` | `boolean` | motion blur only on the layers moving fast in each frame (settings.autoMotionBlur) |
+| `perspective?` | `number` | focal length (px) for 3D layers (rotationX/rotationY/z): smaller = stronger perspective; default ≈ 1.39 × width |
 | `motionBlurSamples?` | `number` |  |
 | `grade?` | `{ exposure?: number` | color grade of the whole frame: `{ exposure, contrast, saturation, temperature, lut, lutAmount }` — `lut` is the id of an imported `.cube` asset (importAssets / `motionlabs assets <pasta> filme.cube`). See "Gradação de cor" in the guide. |
 | `audioMix?` | `{ ducking?: { amount?: number` | soundtrack mix: `ducking` lowers the music (audioTrack role "music") while voice/sfx clips play — `{ ducking: {} }` uses −10 dB, attack 0.08 s, release 0.35 s; `{ ducking: { amount: -14 } }` goes deeper |
 | `loudness?` | `number \| null` | loudness target of the exported audio in LUFS (e.g. −14 for Reels/YouTube; two-pass loudnorm). Default: as mixed |
+| `hook?` | `{ mustShow: string[]` | what the briefing asks to see in the hook: layer names (or ids) that must be whole on screen by `by` s (default 1.5) — the lint rule hook-missing checks it. Ex.: `hook: { mustShow: ['Celular na mão', 'Título'] }` |
 
 ### DrawOptions
 

@@ -6,6 +6,7 @@
  * Names are automatic and unique per list ("blur", "blur2", "mask", "mask2"…) unless given. Attach keyframes with `keys`
  * (field → keyframes); they become layer keyframes at "effects.<name>.<field>" / "masks.<name>.<field>".
  */
+import { uid } from '../model/project';
 import type { BezierPathData, Easing, Effect, Keyframe, Mask, PathKey } from '../model/schema';
 
 /** Common options: explicit name, hidden, and keyframes by field ({ radius: [kf(0, 40), kf(0.6, 0)] }). */
@@ -86,6 +87,44 @@ export const fx = {
       o,
       'glitch',
     ),
+  /**
+   * light bloom in linear light: what is brighter than `threshold` (0..1) bleeds light at `scales` levels (2–5) up to
+   * `radius` px; `color` tints it. Bright parts glow without clipping to flat white — use it instead of stacking
+   * blurred circles. `fx.bloom({ threshold: 0.5, intensity: 1.4, radius: 80 })`
+   */
+  bloom: (o: Opts<Fx<'bloom'>> = {}): Effect =>
+    make<Fx<'bloom'>>(
+      { type: 'bloom', threshold: o.threshold ?? 0.6, intensity: o.intensity ?? 1, radius: o.radius ?? 40, scales: o.scales ?? 4, ...(o.color ? { color: o.color } : {}) },
+      o,
+      'bloom',
+    ),
+  /**
+   * luminous edge from the layer's alpha (neon panels, glowing outlines of shapes, text, images): a crisp rim plus an
+   * outer halo and an inner wash reaching `width` px; `color2` makes it a gradient along `angle`.
+   * `fx.edgeGlow({ color: '#7CF7FF', color2: '#B06CFF', width: 18 })`
+   */
+  edgeGlow: (o: Opts<Fx<'edgeGlow'>> = {}): Effect =>
+    make<Fx<'edgeGlow'>>(
+      { type: 'edgeGlow', width: o.width ?? 12, color: o.color ?? '#7CF7FF', ...(o.color2 ? { color2: o.color2 } : {}), angle: o.angle ?? 0,
+        intensity: o.intensity ?? 1, inner: o.inner ?? 0.35, outer: o.outer ?? 1 },
+      o,
+      'edgeGlow',
+    ),
+  /**
+   * a band of light sweeping across the layer (cut by its alpha): animate `progress` 0 → 1. With `at`/`duration` the
+   * sweep keyframes are made for you: `fx.sheen({ at: 1.2, duration: 0.8 })` (title shine, CTA gleam)
+   */
+  sheen: (o: Opts<Fx<'sheen'>> & { at?: number; duration?: number } = {}): Effect => {
+    const { at, duration, ...rest } = o;
+    const keys = at !== undefined
+      ? { progress: [{ id: uid('kf'), time: at, value: 0, easing: { type: 'easeInOut' } }, { id: uid('kf'), time: at + (duration ?? 0.8), value: 1, easing: { type: 'linear' } }] as Keyframe[], ...(rest.keys ?? {}) }
+      : rest.keys;
+    return make<Fx<'sheen'>>(
+      { type: 'sheen', angle: rest.angle ?? 20, width: rest.width ?? 80, color: rest.color ?? '#ffffff', intensity: rest.intensity ?? 0.8, progress: rest.progress ?? (at !== undefined ? 0 : 0.5) },
+      { ...rest, ...(keys ? { keys } : {}) },
+      'sheen',
+    );
+  },
 };
 
 /** Mask options; rect/ellipse are centered on (x, y) in the layer's local space ((0,0) = layer position). */

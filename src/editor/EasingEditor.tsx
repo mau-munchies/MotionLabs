@@ -87,6 +87,26 @@ export function EasingEditor({
           <p className="muted small-text">A mola é esticada para caber entre os dois keyframes.</p>
         </>
       )}
+      {value.type === 'back' && (
+        <NumberField label="Passada" value={value.overshoot} min={0} max={6} step={0.1} precision={2} onBegin={onBegin} onEnd={onEnd}
+          onChange={(v) => onChange({ ...value, overshoot: v })} tooltip="Quanto passa do alvo antes de voltar (1,7 ≈ 10 %, 3 ≈ 20 %, 0 = não passa)" />
+      )}
+      {value.type === 'elastic' && (
+        <div className="grid2">
+          <NumberField label="Amplitude" value={value.amplitude} min={1} max={4} step={0.1} precision={2} onBegin={onBegin} onEnd={onEnd}
+            onChange={(v) => onChange({ ...value, amplitude: v })} tooltip="Quanto o elástico passa do alvo (1 = o mínimo)" />
+          <NumberField label="Período" value={value.period} min={0.05} max={1} step={0.01} precision={2} onBegin={onBegin} onEnd={onEnd}
+            onChange={(v) => onChange({ ...value, period: v })} tooltip="Duração de cada balanço, em fração do trecho (menor = balança mais vezes)" />
+        </div>
+      )}
+      {value.type === 'bounce' && (
+        <div className="grid2">
+          <NumberField label="Quiques" value={value.bounces} min={1} max={8} step={1} precision={0} onBegin={onBegin} onEnd={onEnd}
+            onChange={(v) => onChange({ ...value, bounces: Math.round(v) })} tooltip="Quantas vezes quica depois de chegar" />
+          <NumberField label="Restituição" value={value.restitution} min={0.1} max={0.9} step={0.05} precision={2} onBegin={onBegin} onEnd={onEnd}
+            onChange={(v) => onChange({ ...value, restitution: v })} tooltip="Altura de cada quique em relação ao anterior (0,5 = metade)" />
+        </div>
+      )}
     </div>
   );
 }

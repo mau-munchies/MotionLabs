@@ -50,6 +50,119 @@ export class AssetRegistry {
     return this.images.get(assetId);
   }
 
+  // ---------- html layers (rasterized by the browser, async like video frames) ----------
+  /** html raster key → decoded image (LRU) */
+  private html = new Map<string, ImageEntry>();
+  /** last raster drawn per layer: shown while the next one decodes (editor preview) */
+  private htmlLast = new Map<string, HTMLImageElement>();
+  private dataUrls = new Map<string, Promise<string>>();
+
+  /**
+   * The raster of an html layer. When it is not decoded yet: counts a miss (renderLoaded re-renders), starts it and
+   * returns the layer's previous raster meanwhile.
+   */
+  htmlImage(layerId: string, key: string, build: () => Promise<string>): HTMLImageElement | null {
+    const e = this.html.get(key);
+    if (e?.status === 'ok') {
+      this.html.delete(key);
+      this.html.set(key, e);
+      this.used.add(`h|${key}`);
+      this.htmlLast.set(layerId, e.img);
+      return e.img;
+    }
+    if (e?.status === 'missing') return null;
+    this.misses++;
+    const fkey = `h|${key}`;
+    if (!this.inflight.has(fkey)) {
+      const p = build()
+        .then(async (url) => {
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+          this.html.set(key, { status: 'ok', img, key });
+        })
+        .catch((err) => {
+          console.error(`camada html ${layerId}: ${(err as Error).message ?? err}`);
+          this.html.set(key, { status: 'missing', img: new Image(), key });
+        })
+        .finally(() => {
+          this.inflight.delete(fkey);
+          // keep the 64 most recent rasters (and every one drawn in the current pass)
+          for (const k of this.html.keys()) {
+            if (this.html.size <= 64) break;
+            if (!this.used.has(`h|${k}`)) this.html.delete(k);
+          }
+          this.bump();
+        });
+      this.inflight.set(fkey, p);
+    }
+    return this.htmlLast.get(layerId) ?? null;
+  }
+
+  private dataUrl(url: string): Promise<string> {
+    let p = this.dataUrls.get(url);
+    if (!p) {
+      p = fetch(url)
+        .then((r) => {
+          if (!r.ok) throw new Error(`${r.status} ${url}`);
+          return r.blob();
+        })
+        .then((b) => new Promise<string>((res, rej) => {
+          const fr = new FileReader();
+          fr.onload = () => res(String(fr.result));
+          fr.onerror = () => rej(fr.error);
+          fr.readAsDataURL(b);
+        }));
+      this.dataUrls.set(url, p);
+    }
+    return p;
+  }
+
+  /** an asset's bytes as a data URL (images inside html layers) */
+  assetDataUrl(project: Project, id: string): Promise<string> {
+    const a = project.assets.find((x) => x.id === id);
+    if (!a || !this.dir) return Promise.resolve('');
+    return this.dataUrl(assetUrl(this.dir, a)).catch(() => '');
+  }
+
+  /**
+   * @font-face rules with embedded data for an html layer: every font asset of the project, plus the bundled faces
+   * (the page's own @font-face rules) whose family is named in `text`.
+   */
+  async fontFacesFor(project: Project, text: string): Promise<string> {
+    const out: string[] = [];
+    if (this.dir) {
+      for (const a of project.assets) {
+        if (a.type !== 'font') continue;
+        const data = await this.dataUrl(assetUrl(this.dir, a)).catch(() => '');
+        if (data) out.push(`@font-face{font-family:"${(a.fontFamily ?? a.id).replace(/"/g, '')}";font-weight:${a.fontWeight ?? 400};src:url(${data})}`);
+      }
+    }
+    if (typeof document !== 'undefined') {
+      for (const sheet of [...document.styleSheets]) {
+        let rules: CSSRuleList;
+        try {
+          rules = sheet.cssRules;
+        } catch {
+          continue;
+        }
+        for (const r of [...rules]) {
+          if (!(r instanceof CSSFontFaceRule)) continue;
+          const fam = r.style.getPropertyValue('font-family').replace(/["']/g, '').trim();
+          if (!fam || !text.includes(fam)) continue;
+          const m = /url\(["']?([^"')]+)["']?\)/.exec(r.style.getPropertyValue('src'));
+          if (!m) continue;
+          const data = await this.dataUrl(new URL(m[1], sheet.href ?? location.href).href).catch(() => '');
+          if (!data) continue;
+          const st = r.style;
+          out.push(`@font-face{font-family:"${fam}";font-weight:${st.getPropertyValue('font-weight') || 400};font-style:${st.getPropertyValue('font-style') || 'normal'};${
+            st.getPropertyValue('unicode-range') ? `unicode-range:${st.getPropertyValue('unicode-range')};` : ''}src:url(${data})}`);
+        }
+      }
+    }
+    return out.join('\n');
+  }
+
   // ---------- video frames (loaded on demand) ----------
   /** "<assetId>|<frame>" → decoded frame; Map order = least recently used first */
   frames = new Map<string, ImageEntry>();

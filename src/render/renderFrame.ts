@@ -1,7 +1,11 @@
 import { easingFn } from '../model/easing';
 import { isLayerActive, layerLocalTime, sceneAt } from '../model/project';
-import { evaluatedLayer, keyframesFor, lerpColor, type EvalContext } from '../model/interpolate';
+import { evaluatedLayer, keyframesFor, lerpColor, resolveLayer, type EvalContext } from '../model/interpolate';
 import { drawComposited, needsCompositing, type RenderEnv } from './compositor';
+import { depthOrder, usesPerspective, projectPose, rasterPose4, apply4, project3, warpPlane } from './space3d';
+import { htmlKey, htmlSvg } from './htmlLayer';
+import { compositeSamples } from './motionBlur';
+import { canonicalPath } from '../model/props';
 import { applyGrade, gradeIsNeutral } from '../model/lut';
 import { makeApi, resolveParams, resolveProcedural, runProcedural } from '../procedural/runtime';
 import { componentTime, expandComponent, resolveComponent } from '../components/runtime';
@@ -10,14 +14,23 @@ import { drawVector } from './vector';
 import { videoFrameCount, videoFrameIndex, videoSourceTime } from './video';
 import type { BlendMode, Comp, Layer, Project, Scene, TextAnimator } from '../model/schema';
 import { rankCount, splitUnits, unitRanks, unitState } from '../model/textAnimator';
+import { animatorActive, caretVisible, scrambleGlyph, swapState, typedCount } from '../model/textAnimatorLive';
 import { assets as defaultAssets, type AssetRegistry } from './assets';
 import {
   activeCamera,
   applyTextStyle,
+  cameraView,
+  getMeasureCtx,
+  fillLineRange,
   layerBox,
+  planePadding,
   layerPose,
   layoutText,
+  lineOffset,
+  prefixWidth,
   RIPPLE_DURATION,
+  runAt,
+  textOrigin,
   type Box,
   type Ctx,
   type TextLayout,
@@ -91,6 +104,16 @@ function trackDepth(ctx: Ctx): { depth: number } {
   return state;
 }
 
+/** settings.autoMotionBlur: does the layer move fast in this frame? (its own transform over one frame) */
+function movesFast(layer: Layer, localT: number, fps: number, scene: Scene): boolean {
+  if (layer.type === 'camera' || layer.type === 'null') return false;
+  const ctx = { scene };
+  const a = resolveLayer(layer, localT, ctx);
+  const b = resolveLayer(layer, localT + 1 / fps, ctx);
+  const sa = a.scale * Math.max(Math.abs(a.scaleX), Math.abs(a.scaleY)), sb = b.scale * Math.max(Math.abs(b.scaleX), Math.abs(b.scaleY));
+  return Math.hypot(b.x - a.x, b.y - a.y) > 6 || Math.abs(b.rotation - a.rotation) > 2 || Math.abs(sb - sa) > 0.03 * Math.max(Math.abs(sa), 1e-6);
+}
+
 function cameraBlurs(scene: Scene, absT: number): boolean {
   const hit = activeCamera(scene, absT - scene.start);
   return !!hit?.cam.props.motionBlur;
@@ -112,15 +135,103 @@ export function reportLayerError(id: string, msg: string | null) {
   for (const cb of errorListeners) cb();
 }
 
-function renderLayers(ctx: Ctx, scene: Scene, t: number, env: RenderEnv, registry: AssetRegistry) {
+const FLAT_PATHS = new Set(['x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'rotationX', 'rotationY', 'z']);
+
+/**
+ * A 3D layer: drawn flat (no position/rotation/scale, no parent/camera) into a buffer in its local space, at the
+ * resolution it shows, then warped onto the frame through its 4×4 pose and the perspective view (space3d.ts).
+ */
+function draw3DLayer(ctx: Ctx, layer: Layer, localT: number, scene: Scene, env: RenderEnv, registry: AssetRegistry, size: { w: number; h: number }) {
+  const ectx: EvalContext = { scene };
+  const r = resolveLayer(layer, localT, ectx);
+  if (r.opacity <= 0) return;
+  const box = layerBox(evaluatedLayer(layer, localT, ectx), getMeasureCtx(), r, localT);
+  const pad = planePadding(evaluatedLayer(layer, localT, ectx), box);
+  const lx = box.x - pad, ly = box.y - pad, lw = box.w + 2 * pad, lh = box.h + 2 * pad;
+  // The flat cursor draws its press animation once; its ripple stays unpressed in the same plane.
+  const { matrix: m, view, post } = projectPose(layer, localT, scene, { width: size.w, height: size.h, perspective: env.project.settings.perspective }, rasterPose4(layer, localT, ectx));
+  // resolution: current pixel scale × how much the plane is magnified on screen (longest projected edge / local edge)
+  const T = ctx.getTransform();
+  const pxScale = Math.hypot(T.a, T.b);
+  const P = [[lx, ly], [lx + lw, ly], [lx + lw, ly + lh], [lx, ly + lh]].map(([x, y]) => project3(view, apply4(m, x, y)));
+  const mag = Math.max(...[0, 1, 2, 3].map((i) => Math.hypot(P[(i + 1) % 4][0] - P[i][0], P[(i + 1) % 4][1] - P[i][1]) / (i % 2 ? lh : lw)));
+  const k = Math.min(Math.max(pxScale * mag, 0.25), 3, 4096 / Math.max(lw, lh));
+  const buf = document.createElement('canvas');
+  buf.width = Math.max(1, Math.ceil(lw * k));
+  buf.height = Math.max(1, Math.ceil(lh * k));
+  const bctx = buf.getContext('2d', { willReadFrequently: true })!; // CPU raster: deterministic
+  bctx.imageSmoothingEnabled = true;
+  bctx.imageSmoothingQuality = 'high';
+  bctx.setTransform(k, 0, 0, k, -lx * k, -ly * k);
+  const keep = <T,>(rec: Record<string, T> | undefined) => (rec ? Object.fromEntries(Object.entries(rec).filter(([p]) => !FLAT_PATHS.has(canonicalPath(p)))) : rec);
+  const flat = {
+    ...layer, parent: null, parallax: 0, x: 0, y: 0, rotation: 0, scale: 1, scaleX: 1, scaleY: 1, rotationX: 0, rotationY: 0, z: 0,
+    motionPath: null, motionBlur: false, blendMode: undefined, keyframes: keep(layer.keyframes)!, expressions: keep(layer.expressions),
+    // Cursor paths set world/parent position; they must not translate the local raster a second time.
+    ...(layer.type === 'cursor' ? { props: { ...layer.props, points: [] } } : {}),
+  } as Layer;
+  if (needsCompositing(flat)) {
+    drawComposited(bctx, flat, evaluatedLayer(flat, localT, ectx), localT, scene, env, (c, l, lt) => drawLayer(c, l, lt, registry, ectx, env, true), null);
+  } else {
+    drawLayer(bctx, flat, localT, registry, ectx, env);
+  }
+  ctx.save();
+  if (layer.blendMode && layer.blendMode !== 'normal') ctx.globalCompositeOperation = COMPOSITE[layer.blendMode];
+  warpPlane(ctx, buf, buf.width, buf.height, lx, ly, k, m, view, post);
+  ctx.restore();
+}
+
+/** Automatic blur measures projected corner travel, including parent and camera motion. */
+function movesFast3D(layer: Layer, t: number, scene: Scene, env: RenderEnv, size: { w: number; h: number }): boolean {
+  const ectx = { scene };
+  const corners = (u: number) => {
+    const box = layerBox(evaluatedLayer(layer, u, ectx), getMeasureCtx(), resolveLayer(layer, u, ectx), u);
+    const { matrix, view, post: camera } = projectPose(layer, u, scene, { width: size.w, height: size.h, perspective: env.project.settings.perspective });
+    return [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]].map(([x, y]) => {
+      const [px, py] = project3(view, apply4(matrix, x, y));
+      return camera ? [camera[0] * px + camera[2] * py + camera[4], camera[1] * px + camera[3] * py + camera[5]] : [px, py];
+    });
+  };
+  const a = corners(t), b = corners(t + 1 / env.project.settings.fps);
+  return a.some(([x, y], i) => Math.hypot(b[i][0] - x, b[i][1] - y) > 6);
+}
+
+function draw3DWithBlur(ctx: Ctx, layer: Layer, t: number, scene: Scene, env: RenderEnv, registry: AssetRegistry, size: { w: number; h: number }) {
+  const settings = env.project.settings;
+  const blur = layer.motionBlur === true || (layer.motionBlur !== false && (
+    ((layer.parallax ?? 1) !== 0 && cameraBlurs(scene, scene.start + layer.start + t)) ||
+    (settings.autoMotionBlur === true && movesFast3D(layer, t, scene, env, size))));
+  const span = blur ? (settings.shutterAngle ?? 180) / 360 / settings.fps : 0;
+  if (!span && layer.blendMode !== 'add') return draw3DLayer(ctx, layer, t, scene, env, registry, size);
+  const plain = { ...layer, blendMode: undefined };
+  compositeSamples(ctx, t, span, span ? settings.motionBlurSamples ?? 8 : 1,
+    (target, at) => draw3DLayer(target, plain, at, scene, env, registry, size),
+    layer.blendMode === 'add' ? 'add' : layer.blendMode ? COMPOSITE[layer.blendMode] : 'source-over');
+}
+
+function renderLayers(ctx: Ctx, scene: Scene, t: number, env: RenderEnv, registry: AssetRegistry, size = { w: env.project.settings.width, h: env.project.settings.height }) {
   const track = trackDepth(ctx);
-  for (const original of scene.layers) {
+  for (const original of depthOrder(scene, t, { width: size.w, height: size.h, perspective: env.project.settings.perspective })) {
     const localT = layerLocalTime(scene, original, t);
     if (!isLayerActive(original, localT)) continue;
+    if (original.type !== 'camera' && original.type !== 'null' && usesPerspective(original, localT, scene)) {
+      const depth = track.depth;
+      try {
+        draw3DWithBlur(ctx, original, localT, scene, env, registry, size);
+        if (layerErrors.get(original.id)?.startsWith('render: ')) reportLayerError(original.id, null);
+      } catch (e) {
+        while (track.depth > depth) ctx.restore();
+        const msg = `render: ${(e as Error).message}`;
+        if (layerErrors.get(original.id) !== msg) console.error(`camada "${original.name}" (${original.id}) não foi desenhada: ${msg}`);
+        reportLayerError(original.id, msg);
+      }
+      continue;
+    }
     // a blurring camera blurs every layer that follows it (the samples see the camera move)
-    const layer = !original.motionBlur && (original.parallax ?? 1) !== 0 && original.type !== 'camera' && cameraBlurs(scene, scene.start + original.start + localT)
-      ? { ...original, motionBlur: true }
-      : original;
+    const blurs = !original.motionBlur && original.motionBlur !== false && original.type !== 'camera' && (
+      ((original.parallax ?? 1) !== 0 && cameraBlurs(scene, scene.start + original.start + localT)) ||
+      (env.project.settings.autoMotionBlur === true && movesFast(original, localT, env.project.settings.fps, scene)));
+    const layer = blurs ? { ...original, motionBlur: true } : original;
     const depth = track.depth;
     const alpha = ctx.globalAlpha;
     const op = ctx.globalCompositeOperation;
@@ -203,7 +314,7 @@ function drawCompAt(ctx: Ctx, comp: Comp, ct: number, box: Box, env: RenderEnv, 
   bctx.setTransform(px, 0, 0, px, 0, 0);
   bctx.imageSmoothingEnabled = true;
   bctx.imageSmoothingQuality = 'high';
-  renderLayers(bctx, compScene(comp), ct, { ...env, depth: env.depth + 1 }, registry);
+  renderLayers(bctx, compScene(comp), ct, { ...env, depth: env.depth + 1 }, registry, { w: comp.width, h: comp.height });
   ctx.drawImage(buf, box.x, box.y, box.w, box.h);
 }
 
@@ -276,6 +387,15 @@ function drawLayer(
     case 'vector':
       drawVector(ctx, layer.props.items, localT);
       break;
+    case 'html': {
+      // raster at the resolution it shows (current pixel scale, in 0.25 steps so a slow zoom reuses rasters)
+      const T = ctx.getTransform();
+      const k = Math.max(0.25, Math.min(4, Math.ceil(Math.hypot(T.a, T.b) * 4) / 4));
+      const p = layer.props;
+      const img = registry.htmlImage(source.id, htmlKey(source.id, p, k), () => htmlSvg(p, k, env.project, registry));
+      if (img) ctx.drawImage(img, box.x, box.y, box.w, box.h);
+      break;
+    }
     case 'text': {
       const p = layer.props;
       if (p.onPath && p.onPath.path.vertices.length > 1) {
@@ -285,18 +405,30 @@ function drawLayer(
         break;
       }
       const t = layoutText(ctx, p);
+      // the line box (with box: 'ink' the layer box is the ink's, and the lines sit around it)
+      const tb = textOrigin(t, box);
       applyTextStyle(ctx, p);
       ctx.fillStyle = r.color;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       const lineX = (i: number) => {
         const lw = t.widths[i];
-        return p.align === 'left' ? box.x : p.align === 'right' ? box.x + box.w - lw : box.x + (box.w - lw) / 2;
+        return p.align === 'left' ? tb.x : p.align === 'right' ? tb.x + tb.w - lw : tb.x + (tb.w - lw) / 2;
       };
-      if (p.animator && (p.animator.in || p.animator.out || p.animator.selector)) {
-        drawAnimatedText(ctx, p.animator, t, box, lineX, p.fontSize, localT, layer.duration, r.color);
+      if (animatorActive(p.animator)) {
+        // swap: the new text, laid out on its own, keeps the old one's alignment edge
+        let swapTo: SwapTarget | undefined;
+        const sw = p.animator.swap;
+        if (sw && localT >= sw.at) {
+          const tB = layoutText(ctx, { ...p, content: sw.to, spans: null, box: 'line' });
+          const x = tb.x + (p.align === 'left' ? 0 : p.align === 'right' ? tb.w - tB.width : (tb.w - tB.width) / 2);
+          const bB = { x, y: tb.y + (tb.h - tB.height) / 2, w: tB.width, h: tB.height };
+          swapTo = { t: tB, box: bB, lineX: (i) => bB.x + lineOffset(tB, i, p.align) };
+        }
+        drawAnimatedText(ctx, p.animator, t, tb, lineX, p.fontSize, localT, layer.duration, r.color, null);
+        if (swapTo) drawAnimatedText(ctx, p.animator, swapTo.t, swapTo.box, swapTo.lineX, p.fontSize, localT, layer.duration, sw!.color ?? r.color, 'in');
       } else {
-        t.lines.forEach((line, i) => ctx.fillText(line, lineX(i), box.y + (i + 0.5) * t.lineHeightPx));
+        t.lines.forEach((line, i) => fillLineRange(ctx, t, i, 0, line.length, lineX(i), tb.y + (i + 0.5) * t.lineHeightPx));
       }
       break;
     }
@@ -395,13 +527,22 @@ function drawLayer(
   if (blend) ctx.restore();
 }
 
+interface SwapTarget {
+  t: TextLayout;
+  box: Box;
+  lineX: (line: number) => number;
+}
+
 /**
  * Draws text unit by unit (letter, word or line). Each unit is placed where it sits in the full line
  * (measured by prefix width, so kerning and letter spacing are kept) and transformed around its own center.
+ * Typing hides the characters not typed yet (and draws the caret), scramble swaps characters for seeded random
+ * glyphs centered on their slot, swap moves the old text out (`swap` null: the layer's own text) and the new one in
+ * (`swap` 'in': the new text, without the entrance/typing/scramble).
  */
 function drawAnimatedText(
   ctx: Ctx,
-  anim: TextAnimator,
+  animator: TextAnimator,
   t: TextLayout,
   box: Box,
   lineX: (line: number) => number,
@@ -409,8 +550,23 @@ function drawAnimatedText(
   localT: number,
   layerDuration: number,
   color: string,
+  swap: 'in' | null,
 ) {
+  const anim = swap === 'in' ? { ...animator, in: null, typing: null, scramble: null } : animator;
+  const sw = anim.swap;
+  const role = swap ?? (sw && localT >= sw.at ? 'out' : null);
+  const typing = anim.typing;
+  const scramble = anim.scramble;
+  const content = t.lines.join('\n');
+  const typed = typing ? typedCount(typing, content, localT) : Infinity;
   const units = splitUnits(t.lines, anim.unit);
+  // text-order index of each unit's first non-space character (typing and scramble count characters)
+  const charStart: number[] = [];
+  let nChars = 0;
+  for (const u of units) {
+    charStart.push(nChars);
+    for (const ch of u.text) if (ch.trim()) nChars++;
+  }
   // canvas filter lengths ignore the transform: scale blur by the current pixel scale
   const m = ctx.getTransform();
   const pxScale = Math.hypot(m.a, m.b);
@@ -432,30 +588,100 @@ function drawAnimatedText(
     const x0 = lineX(li);
     while (k < units.length && units[k].line === li) {
       const u = units[k];
-      const st = unitState(anim, ranks[k], steps, localT, layerDuration, k, units.length);
+      const c0 = charStart[k];
+      const rank = ranks[k];
+      const st = unitState(anim, rank, steps, localT, layerDuration, k, units.length);
       k++;
-      if (st.opacity <= 0 || st.scale === 0) continue;
+      const sws = role && sw ? swapState(sw, rank, localT, role) : null;
+      const opacity = st.opacity * (sws ? sws.opacity : 1);
+      const dy = st.dy + (sws ? sws.dy : 0);
+      if (opacity <= 0 || st.scale === 0) continue;
       // clip reveals: a unit still a whole line away is hidden by definition — the band's padding (kept for accents
       // and descenders at rest) let the top of tall glyphs peek in as a 1–2 px dot before the word started
-      if (anim.clip && Math.abs(st.dy) >= 0.999) continue;
-      const before = ctx.measureText(line.slice(0, u.start)).width;
-      const w = ctx.measureText(line.slice(0, u.start + u.text.length)).width - before;
+      if (anim.clip && Math.abs(dy) >= 0.999) continue;
+      // typing: nothing of this unit typed yet
+      if (c0 >= typed) continue;
+      const before = t.runs ? prefixWidth(ctx, t, li, u.start) : ctx.measureText(line.slice(0, u.start)).width;
+      const w = (t.runs ? prefixWidth(ctx, t, li, u.start + u.text.length) : ctx.measureText(line.slice(0, u.start + u.text.length)).width) - before;
       ctx.save();
-      ctx.globalAlpha = baseAlpha * st.opacity;
+      ctx.globalAlpha = baseAlpha * opacity;
+      const fill = (rc: string | null) => (st.colorAmount > 0 && st.color ? lerpColor(rc ?? color, st.color, st.colorAmount) : (rc ?? color));
       if (st.colorAmount > 0 && st.color) ctx.fillStyle = lerpColor(color, st.color, st.colorAmount);
+      else if (swap === 'in') ctx.fillStyle = color;
       const blurPx = st.blur * fontSize * pxScale * st.scale;
       if (blurPx > 0.05) ctx.filter = `blur(${blurPx.toFixed(2)}px)`;
       // spread pushes units away from (or toward) the line center, like animated tracking
       const ux = x0 + before + w / 2;
       const spread = st.spread ? (ux - (x0 + t.widths[li] / 2)) * st.spread : 0;
-      ctx.translate(ux + spread + st.dx * lh, cy + st.dy * lh);
+      ctx.translate(ux + spread + st.dx * lh, cy + dy * lh);
       if (st.rotation) ctx.rotate((st.rotation * Math.PI) / 180);
       if (st.scale !== 1) ctx.scale(st.scale, st.scale);
-      ctx.fillText(u.text, -w / 2, 0);
+      const nHere = [...u.text].filter((ch) => ch.trim()).length;
+      if (!scramble && c0 + nHere <= typed) {
+        // the whole unit as it is (the common case)
+        if (t.runs) fillLineRange(ctx, t, li, u.start, u.start + u.text.length, -w / 2, 0, fill);
+        else ctx.fillText(u.text, -w / 2, 0);
+      } else {
+        // character by character: typed ones only; scrambling ones as a random glyph centered on the real one's slot
+        let off = u.start;
+        let ci = c0;
+        for (const ch of u.text) {
+          const len = ch.length;
+          const at = off;
+          off += len;
+          if (!ch.trim()) continue;
+          const idx = ci++;
+          if (idx >= typed) break;
+          const sx = (t.runs ? prefixWidth(ctx, t, li, at) : ctx.measureText(line.slice(0, at)).width) - before - w / 2;
+          const g = scramble ? scrambleGlyph(scramble, anim.seed, rank, idx, localT, ch) : { ch, settled: true };
+          if (g.ch === null) continue;
+          if (g.settled) {
+            if (t.runs) fillLineRange(ctx, t, li, at, at + len, sx, 0, fill);
+            else ctx.fillText(ch, sx, 0);
+            continue;
+          }
+          const run = runAt(t, li, at);
+          const font = ctx.font;
+          const style = ctx.fillStyle;
+          if (run) ctx.font = run.font;
+          const slot = (t.runs ? prefixWidth(ctx, t, li, at + len) : ctx.measureText(line.slice(0, at + len)).width) - before - w / 2 - sx;
+          ctx.fillStyle = scramble?.color ?? fill(run?.color ?? null);
+          ctx.fillText(g.ch, sx + (slot - ctx.measureText(g.ch).width) / 2, 0);
+          ctx.font = font;
+          ctx.fillStyle = style;
+        }
+      }
       ctx.restore();
     }
     ctx.restore();
   });
+  // the caret: after the last typed character, on its line (at the start of the text before the first one)
+  if (typing?.caret && caretVisible(typing, content, localT)) {
+    let li = 0;
+    let at = 0;
+    if (typed > 0 && Number.isFinite(typed)) {
+      let n = 0;
+      outer: for (let i = 0; i < t.lines.length; i++) {
+        let off = 0;
+        for (const ch of t.lines[i]) {
+          off += ch.length;
+          if (ch.trim() && ++n === typed) {
+            li = i;
+            at = off;
+            break outer;
+          }
+        }
+      }
+    }
+    const cw = typing.caret.width ?? Math.max(2, fontSize * 0.06);
+    const caretH = fontSize * 0.95;
+    const x = lineX(li) + (at ? prefixWidth(ctx, t, li, at) + fontSize * 0.04 : 0);
+    ctx.save();
+    ctx.globalAlpha = baseAlpha;
+    ctx.fillStyle = typing.caret.color ?? color;
+    ctx.fillRect(x, box.y + (li + 0.5) * lh - caretH / 2, cw, caretH);
+    ctx.restore();
+  }
 }
 
 /** Time the procedural code sees: keyframed/expression "props.time" wins, otherwise layer time × speed. */

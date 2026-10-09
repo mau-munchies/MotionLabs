@@ -164,7 +164,8 @@ const TEMPLATES: Template[] = [
         [1, 'whip', { color: '#3B1F4A', streak: AMBER }],
         [2, 'gradient-shift', { from: '#3B1F4A', to: INK }],
         [2, 'text-rise-letters', { text: 'Só hoje', size: 120, y: 0.25, color: PAPER }],
-        [2, 'cta-button-click', { label: 'Garantir oferta →', confirm: 'Pedido feito ✓', posY: 0.6, length: 4.4 }],
+        // the last frame keeps the button whole (final-frame-fade)
+        [2, 'cta-button-click', { label: 'Garantir oferta →', confirm: 'Pedido feito ✓', posY: 0.6, length: 4.4, exit: false }],
       ], { background: INK }),
   },
   {
@@ -249,7 +250,7 @@ const TEMPLATES: Template[] = [
     make: (aspect) =>
       build('Vinheta de logo', aspect, [['Vinheta', 4]], [
         [0, 'bokeh-bg', { color: AMBER, count: 30, opacity: 0.25 }],
-        [0, 'logo-sting-end', { name: 'Sua Marca', tagline: 'sua frase aqui', color: NAVY, text: '#FFF4E0', length: 4 }],
+        [0, 'logo-sting-end', { name: 'Sua Marca', tagline: 'sua frase aqui', color: NAVY, text: '#FFF4E0', length: 4, exit: false }],
       ], { background: INK }),
   },
 ];

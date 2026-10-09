@@ -13,6 +13,13 @@ export const PROP_LABEL: Record<string, string> = {
   scaleX: 'Esticar X',
   scaleY: 'Esticar Y',
   rotation: 'Rotação',
+  'props.orbitX': 'Órbita X',
+  'props.orbitY': 'Órbita Y',
+  'props.dolly': 'Dolly',
+  'props.fov': 'Campo de visão',
+  rotationX: 'Rotação X',
+  rotationY: 'Rotação Y',
+  z: 'Profundidade',
   opacity: 'Opacidade',
   anchorX: 'Âncora X',
   anchorY: 'Âncora Y',
@@ -61,7 +68,7 @@ export function propLabel(path: string): string {
   return path.replace(/^props\./, '');
 }
 
-const TRANSFORM_ORDER = ['x', 'y', 'scale', 'scaleX', 'scaleY', 'rotation', 'opacity', 'anchorX', 'anchorY'];
+const TRANSFORM_ORDER = ['x', 'y', 'scale', 'scaleX', 'scaleY', 'rotation', 'rotationX', 'rotationY', 'z', 'opacity', 'anchorX', 'anchorY'];
 /** Every animated path of a layer (keyframes or expressions), transform first. */
 function animatedPaths(l: Layer): { path: string; keyed: boolean; expr: boolean }[] {
   const keyed = Object.keys(l.keyframes).filter((k) => l.keyframes[k]?.length);
@@ -112,6 +119,106 @@ function pickLayer(e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean },
   }
   s.selectLayers([id]);
   return false;
+}
+
+const TL_HEIGHT_KEY = 'ml.timelineHeight';
+const TL_MIN = 120;
+/** the preview keeps at least this much of the window above the timeline */
+const TL_KEEP_ABOVE = 240;
+
+function clampTimelineHeight(h: number) {
+  return Math.round(Math.max(TL_MIN, Math.min(h, window.innerHeight - TL_KEEP_ABOVE)));
+}
+
+function applyTimelineHeight(app: HTMLElement | null, h: number | null) {
+  if (!app) return;
+  if (h === null) app.style.removeProperty('--tl-h');
+  else app.style.setProperty('--tl-h', `${clampTimelineHeight(h)}px`);
+}
+
+/**
+ * Handle on the timeline's top edge: drag it up/down to change the timeline's height (the canvas gives/takes the
+ * room). The height is remembered; double-click goes back to the default. Arrow keys move it 20 px when focused.
+ */
+function TimelineResizer() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    const app = ref.current?.closest<HTMLElement>('.app') ?? null;
+    let stored: number | null = null;
+    try {
+      const v = Number(localStorage.getItem(TL_HEIGHT_KEY));
+      if (v > 0) stored = v;
+    } catch {
+      /* storage blocked: default height */
+    }
+    applyTimelineHeight(app, stored);
+    // keep it inside the window when the window shrinks
+    const onResize = () => {
+      const cur = app?.style.getPropertyValue('--tl-h');
+      if (cur) applyTimelineHeight(app, parseFloat(cur));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const save = (h: number | null) => {
+    try {
+      if (h === null) localStorage.removeItem(TL_HEIGHT_KEY);
+      else localStorage.setItem(TL_HEIGHT_KEY, String(clampTimelineHeight(h)));
+    } catch {
+      /* not remembered */
+    }
+  };
+  const current = () => ref.current?.parentElement?.getBoundingClientRect().height ?? 0;
+  const set = (h: number) => {
+    applyTimelineHeight(ref.current?.closest<HTMLElement>('.app') ?? null, h);
+    save(h);
+  };
+
+  return (
+    <div
+      ref={ref}
+      className={`tl-resizer${dragging ? ' dragging' : ''}`}
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label="Altura da linha do tempo"
+      title="Arraste para cima ou para baixo para mudar a altura da linha do tempo (duplo clique: tamanho padrão)"
+      tabIndex={0}
+      data-testid="timeline-resizer"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const el = e.currentTarget;
+        el.setPointerCapture(e.pointerId);
+        const startY = e.clientY;
+        const startH = current();
+        setDragging(true);
+        const move = (ev: PointerEvent) => applyTimelineHeight(el.closest<HTMLElement>('.app'), startH + (startY - ev.clientY));
+        const up = (ev: PointerEvent) => {
+          el.removeEventListener('pointermove', move);
+          el.removeEventListener('pointerup', up);
+          el.removeEventListener('pointercancel', up);
+          setDragging(false);
+          save(startH + (startY - ev.clientY));
+        };
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+      }}
+      onDoubleClick={() => {
+        applyTimelineHeight(ref.current?.closest<HTMLElement>('.app') ?? null, null);
+        save(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        e.stopPropagation(); // not a frame step
+        set(current() + (e.key === 'ArrowUp' ? 20 : -20));
+      }}
+    />
+  );
 }
 
 export function Timeline() {
@@ -300,6 +407,7 @@ export function Timeline() {
 
   return (
     <div className="timeline">
+      <TimelineResizer />
       <div className="tl-toolbar">
         <span className="timeline-title"><Icon name="film" size={16} />Linha do tempo<span className="count-badge">{total.toFixed(1)}s</span></span>
         <label title="Zoom da linha do tempo (também Ctrl + roda do mouse)">

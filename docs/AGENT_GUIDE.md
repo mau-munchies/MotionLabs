@@ -202,10 +202,15 @@ Avaliações às cegas por motion designers premiam sempre as mesmas decisões. 
     autor com avatar e um contador ao vivo) em vez de um card estático com texto.
 12. **O que o briefing pede no gancho entra no gancho.** Se o briefing abre com "mão segurando o celular", o celular
     está no quadro até ~0,5 s — não depois de um pôster tipográfico. Releia o briefing contra a folha antes do MP4.
+    **Escreva isso no projeto:** `settings.hook = { "mustShow": ["Celular na mão", "Título"], "by": 1.5 }` — os nomes
+    (ou ids) das camadas que mostram o que o briefing pede no gancho; o lint (`hook-missing`) avisa se alguma não está
+    inteira na tela (opacidade > 0,5, dentro do quadro, letras já entradas) até `by` s.
 13. **Números coerentes.** O mesmo valor aparece igual em todas as cenas (saldo, gráfico, depoimento): um
-    "R$ 2.480" no saldo e "+R$ 4.820" no gráfico derruba a credibilidade do anúncio inteiro.
+    "R$ 2.480" no saldo e "+R$ 4.820" no gráfico derruba a credibilidade do anúncio inteiro. O lint (`number-mismatch`)
+    compara valores em R$/$/€/% entre cenas — mesmo rótulo antes do número ou os mesmos dígitos trocados.
 14. **Celular é toque, não mouse.** Em anúncio de app (9:16), o clique é um toque (ponto + anel), nunca a seta do
-    mouse, e nunca por cima do texto do botão. O **último quadro está completo**: nada esmaecendo, botão e marca nítidos.
+    mouse, e nunca por cima do texto do botão (`cursor-on-phone`). O **último quadro está completo**: nada esmaecendo,
+    botão e marca nítidos (`final-frame-fade`; componentes com saída: `exit: false` no da última cena).
 15. **Use o tempo para lapidar.** Depois do 1º render válido, faça pelo menos 3 rodadas de `review` olhando
     especificamente estes itens e o checklist acima — a diferença entre "ok" e "profissional" está nessas rodadas.
 
@@ -251,7 +256,7 @@ Avaliações às cegas por motion designers premiam sempre as mesmas decisões. 
 
 | type | props |
 |---|---|
-| `text` | `content` (use `\n` para quebrar linha), `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` (múltiplo), `letterSpacing` (px), `align` left/center/right, `color`, `animator` (opcional, abaixo), `fit` (opcional: `true` = encolhe até caber em 90% da largura do quadro/comp, ou `{ width, minSize }`; medido com a fonte real, nunca aumenta — **use em títulos/nomes que o cliente pode trocar**: um nome mais longo continua cabendo) |
+| `text` | `content` (use `\n` para quebrar linha), `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` (múltiplo), `letterSpacing` (px), `align` left/center/right, `color`, `spans` (opcional: texto rico, veja *Texto vivo*), `box` (opcional: `line` padrão / `ink` = caixa pela tinta), `animator` (opcional, abaixo), `fit` (opcional: `true` = encolhe até caber em 90% da largura do quadro/comp, ou `{ width, minSize }`; medido com a fonte real, nunca aumenta — **use em títulos/nomes que o cliente pode trocar**: um nome mais longo continua cabendo) |
 | `shape` | `shape` rect/ellipse, `width`, `height`, `color` (aceita `#RRGGBBAA`), `cornerRadius`, `strokeColor`, `strokeWidth` |
 | `image` | `assetId`, `width`, `height` (tamanho desenhado — mantenha a proporção do asset; PNG/JPG/WebP/SVG) |
 | `video` | `assetId` (asset de vídeo), `width`, `height`, `trimIn` (s), `playbackRate`, `loop`, `volume`, `muted`, `time` (time remap em `props.time`) — veja *Vídeo como camada* |
@@ -264,6 +269,9 @@ Avaliações às cegas por motion designers premiam sempre as mesmas decisões. 
 linhas *dentro* da caixa (importa com `\n`) — **não move o ponto**. Na margem esquerda: `align: 'left', anchorX: 0, x: 96`;
 centralizado: `align: 'center', anchorX: 0.5, x: 540`; à direita: `align: 'right', anchorX: 1, x: 984`. A altura da caixa é
 linhas × fontSize × lineHeight; `anchorY: 0` alinha pelo topo do bloco.
+**Pela tinta (`box: 'ink'`)**: a caixa passa a ser a dos glifos desenhados — `anchorX: 0` põe a tinta da 1ª letra exatamente em
+`x` (sem o respiro lateral da fonte) e `anchorY: 0.5` centraliza o que se vê. No SDK: `layer.text('…', { x: 96, align: 'left',
+anchor: 'left', box: 'ink' })` (`anchor: 'left' | 'center' | 'right'` = atalho de `anchorX`). Sem larguras calculadas à mão.
 
 Fontes disponíveis sem importar: **Inter** (400–800), as de display embutidas (tabela em *Qualidade para Reels*) e as do sistema. Fonte da marca: importe o arquivo — o asset traz
 `fontFamily` e `fontWeight` (deduzido do nome: `Marca-Bold.ttf` → 700). Use exatamente esse par no texto.
@@ -284,6 +292,20 @@ A mola é esticada para caber entre os dois keyframes (overshoot preservado).
 - **expoIn** `cubicBezier .7,0,.84,0` — saídas e coberturas de transição.
 - **mola viva** `spring 200/12/1` — pops, selos, logo. **mola calma** `170/20–22/1` — movimentos grandes.
 - **backOut** `cubicBezier .34,1.56,.64,1` — botões e pílulas.
+- **back** `{ "type": "back", "overshoot": 1.70158 }` (SDK `ease.back(s)`) — passa do alvo **uma vez** e volta; 1,7 ≈ 10 %,
+  3 ≈ 20 %. O "pop" de botão/pílula/card com peso, sem a vibração da mola.
+- **elastic** `{ "type": "elastic", "amplitude": 1, "period": 0.3 }` (`ease.elastic(a, p)`) — balança em volta do alvo e
+  assenta; `period` menor = mais balanços. Ícones, selos, rotação de "aceno". Use pouco: chama atenção.
+- **bounce** `{ "type": "bounce", "bounces": 3, "restitution": 0.5 }` (`ease.bounce(n, r)`) — cai no alvo e **quica** sem
+  passar dele (objeto caindo no chão, número que despenca). Para algo que cai, o keyframe de chegada é o "chão".
+
+**Keyframe contínuo** — `"continuous": true` no keyframe (SDK `kf(t, v, easing, { continuous: true })`): a curva passa
+por ele **sem parar** — a velocidade que chega é a que sai (o "auto-bezier/continuous" do After Effects). Sem isso, dois
+trechos com easing se encontram parados no keyframe do meio e o movimento dá um tranco. Use em trajetórias com pontos
+intermediários (um objeto que cruza a tela e faz uma curva, um zoom que acelera e segue), em cadeias de escala/rotação
+e numa mola que deve **sair já em movimento**: um keyframe contínuo com easing `spring` parte com a velocidade de chegada
+em vez de do repouso. Onde o valor muda de direção (um pico) a velocidade é 0 — não passa do pico; no primeiro e no
+último keyframe também. Cores ignoram a flag.
 
 ### Animação de texto (`props.animator`)
 
@@ -304,7 +326,7 @@ Anima **cada letra, palavra ou linha** com defasagem. É a ferramenta principal 
 - **`x`/`y` em alturas de linha** (1 = uma linha), então funcionam em qualquer tamanho de fonte. `y: 1.15` + `clip` = "sobe da máscara".
 - `delay` da entrada conta do início da camada. A duração total ≈ `delay + duration + stagger × (unidades − 1)`.
 - Receitas: **rise** (acima); **pop** `scale 0, rotation −25, opacity 0, spring 200/12`; **drop** `y −1.6, rotation 40, order random, spring 170/14`;
-  **center** `scale 0.2, opacity 0, order center`; **typewriter** `duration 0.01, stagger 0.045, opacity 0, linear`;
+  **center** `scale 0.2, opacity 0, order center`; **typewriter** = `typing` (veja *Texto vivo*);
   **saída** `out: { y: −1.15, easing expoIn, duration 0.32, stagger 0.018, delay 0.05 }`.
 - `motion_presets` (CLI `motionlabs presets [pasta]`) devolve esses objetos prontos.
 
@@ -335,6 +357,43 @@ Anime a janela com keyframes em `"props.animator.selector.offset"` (ou `.start`/
 - **onda**: janela de 30% com `shape: smooth`, `y` negativo e cor; `offset` de −30 a 100 (+ `loop` para repetir);
 - **karaokê**: `start: 0, end: 0`, `shape: square`, `color` de destaque; `end` sobe de palavra em palavra com easing `hold`
   (`unit: "word"`) — veja `projects/text-v2-demo.motion` e as receitas `selector-wave`, `karaoke-words`, `focus-pull`, `shine-sweep`.
+
+### Texto vivo (trechos, digitação, scramble, troca)
+
+Tudo numa camada só, determinístico (só depende do tempo e da `seed`).
+
+**Texto rico (`props.spans`)** — trechos com cor, peso e itálico próprios, na mesma linha; `\n` pode cair dentro de um trecho.
+`content` continua sendo o texto puro (o lint lê dele): os trechos são desenhados enquanto o texto deles, junto, for igual a
+`content` — se alguém editar só o `content`, a camada volta a texto simples. Num JSON escrito à mão pode deixar `content: ""`:
+ele é preenchido com o texto dos trechos ao abrir.
+
+```jsonc
+"content": "Made for the way you think",
+"spans": [{ "text": "Made for the way you " }, { "text": "think", "color": "#FBC751", "italic": true, "weight": 900 }]
+```
+SDK: `layer.text(['Made for the way you ', { text: 'think', color: '#FBC751', italic: true }], { size: 96 })`.
+Os animadores (in/out/seletor, digitação…) funcionam por cima: cada letra mantém a cor/peso do seu trecho.
+
+**Digitação (`animator.typing`)** — as letras aparecem em ordem a `cps` por segundo (ou espalhadas em `duration` s), depois
+de `delay`; espaços não gastam tempo. `caret` desenha o cursor depois da última letra: fixo enquanto digita, piscando
+(período `blink` s; `0` = não pisca) antes e depois.
+
+```jsonc
+"animator": { "unit": "letter", "order": "forward", "seed": 1, "clip": false, "in": null, "out": null,
+              "typing": { "delay": 0.3, "cps": 14, "caret": { "color": "#FBC751", "blink": 1 } } }   // caret.width em px (padrão 6% da fonte)
+```
+SDK: `textAnim.typewriter({ cps: 14, delay: 0.3, caret: { color: '#FBC751' } })` (`caret: true` = cor do texto; `stagger` =
+segundos por letra, o jeito antigo). Fica pronto em `delay + (letras − 1) / cps`.
+
+**Scramble (`animator.scramble`)** — cada letra passa por `glyphs` caracteres aleatórios de `charset` (semente = `seed`) durante
+`duration` s e assenta na letra certa; uma onda com `stagger` s entre letras (na `order` do animador), ou `together: true`:
+todas começam embaralhadas em `delay` e assentam uma a uma. `color` tinge as letras enquanto embaralham. Minúsculas embaralham
+em minúsculas. SDK: `textAnim.scramble({ duration: 0.7, stagger: 0.05, color: '#FBC751' })`.
+
+**Troca de palavra (`animator.swap`)** — em `at` s (tempo da camada) o texto vira `to`, letra a letra: as antigas sobem e somem
+(`y` alturas de linha), as novas sobem de baixo, `stagger` s entre letras; com `clip: true` passam por uma máscara. O texto
+novo mantém a borda de alinhamento do antigo (esquerda/centro/direita). SDK: `textAnim.swap('depois', 1.5)` ou numa entrada:
+`textAnim.rise({ swap: { to: 'depois', at: 1.6 } })`. O lint mede a caixa com o maior dos dois textos.
 
 ### Texto em curva (`props.onPath`)
 
@@ -427,6 +486,40 @@ serve de controle: anime o null e o grupo inteiro se move.
 
 Pai inexistente, de outra cena ou em ciclo é recusado. SDK: `layer.null({ id: 'grupo', … })` e `parent: 'grupo'` (ou o próprio objeto).
 
+**Follow-through:** adicione `lag: 0.12` ao filho (JSON e SDK: `layer.rect({ parent: grupo, lag: 0.12, ... })`).
+O atraso é estático, em segundos não negativos, e vale para toda a transformação herdada, inclusive 3D.
+O filho mantém seus keyframes, opacidade e intervalo de exibição no tempo atual; a câmera também não atrasa.
+Cada ligação amostra a pose completa do pai em `tempoDaCena - lag`: atrasos se somam numa cadeia.
+Antes do primeiro keyframe, ele mantém o primeiro valor; expressões conservam sua avaliação normal em tempos negativos.
+Sem pai, lag não tem efeito; ausente ou zero preserva o comportamento anterior. No editor: **Atraso**, ao lado do seletor de pai.
+Não é exportado para Lottie (há aviso); use vídeo para preservar o resultado.
+
+### Câmera 3D: órbita, dolly e lente
+
+Ative `props.mode: "3d"` na camada `camera` (o padrão continua `"2d"`). A primeira câmera ativa/visível vale
+para a cena ou precomp. Camadas comuns também viram planos sob essa câmera; `parallax: 0` mantém HUDs fixos.
+
+- `x/y/z`: alvo observado, em coordenadas de mundo. `props.orbitX/orbitY`: órbita vertical/horizontal em graus.
+  `rotation` continua sendo o roll; `scale`/zoom amplia a lente.
+- `props.fov`: campo de visão horizontal em graus, 1–179 (padrão 40). Menor amplia, maior abre o enquadramento.
+- `props.dolly`: deslocamento em pixels em direção ao alvo; negativo afasta. A distância inicial do olho é
+  `settings.perspective` (ou o padrão proporcional à largura); a aproximação para a 1 px do alvo. Mudar a lente
+  não muda essa distância: dolly altera a relação de tamanho entre planos em profundidades diferentes.
+- Paralaxe fracionária atenua pan, órbita, dolly, roll e lente. Seleção, arraste, caneta, trajetórias e cursor usam
+  a mesma projeção do render. Ordenação usa a profundidade vista pela câmera, preservando grupos e separadores 2D.
+- Editor: selecione a câmera e marque **Câmera 3D**. Órbita X/Y, Dolly, Campo de visão e Alvo Z aceitam keyframes.
+  O blur da câmera e o automático funcionam depois da projeção; `motionBlur: false` por camada prevalece.
+- Lottie não representa essa câmera: a exportação avisa; use vídeo para preservar a perspectiva. A estimativa
+  geométrica do lint ainda é 2D; confirme o enquadramento 3D com stills e lint de pixels.
+
+```ts
+layer.camera({ mode: '3d', x: 960, y: 540, fov: 40, motionBlur: true,
+  keys: { orbitY: [kf(0, -25), kf(2, 25)], dolly: [kf(0, 0), kf(2, 180)] } })
+```
+
+No SDK, informar `fov/orbitX/orbitY/dolly` ou seus keyframes também ativa 3D, salvo `mode: '2d'` explícito.
+No JSON/MCP/timeline_edit, os caminhos são `props.fov`, `props.orbitX`, `props.orbitY`, `props.dolly`.
+
 ### Câmera 2D (`camera`) e `parallax`
 
 Para pan, zoom e chicote **da cena inteira**, use uma camada `camera` em vez de animar cada camada.
@@ -456,7 +549,8 @@ Para pan, zoom e chicote **da cena inteira**, use uma camada `camera` em vez de 
 `normal` (padrão), `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`,
 `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`, `add`.
 Use `multiply` para sombras e texturas sobre fundo claro, `screen`/`add` para brilhos e luz sobre fundo escuro,
-`overlay` para granulado/textura.
+`overlay` para granulado/textura. `add` soma **em luz linear** (como luz de verdade): vermelho + verde = amarelo, três
+luzes RGB se encontram em branco, e tons médios somam sem virar branco chapado (um `lighter` em sRGB estoura bem antes).
 
 ## Composição (efeitos, máscaras, mattes, precomps, motion blur)
 
@@ -474,11 +568,35 @@ Campos opcionais de qualquer camada. Tudo que é número ou cor é animável por
 | `echo` | `count` 4, `delay` .05, `decay` .6 | rastro de movimento |
 | `glitch` | `amount` .08 (deslocamento das fatias, fração da largura), `rgbSplit` 14 px, `slices` 7, `times` [] ou `every` s a partir de `start`, `duration` .22, `seed` 1 | falha digital em golpes curtos (gancho, troca de cena, "erro" virando solução); sem `times`/`every` = aberração cromática leve constante. Use em 1–3 momentos, não o vídeo todo |
 | `lut` | `assetId` (um `.cube` importado), `amount` 1 | gradação só desta camada (um produto mais frio, um flashback); para o vídeo todo use `settings.grade` |
+| `bloom` | `threshold` .6 (0–1), `intensity` 1, `radius` 40, `scales` 4 (2–5), `color` (opcional) | as partes **claras** transbordam luz (sol, texto branco, tela, faísca), em várias escalas e em luz linear |
+| `edgeGlow` | `width` 12, `color` #7CF7FF, `color2` (degradê, opcional), `angle` 0, `intensity` 1, `inner` .35, `outer` 1 | contorno luminoso a partir do alfa: painel/pílula neon, texto ou logo com borda de luz, vídeo/imagem recortado |
+| `sheen` | `angle` 20, `width` 80, `color` #fff, `intensity` .8, `progress` 0→1 (anime) | faixa de luz que atravessa a camada, recortada pelo alfa: título que "brilha", CTA reluzindo |
 
 ```jsonc
 "effects": [ { "type": "blur", "name": "foco", "radius": 24 } ],
 "keyframes": { "effects.foco.radius": [ { "id": "b0", "time": 0, "value": 24, "easing": { "type": "cubicBezier", "x1": 0.16, "y1": 1, "x2": 0.3, "y2": 1 } },
                                         { "id": "b1", "time": 0.8, "value": 0, "easing": { "type": "linear" } } ] }
+```
+
+**Luz e VFX (bloom, edgeGlow, sheen)** — calculados na CPU em float e **luz linear** (determinísticos, sem GPU). A luz é
+somada canal a canal com um ombro suave: pouca luz soma fiel, muita luz se aproxima do máximo sem estourar em branco
+chapado, e o que já é branco continua branco (um bloom roxo sobre texto branco deixa o texto branco e o halo roxo).
+- **Brilho de verdade = `bloom`, não círculos desfocados empilhados.** Em vez de um blob radial atrás do botão, ponha
+  `fx.bloom` no próprio botão/tela (o que é claro brilha) e anime `effects.<nome>.intensity` no clique.
+- `bloom.threshold`: 0,5–0,7 só faz brilhar o que é quase branco; 0,15–0,3 faz cores fortes (laranja, ciano) brilharem.
+  `radius` é o alcance da escala mais larga; `scales` 4–5 dá o halo longo e macio. `intensity` 1–2,5.
+- `edgeGlow` funciona em qualquer coisa com alfa (forma, vetor, texto, imagem PNG, vídeo com alfa). `outer` é o halo de
+  fora, `inner` a luz que entra na forma; `color2` + `angle` fazem o degradê (ciano → violeta, o "neon" de painel).
+- `sheen` soma luz: em branco puro não aparece (já está no máximo) — use em texto/forma colorida ou mais escura. SDK:
+  `fx.sheen({ at: 1.2, duration: 0.8 })` já cria os keyframes de `progress` (0 → 1). Uma passada por elemento, no pouso.
+- Custo: cada um lê e processa os pixels da camada (bloom com raio grande é o mais caro); use nos destaques, não em
+  todas as camadas. Exemplo completo: `scripts/fx-light-demo.ts` (projeto `projects/fx-light-demo.motion`).
+
+```ts
+layer.rect({ width: 600, height: 196, radius: 98, color: '#1C1E24',
+  effects: [fx.edgeGlow({ color: '#3EC5FF', color2: '#8E6CFF', width: 34 }), fx.bloom({ threshold: 0.3, radius: 70 })] })
+layer.video(ui, { effects: [fx.bloom({ name: 'luz', threshold: 0.35, intensity: 0, radius: 120, scales: 5, color: '#6A5BFF' })],
+  keys: { 'effects.luz.intensity': [kf(0.85, 0, ease.out), kf(1.15, 1.6)] } })   // a tela "acende" no clique
 ```
 
 **Máscaras** (`masks`) recortam a camada em formas no **espaço local** dela ((0,0) = posição da camada, isto é, o ponto de
@@ -494,6 +612,47 @@ normalmente fica `"visible": false` — o lint avisa (`matte-source-visible`). S
 
 **Motion blur**: `"motionBlur": true` na camada; qualidade em `settings.shutterAngle` (180 = cinema) e
 `settings.motionBlurSamples` (8; cada amostra redesenha a camada). Use só no que se move rápido.
+Mais simples: `settings.autoMotionBlur: true` liga o desfoque **só nas camadas que se movem rápido naquele quadro**
+(> ~6 px, 2° ou 3 % de escala por quadro) — entradas e saídas ganham rastro e o que está parado continua nítido;
+`"motionBlur": false` numa camada a deixa de fora (texto pequeno que precisa ser lido em movimento, por exemplo).
+
+**Camada HTML** (`layer.html(markup, { width, height, css, vars })`, tipo `html`): HTML/CSS desenhado pelo navegador
+do preview e do export — **o jeito certo de fazer telas de produto, janelas de app, editor de código, dashboards e
+cards de interface** (em vez de dezenas de retângulos e textos). Determinística: sem scripts; animações/transições CSS
+ficam desligadas. O que se mexe vem de `vars`, animáveis por keyframe (`keys: { 'props.vars.progress': [kf(0, 0), kf(2, 100)] }`)
+e que chegam ao markup como variável CSS (`width: calc(var(--progress) * 1%)`) e como texto (`{{progress}}`; `{{n:0}}` =
+0 casas, padrão até 2). `{{asset:<id>}}` insere uma imagem do projeto; as fontes importadas no projeto (e as embutidas
+citadas no CSS, ex. `font-family: Inter`) funcionam dentro. A caixa é `width × height` px; posição/escala/3D/efeitos são
+os da camada, como em qualquer outra — combine com **Planos 3D** para a tela inclinada em perspectiva.
+- Rasteriza na resolução em que aparece (zoom/3D continuam nítidos). Cada valor novo de `vars` é uma nova rasterização
+  (~5–20 ms); anime poucas vars por camada e use transformações da camada para os movimentos grandes.
+- Exportação Lottie não leva a camada HTML.
+
+**Planos 3D** — `rotationX` (inclina: topo se afasta com valor +), `rotationY` (gira: borda direita se afasta com +) e
+`z` (profundidade em px: + mais longe e menor, − mais perto) em qualquer camada ou null, todos animáveis. Com um deles
+≠ 0 na camada ou num pai, a camada vira um **plano 3D** visto em perspectiva: `settings.perspective` (distância focal
+em px; padrão ≈ 1,39 × a largura = lente de 50 mm; menor = perspectiva mais forte), olhando para o centro do quadro.
+- **Painel de interface inclinado com conteúdo:** um `null` com `rotationY: -18, rotationX: 8` e o painel, os textos e os
+  botões como filhos (`parent`) — tudo gira junto, como um objeto só. Filhos do mesmo grupo 3D mantêm a ordem da
+  timeline entre si; grupos/camadas 3D diferentes em sequência na timeline são desenhados do mais longe ao mais perto.
+- **Entrada em profundidade:** `z: [kf(0, 1200, ease.expoOut), kf(0.8, 0)]` + `rotationX` caindo para 0 — o card vem de
+  longe e assenta. **Virar um card:** `rotationY` de 0 → 180 (o verso é o mesmo desenho espelhado).
+- O 3D é desenhado na CPU (determinístico, igual no preview e no export) e respeita efeitos, máscaras e blend da camada
+  (o efeito é aplicado no plano, antes da perspectiva). Não há interseção entre planos nem luz/sombra 3D.
+- **Motion blur 3D:** `motionBlur: true` amostra o plano já projetado, incluindo movimento de pais e câmeras 2D/3D.
+  Usa `settings.shutterAngle` e `motionBlurSamples`; `autoMotionBlur` detecta movimento rápido pelas bordas projetadas.
+  `motionBlur: false` desliga também o blur automático e o da câmera nessa camada. Mais amostras custam mais render;
+  no 3D, cada amostra rasteriza e projeta a camada. HTML animado aguarda as imagens de todos os instantes amostrados.
+- **Editor:** painel **Plano 3D** com Rotação X/Y e Profundidade, todos com keyframes; vale também para nulls.
+  Em **Configurações do projeto**, Perspectiva 3D ajusta a distância focal e pode voltar ao padrão automático.
+  O desfoque automático também pode ser ativado ali. A câmera da cena pode ser 2D ou 3D (veja a seção de câmera acima).
+- **Manipulação no preview:** seleção e alças acompanham o plano em perspectiva. O clique respeita a ordem de
+  profundidade usada no render; arrastar, escalar e girar convertem o mouse para o plano local, incluindo pais e câmera.
+  Planos de perfil (sem área) ou atrás da câmera não recebem cliques. Caneta, vértices e tangentes vetoriais também
+  usam perspectiva, inclusive dentro de grupos animados. Pontos e alças de `motionPath` são editados no espaço do pai
+  à profundidade atual da camada; cada arraste é desfeito com um undo. O `cursor` também acompanha os planos 3D:
+  trajetória, aperto/onda de clique e blur usam perspectiva; seus pontos e o arraste da trajetória inteira respeitam
+  pais e câmera. A onda fica no plano do cursor e acompanha a posição atual, como no cursor 2D.
 
 **Precomps** (`project.comps` + camada `comp`): uma composição tem canvas e tempo próprios e é reutilizável.
 
@@ -506,7 +665,7 @@ normalmente fica `"visible": false` — o lint avisa (`matte-source-visible`). S
 - Sem keyframes em `props.time`, a comp toca a partir de 0 em `speed` e repete se `loop`.
 - **Time remap**: keyframes em `"props.time"` (segundos da comp) — congelar (valor fixo), câmera lenta, reverso.
 - Uma comp não pode conter a si mesma (direta ou indiretamente); `compId` precisa existir.
-- SDK: `fx.blur/dropShadow/glow/colorAdjust/tint/echo/glitch/lut`, `mask.rect/ellipse/path` (todos aceitam `keys` por campo),
+- SDK: `fx.blur/dropShadow/glow/colorAdjust/tint/echo/glitch/lut/bloom/edgeGlow/sheen`, `mask.rect/ellipse/path` (todos aceitam `keys` por campo),
   opções `effects`, `masks`, `matte: { layer, mode }`, `motionBlur`; `comp(nome, {width, height, duration}, camadas)`,
   `layer.comp(c, { timeRemap, speed, loop })` e `project({ …, comps: [c] })`. `motion_presets` (CLI `motionlabs presets`) traz exemplos prontos.
 - Custo: o lint `heavy-effects` avisa blur > 40 px em camadas grandes e motion blur em muitas camadas.
@@ -573,10 +732,10 @@ saídas 0.25–0.4 s expoIn, stagger em vez de tudo junto, overshoot só nas rec
 | entrada | *rise-mask, *pop-spring, *slide-blur, *scale-in-soft, *wipe-reveal, *line-draw (vector), *flip-in, *drop-bounce, *blur-in, *stretch-in, *spin-in |
 | saida | *exit-up, *fade-shrink, *wipe-out, *exit-down, *exit-blur, *punch-out, *slide-out |
 | enfase | *pulse-loop, *float-loop, *shake, *glow-pulse, *glitch-hit, *heartbeat, *spin-loop, *breathe, confetti-rain, confetti-cannons, burst-celebrate, *sparkle-highlight, sticker-badge-spin, ticker-band |
-| texto | text-rise-letters, text-word-by-word, typewriter-cursor, kinetic-stack, counter, highlight-sweep, blur-tracking-in, text-blur-exit, selector-wave, karaoke-words, color-per-word, focus-pull, split-center, headline-swap, word-pop, shine-sweep, lower-third-credit, captions-styled, circular-badge-text, text-along-wave, text-on-arc-reveal |
+| texto | text-rise-letters, text-word-by-word, typewriter-cursor, kinetic-stack, counter, highlight-sweep, blur-tracking-in, text-blur-exit, selector-wave, karaoke-words, color-per-word, focus-pull, split-center, headline-swap, word-pop, shine-sweep, lower-third-credit, captions-styled, circular-badge-text, text-along-wave, text-on-arc-reveal, title-sheen, word-swap |
 | transicao | circle-cover, bar-cover, stripes-cover, flood-contract, iris, push, whip, zoom-through, match-cut, starfield-warp, blinds, clock-wipe, shape-morph, doors, *clip-crossfade, *dip-to-black, *whip-cut, *cut-on-beat, *zoom-through-screen |
 | camera | *push-in, *ken-burns, *whip-pan, parallax-layers, *orbit, *dolly-in, *handheld, *crash-zoom, camera-push-in, camera-whip-pan, camera-parallax-pan |
-| ui | cursor-click, toast, toggle, button-press, card-stack, click-ripple, code-typing, cta-button-click, ios-notification-card, price-tag-drop, phone-mockup, phone-in-hand, before-after-slider, loader-spinner, demo-cursor-tour |
+| ui | cursor-click, toast, toggle, button-press, card-stack, click-ripple, code-typing, cta-button-click, ios-notification-card, price-tag-drop, phone-mockup, phone-in-hand, before-after-slider, loader-spinner, demo-cursor-tour, ui-panel-3d, card-flip-3d, depth-stack, cta-bounce, prompt-typing |
 | dados | bar-grow, line-draw-chart, ring-progress, stat-counter, route-map, pie-chart, audio-waveform, stat-ring-counter, countdown-launch, timeline-steps, progress-goal |
 | logo | *logo-draw-fill (vector), *burst-reveal, *mask-reveal, *logo-blur-scale, *logo-light-sweep, logo-sting-end |
 | fundo | gradient-shift, floating-shapes, grid-dots, flow-field-bg, starfield-bg, bokeh-bg, mesh-gradient-bg, waves-bg, halftone-bg, ascii-bg, dot-grid-bg, blob-bg |
@@ -590,6 +749,16 @@ saídas 0.25–0.4 s expoIn, stagger em vez de tudo junto, overshoot só nas rec
   `countdown-launch` dura `from` + 1 s (um segundo real por número); `mode: "clock"` vira relógio de lançamento em
   4 cards (`clock: "02:14:30:05"` = DD:HH:MM:SS, `from` = quantos segundos correm, nomes em `units`); `ring: false` tira
   o anel e `goColor` pinta o "JÁ!" (vazio = cor do anel) — não pinte o anel da cor do fundo para escondê-lo.
+- **Receitas v1.1 com os recursos novos por padrão** (use-as em vez de montar à mão):
+  - `ui-panel-3d` — painel de interface inclinado em 3D (null com `rotationX/rotationY/z`, painel e textos como filhos), vindo
+    de z alto com expoOut e girando devagar depois (keyframe `continuous`), borda neon `edgeGlow` (`tilt`, `tiltX`, `glow`, `glow2`).
+  - `card-flip-3d` — card que chega do fundo e vira 0 → 180° em `at` s trocando `front` por `back` (o verso é desenhado certo).
+  - `depth-stack` — cards empilhados em z (`items` "A|B|C"); um a um o da frente avança para a câmera e sai, a pilha anda.
+  - `title-sheen` — título que sobe e é atravessado uma vez por um `sheen` (use cor que não seja branco puro: a luz soma).
+  - `cta-bounce` — botão que entra com `ease.back(2.5)` e, no `click`, afunda e acende com `bloom`.
+  - `word-swap` — frase fixa (`lead`) com a palavra de destaque trocando no lugar (`words` "cria|edita|publica"), animador `swap`.
+  - `prompt-typing` — caixa de prompt com borda luminosa, texto digitado com cursor (`typing`) e o trecho `highlight` em
+    texto rico (`spans`); o botão de enviar pula no fim.
 - Cada receita tem uma prévia animada (WebP ~2 s, 270 px) que `motion_catalog_search` devolve em `preview` quando existe.
 
 Exemplo: título que sobe da máscara e sai para cima, sobre um fundo vivo:
@@ -759,6 +928,10 @@ Corrija os `warn`; `info` é contexto (provavelmente intencional). Desligue regr
 | `pixel-pop` / `pixel-static` / `pixel-flash` | (com pixels) frame que salta e volta, > 1 s de frames idênticos, frame estranho no corte | keyframe isolado, movimento secundário, transição |
 | `layer-error` | (só no `review`) camada que deu erro ao desenhar — a folha mostra uma placa vermelha no lugar | corrija a causa (procedural: teste a função naquele tempo; asset: confira o arquivo); o MP4 sairia com a placa |
 | `audio-keyframes` | keyframes de volume de um clipe da trilha depois do fim do clipe (ou negativos): nunca tocam — e, se o que sobra é volume 0, o clipe fica mudo | os tempos são em **segundos do clipe**: subtraia o `start`, ou alongue o clipe |
+| `hook-missing` | (com `settings.hook`) camada pedida no gancho (`mustShow`, nome ou id) que não está inteira na tela até `by` s (padrão 1,5): opacidade > 0,5, metade da caixa dentro do quadro, letras do texto já entradas — ou nome que não existe | traga a camada para o começo da cena 1 (start/delay menores, entrada mais curta) |
+| `number-mismatch` | o mesmo valor contado de dois jeitos em cenas diferentes: valores em R$/$/€/£/% (de textos e dos contadores — prefixo + valor final + sufixo) com a mesma moeda e **o mesmo rótulo** (a palavra antes do número: "Saldo R$ 2.480" × "Saldo R$ 4.820") ou **os mesmos dígitos em outra ordem** (2.480 × 4.820) | o mesmo valor em todas as cenas, ou rótulos diferentes se são coisas diferentes |
+| `cursor-on-phone` | vídeo alto (9:16, 4:5) com cursor de mouse: camada `cursor` com `style: "arrow"` ou componente cujo ponteiro sai seta | `style: "touch"` (componentes: `pointer`/`style` = `"touch"`) |
+| `final-frame-fade` | no **último quadro**, uma peça principal (texto não minúsculo, imagem/logo, componente, procedural que não é fundo) está esmaecendo (opacidade entre 0,05 e 0,9 depois de ter estado inteira), com as letras saindo (`animator.out`) ou no meio da saída do próprio componente. Movimento no fim é do `final-hold` | tire o fade-out/saída da peça final (`exit: false` no componente, `animator.out: null`) ou termine a saída antes |
 | `font-unavailable` | (info) `fontFamily` que não é embutida, nem de um asset de fonte importado, nem genérica CSS (`sans-serif`…): o render usa uma substituta que muda de máquina para máquina. Uma vez por família | use uma fonte embutida ou importe o arquivo (`asset_import` / `motionlabs assets`) |
 
 **A largura do texto é medida** com as métricas reais das fontes embutidas (avanço de cada caractere, sem kerning); fonte
