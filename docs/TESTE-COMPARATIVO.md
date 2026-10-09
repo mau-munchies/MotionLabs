@@ -232,7 +232,7 @@ entra no gancho, último quadro completo (eu).
 Refeitos saas e app pelo Motionlabs v1.1 (agente novo, só a documentação; saas 16 min / 6 iterações, app 21 min /
 9 iterações) e comparados às cegas com os MESMOS vídeos do Remotion/HyperFrames das ondas 3–4 (os da v1), 2 avaliadores
 independentes por briefing, prompts e critérios da v1 palavra por palavra. Ordem embaralhada com semente nova
-(745661849); lado a lado sem metadados. Material e chave em `D:\Motionlabs-benchesults-v11\`.
+(745661849); lado a lado sem metadados. Material e chave em `D:\Motionlabs-bench\results-v11\`.
 | | Motionlabs | Remotion | HyperFrames |
 |---|---|---|---|
 | saas — avaliador 1 (motion designer) | **8,3 (1º)** | 7,3 | 7,9 |
