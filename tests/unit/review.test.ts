@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createProject } from '../../src/node/io';
-import { formatReview, layerErrorIssues, reviewProject, reviewTimes } from '../../src/node/review';
+import { formatReview, htmlFrameIssues, htmlFrameSamples, htmlOverflowIssues, htmlSamples, layerErrorIssues, reviewProject, reviewTimes } from '../../src/node/review';
+import { comp, kf, layer, project, scene } from '../../src/sdk';
 
 const settings = (durationSec: number, fps = 30) => ({ settings: { durationSec, fps } }) as never;
 
@@ -61,4 +62,44 @@ describe('review: one iteration step (validate + lint + sheet)', () => {
     expect(out[1]).toMatchObject({ path: 'layer nested', layer: undefined });
     expect(formatReview({ dir: '', invalid: [], issues: out, times: [], seconds: 1 })).toContain('2 erros');
   });
+
+  it('html-overflow: html layers of scenes and precomps are sampled at 3 moments (identical props once); problems become warnings', () => {
+    const ui = comp('Tela', { width: 400, height: 800, duration: 4 }, [layer.html('<b>{{n:0}}</b>', { name: 'UI', x: 200, y: 400, width: 400, height: 800, vars: { n: 0 }, keys: { 'props.vars.n': [kf(0, 0), kf(4, 100)] } })]);
+    const p = project({ name: 'h', aspect: '9:16', comps: [ui], scenes: [
+      scene('a', 2, [layer.html('<i>fixo</i>', { name: 'Card', x: 540, y: 500, width: 300, height: 100 })]),
+      scene('b', 3, [layer.comp(ui, { name: 'Tela', x: 540, y: 960 })]),
+    ] });
+    const s = htmlSamples(p);
+    expect(s.filter((x) => x.path === 'scenes[0].layers[0]')).toHaveLength(1); // static props: measured once
+    const inComp = s.filter((x) => x.path === 'comps[0].layers[0]');
+    expect(inComp).toHaveLength(3);
+    expect(inComp[0].time).toBeGreaterThanOrEqual(2); // the comp first shows up in scene "b"
+    const issues = htmlOverflowIssues(s, [{ key: inComp[2].key, problems: [{ text: 'sem o app', kind: 'covered', where: 'div.bar' }, { text: 'sem o app', kind: 'covered', where: 'div.bar' }] }]);
+    expect(issues).toEqual([expect.objectContaining({ rule: 'html-overflow', severity: 'warn', path: 'comps[0].layers[0]', layer: 'UI', message: expect.stringMatching(/"sem o app" coberto por outro elemento \(div\.bar\)/) })]);
+  });
+
+  it('html text cut by the FRAME: placed through the layer pose; must persist (2 samples); wholly off-frame is ignored; near the edge is info', () => {
+    const p = project({ name: 'f', aspect: '9:16', scenes: [scene('a', 2, [
+      // a screen taller than the frame, still: its top lines sit above the frame
+      layer.html('<h1>oi, Ana</h1>', { name: 'Tela', x: 540, y: 900, width: 1000, height: 2000 }),
+      // a card flying in from off-frame: in motion, never sampled while it crosses the edge
+      layer.html('<b>Card</b>', { name: 'Card', x: 540, y: 1500, width: 400, height: 120, keys: { x: [kf(0, -400), kf(0.6, 540)] } }),
+    ])] });
+    const samples = htmlFrameSamples(p);
+    const tela = samples.filter((x) => x.layer === 'Tela');
+    expect(tela.length).toBeGreaterThanOrEqual(3);
+    expect(samples.filter((x) => x.layer === 'Card').every((x) => x.time >= 0.6)).toBe(true);
+    // the box maps 1:1 here: (0,0) of the box is at (40, -100)
+    expect(tela[0].map(0, 0)).toEqual([40, -100]);
+    const line = (y: number) => [{ text: 'oi, Ana', x: 30, y, w: 300, h: 60 }];
+    const measured = (y: number, n: number) => tela.slice(0, n).map((x) => ({ key: x.key, lines: line(y) }));
+    // cut at the top (y −100+60 … −100+120), in 2 samples → warn; in 1 sample → nothing
+    expect(htmlFrameIssues(p, samples, measured(60, 2))).toEqual([expect.objectContaining({ rule: 'html-overflow', severity: 'warn', message: expect.stringMatching(/"oi, Ana" .*cortado pela borda do quadro \(topo\)/) })]);
+    expect(htmlFrameIssues(p, samples, measured(60, 1))).toEqual([]);
+    // wholly above the frame: not seen, not cut
+    expect(htmlFrameIssues(p, samples, measured(0, 3))).toEqual([]);
+    // inside the frame but in the 5% margin → info
+    expect(htmlFrameIssues(p, samples, measured(150, 3))).toEqual([expect.objectContaining({ severity: 'info', message: expect.stringMatching(/fora da área segura \(topo/) })]);
+  });
 });
+

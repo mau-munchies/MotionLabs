@@ -22,7 +22,7 @@ import { apply, layerPose, type Mat } from '../render/geometry';
 import { apply4, project3, projectPose, usesPerspective, type ProjectionSettings } from '../render/space3d';
 import { vectorBounds } from '../render/vector';
 import { bundledFamily, textWidthEm } from '../render/textMetrics';
-import { activeSpans, scrambleEnd, swapEnd, typingEnd } from '../model/textAnimatorLive';
+import { activeSpans, scrambleEnd, swapEnd, swapTargets, typingEnd } from '../model/textAnimatorLive';
 import { lineEms } from '../model/textFit';
 import { BUNDLED_FONTS } from '../render/bundledFonts';
 import { cleanFontFamily } from '../model/project';
@@ -67,6 +67,14 @@ export const LINT_RULES = [
   'number-mismatch',
   'cursor-on-phone',
   'final-frame-fade',
+  // v1.1 — what the blind reviewers saw and the agent let through: text cut inside an html layer (review, in the
+  // browser), a nearly still ending, a scramble caught mid-way, a small product shot, two names for one persona
+  'html-overflow',
+  'static-ending',
+  'text-effect-long',
+  'small-product',
+  'name-mismatch',
+  'tap-off-center',
 ] as const;
 export type LintRule = (typeof LINT_RULES)[number];
 
@@ -272,7 +280,7 @@ function layerChanges(layer: Layer, scene: Scene, frame: Frame, inherit: boolean
     if (a.in) main.push([a.in.delay, a.in.delay + a.in.duration + Math.max(0, steps - 1) * a.in.stagger]);
     if (a.typing) main.push([a.typing.delay, typingEnd(a.typing, layer.props.content)]);
     if (a.scramble) main.push([a.scramble.delay, scrambleEnd(a.scramble, steps)]);
-    if (a.swap) main.push([a.swap.at, swapEnd(a.swap, steps, textSteps(layer, a.swap.to))]);
+    if (a.swap) main.push([a.swap.at, swapEnd(a.swap, steps, textSteps(layer, swapTargets(a.swap).at(-1)))]);
     if (a.out) {
       const total = a.out.duration + Math.max(0, steps - 1) * a.out.stagger;
       main.push([layer.duration - a.out.delay - total, layer.duration - a.out.delay]);
@@ -389,8 +397,9 @@ function estimateBox(layer: Layer, charWidth: number, localT: number): { x: numb
       const ems = activeSpans(p) ? lineEms(p) : lines.map((l) => ({ line: l, em: textWidthEm(l, p.fontFamily, p.fontWeight) ?? charWidth * l.length }));
       w = Math.max(1, ...ems.map(({ line: l, em }) => em * p.fontSize + p.letterSpacing * Math.max(0, l.length - 1)));
       // a swap: the box holds both texts (the new one may be longer)
-      const to = p.animator?.swap?.to;
-      if (to) w = Math.max(w, ...to.split('\n').map((l) => (textWidthEm(l, p.fontFamily, p.fontWeight) ?? charWidth * l.length) * p.fontSize + p.letterSpacing * Math.max(0, l.length - 1)));
+      const words = p.animator?.swap ? swapTargets(p.animator.swap) : [];
+      for (const to of words)
+        w = Math.max(w, ...to.split('\n').map((l) => (textWidthEm(l, p.fontFamily, p.fontWeight) ?? charWidth * l.length) * p.fontSize + p.letterSpacing * Math.max(0, l.length - 1)));
       h = lines.length * p.fontSize * p.lineHeight;
       // box: 'ink' — the glyphs (ascender to descender ≈ 0.95 em on the last line) instead of the full line heights
       if (p.box === 'ink') h = Math.max(1, (lines.length - 1) * p.fontSize * p.lineHeight + p.fontSize * 0.95);
@@ -402,6 +411,8 @@ function estimateBox(layer: Layer, charWidth: number, localT: number): { x: numb
     case 'procedural':
     case 'image':
     case 'video':
+    case 'html':
+    case 'model':
       w = layer.props.width;
       h = layer.props.height;
       break;
@@ -413,6 +424,8 @@ function estimateBox(layer: Layer, charWidth: number, localT: number): { x: numb
 
 /** frame settings of the project being linted (3D layers are measured through the render's own projection) */
 let projection: ProjectionSettings | null = null;
+/** the project being linted (set by lintProject): coverage helpers expand component instances through it */
+let current: Project | null = null;
 
 /** screen point of local (x, y) for a layer seen in perspective (3D plane or 3D camera) */
 function projector(layer: Layer, localT: number, scene: Scene): ((x: number, y: number) => [number, number]) | null {
@@ -450,6 +463,19 @@ function worldRect(layer: Layer, localT: number, scene: Scene, charWidth: number
     matrix,
     layer: ev,
   };
+}
+
+/**
+ * Maps a point of a layer's box (u, v from its top-left, in layer px) to frame px at layer time `lt`: the same pose as
+ * the render (parents, the scene camera, 3D projection). Used by `review` to place the text measured inside html layers.
+ */
+export function boxToFrame(project: Project, layer: Layer, lt: number, scene: Scene): (u: number, v: number) => [number, number] {
+  projection = { width: project.settings.width, height: project.settings.height, perspective: project.settings.perspective };
+  const ev = evaluatedLayer(layer, lt, { scene });
+  const b = estimateBox(ev, DEFAULT_THRESHOLDS.charWidth, lt);
+  const proj = projector(layer, lt, scene);
+  const { matrix } = layerPose(layer, lt, { scene });
+  return (u, v) => (proj ? proj(b.x + u, b.y + v) : apply(matrix, b.x + u, b.y + v));
 }
 
 // ---------- color ----------
@@ -534,6 +560,8 @@ function ruleEasing({ project, th, issues }: Ctx) {
           const b = kfs[i + 1];
           if (a.easing.type !== 'linear' || !changed(a, b) || typeof a.value !== 'number' || typeof b.value !== 'number') continue;
           if (b.time - a.time <= 1 / fps + 1e-6) continue; // a one-frame jump is a cut, not motion
+          // a segment through a continuous keyframe carries the motion on without stopping: it is the point, not mechanical
+          if (a.continuous || b.continuous) continue;
           const dt = b.time - a.time;
           linear.push({ a, b, speed: (b.value - a.value) / dt, slow: isSlowChange(path, a.value, b.value, dt, project.settings) });
         }
@@ -577,6 +605,8 @@ function ruleEasing({ project, th, issues }: Ctx) {
         const a = kfs[i];
         const b = kfs[i + 1];
         if (typeof a.value !== 'number' || typeof b.value !== 'number' || !changed(a, b)) continue;
+        // back / elastic / bounce pass the target (or bounce on it) by definition: a deliberate shape, not a slip
+        if (a.easing.type === 'back' || a.easing.type === 'elastic' || a.easing.type === 'bounce') continue;
         const over = easingOvershoot(a.easing);
         if (over <= th.overshoot) continue;
         const popIn = SCALE_LIKE.has(canon) && Math.abs(a.value) <= 0.2 * Math.abs(b.value);
@@ -734,23 +764,32 @@ function textRest(layer: Layer, scene: Scene, frame: Frame): Interval | null {
 }
 
 /**
- * Cards of a series: text layers with the same layout (position, size, font) in 3 or more scenes — "feature 01 / 02 / 03".
- * Returns layer id → how many cards the series has.
+ * Cards of a series: text layers with the same layout (position, size, font) in 3 or more slots — scenes, or turns of
+ * one scene that do not overlap in time ("feature 01 / 02 / 03" swapping in place; blind revalidation: the saas had them
+ * in one scene and each got a reading-time warning). Returns layer id → how many cards the series has.
  */
 function cardSeries(project: Project): Map<string, number> {
-  const groups = new Map<string, { id: string; scene: string }[]>();
+  const groups = new Map<string, { id: string; scene: string; a: number; b: number }[]>();
   for (const sc of project.scenes)
     for (const l of sc.layers) {
       if (l.type !== 'text' || !isShown(l)) continue;
       const key = `${Math.round(l.x / 10)}|${Math.round(l.y / 10)}|${l.props.fontSize}|${cleanFontFamily(l.props.fontFamily)}|${l.props.fontWeight}`;
       const g = groups.get(key) ?? [];
-      g.push({ id: l.id, scene: sc.id });
+      g.push({ id: l.id, scene: sc.id, a: sc.start + l.start, b: sc.start + l.start + windowEnd(l, sc) });
       groups.set(key, g);
     }
   const out = new Map<string, number>();
   for (const g of groups.values()) {
-    const scenes = new Set(g.map((x) => x.scene)).size;
-    if (scenes >= 3) for (const x of g) out.set(x.id, scenes);
+    // slots: members that take turns (each starts once the previous one is about over), in time order
+    const turns = [...g].sort((x, y) => x.a - y.a);
+    let slots = 0;
+    let lastEnd = -Infinity;
+    for (const x of turns)
+      if (x.a >= lastEnd - 0.35) {
+        slots++;
+        lastEnd = x.b;
+      } else lastEnd = Math.max(lastEnd, x.b);
+    if (slots >= 3) for (const x of g) out.set(x.id, slots);
   }
   return out;
 }
@@ -949,14 +988,16 @@ const MICRO_LABEL_MIN = 26;
  * An identity micro-label: short (≤ 28 characters), in ALL CAPS with tracking (≥ 0.05 em) or in a monospace font —
  * the "NOVO APP · COFRINHO" kind of detail the blind evaluator praised as identity (wave 4), not a message to read.
  */
-function microLabel(layer: Layer): boolean {
+function microLabel(layer: Layer): boolean | 'long' {
   if (layer.type !== 'text') return false;
   const text = layer.props.content.trim();
-  if (!text || [...text].length > 28 || text.includes('\n')) return false;
+  if (!text || text.includes('\n')) return false;
   const caps = /\p{L}/u.test(text) && text === text.toUpperCase();
   const tracked = layer.props.letterSpacing >= 0.05 * layer.props.fontSize;
   const mono = /mono/i.test(layer.props.fontFamily);
-  return (caps && tracked) || mono;
+  if (!((caps && tracked) || mono)) return false;
+  // the style of a micro-label but longer than one reads as a detail: the fix is to shorten it, not to grow it
+  return [...text].length > 28 ? 'long' : true;
 }
 
 /**
@@ -971,7 +1012,7 @@ function deviceScreen(project: Project, compId: string, layerName = ''): boolean
   return shown(project.scenes.flatMap((s) => s.layers)) || shown(project.comps.flatMap((c) => c.layers));
 }
 
-function tinyText(size: number, minSize: number, path: string, layer: string, time: number, label: string, where = '', micro = false, ui = false): LintIssue {
+function tinyText(size: number, minSize: number, path: string, layer: string, time: number, label: string, where = '', micro: boolean | 'long' = false, ui = false): LintIssue {
   const hard = minSize * 0.75;
   const px = Math.round(size);
   if (ui)
@@ -980,7 +1021,13 @@ function tinyText(size: number, minSize: number, path: string, layer: string, ti
       message: `"${label}" tem ${px} px na tela ${where}: detalhe de interface — ok como textura; a mensagem vai fora, grande`,
       fix: 'Se o espectador precisa ler isso, repita a mensagem fora da tela do aparelho, em texto grande.',
     };
-  if (micro && size >= MICRO_LABEL_MIN)
+  if (micro === 'long' && size >= MICRO_LABEL_MIN)
+    return {
+      rule: 'tiny-text', severity: 'warn', path, layer, time,
+      message: `"${label}" tem ${px} px na tela${where ? ` ${where}` : ''}: estilo de micro-rótulo, mas longo demais (até 28 caracteres leem como detalhe)`,
+      fix: 'Encurte para até 28 caracteres (corte palavras, abrevie) — aumentar a fonte desfaz o estilo de micro-rótulo.',
+    };
+  if (micro === true && size >= MICRO_LABEL_MIN)
     return {
       rule: 'tiny-text', severity: 'info', path, layer, time,
       message: `"${label}" tem ${px} px na tela${where ? ` ${where}` : ''}: micro-rótulo de identidade — ok como detalhe, não como mensagem`,
@@ -1299,22 +1346,24 @@ function rulePacing({ project, th, issues }: Ctx) {
 }
 
 /** Every change pacing weighs, in project time, with its salience and the layer it comes from (also for debugging a hold). */
-export function pacingMotions(project: Project, charWidth = DEFAULT_THRESHOLDS.charWidth): { from: number; to: number; salience: number; layer: string }[] {
+export function pacingMotions(project: Project, charWidth = DEFAULT_THRESHOLDS.charWidth): { from: number; to: number; salience: number; layer: string; kind: string }[] {
   const { width: W, height: H } = project.settings;
-  const out: { from: number; to: number; salience: number; layer: string }[] = [];
+  const out: { from: number; to: number; salience: number; layer: string; kind: string }[] = [];
   project.scenes.forEach((sc, si) => {
-    if (si > 0) out.push({ from: sc.start, to: sc.start, salience: 1, layer: `corte → ${sc.name}` });
+    if (si > 0) out.push({ from: sc.start, to: sc.start, salience: 1, layer: `corte → ${sc.name}`, kind: 'cut' });
     for (const layer of sc.layers) {
       if (layer.type === 'null') {
-        for (const [a, b, w] of groupMotion(layer, sc, project.settings, charWidth)) out.push({ from: sc.start + layer.start + a, to: sc.start + layer.start + b, salience: w, layer: layer.name });
+        for (const [a, b, w] of groupMotion(layer, sc, project.settings, charWidth)) out.push({ from: sc.start + layer.start + a, to: sc.start + layer.start + b, salience: w, layer: layer.name, kind: 'null' });
         continue;
       }
       if (!isShown(layer)) continue;
       const s = sc.start + layer.start;
       const end = windowEnd(layer, sc);
       const background = layer.type !== 'camera' && coversFrame(layer, sc, charWidth, W, H);
+      // what the layer is (procedurals: with their function — particles are sparse dots, not a moving frame)
+      const kind = layer.type === 'procedural' ? `procedural:${layer.props.fn}` : layer.type;
       for (const [a, b, w] of pacingMotion(project, layer, sc, project.settings, background, charWidth))
-        if (a <= end && w > 0) out.push({ from: s + Math.min(a, end), to: s + Math.min(b, end), salience: w, layer: layer.name });
+        if (a <= end && w > 0) out.push({ from: s + Math.min(a, end), to: s + Math.min(b, end), salience: w, layer: layer.name, kind });
     }
   });
   return out;
@@ -1499,7 +1548,8 @@ function faint(layer: Layer, sc: Scene): boolean {
 
 /** a layer whose box covers ≥ 90% of the frame (a background, not content) */
 function coversFrame(layer: Layer, scene: Scene, charWidth: number, W: number, H: number): boolean {
-  const { rect } = worldRect(layer, Math.min(layer.duration / 2, 1), scene, charWidth);
+  const t = Math.min(layer.duration / 2, 1);
+  const rect = current && layer.type === 'component' ? coverRect(current, layer, t, scene, charWidth) : worldRect(layer, t, scene, charWidth).rect;
   const w = Math.max(0, Math.min(W, rect.x1) - Math.max(0, rect.x0));
   const h = Math.max(0, Math.min(H, rect.y1) - Math.max(0, rect.y0));
   return w * h >= 0.9 * W * H;
@@ -1513,6 +1563,9 @@ function ruleEmptyFrame({ project, th, issues }: Ctx) {
   const { width: W, height: H } = project.settings;
   const STEP = 0.25;
   project.scenes.forEach((sc, si) => {
+    // a full-frame precomp, video or html is the content itself (a screen the camera dives into), not a background
+    const content = (l: Layer) => l.type === 'comp' || l.type === 'video' || l.type === 'html';
+    if (sc.layers.some((l) => isShown(l) && content(l) && coversFrame(l, sc, th.charWidth, W, H))) return;
     const bgIds = new Set(sc.layers.filter((l) => isShown(l) && l.type !== 'null' && l.type !== 'camera' && coversFrame(l, sc, th.charWidth, W, H)).map((l) => l.id));
     let runStart: number | null = null;
     let last = 0;
@@ -1743,38 +1796,70 @@ function ruleStyle({ project, issues, dir }: Ctx) {
  * falls partly outside the frame (QA P3-80: cta-button-click at posX/posY 0.95 left half the button out, silently).
  * The instance box itself can be larger than what it draws, so the content is what is measured.
  */
+/**
+ * What a component instance actually draws at layer time `lt`, in frame px: the union of its visible inner layers,
+ * through the instance's box and pose (null when it cannot be expanded or draws nothing). A phone-frame instance is
+ * 1080×1920 like the frame, but it draws a ~600 px phone: coverage rules must see the phone, not a full-frame box.
+ */
+const drawnCache = new WeakMap<Layer, Map<number, Rect | null>>();
+function componentDrawn(project: Project, layer: Extract<Layer, { type: 'component' }>, lt: number, scene: Scene, charWidth: number): Rect | null {
+  const key = Math.round(lt * 20) / 20;
+  const cached = drawnCache.get(layer);
+  if (cached?.has(key)) return cached.get(key)!;
+  const remember = (r: Rect | null) => {
+    const m = drawnCache.get(layer) ?? new Map<number, Rect | null>();
+    m.set(key, r);
+    drawnCache.set(layer, m);
+    return r;
+  };
+  const mod = resolveComponent(project, layer.props.ref);
+  if (!mod) return remember(null);
+  let comp;
+  try {
+    comp = expandComponent(mod, layer.props.ref, layer.props.params as Record<string, unknown>, { duration: layer.duration });
+  } catch {
+    return remember(null);
+  }
+  const c = componentTime(mod, layer.duration, key);
+  const inner = { id: comp.id, name: comp.name, start: 0, duration: comp.duration, layers: comp.layers } as Scene;
+  // union of what is visible inside the component at that moment, in component space
+  let box: Rect | null = null;
+  for (const l of comp.layers) {
+    if (!isShown(l) || l.type === 'null' || l.type === 'camera') continue;
+    const t = c - l.start;
+    if (t < 0 || t >= windowEnd(l, inner) || numAt(l, 'opacity', t, { scene: inner }) < 0.15) continue;
+    const r = worldRect(l, t, inner, charWidth).rect;
+    box = box ? { x0: Math.min(box.x0, r.x0), y0: Math.min(box.y0, r.y0), x1: Math.max(box.x1, r.x1), y1: Math.max(box.y1, r.y1) } : r;
+  }
+  if (!box) return remember(null);
+  // component space → the instance's local box → the frame
+  const ev = evaluatedLayer(layer, key, { scene });
+  const w = ev.type === 'component' ? ev.props.width : layer.props.width;
+  const h = ev.type === 'component' ? ev.props.height : layer.props.height;
+  const { matrix } = worldRect(layer, key, scene, charWidth);
+  const sx = w / comp.width;
+  const sy = h / comp.height;
+  const local = (x: number, y: number) => apply(matrix, -layer.anchorX * w + x * sx, -layer.anchorY * h + y * sy);
+  const pts = [local(box.x0, box.y0), local(box.x1, box.y0), local(box.x1, box.y1), local(box.x0, box.y1)];
+  return remember({ x0: Math.min(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), y1: Math.max(...pts.map((p) => p[1])) });
+}
+
+/** the rect a layer occupies for coverage rules: what a component draws, else its box */
+function coverRect(project: Project, layer: Layer, lt: number, scene: Scene, charWidth: number): Rect {
+  if (layer.type === 'component') {
+    const d = componentDrawn(project, layer, lt, scene, charWidth);
+    if (d) return d;
+  }
+  return worldRect(layer, lt, scene, charWidth).rect;
+}
+
 function ruleComponentFrame({ project, th, issues }: Ctx) {
   const { width: W, height: H } = project.settings;
   each(project, (layer, scene, _si, _li, at) => {
     if (layer.type !== 'component' || !isShown(layer)) return;
-    const mod = resolveComponent(project, layer.props.ref);
-    if (!mod) return;
-    let comp;
-    try {
-      comp = expandComponent(mod, layer.props.ref, layer.props.params as Record<string, unknown>);
-    } catch {
-      return;
-    }
     const t = windowEnd(layer, scene) / 2;
-    const c = componentTime(mod, layer.duration, t);
-    const inner = { id: comp.id, name: comp.name, start: 0, duration: comp.duration, layers: comp.layers } as Scene;
-    // union of what is visible inside the component at that moment, in component space
-    let box: Rect | null = null;
-    for (const l of comp.layers) {
-      if (!isShown(l) || l.type === 'null' || l.type === 'camera') continue;
-      const lt = c - l.start;
-      if (lt < 0 || lt >= windowEnd(l, inner) || numAt(l, 'opacity', lt, { scene: inner }) < 0.15) continue;
-      const r = worldRect(l, lt, inner, th.charWidth).rect;
-      box = box ? { x0: Math.min(box.x0, r.x0), y0: Math.min(box.y0, r.y0), x1: Math.max(box.x1, r.x1), y1: Math.max(box.y1, r.y1) } : r;
-    }
-    if (!box) return;
-    // component space → the instance's local box → the frame
-    const { matrix } = worldRect(layer, t, scene, th.charWidth);
-    const sx = layer.props.width / comp.width;
-    const sy = layer.props.height / comp.height;
-    const local = (x: number, y: number) => apply(matrix, -layer.anchorX * layer.props.width + x * sx, -layer.anchorY * layer.props.height + y * sy);
-    const pts = [local(box.x0, box.y0), local(box.x1, box.y0), local(box.x1, box.y1), local(box.x0, box.y1)];
-    const drawn = { x0: Math.min(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), y1: Math.max(...pts.map((p) => p[1])) };
+    const drawn = componentDrawn(project, layer, t, scene, th.charWidth);
+    if (!drawn) return;
     const area = rectArea(drawn);
     if (area <= 0) return;
     const out = 1 - rectArea(clipRect(drawn, { width: W, height: H })) / area;
@@ -1860,7 +1945,8 @@ function coverFraction(layer: Layer, sc: Scene, t: number, frame: Frame, charWid
   const lt = t - layer.start;
   if (lt < 0 || lt >= windowEnd(layer, sc) || layer.type === 'null' || layer.type === 'camera') return 0;
   if (numAt(layer, 'opacity', lt, { scene: sc }) < 0.5) return 0;
-  return rectArea(clipRect(worldRect(layer, lt, sc, charWidth).rect, frame)) / (frame.width * frame.height);
+  const r = current && layer.type === 'component' ? coverRect(current, layer, lt, sc, charWidth) : worldRect(layer, lt, sc, charWidth).rect;
+  return rectArea(clipRect(r, frame)) / (frame.width * frame.height);
 }
 
 /** a cover (not the scene's own background): covers ≥ 90% of the frame at `t`, but arrived (or grew) during the scene */
@@ -1935,19 +2021,103 @@ function ruleTransitionGap({ project, th, issues }: Ctx) {
     const series: [number, number][] = [];
     for (let t = clear; t < sc.duration - 0.4 - 1e-9; t += STEP) series.push([t, contentCoverage(project, sc, t, th.charWidth, bg, covers)]);
     const settled = Math.max(0, ...series.map(([, c]) => c));
-    if (settled < 0.03) return;
+    if (settled < 0.03) {
+      shortGap(project, si, th, issues);
+      return;
+    }
     // ready: something new of ≥ 3% of the frame came in, or half of what the scene settles on is there
     const c0 = series[0]?.[1] ?? 0;
     const ready = series.find(([, c]) => c >= Math.min(0.5 * settled, c0 + 0.03))?.[0] ?? sc.duration;
     const gap = ready - clear;
     // 0.15 s, plus one sampling step (an entrance that starts on the cut reads at ~0.1 s)
-    if (gap <= 0.15 + STEP + 1e-6) return;
+    if (gap <= 0.15 + STEP + 1e-6) {
+      shortGap(project, si, th, issues);
+      return;
+    }
     const at = sc.start + clear;
     issues.push({
       rule: 'transition-gap', severity: 'warn', path: `scenes[${si}]`, time: r2(at),
       message: `quadro quase vazio por ${r2(gap)} s depois da transição em ${fmt(at)}: a cena "${sc.name}" só mostra o conteúdo principal em ${fmt(sc.start + ready)}`,
       fix: 'Entre com a peça principal da cena seguinte por baixo da cobertura (start/delay ≤ 0,1 s depois do corte), para ela já estar lá quando a cobertura sai.',
     });
+  });
+}
+
+/**
+ * What the viewer sees of a scene at `t` besides its background (fraction of the frame): layers under the topmost
+ * cover are hidden; a full-frame precomp, video, html or image is content (a screen, a photo), a full-frame shape or
+ * procedural is a background or a cover; text counts once its first letters are in (one frame after its effect starts).
+ */
+function visibleContent(project: Project, sc: Scene, t: number, charWidth: number): number {
+  const frame = project.settings;
+  const rich = (l: Layer) => l.type === 'comp' || l.type === 'video' || l.type === 'html' || l.type === 'image' || l.type === 'model';
+  // the topmost cover hides what is under it — unless it is masked (an iris: the hole shows the content)
+  let top = -1;
+  sc.layers.forEach((l, i) => {
+    if (!l.masks?.some((m) => !m.hidden) && isTransientCover(l, sc, t, frame, charWidth)) top = i;
+  });
+  if (top >= 0 && rich(sc.layers[top])) return 1;
+  let sum = 0;
+  sc.layers.forEach((l, i) => {
+    if (i <= top || !isShown(l) || l.type === 'null' || l.type === 'camera') return;
+    const lt = t - l.start;
+    if (lt < 0 || lt >= windowEnd(l, sc)) return;
+    const f = coverFraction(l, sc, t, frame, charWidth);
+    if (f <= 0) return;
+    if (f >= 0.9) {
+      if (rich(l)) sum += 1;
+      return;
+    }
+    if (faint(l, sc)) return;
+    if (l.type === 'text') {
+      const a = l.props.animator;
+      const d = a?.in?.delay ?? a?.typing?.delay ?? a?.scramble?.delay;
+      if (a && d !== undefined && lt < d + 1 / frame.fps) return;
+    }
+    sum += f;
+  });
+  return sum;
+}
+
+/**
+ * Short gaps at a cut that has a cover (blind revalidation: "quadro rosa vazio em ~10 s", "quadro quase vazio em ~10,3 s" —
+ * 2 to 4 frames of bare background or a solid cover around the cut, too short for the long transition-gap check): frame by frame,
+ * from 0.3 s before the cut to 0.5 s after it, the visible content (backgrounds and covers aside) under 2% of the frame
+ * for 2 frames or more in a row. An iris (masked full-frame cover) closing to a point is dark by design and not counted.
+ */
+function shortGap(project: Project, si: number, th: LintThresholds, issues: LintIssue[]) {
+  const { fps } = project.settings;
+  const sc = project.scenes[si];
+  const prev = project.scenes[si - 1];
+  const cut = sc.start;
+  const k0 = Math.ceil((cut - 0.3) * fps - 1e-6);
+  const k1 = Math.floor((cut + 0.5) * fps + 1e-6);
+  let run = 0;
+  let start = 0;
+  let best = 0;
+  let bestStart = 0;
+  for (let k = Math.max(0, k0); k <= k1; k++) {
+    const T = k / fps;
+    if (T >= sc.start + sc.duration - 1e-9) break;
+    const s = T < cut - 1e-9 ? prev : sc;
+    // an iris closing to a point and opening again (a masked full-frame cover) is dark by design: not a gap
+    const iris = s.layers.some((l) => l.masks?.some((m) => !m.hidden) && isTransientCover(l, s, T - s.start, project.settings, th.charWidth));
+    if (!iris && visibleContent(project, s, T - s.start, th.charWidth) < 0.02) {
+      if (!run) start = T;
+      run++;
+      if (run > best) {
+        best = run;
+        bestStart = start;
+      }
+    } else run = 0;
+  }
+  if (best < 2) return;
+  // info, never a warning: a cover at its peak meeting an entrance that starts on the cut looks exactly like this (every
+  // cover recipe's preview does), so it cannot be told apart from the gaps the reviewers saw — the agent judges it
+  issues.push({
+    rule: 'transition-gap', severity: 'info', path: `scenes[${si}]`, time: r2(bestStart),
+    message: `quadro quase vazio por ${best} quadros a partir de ${fmt(bestStart)} (corte para "${sc.name}" em ${fmt(cut)}): só fundo/cobertura na tela — numa pausa do vídeo vira um quadro vazio`,
+    fix: 'Deixe a peça principal da cena seguinte já na tela quando a cobertura sai (entrada começando ≤ 1 quadro depois do corte, ou por baixo da cobertura), ou termine a cobertura sobre o conteúdo novo.',
   });
 }
 
@@ -1983,6 +2153,7 @@ function ruleAudioKeyframes({ project, issues }: Ctx) {
 export function lintProject(project: Project, opts: LintOptions = {}): LintIssue[] {
   const ctx: Ctx = { project, th: { ...DEFAULT_THRESHOLDS, ...opts.thresholds }, issues: [], dir: opts.dir };
   projection = { width: project.settings.width, height: project.settings.height, perspective: project.settings.perspective };
+  current = project;
   ruleEasing(ctx);
   ruleSimultaneous(ctx);
   ruleHolds(ctx);
@@ -2005,6 +2176,11 @@ export function lintProject(project: Project, opts: LintOptions = {}): LintIssue
   ruleNumbers(ctx);
   ruleCursorOnPhone(ctx);
   ruleFinalFrame(ctx);
+  ruleStaticEnding(ctx);
+  ruleTextEffect(ctx);
+  ruleSmallProduct(ctx);
+  ruleNames(ctx);
+  ruleTaps(ctx);
   return finalizeIssues(ctx.issues, opts);
 }
 
@@ -2205,7 +2381,7 @@ function ruleCursorOnPhone({ project, issues }: Ctx) {
       if (!mod) return;
       let comp;
       try {
-        comp = expandComponent(mod, l.props.ref, l.props.params as Record<string, unknown>);
+        comp = expandComponent(mod, l.props.ref, l.props.params as Record<string, unknown>, { duration: l.duration });
       } catch {
         return;
       }
@@ -2285,7 +2461,7 @@ function ruleFinalFrame({ project, th, issues }: Ctx) {
       const mod = resolveComponent(project, layer.props.ref);
       let comp;
       try {
-        comp = mod ? expandComponent(mod, layer.props.ref, layer.props.params as Record<string, unknown>) : null;
+        comp = mod ? expandComponent(mod, layer.props.ref, layer.props.params as Record<string, unknown>, { duration: layer.duration }) : null;
       } catch {
         comp = null;
       }
@@ -2519,4 +2695,322 @@ export function formatLint(issues: LintIssue[], all = false): string {
     lines.push(`info: ${[...byRule].map(([r, n]) => `${r} ×${n}`).join(', ')} (detalhes com --all / json)`);
   }
   return [head, ...lines].join('\n');
+}
+
+// ---------- v1.1 blind revalidation: still ending, scramble caught mid-way, small product, persona names ----------
+
+/** how much a kind of motion weighs for "the ending moves": particles are sparse dots, not the frame moving */
+const endingWeight = (kind: string) => (kind.startsWith('procedural:particles.') ? 0.05 : kind === 'cut' ? 0 : 1);
+
+/**
+ * static-ending (blind revalidation: "final quase parado por ~3,5–5 s"): the last relevant movement comes 3.5 s or more
+ * before the end (the measure misses small late moves — a word wave, a karaoke fill — by ~1–1.5 s, so 3.5 s, the low end
+ * of what the reviewers described, keeps finished demos that end ~2 s still out of it). Relevant = ONE layer whose salience averaged over 0.5 s reaches the pacing threshold: a ticking digit,
+ * a cursor blip, sparse particles and a handful of tiny moves at once do not keep the frame "alive".
+ */
+function ruleStaticEnding({ project, th, issues }: Ctx) {
+  const { durationSec: D } = project.settings;
+  if (D < 4) return;
+  const motions = pacingMotions(project, th.charWidth)
+    .map((m) => ({ key: `${m.layer}|${m.kind}`, a: m.from, b: Math.max(m.to, m.from + 0.1), w: m.salience * endingWeight(m.kind) }))
+    .filter((m) => m.w > 0);
+  const HALF = 0.25;
+  let last = 0;
+  for (let t = 0; t <= D + 1e-9; t += 1 / 30) {
+    const act = new Map<string, number>();
+    for (const m of motions) {
+      const o = Math.min(m.b, t + HALF) - Math.max(m.a, t - HALF);
+      if (o > 0) act.set(m.key, (act.get(m.key) ?? 0) + m.w * o);
+    }
+    if (Math.max(0, ...act.values()) / (2 * HALF) >= th.pacingSalience) last = Math.min(D, t);
+  }
+  // a slow, continuous move of a sizable piece is alive too (QA R-21: a title sliding 340 px until 4.8 s, a 6% push-in):
+  // per 0.5 s it changes little of the frame, but the eye follows it
+  const { width: W, height: H } = project.settings;
+  project.scenes.forEach((sc) =>
+    sc.layers.forEach((l) => {
+      if (!isShown(l) || l.type === 'null' || l.type === 'camera' || faint(l, sc)) return;
+      const mid = windowEnd(l, sc) / 2;
+      const r = worldRect(l, mid, sc, th.charWidth);
+      const big = l.type === 'text' ? l.props.fontSize * Math.hypot(r.matrix[2], r.matrix[3]) >= 0.05 * H : rectArea(clipRect(r.rect, { width: W, height: H })) >= 0.03 * W * H;
+      if (!big) return;
+      for (const [path, kfs] of Object.entries(l.keyframes)) {
+        const p = canonicalPath(path);
+        const reach = p === 'x' ? 0.02 * W : p === 'y' ? 0.02 * H : /^scale/.test(p) ? 0.03 : p === 'rotation' ? 3 : 0;
+        if (!reach) continue;
+        for (let i = 0; i < kfs.length - 1; i++) {
+          const a = kfs[i];
+          const b = kfs[i + 1];
+          if (b.time - a.time < 0.5 || a.easing.type === 'hold' || typeof a.value !== 'number' || typeof b.value !== 'number') continue;
+          if (Math.abs(b.value - a.value) < reach) continue;
+          const end = sc.start + l.start + Math.min(b.time, windowEnd(l, sc));
+          last = Math.max(last, Math.min(D, end));
+        }
+      }
+    }),
+  );
+  const still = D - last;
+  if (still < 3.5) return;
+  issues.push({
+    rule: 'static-ending', severity: 'warn', path: `scenes[${project.scenes.length - 1}]`, time: r2(last),
+    message: `os últimos ${r2(still)} s ficam quase parados (último movimento relevante em ${fmt(last)}): o fim parece congelado — piscadas pequenas (um dígito, um cursor, partículas) não contam`,
+    fix: `Encurte a última cena para ~1–1,5 s depois do último movimento (corte ~${r2(still - 1.2)} s), ou dê a ela um movimento de verdade até o fim (CTA que pulsa, câmera que aproxima devagar, marca que entra) — o respiro final é ~0,6–1 s.`,
+  });
+}
+
+/**
+ * text-effect-long (blind revalidation: "quadros pegos no meio do embaralhamento parecem quebrados"): a scramble that
+ * keeps the letters scrambled for more than 40% of the time the text is on screen.
+ */
+function ruleTextEffect({ project, issues }: Ctx) {
+  each(project, (layer, sc, _si, _li, at) => {
+    if (layer.type !== 'text' || !isShown(layer)) return;
+    const s = layer.props.animator?.scramble;
+    if (!s) return;
+    // its time on screen: until its window ends or a cover drawn above it takes the frame (the scene's way out)
+    let screen = windowEnd(layer, sc);
+    const li = sc.layers.indexOf(layer);
+    for (let t = 0; li >= 0 && t < screen; t += 1 / 30)
+      if (sc.layers.some((c, ci) => ci > li && !c.masks?.some((m) => !m.hidden) && isTransientCover(c, sc, layer.start + t, project.settings, DEFAULT_THRESHOLDS.charWidth))) {
+        screen = t;
+        break;
+      }
+    // the text shows up when the scramble starts: its screen time runs from there
+    const shown = screen - Math.max(0, s.delay);
+    if (shown <= 0) return;
+    const busy = Math.min(screen, scrambleEnd(s, textSteps(layer))) - Math.max(0, s.delay);
+    if (busy <= 0.4 * shown + 1e-6) return;
+    const label = layer.props.content.replace(/\s+/g, ' ').trim().slice(0, 32);
+    issues.push({
+      rule: 'text-effect-long', severity: 'warn', path: at, layer: layer.name, time: r2(sc.start + layer.start + Math.max(0, s.delay)),
+      message: `"${label}" fica embaralhado (scramble) ${r2(busy)} s dos ${r2(shown)} s em que está na tela (${Math.round((100 * busy) / shown)}%): quadros pegos no meio parecem texto quebrado`,
+      fix: `Encurte o scramble (duration/stagger) para ≤ 40% do tempo de tela (~${r2(0.4 * shown)} s), ou deixe o texto mais tempo na tela depois de assentar.`,
+    });
+  });
+}
+
+const SCREEN_NAME = /(^|[^a-zà-ÿ])(tela|screen|app|celular|phone|mockup)([^a-zà-ÿ]|$)/i;
+
+/** the product's share of a layer's box: the phone of phone-frame / phone-hand is 600 of their 1080 px; a screen (html or
+ * precomp named like one, QA R-22) is all of it */
+function productShare(l: Layer, project: Project): number {
+  if (l.type === 'component' && /^phone-(frame|hand)$/.test(l.props.ref)) return 600 / 1080;
+  if (l.type === 'html' && SCREEN_NAME.test(l.name)) return 1;
+  if (l.type === 'comp') {
+    const comp = project.comps?.find((c) => c.id === l.props.compId);
+    if (SCREEN_NAME.test(`${l.name} ${comp?.name ?? ''}`)) return 1;
+  }
+  return 0;
+}
+
+/**
+ * small-product (blind revalidation: "celular pequeno demais na cena de produto, ~1/3 da largura"): in a vertical video, a
+ * phone (phone-frame, phone-hand) or an html screen never wider than 45% of the frame, even at its largest.
+ */
+function ruleSmallProduct({ project, th, issues }: Ctx) {
+  const { width: W, height: H } = project.settings;
+  if (H <= W) return;
+  project.scenes.forEach((sc, si) =>
+    sc.layers.forEach((l, li) => {
+      const share = isShown(l) ? productShare(l, project) : 0;
+      if (!share) return;
+      const end = windowEnd(l, sc);
+      let best = 0;
+      let when = 0;
+      for (let t = 0; t < end; t += 0.1) {
+        if (worldOpacity(l, sc, t) < 0.5) continue;
+        const r = worldRect(l, t, sc, th.charWidth).rect;
+        const w = (r.x1 - r.x0) * share;
+        if (w > best) {
+          best = w;
+          when = t;
+        }
+      }
+      if (best <= 0 || best >= 0.45 * W) return;
+      issues.push({
+        rule: 'small-product', severity: 'warn', path: `scenes[${si}].layers[${li}]`, layer: l.name, time: r2(sc.start + l.start + when),
+        message: `o produto (${l.type === 'html' ? 'tela' : 'celular'}) ocupa no máximo ${Math.round((100 * best) / W)}% da largura num vídeo vertical: fica pequeno demais para ler a tela`,
+        fix: `Aumente para ~55–70% da largura (scale ${r2(((0.6 * W) / best) * numAt(l, 'scale', when, { scene: sc }))} ou width maior), ou aproxime com a câmera na cena do produto.`,
+      });
+    }),
+  );
+}
+
+const GREETING = /(?:^|[^\p{L}])(?:oi|olá|ola|ei|hey|hi|hello|bom dia|boa tarde|boa noite|bem-vind[oa])\s*,?\s+(\p{Lu}\p{Ll}{2,14})(?![\p{L}])/gu;
+const PERSON_LAYER = /autor|author|nome|name|persona|cliente|usu[aá]ri/i;
+const PERSON_PARAM = /^(author|name|user|persona|customer|cliente|autor|nome)$/i;
+const FULL_NAME = /^(\p{Lu}\p{Ll}{2,14})(?:\s+(?:d[aeo]s?\s+)?\p{Lu}\p{Ll}+){0,3}$/u;
+
+/** first names a text reads as a person's: after a greeting ("oi, Ana") or the whole text when it is a name field */
+function personNames(text: string, nameField: boolean): string[] {
+  const out = [...text.matchAll(GREETING)].map((m) => m[1]);
+  const m = nameField ? FULL_NAME.exec(text.trim()) : null;
+  if (m) out.push(m[1]);
+  return out;
+}
+
+/**
+ * name-mismatch (blind revalidation: persona "Ana" in the app × "Marina" in the testimonial): two first names used as the
+ * person in different scenes (greetings, author/name fields, component params) that never appear together — conservative,
+ * info only: they may be two real people.
+ */
+function ruleNames({ project, issues }: Ctx) {
+  const where = new Map<string, Set<number>>();
+  const add = (name: string, scenes: Iterable<number>) => {
+    const set = where.get(name) ?? new Set<number>();
+    for (const s of scenes) set.add(s);
+    where.set(name, set);
+  };
+  const htmlText = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\{\{[^}]*\}\}/g, ' ').replace(/\s+/g, ' ');
+  const fromLayer = (l: Layer, scenes: number[]) => {
+    if (l.type === 'text') for (const n of personNames(l.props.content, PERSON_LAYER.test(l.name))) add(n, scenes);
+    else if (l.type === 'html') for (const n of personNames(htmlText(l.props.html), false)) add(n, scenes);
+    else if (l.type === 'component')
+      for (const [k, v] of Object.entries(l.props.params ?? {})) if (typeof v === 'string') for (const n of personNames(v, PERSON_PARAM.test(k))) add(n, scenes);
+  };
+  // precomps count in every scene that draws them (a comp layer, or a component param pointing at the comp)
+  const compScenes = new Map<string, number[]>();
+  project.scenes.forEach((sc, si) =>
+    sc.layers.forEach((l) => {
+      const ids = l.type === 'comp' ? [l.props.compId] : l.type === 'component' ? Object.values(l.props.params ?? {}).filter((v): v is string => typeof v === 'string') : [];
+      for (const id of ids) compScenes.set(id, [...(compScenes.get(id) ?? []), si]);
+    }),
+  );
+  project.scenes.forEach((sc, si) => sc.layers.forEach((l) => fromLayer(l, [si])));
+  for (const c of project.comps ?? []) {
+    const scenes = compScenes.get(c.id);
+    if (scenes?.length) for (const l of c.layers) fromLayer(l, scenes);
+  }
+  const names = [...where.keys()];
+  for (let i = 0; i < names.length; i++)
+    for (let j = i + 1; j < names.length; j++) {
+      const a = where.get(names[i])!;
+      const b = where.get(names[j])!;
+      if ([...a].some((s) => b.has(s))) continue;
+      const sa = Math.min(...a);
+      const sb = Math.min(...b);
+      const later = Math.max(sa, sb);
+      issues.push({
+        rule: 'name-mismatch', severity: 'info', path: `scenes[${later}]`, time: r2(project.scenes[later].start),
+        message: `"${names[i]}" (cena ${sa + 1}) e "${names[j]}" (cena ${sb + 1}) aparecem como a pessoa do vídeo: se é a mesma persona, use um nome só`,
+        fix: `Use um nome só nos dois lugares (ex.: "${names[i]}" na saudação da tela e no autor do depoimento), ou deixe claro que são pessoas diferentes.`,
+      });
+    }
+}
+
+// ---------- tap-off-center (blind revalidation: "o toque na borda do botão") ----------
+
+const BUTTON_NAME = /bot[aã]o|button|\bcta\b|p[ií]lula|pill/i;
+const BUTTON_REF = /button|\bcta\b/i;
+/** how far from the target's centre a tap may land, as a fraction of its half-size per axis */
+const TAP_OFF = 0.4;
+
+/** a point in a layer's local space (its anchor at 0,0) → frame px at layer time `lt`, as the render poses it */
+function pointToFrame(layer: Layer, lt: number, scene: Scene): (x: number, y: number) => [number, number] {
+  const proj = projector(layer, lt, scene);
+  const { matrix } = layerPose(layer, lt, { scene });
+  return (x, y) => (proj ? proj(x, y) : apply(matrix, x, y));
+}
+
+interface TapHit {
+  /** the cursor tap and the target, in the same space (frame px, or a component's own space) */
+  tip: [number, number];
+  target: Layer;
+  rect: Rect;
+}
+
+/**
+ * The clickable piece under a tap at scene time `t`: a button-like layer (named botão/button/cta/pílula/pill, or a
+ * cta/button component) under the tip — or within 1.5× its box (a tap beside the button is worse) — else the topmost
+ * visible non-text layer under it, else a text. Backgrounds (≥ 90% of the space) never are.
+ */
+function tapTarget(project: Project | null, scene: Scene, cursor: Layer, t: number, tip: [number, number], space: { width: number; height: number }, charWidth: number): TapHit | null {
+  const cands: { l: Layer; rect: Rect; named: boolean }[] = [];
+  for (const l of scene.layers) {
+    if (l === cursor || !isShown(l) || l.type === 'null' || l.type === 'camera' || l.type === 'cursor') continue;
+    const lt = t - l.start;
+    if (lt < 0 || lt >= windowEnd(l, scene) || worldOpacity(l, scene, lt) < 0.5) continue;
+    const rect = project ? coverRect(project, l, lt, scene, charWidth) : worldRect(l, lt, scene, charWidth).rect;
+    if (rectArea(clipRect(rect, space)) >= 0.9 * space.width * space.height || rectArea(rect) <= 0) continue;
+    const named = (l.type === 'component' && BUTTON_REF.test(l.props.ref)) || (l.type !== 'component' && BUTTON_NAME.test(l.name));
+    cands.push({ l, rect, named });
+  }
+  const within = (r: Rect, k: number) => {
+    const cx = (r.x0 + r.x1) / 2;
+    const cy = (r.y0 + r.y1) / 2;
+    return Math.abs(tip[0] - cx) <= ((r.x1 - r.x0) / 2) * k && Math.abs(tip[1] - cy) <= ((r.y1 - r.y0) / 2) * k;
+  };
+  const pick = (list: typeof cands) => (list.length ? list[list.length - 1] : null); // topmost = drawn last
+  const hit =
+    pick(cands.filter((c) => c.named && within(c.rect, 1))) ??
+    pick(cands.filter((c) => c.named && within(c.rect, 1.5))) ??
+    pick(cands.filter((c) => c.l.type !== 'text' && within(c.rect, 1))) ??
+    pick(cands.filter((c) => within(c.rect, 1)));
+  return hit ? { tip, target: hit.l, rect: hit.rect } : null;
+}
+
+/** how far off the target's centre (max over the axes of |d| / half-size; within ~12 px counts as centred) */
+function tapOffset(h: TapHit): number {
+  const hw = Math.max(1, (h.rect.x1 - h.rect.x0) / 2);
+  const hh = Math.max(1, (h.rect.y1 - h.rect.y0) / 2);
+  const dx = Math.max(0, Math.abs(h.tip[0] - (h.rect.x0 + h.rect.x1) / 2) - 12);
+  const dy = Math.max(0, Math.abs(h.tip[1] - (h.rect.y0 + h.rect.y1) / 2) - 12);
+  return Math.max(dx / hw, dy / hh);
+}
+
+/**
+ * tap-off-center (blind revalidation: the tap lands on the edge of the button): every click of a cursor — in a scene,
+ * or the component's own cursor inside a component (cta-button) — measured against the clickable piece under it.
+ */
+function ruleTaps({ project, th, issues }: Ctx) {
+  const frame = project.settings;
+  const report = (path: string, layer: string, time: number, h: TapHit, fix: string) => {
+    const off = tapOffset(h);
+    if (off <= TAP_OFF) return;
+    issues.push({
+      rule: 'tap-off-center', severity: 'warn', path, layer, time: r2(time),
+      message: `o toque em ${fmt(time)} cai a ${Math.round(off * 100)}% do centro de "${h.target.name}" (perto da borda): parece que errou o botão`,
+      fix,
+    });
+  };
+  project.scenes.forEach((sc, si) =>
+    sc.layers.forEach((l, li) => {
+      if (!isShown(l)) return;
+      if (l.type === 'cursor') {
+        for (const c of l.props.clicks) {
+          if (c.time < 0 || c.time >= windowEnd(l, sc)) continue;
+          // the cursor's pose already sits on its tip (the render places the layer at cursorPosition)
+          const tip = pointToFrame(l, c.time, sc)(0, 0);
+          const h = tapTarget(project, sc, l, l.start + c.time, tip, frame, th.charWidth);
+          if (!h) continue;
+          const cx = Math.round((h.rect.x0 + h.rect.x1) / 2);
+          const cy = Math.round((h.rect.y0 + h.rect.y1) / 2);
+          report(`scenes[${si}].layers[${li}].props.clicks`, l.name, sc.start + l.start + c.time, h,
+            `Mire o centro: no clique (${r2(c.time)} s do cursor) a ponta em (${cx}, ${cy}) na tela — ±${Math.round(TAP_OFF * 100)}% do meio-tamanho de "${h.target.name}".`);
+        }
+        return;
+      }
+      if (l.type !== 'component') return;
+      // the component's own cursor clicking its own button (cta-button): in the component's space
+      const mod = resolveComponent(project, l.props.ref);
+      if (!mod) return;
+      let comp;
+      try {
+        comp = expandComponent(mod, l.props.ref, l.props.params as Record<string, unknown>, { duration: l.duration });
+      } catch {
+        return;
+      }
+      const inner = { id: comp.id, name: comp.name, start: 0, duration: comp.duration, layers: comp.layers } as Scene;
+      for (const cur of comp.layers) {
+        if (cur.type !== 'cursor' || !isShown(cur)) continue;
+        for (const c of cur.props.clicks) {
+          const tip = apply(layerPose(cur, c.time, { scene: inner }).matrix, 0, 0);
+          const h = tapTarget(null, inner, cur, cur.start + c.time, tip, comp, th.charWidth);
+          if (!h) continue;
+          report(`scenes[${si}].layers[${li}]`, l.name, sc.start + l.start + cur.start + c.time, h,
+            `O ponteiro do componente ${l.props.ref} mira longe do centro de "${h.target.name}": ajuste o parâmetro de ponteiro (pointer) ou o próprio componente.`);
+        }
+      }
+    }),
+  );
 }

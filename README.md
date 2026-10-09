@@ -12,8 +12,9 @@ npm i -D "file:D:/Motionlabs"   # no projeto que vai produzir vídeos
 npx motionlabs setup            # .mcp.json, skill do Claude Code, Cursor, AGENTS.md, pasta videos/
 ```
 
-- **Guia para agentes**: [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md) — fluxo, qualidade para Reels, direção de arte,
-  formato do projeto, receitas, lint. **Comece por ele.**
+- **Guia para agentes**: [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md) — o núcleo (fluxo, qualidade para Reels, direção
+  de arte, formato do projeto, receitas, lint), para ler inteiro. **Comece por ele.** Referências por tema em
+  [`docs/guide/`](docs/guide/) (texto, composição e luz, 3D, HTML, vetor, áudio, catálogo, todas as regras do lint…).
 - **SDK**: `motionlabs/sdk` (builders, easings, animações de texto, transições, efeitos, vetores, procedurais,
   componentes, áudio) e `motionlabs/node` (arquivos, assets, render). Referência gerada do código: [`docs/SDK.md`](docs/SDK.md).
 - **CLI** (`npx motionlabs help`): `init`, `assets`, `validate`, `lint`, `review`, `info`, `stills`, `render`, `run`,

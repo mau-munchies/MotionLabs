@@ -1,6 +1,15 @@
 import { addLinear } from './fxLight';
 import type { Ctx } from './geometry';
 
+/**
+ * Time of shutter sample i of n around layer time t. Centred on t, except in the first half shutter of the layer: there
+ * the shutter opens at 0 instead — before it the scene camera and the keyframes are not defined, and the samples that
+ * looked there drew a second, sharp copy (QA v1.1 R-6). Elsewhere the exact old formula (pixel regression).
+ */
+export function shutterTime(t: number, span: number, i: number, n: number): number {
+  return t >= 0 && t < span / 2 ? ((i + 0.5) / n) * span : t + ((i + 0.5) / n - 0.5) * span;
+}
+
 /** Device-pixel rectangle of the target canvas. */
 export interface DeviceRect { x: number; y: number; w: number; h: number }
 
@@ -28,7 +37,7 @@ export function compositeSamples(ctx: Ctx, t: number, span: number, count: numbe
     sample.clearRect(0, 0, w, h);
     sample.save();
     sample.setTransform(base);
-    try { draw(sample, t + ((i + 0.5) / n - 0.5) * span); }
+    try { draw(sample, shutterTime(t, span, i, n)); }
     finally { sample.restore(); }
     const pixels = sample.getImageData(0, 0, w, h).data;
     for (let k = 0; k < pixels.length; k += 4) {

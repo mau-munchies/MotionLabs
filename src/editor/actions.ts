@@ -1,11 +1,13 @@
 import { api } from './api';
+import { mtlTextureNames, objMaterialLibs } from '../render/model3d/obj';
+import { resolveModelRef } from '../render/modelAssets';
 import {
   cloneLayer,
   findLayer,
   newCursorLayer,
   newNullLayer,
   newCameraLayer, newProceduralLayer, newVectorLayer,
-  newImageLayer,
+  newImageLayer, newModelLayer,
   newProject,
   newShapeLayer,
   newTextLayer,
@@ -55,28 +57,34 @@ export async function importFiles(files: File[], opts: { addLayers?: boolean } =
   if (!files.length) return [];
   const dir = await ensureWorkDir();
   const added: Asset[] = [];
+  const uploaded: [File, Asset][] = [];
   for (const file of files) {
     try {
       const stored = await api.uploadAsset(dir, file);
       const existing = S().project.assets.find((a) => a.hash === stored.hash);
       if (existing) {
         added.push(existing);
+        uploaded.push([file, existing]);
         continue;
       }
       const asset: Asset = { id: uid('as'), ...stored };
       if (asset.type === 'font') asset.fontFamily = fontFamilyFromName(file.name);
       // videos come back from the server with size, fps, duration and hasAudio (ffprobe)
-      else if (asset.type !== 'audio' && asset.type !== 'video' && asset.type !== 'lut') [asset.width, asset.height] = await imageSize(assetUrl(dir, asset));
+      else if (asset.type !== 'audio' && asset.type !== 'video' && asset.type !== 'lut' && asset.type !== 'model' && asset.type !== 'material') [asset.width, asset.height] = await imageSize(assetUrl(dir, asset));
       S().commit((p) => {
         p.assets.push(asset);
       }, asset.type === 'lut' ? `import-lut:${asset.id}` : undefined);
       added.push(asset);
+      uploaded.push([file, asset]);
     } catch (e) {
       S().setStatus(`Falha ao importar ${file.name}: ${(e as Error).message}`);
     }
   }
+  await linkModelRefs(uploaded);
   if (addLayers) {
-    const images = added.filter((a) => a.type !== 'font' && a.type !== 'audio' && a.type !== 'video' && a.type !== 'lut');
+    const models = added.filter((a) => a.type === 'model');
+    // images dropped with a model are its textures, not layers
+    const images = models.length ? [] : added.filter((a) => a.type !== 'font' && a.type !== 'audio' && a.type !== 'video' && a.type !== 'lut' && a.type !== 'material');
     // a dropped .cube grades the whole video when there is no LUT yet (change it in Configurações → Cor do vídeo)
     const lut = added.find((a) => a.type === 'lut');
     const current = S().project.assets.find((a) => a.id === S().project.settings.grade?.lut);
@@ -90,6 +98,7 @@ export async function importFiles(files: File[], opts: { addLayers?: boolean } =
       S().setStatus(`LUT "${lut.originalName}" importado — o vídeo segue com "${current.originalName}" (troque em Configurações → Cor do vídeo)`);
     }
     for (const a of images) addImageLayer(a);
+    for (const a of models) addModelLayer(a);
     for (const a of added.filter((x) => x.type === 'video')) addVideoLayer(a);
     for (const a of added.filter((x) => x.type === 'audio')) await addAudioTrack(a);
   }
@@ -102,6 +111,45 @@ export function addImageLayer(asset: Asset) {
   S().commit((p) => {
     const scene = p.scenes[sceneIndexAt(p, time)];
     const layer = newImageLayer(p, scene, asset.id, asset.originalName.replace(/\.[^.]+$/, ''), asset.width ?? 512, asset.height ?? 512);
+    newId = layer.id;
+    scene.layers.push(layer);
+  });
+  S().selectLayers([newId]);
+}
+
+/**
+ * The files an .obj (mtllib) or .mtl (map_Kd) names, recorded in the asset's `refs` — the same links importAssets
+ * writes — resolved by original file name among the project's assets (upload the .obj, .mtl and images together).
+ */
+async function linkModelRefs(uploaded: [File, Asset][]) {
+  const links: [string, Record<string, string>][] = [];
+  for (const [file, asset] of uploaded) {
+    if ((asset.type !== 'model' && asset.type !== 'material') || /\.glb$/i.test(file.name)) continue;
+    const text = await file.text();
+    const names = asset.type === 'material' ? mtlTextureNames(text) : objMaterialLibs(text);
+    const refs: Record<string, string> = {};
+    for (const name of names) {
+      const a = resolveModelRef(S().project, [asset], name, asset.type === 'material' ? ['image'] : ['material']);
+      if (a) refs[name] = a.id;
+    }
+    if (Object.keys(refs).length) links.push([asset.id, refs]);
+  }
+  if (!links.length) return;
+  S().commit((p) => {
+    for (const [id, refs] of links) {
+      const a = p.assets.find((x) => x.id === id);
+      if (a) a.refs = { ...a.refs, ...refs };
+    }
+  });
+}
+
+/** A 3D model asset (.glb / .obj) as a layer in the current scene. */
+export function addModelLayer(asset: Asset) {
+  const { time } = S();
+  let newId = '';
+  S().commit((p) => {
+    const scene = p.scenes[sceneIndexAt(p, time)];
+    const layer = newModelLayer(p, scene, asset.id, asset.originalName.replace(/\.[^.]+$/, ''));
     newId = layer.id;
     scene.layers.push(layer);
   });
@@ -351,7 +399,7 @@ export function pickFiles(accept: string, multiple = true): Promise<File[]> {
   });
 }
 
-export const ASSET_ACCEPT = '.png,.jpg,.jpeg,.webp,.svg,.ttf,.otf,.woff2,.woff,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov,.m4v,.webm,.json,.lottie,.cube';
+export const ASSET_ACCEPT = '.png,.jpg,.jpeg,.webp,.svg,.ttf,.otf,.woff2,.woff,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov,.m4v,.webm,.json,.lottie,.cube,.glb,.obj,.mtl';
 
 /** URL of the analysis JSON the server writes next to an audio asset (beat grid + loudness envelope). */
 export const analysisUrl = (dir: string, asset: Asset) => assetUrl(dir, { ...asset, relativePath: `${asset.relativePath}.analysis.json` });

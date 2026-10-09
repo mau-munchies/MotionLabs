@@ -56,4 +56,30 @@ describe('automatic critic (review)', () => {
     const slides = crit(run(video({ backgrounds: ['#F5EFE2', '#6C4CF5', '#111111'] })), 'features');
     expect(slides.signals.some((s) => /slides/.test(s.message))).toBe(true);
   });
+  it('v1.1 calibration: the cited defects map to their criterion, and a visible defect keeps the estimate ≤ 8.4', () => {
+    const p = video({ chart: { baseline: 3, baselineLabel: 'antes', endLabel: '+66%' } });
+    const clean = run(p);
+    const issue = (rule: string, severity: 'warn' | 'info' = 'warn') => ({ rule, severity, message: rule, fix: `corrija ${rule}`, time: 10 }) as never;
+    for (const [rule, id] of [['static-ending', 'cta'], ['html-overflow', 'hero'], ['small-product', 'hero'], ['text-effect-long', 'polish']] as const) {
+      const c = critique(p, [issue(rule)]);
+      expect(crit(c, id).signals.some((s) => s.strong)).toBe(true);
+      expect(c.estimate).toBeLessThanOrEqual(8.4);
+    }
+    // the persona rename is info in the lint, but both reviewers cut for it
+    expect(crit(critique(p, [issue('name-mismatch', 'info')]), 'brief').signals.length).toBe(1);
+    // a ticker bleeding off the edge is on purpose: a weak signal only
+    expect(crit(critique(p, [issue('out-of-frame')]), 'hero').signals.every((s) => !s.strong)).toBe(true);
+    expect(clean.estimate).toBeGreaterThan(critique(p, [issue('static-ending')]).estimate - 1);
+  });
+  it('v1.1: verifiable bonuses make 8.5+ reachable, but only without a strong signal', () => {
+    const p = video({ chart: { baseline: 3, baselineLabel: 'antes', endLabel: '+66%' } });
+    p.settings.hook = { mustShow: ['AGENDA'], by: 1.5 };
+    const c = run(p);
+    expect(crit(c, 'hook').bonus.length).toBeGreaterThanOrEqual(1);
+    expect(crit(c, 'cta').bonus.length).toBe(1);
+    // the same video with a cited defect left: capped below the 8.5 line
+    const defect = critique(p, [{ rule: 'static-ending', severity: 'warn', message: 'parado', fix: 'mexa', time: 9 } as never]);
+    expect(defect.estimate).toBeLessThanOrEqual(8.4);
+    expect(crit(defect, 'cta').bonus.length).toBe(0);
+  });
 });

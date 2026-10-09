@@ -1,5 +1,6 @@
 import { analyzeAsset, audioFileProblem, probeDuration } from '../src/audio/decode';
 import { parseCube } from '../src/model/lut';
+import { checkModelFile } from '../src/render/model3d/check';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -80,7 +81,7 @@ export function newStagingDir(): string {
   return dir;
 }
 
-export function assetTypeOf(name: string): 'image' | 'svg' | 'font' | 'audio' | 'video' | 'lut' | null {
+export function assetTypeOf(name: string): 'image' | 'svg' | 'font' | 'audio' | 'video' | 'lut' | 'model' | 'material' | null {
   const ext = path.extname(name).toLowerCase();
   if (VIDEO_EXTENSIONS.includes(ext)) return 'video';
   if (['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac'].includes(ext)) return 'audio';
@@ -88,18 +89,28 @@ export function assetTypeOf(name: string): 'image' | 'svg' | 'font' | 'audio' | 
   if (ext === '.svg') return 'svg';
   if (['.ttf', '.otf', '.woff2', '.woff'].includes(ext)) return 'font';
   if (ext === '.cube') return 'lut';
+  if (ext === '.glb' || ext === '.obj') return 'model';
+  if (ext === '.mtl') return 'material';
   return null;
 }
 
 /** Stores the uploaded bytes unchanged under assets/. Same content → same file. */
 export function storeAsset(dir: string, originalName: string, data: Buffer) {
   const type = assetTypeOf(originalName);
-  if (!type) throw new HttpError(400, `Formato não suportado: ${originalName}. Use PNG, JPG, WebP, SVG, TTF, OTF, WOFF2, áudio (MP3, WAV, M4A, AAC, OGG, FLAC) vídeo (MP4, MOV, M4V, WebM) ou LUT 3D (.cube).`);
+  if (!type) throw new HttpError(400, `Formato não suportado: ${originalName}. Use PNG, JPG, WebP, SVG, TTF, OTF, WOFF2, áudio (MP3, WAV, M4A, AAC, OGG, FLAC) vídeo (MP4, MOV, M4V, WebM) LUT 3D (.cube) ou modelo 3D (.glb, .obj + .mtl e texturas).`);
   if (type === 'lut') {
     try {
       parseCube(data.toString('utf8'));
     } catch (e) {
       throw new HttpError(400, `LUT inválido (${originalName}): ${(e as Error).message}`);
+    }
+  }
+  let triangles: number | undefined;
+  if (type === 'model' || type === 'material') {
+    try {
+      triangles = checkModelFile(new Uint8Array(data), path.extname(originalName)).triangles || undefined;
+    } catch (e) {
+      throw new HttpError(400, `${type === 'model' ? 'Modelo 3D' : 'Material'} inválido (${originalName}): ${(e as Error).message}`);
     }
   }
   const hash = createHash('sha256').update(data).digest('hex');
@@ -138,7 +149,8 @@ export function storeAsset(dir: string, originalName: string, data: Buffer) {
     }
     return { originalName, relativePath, type, hash, ...(duration ? { duration } : {}) };
   }
-  return { originalName, relativePath, type, hash };
+  // models: the .mtl / textures an .obj names are found by file name among the project's assets (upload them too)
+  return { originalName, relativePath, type, hash, ...(type === 'model' && triangles ? { triangles } : {}) };
 }
 
 export function readProject(dir: string): Project {

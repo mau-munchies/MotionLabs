@@ -1,5 +1,5 @@
 import { ease, kf, layer, v, type LayerSpec } from '../../sdk';
-import type { ComponentModule } from '../runtime';
+import { componentTime, type ComponentModule } from '../runtime';
 import { C, clampN, colorOr } from './util';
 
 /**
@@ -76,7 +76,7 @@ export const ticker: ComponentModule = {
 
 /** Countdown: big numbers popping each second inside a draining ring (or a DD HH MM SS launch clock), then a "go" word. */
 export const countdown: ComponentModule = {
-  description: 'Contagem regressiva: números grandes estouram a cada segundo dentro de um anel que esvazia (ou um relógio de lançamento DIAS HORAS MIN SEG), e no fim aparece o “JÁ!”. Um segundo real por número: instância com duração = “Começa em” + 1 s (a receita já faz isso).',
+  description: 'Contagem regressiva: números grandes estouram a cada segundo dentro de um anel que esvazia (ou um relógio de lançamento DIAS HORAS MIN SEG), e no fim aparece o “JÁ!”. Um segundo real por número: instância com duração = “Começa em” + 1 s, ou mais longa com hold (o fim segura até o fim da camada; a receita sem length faz isso).',
   tags: ['número', 'tempo', 'evento', 'ao vivo'],
   width: 800,
   height: 800,
@@ -95,6 +95,7 @@ export const countdown: ComponentModule = {
     goColor: { type: 'string', default: '', label: 'Cor da palavra final (vazio = cor do anel)' },
     digitColor: { type: 'string', default: '', label: 'Relógio: cor dos segundos (vazio = cor do anel / destaque)' },
     exit: { type: 'boolean', default: true, label: 'Sair no fim (desligado: a palavra final — ou o último número / o relógio — fica no último quadro)' },
+    hold: { type: 'boolean', default: false, label: 'Segurar o fim: numa instância mais longa que “Começa em” + 1 s, um segundo real por número e a palavra final (ou o último estado) fica na tela até o fim da camada, sem sair; desligado, esticar alonga a contagem' },
     text: { type: 'color', default: C.white, label: 'Cor dos números' },
     track: { type: 'color', default: '#ffffff1f', label: 'Cor do trilho (e dos cards do relógio)' },
   },
@@ -110,51 +111,70 @@ export const countdown: ComponentModule = {
     }
     return out;
   },
-  build(p) {
+  instanceAware: true,
+  build(p, instance) {
     const n = Math.round(clampN(p.from, 1, 60, 5));
-    const t0 = 0.3;
-    const t1 = 5.3; // the middle: one slot per number
-    const slot = (t1 - t0) / n;
+    const T = countdownTime(p, n, instance);
+    const { at, local, t0, t1, slot } = T;
     const out: LayerSpec[] = [];
     const clock = p.mode === 'clock';
-    // exit off: what is on screen at the end stays (the go word; with no go word, the last number or the clock)
-    const stay = p.exit === false;
-    if (clock) out.push(...clockLayers(p, n, t0, t1, slot));
+    // exit off (or hold): what is on screen at the end stays (the go word; with no go word, the last number or the clock)
+    const stay = p.exit === false || T.hold;
+    if (clock) out.push(...clockLayers(p, n, T));
     else {
       const ringEnds: ReturnType<typeof kf>[] = [];
       for (let i = 0; i < n; i++) {
         const s = t0 + i * slot;
-        ringEnds.push(kf(s, 100, ease.linear), kf(s + slot * 0.999, 0, ease.hold));
+        ringEnds.push(kf(at(s), 100, ease.linear), kf(at(s + slot * 0.999), 0, ease.hold));
         const last = stay && !p.go && i === n - 1;
         out.push(
           layer.text(String(n - i), {
-            name: `n${n - i}`, x: 400, y: 410, size: 300, weight: 900, color: p.text, start: s, duration: last ? 6 - s : slot,
-            keys: { scale: [kf(0, 1.6, ease.expoOut), kf(Math.min(0.35, slot * 0.6), 1)], opacity: [kf(0, 0, ease.out), kf(Math.min(0.12, slot * 0.3), 1), ...(last ? [] : [kf(slot * 0.8, 1, ease.in), kf(slot, 0)])] },
+            name: `n${n - i}`, x: 400, y: 410, size: 300, weight: 900, color: p.text, start: at(s), duration: last ? 6 - at(s) : local(s, slot),
+            keys: { scale: [kf(0, 1.6, ease.expoOut), kf(local(s, Math.min(0.35, slot * 0.6)), 1)], opacity: [kf(0, 0, ease.out), kf(local(s, Math.min(0.12, slot * 0.3)), 1), ...(last ? [] : [kf(local(s, slot * 0.8), 1, ease.in), kf(local(s, slot), 0)])] },
           }),
         );
       }
-      ringEnds.push(kf(t1, 0));
+      ringEnds.push(kf(at(t1), 0));
       if (p.ring !== false)
         out.unshift(
           layer.vector([v.circle(330, { name: 'anel' }), v.stroke(p.track, 26, { name: 'trilho' })], { name: 'trilho', x: 400, y: 400, keys: { opacity: [kf(0, 0, ease.out), kf(0.3, 1), ...(stay ? [] : [kf(5.6, 1, ease.in), kf(6, 0)])] } }),
           layer.vector([v.circle(330, { name: 'anel' }), v.trim({ name: 'resto', end: 100 }), v.stroke(p.color, 26, { name: 'traço', cap: 'round' })], {
-            name: 'anel', x: 400, y: 400, keys: { 'props.items.resto.end': ringEnds, opacity: [kf(0, 0, ease.out), kf(0.3, 1), kf(t1, 1, ease.in), kf(t1 + 0.2, 0)] },
+            name: 'anel', x: 400, y: 400, keys: { 'props.items.resto.end': ringEnds, opacity: [kf(0, 0, ease.out), kf(0.3, 1), kf(at(t1), 1, ease.in), kf(at(t1 + 0.2), 0)] },
           }),
         );
     }
     if (p.label)
       out.push(layer.text(p.label, { name: 'rótulo', x: 400, y: clock ? 220 : 160, size: 44, weight: 700, color: p.text, letterSpacing: 4, opacity: 0.8,
-        keys: { opacity: [kf(0, 0, ease.out), kf(0.3, 0.8), ...(stay && !p.go ? [] : [kf(t1, 0.8, ease.in), kf(t1 + 0.2, 0)])] } }));
+        keys: { opacity: [kf(0, 0, ease.out), kf(0.3, 0.8), ...(stay && !p.go ? [] : [kf(at(t1), 0.8, ease.in), kf(at(t1 + 0.2), 0)])] } }));
     if (p.go)
       out.push(
         layer.text(p.go, {
-          name: 'já', x: 400, y: 410, size: 220, weight: 900, color: colorOr(p.goColor, p.color), start: t1, duration: 6 - t1,
-          keys: { scale: [kf(0, 0, ease.backOut), kf(0.35, 1)], ...(stay ? {} : { opacity: [kf(0.45, 1, ease.in), kf(0.7, 0)] }) },
+          name: 'já', x: 400, y: 410, size: 220, weight: 900, color: colorOr(p.goColor, p.color), start: at(t1), duration: 6 - at(t1),
+          keys: { scale: [kf(0, 0, ease.backOut), kf(local(t1, 0.35), 1)], ...(stay ? {} : { opacity: [kf(0.45, 1, ease.in), kf(0.7, 0)] }) },
         }),
       );
     return out;
   },
 };
+
+/**
+ * The countdown's clock. Its layers live in component time (6 s: 0.3 s in, the numbers, 0.7 s out); the times in
+ * build are REAL seconds of the instance and `at` turns them into component time. Without hold (or in an instance no
+ * longer than from + 1 s) the numbers fill the middle and stretching slows them: `at` is the identity, as it always
+ * was. With hold in a longer instance: one real second per number, then the end state stays until the end of the
+ * instance (no exit: like exit off — the piece is still there on the layer's last frame).
+ */
+function countdownTime(p: Record<string, any>, n: number, instance?: { duration: number }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const L = instance?.duration ?? 0;
+  const hold = p.hold === true && L > n + 1 + 1e-6;
+  const t0 = 0.3;
+  if (!hold) {
+    const t1 = 5.3; // the middle: one slot per number
+    return { hold, t0, t1, slot: (t1 - t0) / n, at: (r: number) => r, local: (_s: number, r: number) => r };
+  }
+  const at = (r: number) => componentTime({ duration: 6, protectIn: 0.3, protectOut: 0.7 }, L, r);
+  return { hold, t0, t1: t0 + n, slot: 1, at, local: (s: number, r: number) => at(s + r) - at(s) };
+}
 
 /** "DD:HH:MM:SS" / "HH:MM:SS" / "MM:SS" / "SS" → seconds (bad input → 0). */
 /** What is wrong with a clock text ("" = fine): 1–4 parts DD:HH:MM:SS, whole numbers, days up to 99 (two digits). */
@@ -179,14 +199,15 @@ export function clockSeconds(text: unknown): number {
 }
 
 /** Launch clock: four cards (days, hours, minutes, seconds); a card's number changes (and pops) only when its value does. */
-function clockLayers(p: Record<string, any>, n: number, t0: number, t1: number, slot: number): LayerSpec[] { // eslint-disable-line @typescript-eslint/no-explicit-any
+function clockLayers(p: Record<string, any>, n: number, T: ReturnType<typeof countdownTime>): LayerSpec[] { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { at, local, t0, t1, slot } = T;
   // days show on a two-digit card: never more than 99 days (validation refuses it; this keeps a bad value drawable)
   const S0 = Math.min(clockSeconds(p.clock), 100 * 86400 - 1);
   const units = String(p.units ?? '').split('|').map((u) => u.trim());
   const xs = [115, 305, 495, 685];
   const y = 410;
-  const endAt = p.go ? t1 : 6;
-  const fadeOut = p.go ? [kf(t1 - 0.2, 1, ease.in), kf(t1, 0)] : p.exit === false ? [] : [kf(5.6, 1, ease.in), kf(6, 0)];
+  const endAt = p.go ? at(t1) : 6;
+  const fadeOut = p.go ? [kf(at(t1 - 0.2), 1, ease.in), kf(at(t1), 0)] : p.exit === false || T.hold ? [] : [kf(5.6, 1, ease.in), kf(6, 0)];
   const value = (sec: number, g: number) => {
     const v = Math.max(0, sec);
     return [Math.floor(v / 86400), Math.floor(v / 3600) % 24, Math.floor(v / 60) % 60, v % 60][g];
@@ -199,7 +220,8 @@ function clockLayers(p: Record<string, any>, n: number, t0: number, t1: number, 
       out.push(layer.text(units[g], { name: `unidade ${g + 1}`, x, y: y + 130, size: 30, weight: 700, color: p.text, letterSpacing: 3, opacity: 0.7,
         keys: { opacity: [kf(0.1, 0, ease.out), kf(0.4, 0.7), ...fadeOut.map((k) => ({ ...k, value: k.value === 1 ? 0.7 : k.value }))] } }));
     // runs of the same value: tick i shows S0 - i; the first run is there from the start
-    let runStart = 0;
+    let runStart = 0; // component time (runReal: the same moment in real seconds)
+    let runReal = 0;
     let cur = value(S0, g);
     const flush = (until: number, first: boolean) => {
       const dur = until - runStart;
@@ -207,7 +229,7 @@ function clockLayers(p: Record<string, any>, n: number, t0: number, t1: number, 
       out.push(layer.text(String(cur).padStart(2, '0'), {
         name: `${['dias', 'horas', 'min', 'seg'][g]} ${cur}`, x, y: y - 6, size: 120, weight: 900, color: g === 3 ? colorOr(p.digitColor, p.color) : p.text, start: runStart, duration: dur,
         keys: {
-          scale: first ? [kf(0, 0.8, ease.expoOut), kf(0.45, 1)] : [kf(0, 1.25, ease.expoOut), kf(Math.min(0.3, dur * 0.6), 1)],
+          scale: first ? [kf(0, 0.8, ease.expoOut), kf(local(0, 0.45), 1)] : [kf(0, 1.25, ease.expoOut), kf(Math.min(local(runReal, 0.3), dur * 0.6), 1)],
           opacity: first ? [kf(0, 0, ease.out), kf(0.3, 1), ...(last ? fadeOut : [])] : last ? fadeOut.map((k) => ({ ...k, time: Math.max(0, k.time - runStart) })) : [kf(0, 1)],
         },
       }));
@@ -215,8 +237,9 @@ function clockLayers(p: Record<string, any>, n: number, t0: number, t1: number, 
     for (let i = 1; i < n; i++) {
       const next = value(S0 - i, g);
       if (next === cur) continue;
-      flush(t0 + i * slot, runStart === 0);
-      runStart = t0 + i * slot;
+      flush(at(t0 + i * slot), runStart === 0);
+      runReal = t0 + i * slot;
+      runStart = at(runReal);
       cur = next;
     }
     flush(endAt, runStart === 0);

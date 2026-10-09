@@ -1,10 +1,10 @@
 // Examples of the Node API for docs/SDK.md (section "Node"). Type-checked by tsc; not executed by the tests — they
 // create files and start the render engine. Keep each one short and runnable as written in a script.
 import {
-  analyzeAsset, applyRecipe, createProject, encodeWav, exportLottie, getRecipe, importAssets, importSvgString, layer, lottieToLayers,
+  analyzeAsset, applyRecipe, createProject, encodeWav, exportLottie, getRecipe, importAssets, importGlb, importSvgString, layer, mesh, lottieToLayers,
   lottieToScene, project, projectToLottie, readAnalysis, readProject, renderStills, renderVideo, resolveProjectDir, scene,
   searchCatalog, stopEngine, svgToVectorItems, synthBeat, validateProject, vectorLayerFromSvg, writeProject, writeStills,
-  reframeDir, reframeProject, createBrand, applyBrand, listBrands, readBrand, updateBrand,
+  reframeDir, reframeProject, createBrand, applyBrand, listBrands, readBrand, updateBrand, musicAsset, sfxAsset, beatCuts, sfxForTransitions,
 } from '../src/node';
 
 const dir = 'videos/lancamento.motion';
@@ -29,6 +29,7 @@ export const NODE_EXAMPLES: Record<string, () => unknown> = {
     const [logo, song] = importAssets(dir, ['marca/logo.png', 'audio/trilha.mp3']); // copia para assets/, devolve os Asset
     return project({ name: 'Lançamento', aspect: '9:16', assets: [logo, song], scenes: [scene('Logo', 3, [layer.image(logo, { x: 540, y: 960, width: 600 })])] });
   },
+  'importGlb': () => importGlb(dir, 'joia', mesh.toGlb([mesh.part(mesh.torusKnot(), { color: '#E8B04A', metallic: 1, roughness: 0.3 })])),
   'importSvgString': () => importSvgString(dir, 'circulo', '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40"/></svg>'),
   'readProject': () => readProject(dir).scenes.map((s) => s.name),
   'writeProject': () => writeProject(dir, project({ name: 'Lançamento', aspect: '9:16', scenes: [scene('Abertura', 3, [layer.text('Olá', { x: 540, y: 960 })])] })),
@@ -65,6 +66,11 @@ export const NODE_EXAMPLES: Record<string, () => unknown> = {
     return analysis.hasBeat ? { bpm: analysis.bpm, offset: analysis.offset, beatsPerBar: analysis.beatsPerBar } : null;
   },
   'readAnalysis': () => readAnalysis(dir, readProject(dir).assets.find((a) => a.type === 'audio')!)?.envelope,
+  // sound, after writeProject (they read and rewrite project.json), in this order:
+  'musicAsset': () => musicAsset(dir, { style: 'tech', seed: 3 }).music, // { bpm: 124, drop, resolveAt, … } + clip, beat grid, markers
+  'beatCuts': () => beatCuts(dir, { apply: true }).cuts, // scene cuts moved onto the beat (same total duration)
+  'sfxForTransitions': () => sfxForTransitions(dir).add.length, // whooshes on the covers, clicks on the touches
+  'sfxAsset': () => sfxAsset(dir, 'impact', { at: 13.5, brightness: 0.3 }), // one more: the logo lands on the final chord
   'synthBeat': () => synthBeat({ bpm: 124, seconds: 8, offset: 0.3 }), // { samples, sampleRate } — um groove de teste
   'encodeWav': () => {
     const { samples, sampleRate } = synthBeat({ bpm: 120, seconds: 4 });

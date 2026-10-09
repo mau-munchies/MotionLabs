@@ -13,7 +13,7 @@ export const phoneFrame: ComponentModule = {
   protectOut: 0.5,
   params: {
     screen: { type: 'asset', default: '', label: 'Print da tela (imagem 9:19,5)' },
-    screenComp: { type: 'comp', default: '', label: 'Tela animada: composição do projeto (564×1204 enche sem distorcer); tem prioridade sobre a imagem' },
+    screenComp: { type: 'comp', default: '', label: 'Tela animada: composição do projeto (564×1204 enche sem distorcer; seu tempo 0 é o início da instância — o da cena, com a instância no início dela); tem prioridade sobre a imagem' },
     frame: { type: 'color', default: C.night, label: 'Cor do aparelho' },
     screenColor: { type: 'color', default: '#22314F', label: 'Cor da tela (sem imagem)' },
     tilt: { type: 'number', default: -6, min: -30, max: 30, label: 'Inclinação na entrada (°)' },
@@ -100,7 +100,7 @@ export const phoneHand: ComponentModule = {
   protectOut: 0.5,
   params: {
     screen: { type: 'asset', default: '', label: 'Print da tela (imagem 9:19,5)' },
-    screenComp: { type: 'comp', default: '', label: 'Tela animada: composição do projeto (564×1204 enche sem distorcer); tem prioridade sobre a imagem' },
+    screenComp: { type: 'comp', default: '', label: 'Tela animada: composição do projeto (564×1204 enche sem distorcer; seu tempo 0 é o início da instância — o da cena, com a instância no início dela); tem prioridade sobre a imagem' },
     side: { type: 'enum', default: 'right', options: ['right', 'left'], label: 'Mão (direita: polegar à direita; esquerda: espelhada — a tela não espelha)' },
     skin: { type: 'color', default: '#D9A07A', label: 'Cor da pele' },
     sleeve: { type: 'color', default: C.blue, label: 'Cor da manga' },

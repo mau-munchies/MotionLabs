@@ -77,6 +77,65 @@ describe('chart.bars: baseline, trend and end label (wave 3)', () => {
     expect(Number(m![1])).toBeGreaterThan(500);
   });
 
+  it('a low reference line: the label stays out of the label rows under the bars (agent report v1.1: on "Abr")', () => {
+    for (const [w, h] of [[1000, 600], [900, 900]]) {
+      const api = makeApi({ t: 10, duration: 10, fps: 30, w, h, seed: 1,
+        params: resolveParams(bars.params, { values: [2, 3, 5, 8], labels: 'Jan|Fev|Mar|Abr', showValues: true, baseline: 1, baselineLabel: 'antes' }) });
+      const { ctx, log: lines } = recordingCtx();
+      bars.draw!(ctx, api);
+      const log = lines.join('\n');
+      const size = Number(/font=600 ([\d.]+)px[^\n]*\n(?:[^\n]*\n)*?fillText\(antes/.exec(log)![1]);
+      const label = Number(/fillText\(antes,[\d.]+,([\d.]+)/.exec(log)![1]);
+      const rowTop = Math.min(...[...log.matchAll(/fillText\((?:Jan|Fev|Mar|Abr),[\d.]+,([\d.]+)\)/g)].map((m) => Number(m[1])));
+      // by its line (top baseline) above the rows, or — no free place there — in the legend row under them (middle baseline)
+      if (/textBaseline=middle\nfillText\(antes/.test(log)) expect(label - size / 2).toBeGreaterThanOrEqual(rowTop + size * 1.15);
+      else expect(label + size).toBeLessThanOrEqual(rowTop);
+    }
+  });
+
+  it('the reference line breaks behind a value it crosses (QA R-12: the "6" of a low bar under a line at 9)', () => {
+    const { log } = run({ values: [8, 12, 30, 6, 10], showValues: true, baseline: 9 });
+    // the dashed segments of the line (moveTo/lineTo pairs at its y)
+    const y = Number(/moveTo\(([\d.]+),([\d.]+)\)/.exec(log)![2]);
+    const segs = [...log.matchAll(/moveTo\(([\d.]+),([\d.]+)\)\nlineTo\(([\d.]+),([\d.]+)\)/g)].filter((m) => Number(m[2]) === y).map((m) => [Number(m[1]), Number(m[3])]);
+    expect(segs.length).toBeGreaterThan(1);
+    // the "6" (4th of 5 slots of 200 px: centered on x = 700) sits on the line: no segment passes behind it
+    expect(segs.some(([x0, x1]) => x0 < 700 && x1 > 700)).toBe(false);
+    // a value far from the line ("30") does not open a gap: the line still reaches the right edge
+    expect(Math.max(...segs.map((s) => s[1]))).toBe(1000);
+  });
+
+  it('no place by the line ("antes da Pauta" under tall bars, QA R-12): a legend row under the chart, the bars make room', () => {
+    const qa = { values: [40, 72, 55, 90, 64], labels: 'Jan|Fev|Mar|Abr|Mai', showValues: true, baseline: 14, trend: true, endLabel: '+6h livres' };
+    const api = (params: Record<string, unknown>) => makeApi({ t: 10, duration: 10, fps: 30, w: 900, h: 700, seed: 1, params: resolveParams(bars.params, params) });
+    const draw = (params: Record<string, unknown>) => {
+      const { ctx, log } = recordingCtx();
+      bars.draw!(ctx, api(params));
+      return log.join('\n');
+    };
+    const tallest = (params: Record<string, unknown>) => Math.max(...(bars.generate!(api(params)) as unknown as { items: Rect[] }[]).map((g) => g.items[0].height));
+    const log = draw({ ...qa, baselineLabel: 'antes da Pauta' });
+    const m = /textBaseline=middle\nfillText\(antes da Pauta,([\d.]+),([\d.]+)/.exec(log)!;
+    expect(m).toBeTruthy();
+    const rowsBottom = Math.max(...[...log.matchAll(/fillText\((?:Jan|Fev|Mar|Abr|Mai),[\d.]+,([\d.]+)\)/g)].map((x) => Number(x[1])));
+    expect(Number(m[2])).toBeGreaterThan(rowsBottom); // under the bar labels
+    expect(log).not.toMatch(/rgba\(0,0,0,0\.6\)|rgba\(255,255,255,0\.8\)/); // no chip over the bars any more
+    expect(tallest({ ...qa, baselineLabel: 'antes da Pauta' })).toBeLessThan(tallest(qa));
+    // with a free place by the line: no legend, the bars keep their size
+    const free = { values: [14, 8], showValues: true, baseline: 14 };
+    expect(draw({ ...free, baselineLabel: 'antes' })).not.toMatch(/textBaseline=middle\nfillText\(antes/);
+    expect(tallest({ ...free, baselineLabel: 'antes' })).toBe(tallest(free));
+  });
+
+  it('the baseline label keeps clear of the end pill', () => {
+    const log = run({ values: [14, 8], showValues: true, baseline: 14, baselineLabel: 'antes', endLabel: '+6h livres' }).log;
+    const [, lx, ly] = /fillText\(antes,([\d.]+),([\d.]+)/.exec(log)!.map(Number);
+    const [, cx, cy] = /translate\(([\d.]+),([\d.]+)\)/.exec(log)!.map(Number);
+    const [, rx, ry, rw, rh] = /roundRect\(([-\d.]+),([-\d.]+),([\d.]+),([\d.]+)/.exec(log)!.map(Number);
+    const apart = lx + 50 <= cx + rx || lx >= cx + rx + rw || ly + 33.6 <= cy + ry || ly >= cy + ry + rh; // "antes" = 50 px in the fake ctx
+    expect(apart).toBe(true);
+  });
+
   it('trend: through the bar tops, ending on the last one with a dot', () => {
     const log = run({ ...base, trend: true }).log;
     expect(log).toContain('moveTo(250,300)');

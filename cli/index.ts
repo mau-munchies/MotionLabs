@@ -21,7 +21,6 @@ import { analyzeAsset } from '../src/audio/decode';
 import { exportLottie } from '../src/node/lottieExport';
 import { EXPORT_FORMATS, FORMAT_INFO, isExportFormat, type ExportFormat } from '../server/formats';
 import { prepareVideoFrames } from '../src/node/video';
-import { guidePath } from './paths';
 
 const HELP = `motionlabs — motion design videos from project.json
 
@@ -36,10 +35,18 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
       --pixels (também renderiza: pops de 1 frame, trechos congelados, flash no corte)
       --off regra1,regra2   --only regra1,regra2   --all (lista também as infos)
   info <pasta>                   resumo: cenas, duração, assets (ids)
-  assets <pasta> <arquivos...>   importa imagens/SVG/fontes/áudio/vídeo e LUTs .cube; imprime os ids
+  assets <pasta> <arquivos...>   importa imagens/SVG/fontes/áudio/vídeo, LUTs .cube e modelos 3D (.glb, .obj+.mtl); imprime os ids
       --family <nome> --weight <n>   (fontes)
   audio analyze <pasta> [asset]  BPM, 1º tempo e envelope de volume do áudio (grava <arquivo>.analysis.json)
       --set-beat                 também grava a grade de batidas em settings.beat
+  audio music <pasta>            trilha sintetizada, sem licença (--style lofi|tech|corporate|trap|cinematic --bpm N --key "A minor"
+                                 --seed N --duration s --volume v --no-add): WAV em assets/, clipe de música, settings.beat e marcadores
+  audio sfx <pasta> <tipo>       efeito sintetizado (whoosh|swoosh|pop|click|riser|impact|ding; --at s --duration s
+                                 --brightness 0-1 --pitch semitons --seed N --volume v): com --at, o pico cai em --at
+  audio styles                   estilos de trilha e tipos de efeito, com BPM/duração padrão
+  audio sfx-auto <pasta>         som que acompanha a imagem: whoosh em cada transição com cobertura, clique em cada
+                                 clique de cursor (sfx com alignPeak; não duplica) · --dry-run · --cuts (também cortes secos)
+  audio beat-cuts <pasta>        propõe levar os cortes de cena para a batida (settings.beat); --apply grava · --every beat|half|bar
   procedural list [--dir <pasta>] [--all]      procedurais disponíveis (embutidos + do projeto) e parâmetros
   procedural test <arquivo.js|nome> [--params JSON] [--seed n] [--stills saida.png] [--dir <pasta>]
                                  compila, testa determinismo e (com --stills) renderiza uma folha de frames
@@ -81,7 +88,9 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
       --concurrency <n>          páginas renderizando em paralelo (padrão: metade dos núcleos, até 4)
   run <script.ts|.js> [args]     roda um script do SDK (TypeScript sem instalar nada)
   schema [saida.json]            JSON Schema do project.json
-  guide                          imprime o guia para agentes (formato + receitas)
+  guide [nome]                   imprime o guia para agentes: sem nome, o núcleo (leia inteiro); com nome, uma
+                                 referência por tema (texto, composicao, camera-3d, modelo-3d, html, vetor, audio, catalogo, lint…;
+                                 "guide lista" mostra todas)
   studio [--projects <pasta>] [--port 5173]   abre o editor visual
   setup [pasta]                  pluga o Motionlabs num projeto: .mcp.json, skill do Claude Code,
                                  .cursor/mcp.json, AGENTS.md, pasta videos/ e .gitignore
@@ -111,6 +120,14 @@ async function main() {
       token: { type: 'string' },
       root: { type: 'string' },
       'set-beat': { type: 'boolean', default: false },
+      bpm: { type: 'string' },
+      key: { type: 'string' },
+      brightness: { type: 'string' },
+      pitch: { type: 'string' },
+      volume: { type: 'string' },
+      'no-add': { type: 'boolean', default: false },
+      apply: { type: 'boolean', default: false },
+      cuts: { type: 'boolean', default: false },
       'no-background': { type: 'boolean', default: false },
       'no-embed': { type: 'boolean', default: false },
       format: { type: 'string' },
@@ -542,7 +559,72 @@ async function main() {
     }
 
     case 'audio': {
-      if (args[0] !== 'analyze') throw new UsageError(args[0] ? `subcomando desconhecido: audio ${args[0]} (use: audio analyze)` : 'faltou o subcomando (analyze)');
+      if (args[0] === 'sfx-auto' || args[0] === 'beat-cuts') {
+        const gen = await import('../src/node/audioGen');
+        const dir = resolveProjectDir(need(1, 'a pasta do projeto'));
+        if (args[0] === 'sfx-auto') {
+          const r = gen.sfxForTransitions(dir, { dryRun: !!o['dry-run'], cuts: !!o.cuts });
+          const line = (s: { kind: string; at: number; reason: string }) => `  ${s.at.toFixed(2)}s  ${s.kind.padEnd(7)} ${s.reason}`;
+          const lines = [
+            `${o['dry-run'] ? 'Simulação (nada foi gravado): ' : ''}${r.add.length} efeito(s) ${o['dry-run'] ? 'a pôr' : 'postos'} (sfx com alignPeak, volume baixo)`,
+            ...r.add.map(line),
+            ...(r.skipped.length ? [`${r.skipped.length} já tinham som (pulados):`, ...r.skipped.map(line)] : []),
+            ...(!r.add.length && !r.skipped.length ? ['  nada a sonorizar: nenhuma transição com cobertura nem clique de cursor (use --cuts para cortes secos)'] : []),
+          ];
+          out(json, lines.join('\n'), r);
+          return;
+        }
+        const every = (o.every ?? 'beat') as 'beat' | 'half' | 'bar';
+        if (!['beat', 'half', 'bar'].includes(every)) throw new UsageError(`--every: use beat, half ou bar (veio "${o.every}")`);
+        const r = gen.beatCuts(dir, { apply: !!o.apply, every });
+        const lines = [
+          `Grade: ${r.grid.bpm} BPM, 1º tempo ${r.grid.offset}s, passo ${r.grid.step}s (${every})`,
+          ...(r.cuts.length ? r.cuts.map((c) => `  corte cena ${c.scene} → ${c.scene + 1}: ${c.from}s → ${c.to}s (${c.delta > 0 ? '+' : ''}${c.delta}s)`) : ['  todos os cortes já caem na grade']),
+          ...r.durations.map((d) => `  cena ${d.scene}: ${d.from} → ${d.to} s${d.to < d.from ? ' (encurta: confira o tempo de leitura)' : ''}`),
+          ...r.notes.map((n) => `  · ${n}`),
+          r.cuts.length ? (r.applied ? 'Aplicado (project.json gravado).' : 'Só a proposta: rode de novo com --apply para mudar os cortes.') : '',
+        ].filter(Boolean);
+        out(json, lines.join('\n'), r);
+        return;
+      }
+      if (args[0] === 'styles' || args[0] === 'music' || args[0] === 'sfx') {
+        const gen = await import('../src/node/audioGen');
+        if (args[0] === 'styles') {
+          const lines = [
+            'Trilhas (motionlabs audio music <pasta> --style …):',
+            ...gen.MUSIC_STYLES.map((s) => `  ${s.padEnd(10)} ${gen.STYLE_INFO[s].bpm[0]} BPM (${gen.STYLE_INFO[s].bpm[1]}–${gen.STYLE_INFO[s].bpm[2]}) · ${gen.STYLE_INFO[s].key} · ${gen.STYLE_INFO[s].what} — ${gen.STYLE_INFO[s].use}`),
+            'Efeitos (motionlabs audio sfx <pasta> <tipo> --at s):',
+            ...gen.SFX_KINDS.map((k) => `  ${k.padEnd(10)} ${gen.SFX_DURATIONS[k].def} s (${gen.SFX_DURATIONS[k].min}–${gen.SFX_DURATIONS[k].max}) · ${gen.SFX_DURATIONS[k].what}`),
+          ];
+          out(json, lines.join('\n'), { music: gen.MUSIC_STYLES.map((s) => ({ style: s, ...gen.STYLE_INFO[s] })), sfx: gen.SFX_KINDS.map((k) => ({ kind: k, ...gen.SFX_DURATIONS[k] })) });
+          return;
+        }
+        const dir = resolveProjectDir(need(1, 'a pasta do projeto'));
+        if (args[0] === 'music') {
+          const style = (o.style ?? 'tech') as (typeof gen.MUSIC_STYLES)[number];
+          if (!gen.MUSIC_STYLES.includes(style)) throw new UsageError(`--style: use ${gen.MUSIC_STYLES.join(', ')} (veio "${o.style}")`);
+          const r = gen.musicAsset(dir, { style, bpm: num(o.bpm), key: o.key, seed: num(o.seed), duration: num(o.duration), volume: num(o.volume), add: !o['no-add'] });
+          const m = r.music;
+          const lines = [
+            `Trilha ${m.style} · ${m.bpm} BPM · ${m.key} · ${m.duration} s · semente ${m.seed} → ${r.asset.id}  ${r.asset.originalName}`,
+            `  ${m.drop > 0 ? `intro 0–${m.drop}s · drop em ${m.drop}s · ` : ''}final (acorde de resolução) em ${m.resolveAt}s · ${m.lufs} LUFS · pico ${m.truePeakDb} dBTP`,
+            r.clip ? `  no projeto: clipe ${r.clip.id} (música; trilhas geradas antes saíram), settings.beat = ${m.bpm} BPM / 1º tempo 0, ${m.drop > 0 ? 'marcadores "drop" e "final"' : 'marcador "final" (curta demais para intro)'}` : '  só o asset (--no-add): use audioTrack(asset) no projeto',
+          ];
+          out(json, lines.join('\n'), r);
+          return;
+        }
+        const kind = need(2, `o tipo de efeito (${gen.SFX_KINDS.join(', ')})`) as (typeof gen.SFX_KINDS)[number];
+        if (!gen.SFX_KINDS.includes(kind)) throw new UsageError(`tipo de efeito desconhecido: ${kind} (use: ${gen.SFX_KINDS.join(', ')})`);
+        const at = num(o.at);
+        const r = gen.sfxAsset(dir, kind, { at, duration: num(o.duration), brightness: num(o.brightness), pitch: num(o.pitch), seed: num(o.seed), volume: num(o.volume) });
+        const lines = [
+          `Efeito ${kind} · ${Math.round(r.sfx.duration * 1000) / 1000} s · pico em ${Math.round(r.sfx.peakAt * 1000) / 1000} s do início → ${r.asset.id}  ${r.asset.originalName}`,
+          r.clip ? `  no projeto: clipe sfx ${r.clip.id} com alignPeak — o pico cai em ${at}s` : "  só o asset (sem --at): audioTrack(asset, { role: 'sfx', start: t, alignPeak: true })",
+        ];
+        out(json, lines.join('\n'), r);
+        return;
+      }
+      if (args[0] !== 'analyze') throw new UsageError(args[0] ? `subcomando desconhecido: audio ${args[0]} (use: audio analyze | music | sfx | styles)` : 'faltou o subcomando (analyze, music, sfx ou styles)');
       const dir = resolveProjectDir(need(1, 'a pasta do projeto'));
       const project = readProject(dir);
       const wanted = args[2];
@@ -620,7 +702,7 @@ async function main() {
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, r.sheet);
       }
-      out(json, formatReview(r, target ? `Folha: ${target}` : undefined, o.all), { invalid: r.invalid, issues: r.issues, sheet: target ?? null, times: r.times, seconds: r.seconds });
+      out(json, formatReview(r, target ? `Folha: ${target}` : undefined, o.all), { invalid: r.invalid, issues: r.issues, sheet: target ?? null, times: r.times, seconds: r.seconds, critique: r.critique ?? null });
       if (r.invalid.length || r.issues.some((i) => i.severity === 'error')) process.exitCode = 1;
       return;
     }
@@ -671,8 +753,13 @@ async function main() {
           process.stderr.write(`  ${s} ${f}/${t} frames (${step * 10}%)\n`);
         }
       };
-      const format = (o.format ?? 'mp4') as ExportFormat;
+      // no --format: the output's extension decides (saida.mov → mov-alpha, .webm → webm-alpha, .gif → gif)
+      const byExt = args[1] ? EXPORT_FORMATS.find((f) => FORMAT_INFO[f].ext === path.extname(args[1]).toLowerCase()) : undefined;
+      const format = (o.format ?? byExt ?? 'mp4') as ExportFormat;
       if (!isExportFormat(format)) throw new UsageError(`formato desconhecido: ${o.format} (use ${EXPORT_FORMATS.join(', ')})`);
+      if (args[1] && format !== 'png' && path.extname(args[1]).toLowerCase() !== FORMAT_INFO[format].ext) {
+        console.error(`Aviso: o formato ${format} grava ${FORMAT_INFO[format].ext}, mas a saída termina em ${path.extname(args[1]) || '(sem extensão)'} — use --format ou ajuste a extensão.`);
+      }
       const { loudnessLine, renderVideo } = await import('../src/node/engine');
       const r = await renderVideo(dir, target, json ? undefined : progress, {
         concurrency: num(o.concurrency), format, transparent: !!o.transparent,
@@ -717,9 +804,16 @@ async function main() {
       return;
     }
 
-    case 'guide':
-      process.stdout.write(fs.readFileSync(guidePath(), 'utf8'));
+    case 'guide': {
+      // no name: the core (read whole); a name: one of the references listed in the core's index
+      const { readGuide, guideRefs } = await import('./paths');
+      if (args[0] === 'lista') {
+        out(json, `Referências do guia (motionlabs guide <nome>): ${guideRefs().join(', ')}`, { refs: guideRefs() });
+        return;
+      }
+      process.stdout.write(readGuide(args[0]));
       return;
+    }
 
     case 'studio':
     case 'serve': {

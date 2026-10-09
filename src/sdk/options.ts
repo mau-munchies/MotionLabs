@@ -4,7 +4,7 @@
  * interface without listing it here is a type error (no drift).
  */
 import type { ComponentLayerOptions } from './components';
-import type { CameraOptions, CompLayerOptions, CursorOptions, HtmlOptions, ImageOptions, LayerOptions, NullOptions, ProjectOptions, ShapeOptions, TextOptions, VideoOptions } from './index';
+import type { CameraOptions, CompLayerOptions, CursorOptions, HtmlOptions, ImageOptions, LayerOptions, ModelOptions, NullOptions, ProjectOptions, ShapeOptions, TextOptions, VideoOptions } from './index';
 import type { ProceduralLayerOptions } from './procedural';
 import { closestName } from './components';
 
@@ -24,6 +24,10 @@ export const VIDEO_KEYS = { ...IMAGE_KEYS, trimIn: 1, rate: 1, loop: 1, volume: 
 export const CURSOR_KEYS = { ...LAYER_KEYS, points: 1, clicks: 1, size: 1, color: 1, rippleColor: 1, style: 1, smoothing: 1 } as const satisfies Keys<CursorOptions>;
 export const NULL_KEYS = { ...LAYER_KEYS, size: 1 } as const satisfies Keys<NullOptions>;
 export const HTML_KEYS = { ...LAYER_KEYS, width: 1, height: 1, css: 1, vars: 1 } as const satisfies Keys<HtmlOptions>;
+export const MODEL_KEYS = {
+  ...LAYER_KEYS, width: 1, height: 1, size: 1, fit: 1, ambient: 1, skyColor: 1, groundColor: 1, lights: 1, rim: 1, rimColor: 1, rimPower: 1,
+  specular: 1, exposure: 1, cull: 1, flatShading: 1, color: 1, accentColor: 1, finish: 1,
+} as const satisfies Keys<ModelOptions>;
 export const CAMERA_KEYS = { ...LAYER_KEYS, zoom: 1, mode: 1, fov: 1, orbitX: 1, orbitY: 1, dolly: 1 } as const satisfies Keys<CameraOptions>;
 export const COMP_KEYS = { ...LAYER_KEYS, width: 1, height: 1, speed: 1, loop: 1, timeRemap: 1 } as const satisfies Keys<CompLayerOptions>;
 export const PROCEDURAL_KEYS = { ...LAYER_KEYS, width: 1, height: 1, params: 1, seed: 1, clip: 1, speed: 1, timeRemap: 1 } as const satisfies Keys<ProceduralLayerOptions>;

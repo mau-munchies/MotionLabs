@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['src/sdk/index.ts', 'src/sdk/vector.ts', 'src/sdk/fx.ts', 'src/sdk/procedural.ts', 'src/sdk/components.ts', 'src/sdk/audio.ts', 'src/sdk/edit.ts', 'src/sdk/style.ts', 'src/styles/brand.ts'];
+const FILES = ['src/sdk/index.ts', 'src/sdk/vector.ts', 'src/sdk/fx.ts', 'src/sdk/procedural.ts', 'src/sdk/components.ts', 'src/sdk/audio.ts', 'src/sdk/edit.ts', 'src/sdk/style.ts', 'src/sdk/mesh.ts', 'src/styles/brand.ts', 'src/sdk/icons.ts'];
 
 export interface RefEntry {
   /** "layer.text", "scene", "v.ring" */
@@ -371,13 +371,14 @@ const GROUP_TITLES: Record<string, string> = {
  * Their examples live in scripts/sdk-node-examples.ts (type-checked; not executed — they touch files and the engine).
  */
 export const NODE_API: Record<string, string> = {
-  createProject: 'src/node/io.ts', importAssets: 'src/node/io.ts', importSvgString: 'src/node/io.ts', readProject: 'src/node/io.ts',
+  createProject: 'src/node/io.ts', importAssets: 'src/node/io.ts', importSvgString: 'src/node/io.ts', importGlb: 'src/node/io.ts', readProject: 'src/node/io.ts',
   writeProject: 'src/node/io.ts', validateProject: 'src/node/io.ts', resolveProjectDir: 'src/node/io.ts',
   renderStills: 'src/node/engine.ts', writeStills: 'src/node/engine.ts', renderVideo: 'src/node/engine.ts', stopEngine: 'src/node/engine.ts',
   vectorLayerFromSvg: 'src/node/svgImport.ts', svgToVectorItems: 'src/node/svgImport.ts',
   lottieToScene: 'src/node/lottieImport.ts', lottieToLayers: 'src/node/lottieImport.ts',
   exportLottie: 'src/node/lottieExport.ts', projectToLottie: 'src/export/lottie.ts',
   analyzeAsset: 'src/audio/decode.ts', readAnalysis: 'src/audio/decode.ts', synthBeat: 'src/audio/synth.ts', encodeWav: 'src/audio/analyze.ts',
+  musicAsset: 'src/node/audioGen.ts', sfxAsset: 'src/node/audioGen.ts', beatCuts: 'src/node/audioGen.ts', sfxForTransitions: 'src/node/audioGen.ts',
   applyRecipe: 'src/catalog/index.ts', searchCatalog: 'src/catalog/index.ts', getRecipe: 'src/catalog/index.ts',
   reframeDir: 'src/node/reframe.ts', reframeProject: 'src/model/reframe.ts',
   createBrand: 'src/node/brand.ts', applyBrand: 'src/node/brand.ts', listBrands: 'src/node/brand.ts', readBrand: 'src/node/brand.ts', updateBrand: 'src/node/brand.ts',
@@ -422,9 +423,14 @@ export const FALLBACK_DOCS: Record<string, string> = {
   readProject: 'Reads and validates project.json (folder or file); throws with the same path-precise messages as `motionlabs validate`.',
   writeProject: 'Validates and writes a project (from project()) into the folder; assets referenced must have been imported there.',
   validateProject: 'Validates project data without touching files: `{ ok: true, project }` or `{ ok: false, issues: [{ path, message }] }`.',
-  writeStills: 'renderStills + writes the contact sheet PNG to `outPng` — review it before rendering the video.',
-  renderVideo: 'Renders the MP4 (H.264, with the soundtrack of project.audio). Progress callback (frame, total, state); `concurrency` = parallel render pages. Returns outPath, timings and `warnings`.',
+  renderStills: 'Renders frames with the same renderFrame as the export and returns a labelled contact sheet: `renderStills(dir, opts?)` → `{ sheet (PNG Buffer), times, width, height }`. Options: `times` (seconds, explicit) or `every` (one frame every N s, default 0.5; at most 200 frames), `columns` (default 6), `thumbWidth` (px per thumbnail, default 270).',
+  writeStills: 'renderStills + writes the contact sheet PNG to `outPng` — review it before rendering the video. `writeStills(dir, outPng, { times | every, columns, thumbWidth })` (same options as renderStills); returns the result plus `outPath`.',
+  renderVideo: 'Renders the video: `renderVideo(dir, outPath, onProgress?, opts?)`. `onProgress(frame, total, state)` is called while it renders. Options: `format` — `mp4` (default: H.264 + the soundtrack of project.audio), `webm-alpha` (VP9 with transparency), `mov-alpha` (ProRes 4444 with alpha), `png` (sequence in a .zip, or a folder when outPath does not end in .zip) or `gif`; `transparent` (png only: keep the alpha); `gif: { fps (default 15), width (default 480) }`; `concurrency` (parallel render pages; default half the CPU cores, at most 4). In Node the format comes from `format`, not from the extension (the CLI deduces it: .mov → mov-alpha). Returns `{ outPath, frames, durationSec, width, height, seconds, warnings, loudness? }`. Time (measured on a 4-core machine, default concurrency): ~0.2 s per frame for a 1080×1920 project with text/vectors/HTML/3D, ~0.4 s with bloom/heavy blur, up to ~0.7 s for long HTML + 3D + motion blur projects — a 15 s 9:16 video takes ~1.5–5 min; check `seconds` / `frames` on yours. Call `stopEngine()` at the end of the script.',
   stopEngine: 'Closes the headless engine (browser + server). Call it at the end of a script that rendered, or Node keeps running.',
+  musicAsset: 'Synthesized soundtrack, license-free and deterministic: `musicAsset(dir, { style, bpm?, key?, seed?, duration? })` writes the WAV into assets/ and ADDS it to the saved project.json (a `role: "music"` clip replacing an earlier generated one, `settings.beat` with the exact grid, `settings.loudness: -14` if unset, markers "drop"/"final"); `add: false` only imports. Styles: lofi, tech, corporate, trap, cinematic. Returns `{ asset, clip, music: { bpm, drop, resolveAt, sections, lufs } }`. It reads and rewrites project.json: call it AFTER writeProject (a later writeProject of an older project object drops the soundtrack).',
+  sfxAsset: 'A synthesized sound effect: `sfxAsset(dir, kind, { at?, duration?, brightness?, pitch?, seed?, volume? })` — kinds whoosh, swoosh, pop, click, riser, impact, ding. With `at`, it is added to the saved project as an sfx clip with alignPeak (its loudest moment lands on `at`). Out-of-range values are refused, not clamped: a duration outside the range of its kind, brightness outside 0–1, pitch beyond ±24 semitones, `at` past the end of the video. Call it AFTER writeProject, like musicAsset.',
+  beatCuts: 'Moves the scene cuts onto `settings.beat` (set it first, e.g. with musicAsset): `beatCuts(dir, { apply: true, every?: "beat" | "half" | "bar" })`; the total duration stays the same. Without `apply` it only returns the plan (`cuts`, and `durations: [{ scene, from, to }]` for the scenes whose length changes — a shorter scene may need its reading times checked). Works on the saved project: after writeProject and musicAsset, before sfxForTransitions; if the script keeps editing the project object, readProject it again afterwards.',
+  sfxForTransitions: 'Sound that follows the picture: a whoosh/swoosh on every transition with a cover and a click on every cursor click, without duplicating clips already there (`dryRun: true` only plans). Works on the saved project — the guide\'s order is musicAsset → beatCuts({ apply: true }) → sfxForTransitions.',
   synthBeat: 'Generates a synthetic groove (kick/hat/bass/pad) at `bpm` — mono samples for tests and demos (encode with encodeWav).',
   getRecipe: 'One catalog recipe by id (or undefined): description, category, params with defaults.',
 };
@@ -461,7 +467,8 @@ export function buildReference(exported?: Record<string, unknown>): { markdown: 
   const nodeScans = nodeFiles.map((f) => scanFile(f));
   for (const [name, file] of Object.entries(NODE_API)) {
     const found = nodeScans[nodeFiles.indexOf(file)].entries.find((e) => e.name === name);
-    entries.push({ name, group: 'node', doc: found?.doc || FALLBACK_DOCS[name] || '', signature: found?.signature ?? name, example: nodeExamples.get(name) });
+    // the curated text (FALLBACK_DOCS) wins over a terse JSDoc: e.g. renderVideo/renderStills list their options there
+    entries.push({ name, group: 'node', doc: FALLBACK_DOCS[name] || found?.doc || '', signature: found?.signature ?? name, example: nodeExamples.get(name) });
   }
   const known = new Set(interfaces.map((i) => i.name));
   const nodeSigs = entries.filter((e) => e.group === 'node').map((e) => e.signature).join('\n');

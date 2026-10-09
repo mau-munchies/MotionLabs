@@ -457,7 +457,8 @@ describe('transition-gap: the scene after a wipe must not sit empty (blind test,
 
   it('content entering 0.6 s after the cover clears is a warning; entering on the cut is fine', () => {
     expect(gap(wipe(0.6))).toEqual([expect.objectContaining({ severity: 'warn', path: 'scenes[1]', time: 2, message: expect.stringMatching(/quadro quase vazio por 0\.\d+ s depois da transição em 2\.00s/) })]);
-    expect(gap(wipe(0.05))).toEqual([]);
+    // entering on the cut: no warning (a cover peak of a few frames is at most an info — see the short-gap test)
+    expect(gap(wipe(0.05)).filter((i) => i.severity !== 'info')).toEqual([]);
   });
 
   it('a plain cut (no cover) is not a transition gap — pacing/empty-frame judge it', () => {

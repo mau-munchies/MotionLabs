@@ -18,7 +18,9 @@ import { componentDefProblems } from './componentCheck';
 import { BUILTIN_COMPONENTS } from '../components/library';
 import { expandComponent, resolveComponent } from '../components/runtime';
 import { probeVideo } from './video';
+import { checkModelFile } from '../render/model3d/check';
 import { FileLockedError, readTextWithRetry, writeFileAtomic } from './fsRetry';
+import { asSetup, commitReplacement, holdPrevious } from './projectReplace';
 import { getStyle, STYLE_IDS } from '../styles';
 
 export interface ValidationIssue {
@@ -504,6 +506,14 @@ export function validateProject(data: unknown): { ok: true; project: Project } |
         layerIds.add(l.id);
         if (l.type === 'image' && !assetIds.has(l.props.assetId))
           issues.push({ path: `${c.at}.layers[${li}].props.assetId`, message: `asset inexistente: ${l.props.assetId}` });
+        if (l.type === 'model' && !l.props.assetId && !l.props.shape)
+          issues.push({ path: `${c.at}.layers[${li}].props`, message: 'camada model sem modelo: informe assetId (um .glb/.obj importado) ou shape (frasco, lata, caixa, esfera, joia, anel)' });
+        if (l.type === 'model' && l.props.assetId) {
+          const a = project.assets.find((x) => x.id === l.props.assetId);
+          if (!a) issues.push({ path: `${c.at}.layers[${li}].props.assetId`, message: `asset inexistente: ${l.props.assetId}` });
+          else if (a.type !== 'model')
+            issues.push({ path: `${c.at}.layers[${li}].props.assetId`, message: `o asset ${a.id} é ${a.type}, não um modelo 3D (camada model precisa de um .glb ou .obj)` });
+        }
         if (l.type === 'video') {
           const a = project.assets.find((x) => x.id === l.props.assetId);
           if (!a) issues.push({ path: `${c.at}.layers[${li}].props.assetId`, message: `asset inexistente: ${l.props.assetId}` });
@@ -613,6 +623,8 @@ export function writeProject(dirOrFile: string, data: unknown): Project {
     if (e instanceof FileLockedError) throw new ProjectError(e.message);
     throw e;
   }
+  // after createProject(overwrite): this is the new project, the previous one is no longer kept aside
+  commitReplacement(dir);
   return r.project;
 }
 
@@ -626,6 +638,11 @@ export interface CreateOptions {
   fps?: number;
   background?: string;
   duration?: number;
+  /**
+   * replace a project already there. The previous project.json stays aside until writeProject saves the new one: if
+   * the script fails or is stopped (Ctrl+C) before that — a recipe refused, an invalid project — it comes back instead
+   * of the empty project (kept meanwhile in .project.previous.json)
+   */
   overwrite?: boolean;
   /** a ready-made style id (`motionlabs styles`): sets settings.style and the style's background */
   style?: string;
@@ -633,7 +650,8 @@ export interface CreateOptions {
 
 export function createProject(dir: string, opts: CreateOptions = {}): { dir: string; project: Project } {
   const abs = resolveProjectDir(dir);
-  if (fs.existsSync(path.join(abs, 'project.json')) && !opts.overwrite)
+  const exists = fs.existsSync(path.join(abs, 'project.json'));
+  if (exists && !opts.overwrite)
     throw new ProjectError(`Já existe um projeto em ${abs} (use overwrite para substituir)`);
   const aspect = opts.aspect ?? '16:9';
   const [bw, bh] = ASPECT_SIZES[aspect];
@@ -666,7 +684,9 @@ export function createProject(dir: string, opts: CreateOptions = {}): { dir: str
     audio: [],
     markers: [],
   };
-  return { dir: abs, project: writeProject(abs, project) };
+  // replacing: the previous project waits aside until the new one is saved (the empty skeleton is not "saved")
+  if (exists) holdPrevious(abs);
+  return { dir: abs, project: asSetup(() => writeProject(abs, project)) };
 }
 
 // ---------- assets ----------
@@ -676,6 +696,7 @@ const EXT_TYPE: Record<string, Asset['type']> = {
   '.mp3': 'audio', '.wav': 'audio', '.m4a': 'audio', '.aac': 'audio', '.ogg': 'audio', '.flac': 'audio',
   '.mp4': 'video', '.mov': 'video', '.m4v': 'video', '.webm': 'video',
   '.cube': 'lut',
+  '.glb': 'model', '.obj': 'model', '.mtl': 'material',
 };
 
 /** a LUT reference (settings.grade.lut / lut effect) must name an imported `.cube` asset */
@@ -748,14 +769,14 @@ export function importAssets(dirOrFile: string, files: (string | ImportFile)[], 
   const dir = resolveProjectDir(dirOrFile);
   const project = readProject(dir);
   const out: Asset[] = [];
-  for (const entry of files) {
+  const importOne = (entry: string | ImportFile): Asset => {
     const file = typeof entry === 'string' ? entry : entry.file;
     const own: Partial<ImportFile> = typeof entry === 'string' ? {} : entry;
     const src = path.resolve(file);
     if (!fs.existsSync(src)) throw new ProjectError(`Arquivo não encontrado: ${src}`);
     const ext = path.extname(src).toLowerCase();
     const type = EXT_TYPE[ext];
-    if (!type) throw new ProjectError(`Formato não suportado: ${src}. Use PNG, JPG, WebP, SVG, TTF, OTF, WOFF, WOFF2, áudio (MP3, WAV, M4A, AAC, OGG, FLAC), vídeo (MP4, MOV, M4V, WebM) ou LUT 3D (.cube).`);
+    if (!type) throw new ProjectError(`Formato não suportado: ${src}. Use PNG, JPG, WebP, SVG, TTF, OTF, WOFF, WOFF2, áudio (MP3, WAV, M4A, AAC, OGG, FLAC), vídeo (MP4, MOV, M4V, WebM) LUT 3D (.cube) ou modelo 3D (.glb, .obj + .mtl).`);
     // read before copying: a video that ffprobe cannot read is refused without touching the project
     const video = type === 'video' ? probeVideo(src) : null;
     if (type === 'audio') {
@@ -770,11 +791,34 @@ export function importAssets(dirOrFile: string, files: (string | ImportFile)[], 
         throw new ProjectError(`LUT inválido (${path.basename(src)}): ${(e as Error).message}`);
       }
     }
+    // 3D models: parsed now (a file the renderer cannot draw is refused); the .mtl / textures an .obj names are
+    // imported from next to it and recorded in `refs`
+    let model: { triangles: number; refs: Record<string, string> } | null = null;
+    if (type === 'model' || type === 'material') {
+      let info;
+      try {
+        info = checkModelFile(new Uint8Array(data), ext);
+      } catch (e) {
+        throw new ProjectError(`${type === 'model' ? 'Modelo 3D' : 'Material'} inválido (${path.basename(src)}): ${(e as Error).message}`);
+      }
+      const refs: Record<string, string> = {};
+      for (const name of info.references) {
+        const near = path.resolve(path.dirname(src), name.replace(/\\/g, '/'));
+        const listed = files.map((f) => path.resolve(typeof f === 'string' ? f : f.file)).find((f) => path.basename(f).toLowerCase() === path.basename(near).toLowerCase());
+        const dep = fs.existsSync(near) ? near : listed;
+        if (!dep) {
+          console.warn(`aviso: ${path.basename(src)} usa "${name}", que não está ao lado dele — importe-o junto (o modelo usa a cor base sem ele)`);
+          continue;
+        }
+        refs[name] = importOne(dep).id;
+      }
+      model = { triangles: info.triangles, refs };
+    }
     const hash = createHash('sha256').update(data).digest('hex');
     const existing = project.assets.find((a) => a.hash === hash);
     if (existing) {
-      out.push(existing);
-      continue;
+      if (model && Object.keys(model.refs).length) existing.refs = { ...existing.refs, ...model.refs };
+      return existing;
     }
     const originalName = path.basename(src);
     const relativePath = `assets/${hash.slice(0, 12)}-${safeStem(path.basename(src, ext))}${ext}`;
@@ -799,15 +843,22 @@ export function importAssets(dirOrFile: string, files: (string | ImportFile)[], 
       }
     } else if (type === 'lut') {
       // validated above (parseCube); nothing else to record
+    } else if (model) {
+      if (type === 'model') asset.triangles = model.triangles;
+      if (Object.keys(model.refs).length) asset.refs = model.refs;
     } else {
       const s = imageSize(data);
       asset.width = s.width;
       asset.height = s.height;
     }
     project.assets.push(asset);
-    out.push(asset);
+    return asset;
+  };
+  for (const entry of files) {
+    const a = importOne(entry);
+    if (!out.includes(a)) out.push(a);
   }
-  writeProject(dir, project);
+  asSetup(() => writeProject(dir, project));
   return out;
 }
 
@@ -817,6 +868,22 @@ export function importSvgString(dirOrFile: string, name: string, svg: string): A
   const tmpDir = fs.mkdtempSync(path.join(dir, '.svg-'));
   const tmp = path.join(tmpDir, `${safeStem(name)}.svg`);
   fs.writeFileSync(tmp, svg);
+  try {
+    return importAssets(dir, [tmp])[0];
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Writes GLB bytes (e.g. `mesh.toGlb([...])` from the SDK) as a model asset — for 3D models made in code.
+ *   const [joia] = [importGlb(dir, 'joia', mesh.toGlb([mesh.part(mesh.torusKnot(), { color: '#E8B04A', metallic: 1 })]))];
+ */
+export function importGlb(dirOrFile: string, name: string, glb: Uint8Array): Asset {
+  const dir = resolveProjectDir(dirOrFile);
+  const tmpDir = fs.mkdtempSync(path.join(dir, '.glb-'));
+  const tmp = path.join(tmpDir, `${safeStem(name)}.glb`);
+  fs.writeFileSync(tmp, glb);
   try {
     return importAssets(dir, [tmp])[0];
   } finally {

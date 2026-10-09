@@ -45,8 +45,11 @@ function componentRecipe(o: {
   y?: number; size?: number;
   /** components that point at something (cursor tours): draw a simple interface mock-up under them by default */
   mockup?: boolean;
-  /** default instance length from the params (e.g. a countdown: one real second per number); `length` overrides it */
-  lengthFor?: (params: Record<string, unknown>) => number;
+  /**
+   * a component param that holds the end state (the countdown's `hold`): without `length` the instance spans the whole
+   * scene with it switched on, so the piece keeps its own pace and its last state stays until the layer ends
+   */
+  hold?: string;
   /**
    * "Reels scale" (tall frames only): the component's own text sizes (px at scale 1) and widths, so a 9:16 instance
    * grows until the main text reads ≥ 58 px and the secondary ≥ 44 px on screen (and a hero piece takes ≥ 60% of the
@@ -111,8 +114,9 @@ function componentRecipe(o: {
           ...[0, 1, 2].map((i) => L.rect({ name: `Tela · card ${i + 1}`, x: cx + bw * 0.12, y: cy - bh * 0.22 + i * bh * 0.24, width: bw * 0.6, height: bh * 0.18, radius: Math.round(bw * 0.015), color: i === 1 ? '#C9D6F5' : '#FFFFFF' })),
         ]
         : [];
-      // instance length: `length`, else the recipe's own rule (a countdown: one real second per number), else the component's
-      const dur = v.length ?? Math.min(o.lengthFor ? o.lengthFor(v) : mod.duration, ctx.duration);
+      // instance length: `length`, else the whole scene for a piece that holds its end (a countdown), else the component's
+      if (o.hold && v.length === undefined) params[o.hold] = true;
+      const dur = v.length ?? (o.hold ? ctx.duration : Math.min(mod.duration, ctx.duration));
       return {
         layers: [...mock, L.component(o.ref, {
           name: o.name, x: cx, y: cy, width: bw, height: bh, params,
@@ -156,7 +160,7 @@ export const COMPONENT_RECIPES = [
     description: 'Uma faixa inclinada com texto e separadores rolando sem parar — frete grátis, promoção, chamada repetida.', y: 0.82 }),
   componentRecipe({ id: 'countdown-launch', ref: 'countdown', name: 'Contagem regressiva', category: 'dados', tags: ['contagem', 'lançamento', 'tempo', 'evento', 'urgência'], energy: 'intensa',
     description: 'Números descem dentro de um anel que se esvazia até a palavra final, um por segundo — ou um relógio de lançamento (dias, horas, min, seg) — lançamentos, eventos ao vivo, urgência.', size: 0.7,
-    lengthFor: (v) => Math.round(Math.min(60, Math.max(1, Number(v.from) || 5))) + 1 }),
+    hold: 'hold' }),
   componentRecipe({ id: 'comparison-columns', ref: 'comparison', name: 'Comparação em colunas', category: 'cena', tags: ['comparação', 'versus', 'antes', 'vantagens', 'lista'], energy: 'média',
     description: 'Duas colunas ("do jeito antigo" × "com o produto") com itens que entram em cascata — vantagens lado a lado.', size: 0.9, reels: { main: 46, secondary: 38, span: 1000, textScale: true } }),
   componentRecipe({ id: 'timeline-steps', ref: 'timeline', name: 'Linha do tempo', category: 'dados', tags: ['etapas', 'processo', 'pedido', 'roadmap', 'linha do tempo'], energy: 'calma',

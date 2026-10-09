@@ -1,5 +1,53 @@
 # Handoff — Motionlabs v1.1 (gerente: sessão PrincipalDev; continuação possível no Codex/Astra)
 
+## Rodada 2 rumo à nota 9 — 09/10/2026 (fim da tarde; gerente: sessão motionlabs-cf)
+
+Meta do Mau: **v1.1 completa** e nota cega **9**. Revalidação v1.1 deu 7,98 (1º nos 4 rankings; docs/TESTE-COMPARATIVO.md).
+Commits locais no branch v1.1 até `ab888b6`; **push ainda não autorizado**. Tudo abaixo está SEM commit.
+
+Quem faz o quê (sessões irmãs; cada uma é dona dos arquivos citados):
+- **44 — lint/review** (único dono de src/node/lint.ts): html-overflow (no review, pelo navegador), static-ending,
+  text-effect-long (scramble), small-product, name-mismatch (info), transition-gap com janelas curtas (quadro vazio
+  pós-corte) + falsos positivos (hook-missing com html, reading-time em cards de série, empty-frame com tela cheia).
+  Pendências passadas: a transition-gap nova quebra 27 casos do catalog.test (pico da cobertura das receitas de
+  transição) e acusa o círculo elogiado do saas em 5,3 s; QA R-2/R-4/R-5 (html 0×0 no lint, overshoot em easing com
+  forma, linear-motion em kf contínuo, limiar 0,1 × 0,15 s da íris).
+- **f1 — componentes/SDK:** chart.bars rótulo da base, testimonial-rich "R$", countdown-launch sem length,
+  applyRecipe/createProject atômicos, `apply finish` no SDK, doc do tempo da screenComp; + QA R-7 (animador à mão).
+- **5f — guia:** dividido em núcleo docs/AGENT_GUIDE.md (~40k caracteres) + docs/guide/*.md (14 referências);
+  `motionlabs guide [nome|lista]`, MCP `motion_guide { ref }`; teste tests/unit/guide.test.ts. APROVADO.
+  Agora: UI do texto vivo no editor (QA R-3) e depois INTEGRATION.md + exemplo "tela de app 3D com câmera".
+- **12 — áudio sintetizado** determinístico (4–6 estilos + SFX; SDK/CLI/MCP; src/audio/gen/). Sem pacote npm sem perguntar.
+- **c1 — camada `model` (item 4B):** rasterizador CPU, GLB/OBJ+MTL, luzes, integrado ao space3d (src/render/model3d/).
+- **de — QA de release:** checklist em exports/qa-v11-release.md (R-1…R-9), bateria "agente novo" A/B.
+
+Feito pelo cf nesta rodada (sem commit):
+- Crítico calibrado contra as 4 notas cegas (src/node/critic.ts): regras novas do lint mapeadas (DEFECT_RULES),
+  name-mismatch conta mesmo sendo info; **com qualquer sinal forte a estimativa para em 8,4** (8,5+ só sem defeito
+  visível citado pelos avaliadores). Ele não vê o que os avaliadores elogiam, então não tenta acertar o número.
+  `review --json` agora inclui `critique`.
+- Render: camada html grande ou com zoom não sai mais em branco (limite de raster ~8k px / 32 Mpx); `render` deduz
+  o formato pela extensão (.mov → ProRes 4444) e avisa quando não bate.
+- QA R-1: o `lag` não muda mais o empilhamento 3D (o card sumia atrás do painel). R-6: o obturador abre em 0 no
+  começo da camada (amostras antes da cena ficavam sem câmera → cópia nítida) + mais amostras no blur automático
+  rápido. R-8/R-10: dist/cli não é mais trocado inteiro (CLI em execução não perde chunks; rename com nova tentativa
+  em EPERM no Windows). Regressão: 2 quadros 0 mudaram (camera-demo, cmp-showreel — fantasma do mesmo bug do R-6 na
+  v1.0); conferidos à vista e base atualizada só desses 2 projetos (505 quadros).
+- f1 entregou os 6 itens (sem commit); o countdown-launch depende de 1 linha no lint.ts (passada ao 44).
+- Antes do commit: tests/unit/_pm.test.ts e scripts/qa/_tmp-bars.ts são temporários de alguém — não comitar.
+
+**Atualização 17h45 — primeira leva da rodada 2 ENTREGUE (sem commit):** lint do 44 (6 regras + falsos positivos),
+áudio sintetizado do 12 (5 estilos, 7 sfx, CLI `audio`, MCP audio_generate), camada `model` do c1 (SDK `layer.model`
++ `mesh.*`, demo projects/model-demo.motion, ~0,3 s/quadro), f1 (circleOpen, ui-panel-3d com html, R-7, R-12), 5f
+(UI de texto vivo, guia com "O que derrubou a nota", CHANGELOG 1.1.0 sem "em andamento", rodada cega 2 preparada em
+D:\Motionlabs-bench: LEIA-ME-V11B.md). cf: R-11 (html: emoji apagava o texto — faces pré-carregadas e só as usadas).
+Regressão 505/0; tsc limpo. Segunda leva em andamento: 44 texto cortado pelo quadro + tap-off-center; 12 sfx
+automáticos nas transições/cliques + cortes na batida; c1 receita "produto 3D herói"; f1 rótulo "antes da Pauta" +
+receitas × regras novas; 5f modelo de referência v1.1 (review 0 avisos, crítico ≥ 8,5); de QA lote 4.
+
+Próximos: revisar as entregas (catalog.test volta a passar, regressão 0 diff), commit, nova rodada cega (mesmo
+protocolo de D:\Motionlabs-bench, AVALIACAO-V11), alvo 8,5 → 9; depois CHANGELOG 1.1.0, versão e merge/push quando o Mau aprovar.
+
 ## Retomada Claude — 09/10/2026 (tarde)
 
 - Revisado o trabalho do Astra (08–09/10): typecheck, 1083 unitários, 75/75 e2e, regressão 505/0/0 conferidos.
@@ -196,7 +244,8 @@ Estado dos testes no fim desta atualização: typecheck limpo · vitest 1016/101
 - Antes de dar algo por pronto: `npm run typecheck`, `npm test`, e2e da área (`npx playwright test tests/e2e/<arquivo>`),
   `node bin/motionlabs.mjs run scripts/regress.ts check` (**0 diferentes**; `save` só se a mudança visual for intencional
   e aprovada). Schema mudou → `npm run schema`.
-- Nova capacidade para agentes entra em 3 lugares: SDK (`src/sdk`), MCP/CLI se fizer sentido, `docs/AGENT_GUIDE.md`.
+- Nova capacidade para agentes entra em 3 lugares: SDK (`src/sdk`), MCP/CLI se fizer sentido, e a referência do tema em
+  `docs/guide/` (o núcleo `docs/AGENT_GUIDE.md` fica ≤ 15 mil tokens; só fluxo e regras de qualidade).
 - Regra central: a saída de `renderFrame` depende só de (projeto, tempo) — nada de `Date.now()`, random sem semente,
   estado acumulado.
 - No Windows: escreva arquivos com LF (`.gitattributes` já força); PowerShell 5.1 corrompe UTF-8 em edição em massa.

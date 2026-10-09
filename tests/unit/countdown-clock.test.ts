@@ -44,15 +44,56 @@ describe('countdown (wave-4 notes)', () => {
     expect(texts(build({ mode: 'clock', units: '' })).some((l) => l.name!.startsWith('unidade'))).toBe(false);
   });
 
-  it('the recipe lasts from + 1 s: one real second per number', () => {
-    const p = project({ name: 'c', aspect: '9:16', scenes: [scene('s', 10, [])] });
+  it('an instance of from + 1 s: one real second per number (componentTime maps the stretched middle)', () => {
+    const p = project({ name: 'c', aspect: '9:16', scenes: [scene('s', 5, [])] });
     applyRecipe(p, 'countdown-launch', { from: 4 }, { scene: 0 });
     const inst = p.scenes[0].layers.find((l) => l.type === 'component')!;
     expect(inst.duration).toBe(5);
-    // number k shows at instance time 0.3 + k s (componentTime maps the stretched middle)
     const ct = (t: number) => componentTime(countdown, inst.duration, t);
     const slot = 5 / 4;
     for (let k = 0; k < 4; k++) expect(ct(0.3 + k)).toBeCloseTo(0.3 + k * slot, 6);
+  });
+
+  // what the instance shows at real time t: the layers active then, with their opacity keys (component time)
+  const at = (ls: L[], L: number, t: number) => {
+    const c = componentTime(countdown, L, t);
+    return ls.filter((l) => (l.start ?? 0) <= c + 1e-9 && c < (l.start ?? 0) + (l.duration ?? 6) - 1e-9).map((l) => {
+      const keys = ((l as { keyframes?: Record<string, { time: number; value: number }[]> }).keyframes?.opacity ?? []).map((k) => ({ ...k, time: k.time + (l.start ?? 0) }));
+      // the opacity at c, linear between keys (enough to tell shown / hidden)
+      const after = keys.findIndex((k) => k.time > c);
+      const op = !keys.length ? 1 : after < 0 ? keys[keys.length - 1].value : after === 0 ? keys[0].value
+        : keys[after - 1].value + ((keys[after].value - keys[after - 1].value) * (c - keys[after - 1].time)) / (keys[after].time - keys[after - 1].time);
+      return { name: l.name!, op };
+    });
+  };
+  const noIds = (x: unknown) => JSON.stringify(x).replace(/"id":"[^"]*"/g, '');
+  const shown = (ls: L[], L: number, t: number) => at(ls, L, t).filter((x) => x.op > 0.99).map((x) => x.name);
+
+  it('the recipe without length spans the scene and holds the end (agent report v1.1: it vanished after from + 1 s)', () => {
+    const p = project({ name: 'c', aspect: '9:16', scenes: [scene('s', 10, [])] });
+    applyRecipe(p, 'countdown-launch', { from: 4 }, { scene: 0 });
+    const inst = p.scenes[0].layers.find((l) => l.type === 'component')!;
+    expect(inst.duration).toBe(10);
+    expect(inst.type === 'component' && inst.props.params.hold).toBe(true);
+    const ls = countdown.build({ ...Object.fromEntries(Object.entries(countdown.params).map(([k, s]) => [k, s.default])), from: 4, hold: true }, { duration: 10 }) as L[];
+    // still one real second per number…
+    for (let k = 0; k < 4; k++) expect(shown(ls, 10, 0.3 + k + 0.5)).toContain(`n${4 - k}`);
+    // …then the final word (and the ring's track) stays on screen until the layer's last frame
+    for (const t of [4.8, 6, 8, 9.7, 9.99]) expect(shown(ls, 10, t)).toEqual(expect.arrayContaining(['já', 'trilho']));
+    // the clock too: the go word holds
+    const clock = countdown.build({ ...Object.fromEntries(Object.entries(countdown.params).map(([k, s]) => [k, s.default])), mode: 'clock', from: 4, hold: true }, { duration: 10 }) as L[];
+    expect(shown(clock, 10, 8)).toContain('já');
+  });
+
+  it('hold changes nothing in an instance of from + 1 s or shorter; `length` keeps stretching (hold off)', () => {
+    const d = Object.fromEntries(Object.entries(countdown.params).map(([k, s]) => [k, s.default]));
+    for (const mode of ['numbers', 'clock'])
+      for (const L of [6, 4]) expect(noIds(countdown.build({ ...d, mode, hold: true }, { duration: L }))).toBe(noIds(countdown.build({ ...d, mode }, { duration: L })));
+    const p = project({ name: 'c', aspect: '9:16', scenes: [scene('s', 10, [])] });
+    applyRecipe(p, 'countdown-launch', { from: 3, length: 5 }, { scene: 0 });
+    const inst = p.scenes[0].layers.find((l) => l.type === 'component')!;
+    expect(inst.duration).toBe(5);
+    expect(inst.type === 'component' && inst.props.params.hold).toBe(false);
   });
 
   it('clock format is validated with a readable message; days stay on two digits (P3-60)', () => {

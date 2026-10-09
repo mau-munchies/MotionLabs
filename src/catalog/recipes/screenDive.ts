@@ -180,7 +180,7 @@ function previewBuild() {
 
 const zoomThroughScreen = recipe({
   id: 'zoom-through-screen', name: 'Mergulho na tela', category: 'transicao', tags: ['transição', 'celular', 'tela', 'zoom', 'mergulho', 'app', 'mockup', 'duas partes'], energy: 'intensa',
-  description: 'A câmera mergulha na tela do celular (phone-frame ou phone-hand): o aparelho e a mão saem do quadro, o conteúdo da tela fica nítido e a cena seguinte começa com ele enchendo o quadro, sem emenda. Precisa de uma cena seguinte; se posiciona no fim da cena (at é ignorado).',
+  description: 'A câmera mergulha na tela do celular (phone-frame ou phone-hand): o aparelho e a mão saem do quadro, o conteúdo da tela fica nítido e a cena seguinte começa com ele enchendo o quadro, sem emenda. Precisa de uma cena seguinte; se posiciona no fim da cena (at é ignorado). A tela animada (screenComp) segue o tempo da camada — o da cena, com a instância no início dela — e continua contando na cena seguinte a partir do corte.',
   target: 'layer',
   accepts: ['component'],
   params: z.object({

@@ -120,11 +120,34 @@ export function swapState(sw: Swap, rank: number, t: number, which: 'out' | 'in'
   return { dy: sw.y * (1 - e), opacity: Math.max(0, Math.min(1, e)) };
 }
 
-/** When the swap is over (both texts at rest). */
+/** The words a swap goes to, in order (`to` is one word or a list). */
+export function swapTargets(sw: Pick<Swap, 'to'>): string[] {
+  return Array.isArray(sw.to) ? sw.to : [sw.to];
+}
+
+/** Seconds between two swaps of a list. */
+export function swapEvery(sw: Pick<Swap, 'every' | 'duration'>): number {
+  return sw.every ?? Math.max(1.2, sw.duration * 2);
+}
+
+/**
+ * The swap at layer time `t`: from which text to which, starting when (the first one starts from the layer's own
+ * text; after the last, it stays on the last word). null before the first swap.
+ */
+export function swapStep(sw: Swap, content: string, t: number): { from: string; to: string; at: number; index: number } | null {
+  if (t < sw.at) return null;
+  const words = [content, ...swapTargets(sw)];
+  const every = swapEvery(sw);
+  const k = Math.min(words.length - 2, Math.floor((t - sw.at) / every + 1e-9));
+  return { from: words[k], to: words[k + 1], at: sw.at + k * every, index: k };
+}
+
+/** When the (last) swap is over (both texts at rest). */
 export function swapEnd(sw: Swap, stepsOut: number, stepsIn: number): number {
+  const at = sw.at + (swapTargets(sw).length - 1) * swapEvery(sw);
   return Math.max(
-    sw.at + Math.max(0, stepsOut - 1) * sw.stagger + sw.duration,
-    sw.at + sw.duration * SWAP_IN_LAG + Math.max(0, stepsIn - 1) * sw.stagger + sw.duration,
+    at + Math.max(0, stepsOut - 1) * sw.stagger + sw.duration,
+    at + sw.duration * SWAP_IN_LAG + Math.max(0, stepsIn - 1) * sw.stagger + sw.duration,
   );
 }
 

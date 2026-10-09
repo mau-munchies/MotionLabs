@@ -38,6 +38,7 @@ export function apply4(m: Mat4, x: number, y: number, z = 0): [number, number, n
 
 /** does the layer itself use 3D (a non-zero value, keyframes or expressions on rotationX / rotationY / z)? */
 function own3D(l: Layer): boolean {
+  if (l.type === 'model') return true; // a 3D model is always drawn in perspective
   return PATHS_3D.some((p) => (l[p] ?? 0) !== 0 || !!keyframesFor(l, p) || !!l.expressions?.[p]);
 }
 
@@ -266,15 +267,19 @@ function clipPolygon(poly: number[][], f: (p: number[]) => number): number[][] {
 }
 
 /** the topmost ancestor that is 3D (the layer itself when no parent is) */
+/**
+ * The 3D group a layer sorts with: the outermost perspective ancestor, posed at the group's own time. The children's
+ * `lag` is left out — it is a motion trail and must not change the stacking (QA v1.1 R-1: a delayed card hid behind
+ * its panel while the group flew in); children of a group keep the timeline order among themselves.
+ */
 function planeRoot(l: Layer, scene: Scene, t: number): { layer: Layer; time: number } {
-  let cur = l, time = layerLocalTime(scene, l, t);
+  let cur = l;
   for (let d = 0; d < 16 && cur.parent; d++) {
     const p = scene.layers.find((x) => x.id === cur.parent);
     if (!p || p.id === cur.id || !usesPerspective(p, layerLocalTime(scene, p, t), scene)) break;
-    time = parentLocalTime(cur, p, time);
     cur = p;
   }
-  return { layer: cur, time };
+  return { layer: cur, time: layerLocalTime(scene, cur, t) };
 }
 
 /**
@@ -314,7 +319,6 @@ export function depthOrder(scene: Scene, t: number, settings?: ProjectionSetting
     }
     if (kind !== runKind) flush();
     runKind = kind;
-    // Siblings with the same accumulated lag share group depth; delayed siblings use their sampled group pose.
     const root = planeRoot(l, scene, t);
     const world = pose4(root.layer, root.time, { scene });
     const projection = settings ? projectPose(l, lt, scene, settings, world) : null;

@@ -82,10 +82,11 @@ export const ctaButton: ComponentModule = {
     if (p.cursor)
       layers.push(
         layer.cursor({
-          // touch: a fingertip that taps the button's lower-right corner, never over its text
+          // a tap near the middle of the button (blind revalidation: a tap on its edge reads as a miss — lint
+          // tap-off-center); the fingertip may cover part of the label, as a real tap does
           name: 'cursor', start: 0.7, duration: out - 0.7 + 0.2, size: p.pointer === 'touch' ? 96 : 74, color: C.white, rippleColor: C.white,
           ...(p.pointer === 'touch' ? { style: 'touch' as const } : {}),
-          points: [{ time: 0, x: 960, y: 430 }, { time: 0.9, x: p.pointer === 'touch' ? cx + 292 : cx + 120, y: p.pointer === 'touch' ? cy + 48 : cy + 30 }],
+          points: [{ time: 0, x: 960, y: 430 }, { time: 0.9, x: p.pointer === 'touch' ? cx + 70 : cx + 120, y: p.pointer === 'touch' ? cy + 18 : cy + 30 }],
           clicks: [click - 0.7],
           keys: { opacity: [kf(0, 0, ease.out), kf(0.25, 1), kf(out - 0.7 - 0.1, 1, ease.expoIn), kf(out - 0.7 + 0.2, 0)] },
         }),

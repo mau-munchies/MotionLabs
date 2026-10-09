@@ -4,6 +4,7 @@ import { resolveParams, resolveProcedural } from '../procedural/runtime';
 import { valueAt, baseValue } from './interpolate';
 import { canonicalPath, propKind, setPath } from './props';
 import { projectStyle } from '../styles/brand';
+import { ModelPropsSchema } from './schema';
 import type {
   Aspect,
   Easing,
@@ -237,6 +238,19 @@ export function newImageLayer(
     y: height / 2,
     type: 'image',
     props: { assetId, width: Math.max(1, Math.round(natW * fit)), height: Math.max(1, Math.round(natH * fit)) },
+  };
+}
+
+/** A 3D model layer centered in the frame, in a square box of 60% of the shorter side, default lights. */
+export function newModelLayer(project: Project, scene: Scene, assetId: string, name: string): Layer {
+  const { width, height } = project.settings;
+  const side = Math.round(Math.min(width, height) * 0.6);
+  return {
+    ...baseLayer(name, scene),
+    x: width / 2,
+    y: height / 2,
+    type: 'model',
+    props: ModelPropsSchema.parse({ assetId, width: side, height: side }),
   };
 }
 

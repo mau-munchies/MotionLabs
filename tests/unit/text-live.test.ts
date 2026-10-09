@@ -172,3 +172,62 @@ describe('lint knows the live animators', () => {
     expect(pacing(textAnim.typewriter({ cps: 8 }))).toHaveLength(0);
   });
 });
+
+describe('swap through a list of words (v1.1 R-3)', () => {
+  const sw = TextAnimatorSchema.shape.swap.unwrap().unwrap().parse({ to: ['rápido', 'simples', 'seu'], at: 1, every: 1.5 });
+  it('steps through the words in order, from the layer text, and stays on the last', async () => {
+    const { swapStep, swapEnd, swapTargets, swapEvery } = await import('../../src/model/textAnimatorLive');
+    expect(swapStep(sw, 'antes', 0.9)).toBeNull();
+    expect(swapStep(sw, 'antes', 1.2)).toEqual({ from: 'antes', to: 'rápido', at: 1, index: 0 });
+    expect(swapStep(sw, 'antes', 2.6)).toEqual({ from: 'rápido', to: 'simples', at: 2.5, index: 1 });
+    expect(swapStep(sw, 'antes', 9)).toEqual({ from: 'simples', to: 'seu', at: 4, index: 2 });
+    expect(swapTargets({ to: 'um' })).toEqual(['um']);
+    expect(swapEvery({ duration: 0.45 })).toBe(1.2);
+    expect(swapEnd(sw, 3, 3)).toBeGreaterThan(4);
+  });
+
+  it('textAnim.swap takes a list; the lint measures the widest word', () => {
+    const a = textAnim.swap(['rápido', 'um texto muito mais comprido que o quadro inteiro'], 1, { every: 1 });
+    expect(a.swap).toMatchObject({ to: ['rápido', 'um texto muito mais comprido que o quadro inteiro'], every: 1 });
+    expect(() => textAnim.swap([] as never, 1)).toThrow(/lista/);
+    const issues = lintProject(project({ name: 't', aspect: '16:9', scenes: [scene('A', 5, [layer.text('curto', { x: 960, y: 540, size: 120, animate: a })])] }));
+    expect(issues.some((i) => i.rule === 'text-out-of-frame')).toBe(true);
+  });
+});
+
+describe('editor: texto vivo helpers', () => {
+  it('one live effect at a time; "none" drops an animator left empty, keeps one with an entrance', async () => {
+    const { effectOf, setEffect } = await import('../../src/editor/textLive');
+    const l = project({ name: 't', scenes: [scene('A', 2, [layer.text('Oi')])] }).scenes[0].layers[0] as never as Parameters<typeof setEffect>[0];
+    expect(effectOf(l.props.animator)).toBe('none');
+    setEffect(l, 'typing');
+    expect(effectOf(l.props.animator)).toBe('typing');
+    expect(l.props.animator?.typing).toMatchObject({ cps: 14, delay: 0.3, caret: { blink: 1 } });
+    setEffect(l, 'scramble');
+    expect(l.props.animator?.typing).toBeNull();
+    expect(l.props.animator?.scramble?.glyphs).toBe(8);
+    setEffect(l, 'swap');
+    expect(l.props.animator?.swap?.to).toEqual(['novo']);
+    setEffect(l, 'none');
+    expect(l.props.animator).toBeNull();
+    l.props.animator = textAnim.rise();
+    setEffect(l, 'typing');
+    setEffect(l, 'none');
+    expect(l.props.animator?.in).not.toBeNull();
+    expect(() => TextAnimatorSchema.parse(l.props.animator)).not.toThrow();
+  });
+
+  it('highlight a word = three runs, content kept in sync; no runs = plain text', async () => {
+    const { highlightWord, setSpans } = await import('../../src/editor/textLive');
+    expect(highlightWord('Made for the way you think', 'think', '#FBC751')).toEqual([
+      { text: 'Made for the way you ' }, { text: 'think', color: '#FBC751', weight: 800 },
+    ]);
+    expect(highlightWord('abc', 'zzz', '#fff')).toBeNull();
+    const l = project({ name: 't', scenes: [scene('A', 2, [layer.text('a b c')])] }).scenes[0].layers[0] as never as Parameters<typeof setSpans>[0];
+    setSpans(l, [{ text: 'x ' }, { text: 'y', color: '#ff0000' }]);
+    expect(l.props.content).toBe('x y');
+    expect(activeSpans(l.props)).toHaveLength(2);
+    setSpans(l, null);
+    expect(l.props.spans).toBeNull();
+  });
+});

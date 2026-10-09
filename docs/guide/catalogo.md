@@ -1,0 +1,77 @@
+# Motionlabs — Biblioteca de motion (catálogo completo)
+
+> Referência do guia para agentes. O núcleo (`docs/AGENT_GUIDE.md`, `motionlabs guide`, MCP `motion_guide`) traz o
+> fluxo obrigatório, as regras de qualidade e o formato essencial — leia-o antes. Leia esta referência quando for procurar a receita pronta certa e seus parâmetros: lista completa por categoria, receitas de componente e as v1.1.
+> Abrir: `motionlabs guide catalogo` · MCP `motion_guide { "ref": "catalogo" }` · `docs/guide/catalogo.md`.
+
+## Biblioteca de motion (`motion_catalog_search` / `motion_apply`)
+
+Receitas prontas, testadas (zero avisos do lint) e parametrizáveis, que viram camadas e keyframes comuns — o
+resultado fica editável. Seguem os princípios deste guia: nada linear em movimento, entradas 0.4–0.7 s expoOut/mola,
+saídas 0.25–0.4 s expoIn, stagger em vez de tudo junto, overshoot só nas receitas "bouncy", transições que nascem de um ponto.
+
+- **Buscar**: `motion_catalog_search {query?, category?, energy?}` (CLI `motionlabs catalog [busca] --category … --energy calma|média|intensa`)
+  devolve id, nome, descrição, se **anima uma camada** ou **adiciona camadas**, e cada parâmetro com faixa e padrão.
+- **Aplicar**: `motion_apply {dir, id, params?, scene?, layer?, at?}` (CLI `motionlabs apply <pasta> <id> --params '{…}' --scene N --layer <id> --at <s>`).
+  - Receitas que **animam uma camada** (marcadas *) exigem `layer` (id) e mesclam keyframes, efeitos e máscaras nela
+    (substituem só keyframes do mesmo caminho dentro do intervalo novo). `at` = segundos da camada.
+  - As demais **adicionam camadas** à cena (`at` = segundos da cena). Fundos entram atrás de tudo; transições ficam no fim
+    da cena e as de duas partes (`flood-contract`, `iris`, `match-cut`) também colocam a segunda parte no início da próxima cena.
+  - Parâmetros fora da faixa são recusados com a mensagem do campo. Depois de aplicar: `project_lint` e `render_stills`.
+
+| categoria | receitas (* = anima uma camada existente) |
+|---|---|
+| entrada | *rise-mask, *pop-spring, *slide-blur, *scale-in-soft, *wipe-reveal, *line-draw (vector), *flip-in, *drop-bounce, *blur-in, *stretch-in, *spin-in |
+| saida | *exit-up, *fade-shrink, *wipe-out, *exit-down, *exit-blur, *punch-out, *slide-out |
+| enfase | *pulse-loop, *float-loop, *shake, *glow-pulse, *glitch-hit, *heartbeat, *spin-loop, *breathe, confetti-rain, confetti-cannons, burst-celebrate, *sparkle-highlight, sticker-badge-spin, ticker-band |
+| texto | text-rise-letters, text-word-by-word, typewriter-cursor, kinetic-stack, counter, highlight-sweep, blur-tracking-in, text-blur-exit, selector-wave, karaoke-words, color-per-word, focus-pull, split-center, headline-swap, word-pop, shine-sweep, lower-third-credit, captions-styled, circular-badge-text, text-along-wave, text-on-arc-reveal, title-sheen, word-swap |
+| transicao | circle-cover, bar-cover, stripes-cover, flood-contract, iris, push, whip, zoom-through, match-cut, starfield-warp, blinds, clock-wipe, shape-morph, doors, *clip-crossfade, *dip-to-black, *whip-cut, *cut-on-beat, *zoom-through-screen |
+| camera | *push-in, *ken-burns, *whip-pan, parallax-layers, *orbit, *dolly-in, *handheld, *crash-zoom, camera-push-in, camera-whip-pan, camera-parallax-pan |
+| ui | cursor-click, toast, toggle, button-press, card-stack, click-ripple, code-typing, cta-button-click, ios-notification-card, price-tag-drop, phone-mockup, phone-in-hand, before-after-slider, loader-spinner, demo-cursor-tour, ui-panel-3d, card-flip-3d, depth-stack, cta-bounce, prompt-typing |
+| dados | bar-grow, line-draw-chart, ring-progress, stat-counter, route-map, pie-chart, audio-waveform, stat-ring-counter, countdown-launch, timeline-steps, progress-goal |
+| logo | *logo-draw-fill (vector), *burst-reveal, *mask-reveal, *logo-blur-scale, *logo-light-sweep, logo-sting-end |
+| fundo | gradient-shift, floating-shapes, grid-dots, flow-field-bg, starfield-bg, bokeh-bg, mesh-gradient-bg, waves-bg, halftone-bg, ascii-bg, dot-grid-bg, blob-bg |
+| cena | hook-kinetic, product-hero, product-3d-hero, feature-grid, cta-final, review-card-proof, comparison-columns, social-proof, signature-end, testimonial-quote, testimonial-rich |
+
+- `camera-*` adicionam uma **câmera 2D real** (move a cena inteira): textos e logos que devem ficar parados na tela
+  precisam de `parallax: 0`. `camera-whip-pan` liga `motionBlur` na câmera. As outras receitas de câmera (*push-in, *orbit…)
+  animam só a camada escolhida.
+- Receitas de **componente** (`cta-button-click`, `lower-third-credit`, `phone-mockup`…) colocam um componente embutido:
+  os parâmetros são os do componente, mais `posX`/`posY` (fração do quadro), `fit` (tamanho máximo) e `length` (duração).
+  `countdown-launch` corre um segundo real por número (a contagem leva `from` + 1 s). **Sem `length`** a camada vai até
+  o fim da cena e o fim (o "JÁ!" — ou, sem `go`, o último número / o relógio) **fica na tela até o fim da camada**,
+  sem sair (corte ou transição para a próxima cena); é o parâmetro `hold`, que a receita liga sozinha.
+  **Com `length`** a instância tem essa duração e a contagem estica para preenchê-la (passe `hold: true` para manter um
+  segundo por número e segurar o fim). `mode: "clock"` vira relógio de lançamento em
+  4 cards (`clock: "02:14:30:05"` = DD:HH:MM:SS, `from` = quantos segundos correm, nomes em `units`); `ring: false` tira
+  o anel e `goColor` pinta o "JÁ!" (vazio = cor do anel) — não pinte o anel da cor do fundo para escondê-lo.
+- **Receitas v1.1 com os recursos novos por padrão** (use-as em vez de montar à mão):
+  - `ui-panel-3d` — painel de interface inclinado em 3D (null com `rotationX/rotationY/z`, painel e textos como filhos), vindo
+    de z alto com expoOut e girando devagar depois (keyframe `continuous`), borda neon `edgeGlow` (`tilt`, `tiltX`, `glow`, `glow2`).
+    Com `html` (+ `css`) o painel mostra a **sua tela em HTML** no lugar do título: ocupa o painel inteiro, com os cantos
+    recortados, e gira em 3D com ele. As notas da receita dizem o tamanho em px para desenhar (ex.: 907×862 no 9:16).
+  - `card-flip-3d` — card que chega do fundo e vira 0 → 180° em `at` s trocando `front` por `back` (o verso é desenhado certo).
+  - `depth-stack` — cards empilhados em z (`items` "A|B|C"); um a um o da frente avança para a câmera e sai, a pilha anda.
+  - `title-sheen` — título que sobe e é atravessado uma vez por um `sheen` (use cor que não seja branco puro: a luz soma).
+  - `cta-bounce` — botão que entra com `ease.back(2.5)` e, no `click`, afunda e acende com `bloom`.
+  - `word-swap` — frase fixa (`lead`) com a palavra de destaque trocando no lugar (`words` "cria|edita|publica"), animador `swap`.
+  - `prompt-typing` — caixa de prompt com borda luminosa, texto digitado com cursor (`typing`) e o trecho `highlight` em
+    texto rico (`spans`); o botão de enviar pula no fim.
+  - `product-3d-hero` — produto 3D (camada `model`) entrando com a câmera 3D (dolly de longe) e girando devagar até o último
+    quadro, luz de recorte (`rimColor`), sombra de contato e nome/apoio embaixo. Sem arquivo: forma pronta `shape`
+    (frasco, lata, caixa, esfera, joia, anel) com `productColor`, `accentColor`, `finish`; ou `asset` = id de um .glb/.obj
+    importado. `spin` (graus até o fim), `tilt`, `entry`, `reflection` (reflexo no chão; dobra o custo do modelo).
+- Cada receita tem uma prévia animada (WebP ~2 s, 270 px) que `motion_catalog_search` devolve em `preview` quando existe.
+
+Exemplo: título que sobe da máscara e sai para cima, sobre um fundo vivo:
+
+```jsonc
+// motion_apply {dir, id: "gradient-shift"}
+// motion_apply {dir, id: "text-rise-letters", params: {"text": "Lançamento", "exit": true}, at: 0.2}
+// motion_apply {dir, id: "circle-cover", params: {"color": "#FF5A36", "x": 0.5, "y": 0.7}}   → a próxima cena começa com fundo #FF5A36
+```
+
+**Projetos prontos** (`examples/projects/`, gerados por `scripts/templates.ts`): lançamento de produto, app (celular
+com tela animada), depoimentos, promoção com contagem, reel na batida, citação cinética, evento e vinheta de logo —
+9:16 e, quando faz sentido, 1:1/16:9. No editor: **Novo → Projeto pronto** (abre como cópia não salva). Para agentes:
+copie a pasta e edite (os textos têm nomes como "Título", "Marca", "Tagline"; componentes têm parâmetros).

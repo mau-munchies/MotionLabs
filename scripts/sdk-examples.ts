@@ -1,14 +1,15 @@
 // Examples for docs/SDK.md: real code — type-checked by tsc and executed by tests/unit/sdk-reference.test.ts.
 // Keep each one short (1–4 lines) and focused on the call it documents.
 import {
-  audioTrack, parseTime, timeline, bar, beat, beatPulse, comp, defineComponent, defineProcedural, ease, envelopeValues, expr, frameSize, fx, kf, layer,
-  defineBrand, mask, mergeKeys, motion, onBeats, path, project, scene, snapToBeat, style, svg, textAnim, transitions, v, type Asset,
+  applyFinish, audioTrack, parseTime, timeline, bar, beat, beatPulse, comp, defineComponent, defineProcedural, ease, envelopeValues, expr, frameSize, fx, kf, layer,
+  defineBrand, icon, mask, mergeKeys, mesh, encodePng, motion, onBeats, path, project, scene, snapToBeat, style, svg, textAnim, transitions, v, type Asset,
   EditError, closeGap, cutOnBeat, deleteLayer, freeId, nextClip, sequence, slipVideo, split, splitInScene, splitLayer, transition,
 } from '../src/sdk';
 
 const photo: Asset = { id: 'as_foto', originalName: 'foto.jpg', relativePath: 'assets/foto.jpg', type: 'image', hash: 'h', width: 1600, height: 1200 };
 const song: Asset = { id: 'as_trilha', originalName: 'trilha.mp3', relativePath: 'assets/trilha.mp3', type: 'audio', hash: 'h2', duration: 30 };
 const clip: Asset = { id: 'as_clipe', originalName: 'clipe.mp4', relativePath: 'assets/clipe.mp4', type: 'video', hash: 'h3', width: 1920, height: 1080, fps: 30, duration: 12, hasAudio: true };
+const model: Asset = { id: 'as_joia', originalName: 'joia.glb', relativePath: 'assets/joia.glb', type: 'model', hash: 'h4', triangles: 12_000 };
 const grid = { bpm: 124, offset: 0.3, beatsPerBar: 4 };
 const W = 1080;
 const H = 1920;
@@ -36,6 +37,11 @@ export const EXAMPLES: Record<string, () => unknown> = {
   'style': () => {
     const s = style('tech-ousado');
     return project({ name: 'Estilo', aspect: '9:16', style: 'tech-ousado', scenes: [scene('Abertura', 3, [s.label('V2.0 · beta', { x: 540, y: 700 }), s.title('Chegou', { x: 540, y: 860 }), ...s.finish({ width: W, height: H })])] });
+  },
+  'applyFinish': () => {
+    const p = project({ name: 'Reels', aspect: '9:16', style: 'tech-ousado', scenes: [scene('Abertura', 3, []), scene('Oferta', 4, [])] });
+    applyFinish(p); // the style's grain on top of every scene (applyFinish(p, [1]) = only the 2nd); then writeProject
+    return p;
   },
   'kf': () => layer.text('Oi', { x: 540, y: 960, keys: { opacity: [kf(0, 0, ease.expoOut), kf(0.5, 1)],
     x: [kf(0, 200, ease.out), kf(0.6, 540, ease.linear, { continuous: true }), kf(1.2, 900)] } }), // passes 540 without stopping
@@ -94,6 +100,55 @@ export const EXAMPLES: Record<string, () => unknown> = {
     layer.text('PERTO', { x: 540, y: 960, size: 160, weight: 900 }),
     layer.text('ao vivo', { x: 540, y: 1780, size: 40, parallax: 0 }),
   ],
+  'layer.model': () => layer.model(model, { x: 540, y: 900, size: 800, rim: 0.4, keys: { rotationY: [kf(0, -30), kf(4, 150)], 'props.lights.key.intensity': [kf(0, 0.4), kf(1, 1.2)] } }),
+  // ---------- 3D models in code (mesh) ----------
+  'mesh.box': () => mesh.part(mesh.box(1, 1, 1), { color: '#B07A46', roughness: 0.8 }),
+  'mesh.sphere': () => mesh.part(mesh.sphere(0.5, 48, 24), { color: '#3A5FA8', roughness: 0.2 }),
+  'mesh.cylinder': () => mesh.part(mesh.cylinder(0.3, 0.3, 1, 64), { color: '#E8B04A', metallic: 1 }),
+  'mesh.torus': () => mesh.part(mesh.torus(0.5, 0.15), { color: '#C28A0A', metallic: 1, roughness: 0.35 }),
+  'mesh.torusKnot': () => mesh.torusKnot(0.5, 0.15, 2, 3, 1000, 25), // 50k triangles
+  'mesh.lathe': () => mesh.lathe([[0, -1], [0.6, -1], [0.62, 0.3], [0.2, 0.6], [0.17, 0.75], [0, 0.75]], 96), // a bottle
+  'mesh.transform': () => mesh.transform(mesh.cylinder(0.24, 0.24, 0.4), { translate: [0, 0.95, 0], rotate: [0, 0, 0], scale: 1 }),
+  'mesh.merge': () => mesh.merge(mesh.box(1, 0.1, 1), mesh.transform(mesh.sphere(0.3), { translate: [0, 0.35, 0] })),
+  // ---------- icons (vector, drawn in code — never emoji) ----------
+  'icon.names': () => icon.names.length,
+  'icon.layer': () => icon.layer('arrow-right', { x: 540, y: 1400, size: 72, color: '#14161C' }),
+  'icon.items': () => layer.vector([v.circle(60), v.fill('#3A5FA8'), ...icon.items('check', { size: 64, color: '#ffffff' })], { x: 540, y: 960 }),
+  'icon.svg': () => icon.svg('bell', { size: 32, color: '#ffffff' }),
+  'icon.bolt': () => icon.bolt({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' }),
+  'icon.check': () => icon.check({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.x': () => icon.x({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.plus': () => icon.plus({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.minus': () => icon.minus({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.star': () => icon.star({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' }),
+  'icon.heart': () => icon.heart({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' }),
+  'icon.arrowRight': () => icon.arrowRight({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.arrowLeft': () => icon.arrowLeft({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.arrowUp': () => icon.arrowUp({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.arrowDown': () => icon.arrowDown({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.chevronRight': () => icon.chevronRight({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.play': () => icon.play({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' }),
+  'icon.pause': () => icon.pause({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.bell': () => icon.bell({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' }),
+  'icon.lock': () => icon.lock({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.clock': () => icon.clock({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.chartUp': () => icon.chartUp({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.sparkle': () => icon.sparkle({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' }),
+  'icon.wifi': () => icon.wifi({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.battery': () => icon.battery({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.signal': () => icon.signal({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.search': () => icon.search({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.user': () => icon.user({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' }),
+  'icon.home': () => icon.home({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.mail': () => icon.mail({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.calendar': () => icon.calendar({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.cart': () => icon.cart({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'icon.download': () => icon.download({ x: 540, y: 960, size: 96, color: '#FBC751' }),
+  'mesh.texture': () => mesh.texture(256, 256, (u, v) => ((Math.floor(u * 8) + Math.floor(v * 8)) % 2 ? [240, 240, 240] : [30, 30, 30])),
+  'mesh.part': () => mesh.part(mesh.box(), { color: '#ffffff', texture: mesh.texture(64, 64, (u) => [u * 255, 120, 60]) }),
+  'mesh.toGlb': () => mesh.toGlb([mesh.part(mesh.sphere(), { color: '#3A5FA8' })]), // Uint8Array — fs.writeFileSync('bola.glb', …)
+  'mesh.triangles': () => mesh.triangles(mesh.torusKnot()),
+  'encodePng': () => encodePng(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]), // a red and a blue pixel
   'layer.video': () => layer.video(clip, { x: 540, y: 960, cover: { width: W, height: H }, trimIn: 2, rate: 1, volume: 0.6 }),
   'layer.comp': () => layer.comp('cp_selo', { x: 540, y: 400, width: 400, height: 400, speed: 0.5, loop: true }),
   'layer.procedural': () => layer.procedural('particles.confetti', { x: 540, y: 960, width: W, height: H, params: { mode: 'cannons' } }),
@@ -134,6 +189,7 @@ export const EXAMPLES: Record<string, () => unknown> = {
 
   // ---------- transitions ----------
   'transitions.circle': () => scene('A', 3, [layer.text('cena A', { x: 540, y: 960 }), transitions.circle({ color: '#14213D', width: W, height: H })]),
+  'transitions.circleOpen': () => scene('B', 3, [layer.rect({ x: 540, y: 960, width: W, height: H, color: '#F5F1E8' }), transitions.circleOpen({ color: '#14213D', width: W, height: H, cx: 860, cy: 400 })]), // A ended with transitions.circle({ color: '#14213D', width: W, height: H, … })
   'transitions.bar': () => transitions.bar({ color: '#FFF4E0', width: W, height: H, from: 'left' }),
   'transitions.stripes': () => transitions.stripes({ colors: ['#FBC751', '#FF7A45', '#14213D'], width: W, height: H }),
   'transitions.panel': () => transitions.panel(photo, { width: W, height: H }), // usually an asset made from svg.wavePanel

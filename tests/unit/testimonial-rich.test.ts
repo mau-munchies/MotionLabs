@@ -69,6 +69,29 @@ describe('testimonial-rich', () => {
     expect(named(p, 'Frase').length).toBeGreaterThan(1);
   });
 
+  it('a phrase right after money glued to it marks its own words, not "R$ 2.480 sem / nem" (agent report v1.1)', () => {
+    for (const aspect of ['9:16', '1:1', '16:9'] as const) {
+      const p = make({ quote: 'Economizei R$ 2.480 sem nem perceber.', highlight: 'sem nem perceber' }, aspect);
+      const layers = p.scenes[0].layers;
+      const bands = named(p, 'Marca-texto') as Extract<Layer, { type: 'shape' }>[];
+      expect(bands.length).toBeGreaterThan(0);
+      const covered: string[] = [];
+      for (const band of bands) {
+        const line = layers.find((l) => l.name === 'Frase ' + band.name.split(' ').pop()) as Extract<Layer, { type: 'text' }>;
+        const text = line.props.content;
+        const size = line.props.fontSize;
+        const w = (s: string) => textSize(s.replace(/ /g, ' '), size, 1, undefined, { family: line.props.fontFamily, weight: line.props.fontWeight }).width;
+        // the word boundaries of the line (spaces and no-break spaces) and where they fall in px
+        const cuts = [0, ...[...text.matchAll(/[  ]/g)].flatMap((m) => [m.index!, m.index! + 1]), text.length];
+        const near = (px: number) => cuts.reduce((b, c) => (Math.abs(w(text.slice(0, c)) - px) < Math.abs(w(text.slice(0, b)) - px) ? c : b));
+        const from = near(band.x - line.x + size * 0.12);
+        const to = near(band.x - line.x + band.props.width - size * 0.12);
+        covered.push(text.slice(from, to).trim());
+      }
+      expect(covered.join(' ').replace(/ /g, ' '), aspect).toBe('sem nem perceber.');
+    }
+  });
+
   it('rating sets the stars; no highlight → no band; no counter → no counter; no avatar → the initial', () => {
     const p = make({ rating: 3, highlight: '', counter: '', author: 'ana Souza' });
     expect(named(p, 'Estrela')).toHaveLength(3);

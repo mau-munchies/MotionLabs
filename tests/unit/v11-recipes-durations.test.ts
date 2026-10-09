@@ -1,0 +1,55 @@
+// The 7 v1.1 recipes in 9:16 with their default params, in scenes shorter and longer than their preview: the full lint
+// (static-ending, small-product, text-effect-long, final-hold, reading-time…) gives no warning. `pacing` is judged on
+// the whole video (a 6 s scene of one card asks for something else in it), as in catalog.test.
+import { describe, expect, it } from 'vitest';
+import { applyRecipe, getRecipe } from '../../src/catalog';
+import { lintProject } from '../../src/node/lint';
+import { project, scene } from '../../src/sdk';
+
+const IDS = ['ui-panel-3d', 'card-flip-3d', 'depth-stack', 'title-sheen', 'cta-bounce', 'word-swap', 'prompt-typing'];
+const make = (id: string, d: number) => {
+  const p = project({ name: id, aspect: '9:16', scenes: [scene('Cena', d, [])] });
+  const r = applyRecipe(p, id, {}, { scene: 0 });
+  return { p, r };
+};
+
+describe('v1.1 recipes · 9:16 · default params at other scene lengths', () => {
+  for (const id of IDS)
+    for (const d of [getRecipe(id)!.preview?.duration ?? 2.6, 3, 4, 6]) {
+      if (id === 'prompt-typing' && d === 3) continue; // refused (below)
+      it(`${id} · ${d} s: no warning`, () => {
+        const { p } = make(id, d);
+        expect(lintProject(p).filter((i) => i.severity === 'warn' && i.rule !== 'pacing').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
+      });
+    }
+
+  it('a scene too short says what fits: word-swap and depth-stack drop items (with a note), prompt-typing types faster or refuses', () => {
+    expect(make('word-swap', 3).r.notes.join(' ')).toMatch(/em 3\.0 s cabem 2 palavras \(publica ficou de fora\)/);
+    expect(make('depth-stack', 3).r.notes.join(' ')).toMatch(/em 3\.0 s cabem 3 cards \(Grátis ficou de fora\)/);
+    expect(make('prompt-typing', 4).r.notes.join(' ')).toMatch(/digitação acelerada para \d+ letras\/s/);
+    expect(() => make('prompt-typing', 3)).toThrow(/prompt longo demais para 3\.0 s: .* pede ~4 s/);
+    // the previews keep their content
+    for (const id of ['word-swap', 'depth-stack', 'prompt-typing']) expect(make(id, getRecipe(id)!.preview?.duration ?? 2.6).r.notes).toEqual([]);
+  });
+});
+
+describe('cta-bounce keeps alive (cf P3: it ended still)', () => {
+  it('after the press it pulses until the end (keepAlive, default); tap adds a fingertip on the center; lint clean', () => {
+    for (const aspect of ['9:16', '16:9'] as const) {
+      const p = project({ name: 'c', aspect, scenes: [scene('CTA', 4, [])] });
+      applyRecipe(p, 'cta-bounce', { tap: true }, { scene: 0 });
+      const button = p.scenes[0].layers.find((l) => l.name === 'Botão')!;
+      const scale = button.keyframes.scale.map((k) => k.time);
+      expect(scale.filter((t) => t > 2).length).toBeGreaterThanOrEqual(3); // pulses after the press (click 1.55)
+      expect(Math.max(...scale)).toBeGreaterThan(3.4);
+      const finger = p.scenes[0].layers.find((l) => l.type === 'cursor')!;
+      expect(finger.type === 'cursor' && finger.props.style).toBe(aspect === '9:16' ? 'touch' : 'arrow');
+      expect(finger.start + finger.duration).toBeLessThan(2.2); // it leaves after the tap
+      expect(lintProject(p).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
+    }
+    const still = project({ name: 'c', aspect: '9:16', scenes: [scene('CTA', 4, [])] });
+    applyRecipe(still, 'cta-bounce', { keepAlive: false }, { scene: 0 });
+    expect(still.scenes[0].layers.find((l) => l.name === 'Botão')!.keyframes.scale.at(-1)!.value).toBe(1.04); // the old slow push
+    expect(still.scenes[0].layers.some((l) => l.type === 'cursor')).toBe(false);
+  });
+});

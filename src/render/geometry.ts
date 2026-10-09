@@ -305,7 +305,8 @@ export function layerBox(layer: Layer, ctx: Ctx = getMeasureCtx(), anchor?: { an
     case 'comp':
     case 'procedural':
     case 'component':
-    case 'html': {
+    case 'html':
+    case 'model': {
       const { width: w, height: h } = layer.props;
       return { x: -ax * w, y: -ay * h, w, h };
     }

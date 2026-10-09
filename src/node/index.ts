@@ -16,6 +16,14 @@ export { applyRecipe, getRecipe, searchCatalog, formatSummaries, CATALOG, Recipe
 export { analyzeAsset, analyzeFile, analysisPath, decodeAudio, probeDuration, readAnalysis } from '../audio/decode';
 export { analyzeSamples, encodeWav, type AudioAnalysis } from '../audio/analyze';
 export { synthBeat } from '../audio/synth';
+export {
+  generateMusic, generateSfx, musicAsset, sfxAsset, sfxForTransitions, beatCuts, MUSIC_STYLES, SFX_KINDS, STYLE_INFO, SFX_DURATIONS,
+  type MusicOptions, type MusicResult, type MusicStyle, type MusicAssetOptions, type MusicAssetResult,
+  type SfxKind, type SfxOptions, type SfxResult, type SfxAssetOptions, type SfxAssetResult,
+  type TransitionSfxOptions, type TransitionSfxResult, type BeatCutsResult,
+} from './audioGen';
+export { encodeWavStereo } from '../audio/analyze';
+export { planTransitionSfx, planBeatCuts, applyBeatCuts, type AutoSfx, type AutoSfxPlan, type BeatCut, type BeatCutPlan } from '../audio/sync';
 // Rendering loads Playwright + the render server (seconds per process): the engine is imported on the first render
 // call, so scripts that only build and save a project never pay for it.
 import type * as Engine from './engine';

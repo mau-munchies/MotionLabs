@@ -46,8 +46,8 @@ describe('catalog: shape of every recipe', () => {
 });
 
 describe('catalog: docs', () => {
-  it('the agent guide lists every recipe id, marking the ones that animate a layer', () => {
-    const guide = fs.readFileSync(path.resolve('docs/AGENT_GUIDE.md'), 'utf8');
+  it('the catalog reference of the guide lists every recipe id, marking the ones that animate a layer', () => {
+    const guide = fs.readFileSync(path.resolve('docs/guide/catalogo.md'), 'utf8');
     for (const r of CATALOG) expect(guide, r.id).toContain(r.target === 'layer' ? `*${r.id}` : r.id);
   });
 });
@@ -58,8 +58,8 @@ describe('catalog: every recipe, default params', () => {
       const { project: p, result } = previewProject(r);
       expect(valid(p)).toEqual([]);
       expect(result.added.length + (result.target ? 1 : 0)).toBeGreaterThan(0);
-      // a recipe is a building block, not a finished video: pacing and empty frames are judged on whole projects
-      const warnings = lintProject(p, { rules: { pacing: false, 'empty-frame': false, 'empty-first-frame': false } }).filter((i) => i.severity !== 'info');
+      // a recipe is a building block, not a finished video: pacing, empty frames and a still ending are judged on whole projects
+      const warnings = lintProject(p, { rules: { pacing: false, 'empty-frame': false, 'empty-first-frame': false, 'static-ending': false } }).filter((i) => i.severity !== 'info');
       expect(warnings.map((w) => `${w.rule} ${w.path}: ${w.message}`)).toEqual([]);
     });
 });
@@ -272,7 +272,7 @@ describe('v1.1 recipes: 3D, light, easings and live text, lint-clean in 9:16, 16
         const p = project({ name: id, aspect, background: '#0E1016', scenes: [scene('a', r.preview?.duration ?? 4, [])] });
         applyRecipe(p, id, {}, { scene: 0 });
         expect(valid(p)).toEqual([]);
-        const warnings = lintProject(p, { rules: { pacing: false, 'empty-frame': false, 'empty-first-frame': false } }).filter((i) => i.severity !== 'info');
+        const warnings = lintProject(p, { rules: { pacing: false, 'empty-frame': false, 'empty-first-frame': false, 'static-ending': false } }).filter((i) => i.severity !== 'info');
         expect(warnings.map((w) => `${w.rule} ${w.path}: ${w.message}`)).toEqual([]);
       });
 

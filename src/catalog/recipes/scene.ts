@@ -219,7 +219,8 @@ const cursorClick = recipe({
     const b = pill(ctx, { name: 'Botão', x: bx, y: by, label: p.label, color: p.color, ink: p.ink, keys: { scale: pressKeys(0, p.click), opacity: move(0, 0.3, 0, 1) } });
     // mobile frames (9:16, 4:5): a fingertip tapping the button's lower-right corner, clear of its text; else a mouse
     const touch = ctx.height >= ctx.width * 1.2;
-    const tip: [number, number] = touch ? [bx + b.bw * 0.4, by + b.bh * 0.3] : [bx + b.bw * 0.18, by + b.bh * 0.15];
+    // near the middle of the button (lint tap-off-center: a tap on its edge reads as a miss); a fingertip may cover part of the label
+    const tip: [number, number] = touch ? [bx + b.bw * 0.1, by + b.bh * 0.12] : [bx + b.bw * 0.18, by + b.bh * 0.15];
     const size = minSide(ctx) * (touch ? 0.09 : 0.07);
     return {
       layers: [

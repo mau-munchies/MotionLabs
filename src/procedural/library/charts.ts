@@ -7,7 +7,7 @@ import { arcPath, ellipse, fill, group, path, stroke, trim } from './util';
  * Layout shared by the bars and their labels. Values may be negative (bars grow down from a zero line); `max`
  * below the data clamps the bars (the value text keeps the real number). Room for values/labels only when shown.
  */
-function barLayout(a: Parameters<NonNullable<ProceduralModule['generate']>>[0]) {
+function barLayoutCore(a: Parameters<NonNullable<ProceduralModule['generate']>>[0], legend: number) {
   const p = a.params;
   const vals: number[] = (p.values as number[]).filter((v) => Number.isFinite(v));
   const labels = String(p.labels ?? '').split('|').map((s: string) => s.trim());
@@ -26,7 +26,8 @@ function barLayout(a: Parameters<NonNullable<ProceduralModule['generate']>>[0]) 
   // from the bottom up: the label rows, then (with negative bars) a band for their values, then the chart
   const labelSpace = hasLabels ? fs * (p.labelLines > 1 ? 2.9 : 1.7) : 0;
   const negSpace = p.showValues && hasNeg ? fs * 1.5 : 0;
-  const bottom = labelSpace + negSpace;
+  // (and under everything, when the reference label found no place by its line: the legend row)
+  const bottom = labelSpace + negSpace + legend;
   const hi = p.max > 0 ? p.max : Math.max(0, ...vals);
   const lo = Math.min(0, ...vals);
   const range = Math.max(1e-9, hi - lo);
@@ -36,8 +37,10 @@ function barLayout(a: Parameters<NonNullable<ProceduralModule['generate']>>[0]) 
   const zeroY = top + (avail - chartH) + (hi / range) * chartH;
   return {
     vals, labels, hasLabels, slot, fs, pillFs, noteFs, top, bottom, chartH, zeroY,
+    /** height of the legend row at the bottom (0 = the reference label sits by its line) */
+    legend,
     /** y where the label rows start */
-    base: a.h - labelSpace,
+    base: a.h - legend - labelSpace,
     bw: slot * (1 - p.gap),
     /** signed bar length in px at full growth, clamped to the chart (a max below the data does not overflow) */
     extent: (v: number) => (v >= 0 ? Math.min(v, hi) : Math.max(v, lo)) / range * chartH,
@@ -46,6 +49,26 @@ function barLayout(a: Parameters<NonNullable<ProceduralModule['generate']>>[0]) 
     barsEnd: p.delay + Math.max(0, vals.length - 1) * p.stagger + p.grow,
   };
 }
+
+/**
+ * The layout, plus room for the reference label when it has no free place by its line (bars, values, labels and the
+ * end pill all around it — "antes da Pauta" under a chart of tall bars): a legend row under the chart (dashed swatch +
+ * label), the bars a little shorter. Decided here, with estimated text widths, so the bars (generate) leave the room.
+ */
+function barLayout(a: Parameters<NonNullable<ProceduralModule['generate']>>[0]) {
+  const L = barLayoutCore(a, 0);
+  const text = String(a.params.baselineLabel ?? '').trim();
+  if (!a.params.baseline || !text || !L.vals.length || baselineSpot(a, L, estimate, text).free) return L;
+  return barLayoutCore(a, L.noteFs * 1.9);
+}
+
+/** text width: the canvas while drawing, an estimate in the layout (generate has no canvas) */
+type Measure = (text: string, weight: number, size: number) => number;
+const estimate: Measure = (t, weight, size) => t.length * size * (weight >= 700 ? 0.62 : 0.57);
+const measureWith = (ctx: Ctx2D, font: string): Measure => (t, weight, size) => {
+  ctx.font = `${weight} ${size}px "${font}"`;
+  return ctx.measureText(t).width;
+};
 
 /** pt-BR number with a fixed number of decimals: thousands separator and decimal mark. */
 export function formatValue(v: number, dec: number, sep: string, mark: string): string {
@@ -121,7 +144,7 @@ export const bars: ProceduralModule = {
     labelSize: { type: 'number', default: 0, min: 0, max: 300, label: 'Tamanho do selo (endLabel) e do rótulo da referência (baselineLabel); sem eles não muda nada (0 = acompanha o texto; no máximo 1/4 da altura do gráfico)' },
     font: { type: 'string', default: 'Inter', label: 'Fonte (Inter, Anton, Bebas Neue, Archivo Black, Oswald, Space Grotesk, Playfair Display, DM Serif Display, Unbounded, JetBrains Mono, ou uma importada)' },
     baseline: { type: 'number', default: 0, label: 'Linha de referência tracejada neste valor (0 = sem linha), ex.: o "antes"' },
-    baselineLabel: { type: 'string', default: '', label: 'Rótulo da linha de referência (pequeno, à esquerda, acima dela)' },
+    baselineLabel: { type: 'string', default: '', label: 'Rótulo da linha de referência (pequeno, junto da linha, sem cobrir valores; sem lugar livre ali vira uma legenda embaixo do gráfico)' },
     baselineColor: { type: 'color', default: '#FFFFFF', label: 'Cor da linha de referência' },
     trend: { type: 'boolean', default: false, label: 'Linha de tendência pelo topo das barras (desenhada depois delas, com um ponto na ponta)' },
     trendColor: { type: 'color', default: '#FFFFFF', label: 'Cor da tendência' },
@@ -163,6 +186,26 @@ export const bars: ProceduralModule = {
 
 type BarLayout = ReturnType<typeof barLayout>;
 type BarApi = Parameters<NonNullable<ProceduralModule['draw']>>[1];
+
+/** Where each value text sits once its bar has grown (the box of its glyphs, about one value size tall). */
+function valueBoxes(ctx: Ctx2D, a: BarApi, L: BarLayout): { x0: number; x1: number; y0: number; y1: number }[] {
+  const p = a.params;
+  if (!p.showValues) return [];
+  const finalText = (v: number) => `${p.prefix}${formatValue(v, decimalsFor(v, p.decimals), p.separator, p.decimalMark)}${p.suffix}`;
+  // the same size drawBarTexts picks: shrink (down to 60%) until the widest value fits its slot
+  ctx.font = `800 ${L.fs}px "${p.font}"`;
+  const widest = Math.max(1, ...L.vals.map((v) => ctx.measureText(finalText(v)).width));
+  const fs = L.fs * Math.max(0.6, Math.min(1, (L.slot * 0.98) / widest));
+  ctx.font = `800 ${fs}px "${p.font}"`;
+  return L.vals.map((v, i) => {
+    const x = L.slot * i + L.slot / 2;
+    const w = Math.min(L.slot * 0.98, ctx.measureText(finalText(v)).width);
+    const len = L.extent(v);
+    // positive: bottom baseline over the bar's end; negative: top baseline under it (as drawBarTexts draws them)
+    const y = v >= 0 ? Math.max(L.fs * 1.1, L.zeroY - len - L.fs * 0.3) - fs : Math.min(L.base - fs * 1.1, L.zeroY - len + L.fs * 0.3);
+    return { x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + fs };
+  });
+}
 
 /** Labels under the bars and values on top (or below, for negatives). */
 function drawBarTexts(ctx: Ctx2D, a: BarApi, L: BarLayout) {
@@ -206,8 +249,11 @@ function drawBarTexts(ctx: Ctx2D, a: BarApi, L: BarLayout) {
     ctx.globalAlpha = 1;
 }
 
-/** Boxes taken by the bars (at full growth) and their value texts — what the baseline label must not cover. */
-function barBoxes(a: BarApi, L: BarLayout): { x: number; y: number; w: number; h: number; value?: boolean }[] {
+/**
+ * Boxes taken by the bars (at full growth), their value texts, their labels underneath and the end pill — what the
+ * baseline label must not cover.
+ */
+function barBoxes(measure: Measure, a: BarApi, L: BarLayout): { x: number; y: number; w: number; h: number; value?: boolean }[] {
   const out: { x: number; y: number; w: number; h: number; value?: boolean }[] = [];
   L.vals.forEach((v, i) => {
     const x = L.slot * i + (L.slot - L.bw) / 2;
@@ -218,8 +264,97 @@ function barBoxes(a: BarApi, L: BarLayout): { x: number; y: number; w: number; h
       const ty = v >= 0 ? L.zeroY - len - L.fs * 1.4 : L.zeroY - len + L.fs * 0.3;
       out.push({ x: L.slot * i, y: ty, w: L.slot, h: L.fs * 1.1, value: true });
     }
+    // the label rows under the bar (the last bar's "Abr" sat under the label when the line ran low)
+    if (L.labels[i]) out.push({ x: L.slot * i, y: L.base, w: L.slot, h: a.h - L.legend - L.base, value: true });
   });
+  const pill = endPill(measure, a, L);
+  if (pill) out.push({ x: pill.cx - pill.w / 2, y: pill.cy - pill.h / 2, w: pill.w, h: pill.h, value: true });
   return out;
+}
+
+/** Where the end pill sits (center, size) at full scale, or null without an end label. */
+function endPill(measure: Measure, a: BarApi, L: BarLayout) {
+  const p = a.params;
+  const label = String(p.endLabel).trim();
+  if (!label || !L.vals.length) return null;
+  const i = p.highlight >= 0 && p.highlight < L.vals.length ? Math.round(p.highlight) : L.vals.length - 1;
+  const fs = L.pillFs;
+  const tw = measure(label, 800, fs);
+  const w = tw + fs * 1.2;
+  const h = fs * 1.6;
+  const top = L.zeroY - Math.max(0, L.extent(L.vals[i]));
+  const cx = Math.min(a.w - w / 2, Math.max(w / 2, L.slot * i + L.slot / 2));
+  const cy = Math.max(h / 2, top - (p.showValues ? L.fs * 1.6 : L.fs * 0.4) - h / 2);
+  return { label, cx, cy, w, h };
+}
+
+/** No place by the line: a legend row under the chart — a dashed swatch drawing on with the line, then the label. */
+function drawLegend(ctx: Ctx2D, a: BarApi, L: BarLayout, text: string, u: number) {
+  const p = a.params;
+  // right under the bar labels actually drawn (a second label line is reserved but often unused), else at the bottom
+  let my = a.h - L.legend / 2;
+  if (L.hasLabels) {
+    ctx.font = `600 ${L.fs}px "${p.font}"`;
+    const widest = Math.max(1, ...L.labels.flatMap((l) => l.split(/\s+/)).map((t) => ctx.measureText(t).width));
+    const labelFs = L.fs * Math.max(0.6, Math.min(1, (L.slot * 0.96) / widest)); // as drawBarTexts sizes them
+    ctx.font = `600 ${labelFs}px "${p.font}"`;
+    const rows = Math.max(1, ...L.labels.map((l) => (l ? fitLabel(ctx, l, L.slot * 0.96, Math.round(p.labelLines)).length : 0)));
+    my = Math.min(my, L.base + L.fs * 0.45 + rows * labelFs * 1.15 + L.fs * 0.35 + L.noteFs / 2);
+  }
+  const x0 = L.fs * 0.2;
+  const sw = L.fs * 1.2; // two whole dashes
+  ctx.strokeStyle = p.baselineColor;
+  ctx.lineWidth = Math.max(1.5, L.fs * 0.08);
+  ctx.globalAlpha = 0.75;
+  ctx.setLineDash([L.fs * 0.45, L.fs * 0.3]);
+  ctx.beginPath();
+  ctx.moveTo(x0, my);
+  ctx.lineTo(x0 + sw * u, my);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 0.85 * u;
+  ctx.fillStyle = p.baselineColor;
+  ctx.font = `600 ${L.noteFs}px "${p.font}"`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x0 + sw + L.fs * 0.4, my, a.w - x0 - sw - L.fs * 0.6);
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Where the reference label goes: the first free spot hugging the line (above-left, above-right, below-left,
+ * below-right), then the same sides a step further away (up to ~3 text heights) — when the line runs through a value
+ * ("antes" at the first bar's height) the label leaves it instead of covering it. `free` = no bar, value, bar label or
+ * pill under it; otherwise `spot` is the least covered one.
+ */
+function baselineSpot(a: BarApi, L: BarLayout, measure: Measure, text: string) {
+  const p = a.params;
+  const lfs = L.noteFs;
+  const tw = Math.min(a.w * 0.6, measure(text, 600, lfs));
+  const y = L.zeroY - L.extent(p.baseline);
+  const gap = L.fs * 0.25;
+  const xl = L.fs * 0.2;
+  const xr = a.w - L.fs * 0.2 - tw;
+  const spots: { x: number; y: number }[] = [
+    { x: xl, y: y - gap - lfs }, { x: xr, y: y - gap - lfs }, { x: xl, y: y + gap }, { x: xr, y: y + gap },
+  ];
+  for (let k = 1; k <= 6; k++) {
+    const off = k * lfs * 0.5;
+    spots.push({ x: xr, y: y - gap - lfs - off }, { x: xl, y: y - gap - lfs - off }, { x: xr, y: y + gap + off }, { x: xl, y: y + gap + off });
+  }
+  const busy = barBoxes(measure, a, L);
+  // never inside the label rows under the bars (always taken by a bar's label) nor the legend row
+  const floor = L.hasLabels ? L.base : a.h - L.legend;
+  const inBox = spots.filter((b) => b.y >= 0 && b.y + lfs <= floor);
+  // a little air around every bar/value: "antes" must not touch the "40" next to it
+  const m = L.fs * 0.2;
+  const cover = (b: { x: number; y: number }, o: { x: number; y: number; w: number; h: number }) =>
+    Math.max(0, Math.min(b.x + tw, o.x + o.w + m) - Math.max(b.x, o.x - m)) * Math.max(0, Math.min(b.y + lfs, o.y + o.h + m) - Math.max(b.y, o.y - m));
+  // covering a value text is much worse than crossing a bar
+  const overlap = (b: { x: number; y: number }) => busy.reduce((s, o) => s + cover(b, o) * (o.value ? 4 : 1), 0);
+  const free = inBox.find((b) => overlap(b) === 0);
+  const spot = free ?? (inBox.length ? inBox : spots).reduce((x, b) => (overlap(b) < overlap(x) ? b : x));
+  return { spot, free: !!free, tw, lfs };
 }
 
 /**
@@ -241,40 +376,36 @@ function drawBarExtras(ctx: Ctx2D, a: BarApi, L: BarLayout, part: 'lines' | 'pil
       ctx.lineWidth = Math.max(1.5, L.fs * 0.08);
       ctx.setLineDash([L.fs * 0.45, L.fs * 0.3]);
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(a.w * u, y);
+      // the line breaks behind every value it would cross (a low bar's "6" under a reference at 9 stays readable)
+      const pad = L.fs * 0.3;
+      const gaps = valueBoxes(ctx, a, L)
+        .filter((b) => y + ctx.lineWidth / 2 > b.y0 - pad * 0.5 && y - ctx.lineWidth / 2 < b.y1 + pad * 0.5)
+        .map((b) => [b.x0 - pad, b.x1 + pad] as [number, number])
+        .sort((m, n) => m[0] - n[0]);
+      let from = 0;
+      const end = a.w * u;
+      for (const [g0, g1] of gaps) {
+        if (g0 > from) {
+          ctx.moveTo(from, y);
+          ctx.lineTo(Math.min(g0, end), y);
+        }
+        from = Math.max(from, g1);
+        if (from >= end) break;
+      }
+      if (from < end) {
+        ctx.moveTo(from, y);
+        ctx.lineTo(end, y);
+      }
       ctx.stroke();
       ctx.setLineDash([]);
       const text = String(p.baselineLabel).trim();
-      if (text) {
+      if (text && L.legend) drawLegend(ctx, a, L, text, u);
+      else if (text) {
         ctx.globalAlpha = 0.85 * u;
         ctx.fillStyle = p.baselineColor;
         const lfs = L.noteFs;
+        const { spot, free, tw } = baselineSpot(a, L, measureWith(ctx, p.font), text);
         ctx.font = `600 ${lfs}px "${p.font}"`;
-        const tw = Math.min(a.w * 0.6, ctx.measureText(text).width);
-        // first free spot: above-left, above-right, below-left, below-right (not over a value text or a bar)
-        const gap = L.fs * 0.25;
-        const xl = L.fs * 0.2;
-        const xr = a.w - L.fs * 0.2 - tw;
-        // the four spots hugging the line, then the same sides a step further away (up to ~3 text heights): when the
-        // line runs through a value ("antes" at the first bar's height) the label leaves it instead of covering it
-        const spots: { x: number; y: number }[] = [
-          { x: xl, y: y - gap - lfs }, { x: xr, y: y - gap - lfs }, { x: xl, y: y + gap }, { x: xr, y: y + gap },
-        ];
-        for (let k = 1; k <= 6; k++) {
-          const off = k * lfs * 0.5;
-          spots.push({ x: xr, y: y - gap - lfs - off }, { x: xl, y: y - gap - lfs - off }, { x: xr, y: y + gap + off }, { x: xl, y: y + gap + off });
-        }
-        const inBox = spots.filter((b) => b.y >= 0 && b.y + lfs <= a.h);
-        const busy = barBoxes(a, L);
-        // a little air around every bar/value: "antes" must not touch the "40" next to it
-        const m = L.fs * 0.2;
-        const cover = (b: { x: number; y: number }, o: { x: number; y: number; w: number; h: number }) =>
-          Math.max(0, Math.min(b.x + tw, o.x + o.w + m) - Math.max(b.x, o.x - m)) * Math.max(0, Math.min(b.y + lfs, o.y + o.h + m) - Math.max(b.y, o.y - m));
-        // covering a value text is much worse than crossing a bar
-        const overlap = (b: { x: number; y: number }) => busy.reduce((s, o) => s + cover(b, o) * (o.value ? 4 : 1), 0);
-        const free = inBox.find((b) => overlap(b) === 0);
-        const spot = free ?? (inBox.length ? inBox : spots).reduce((x, b) => (overlap(b) < overlap(x) ? b : x));
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         if (!free) {
@@ -327,20 +458,11 @@ function drawBarExtras(ctx: Ctx2D, a: BarApi, L: BarLayout, part: 'lines' | 'pil
     }
   }
   if (p.trend && L.vals.length > 1) t0 += 0.7;
-  const label = String(p.endLabel).trim();
-  if (label && !lines) {
-    const i = p.highlight >= 0 && p.highlight < L.vals.length ? Math.round(p.highlight) : L.vals.length - 1;
+  if (String(p.endLabel).trim() && !lines) {
     const k = clamp01((a.t - (t0 + 0.05)) / 0.35);
     if (k > 0) {
       const s = a.ease.outBack(k);
-      const fs = L.pillFs;
-      ctx.font = `800 ${fs}px "${p.font}"`;
-      const tw = ctx.measureText(label).width;
-      const w = tw + fs * 1.2;
-      const h = fs * 1.6;
-      const top = L.zeroY - Math.max(0, L.extent(L.vals[i]));
-      const cx = Math.min(a.w - w / 2, Math.max(w / 2, xOf(i)));
-      const cy = Math.max(h / 2, top - (p.showValues ? L.fs * 1.6 : L.fs * 0.4) - h / 2);
+      const { label, cx, cy, w, h } = endPill(measureWith(ctx, p.font), a, L)!; // leaves ctx.font = the pill's
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(s, s);

@@ -9,4 +9,6 @@ Motor de vídeo de motion design: `project.json` → MP4. Para *usar* o motor em
 - Mudou o schema? Rode `npm run schema` (regenera `docs/project.schema.json`) e reinicie qualquer `motionlabs studio`/`mcp` aberto
   (servidores antigos descartam campos novos ao abrir projetos).
 - Antes de concluir: `npm run typecheck`, `npm test`, `npm run test:e2e` (precisa de ffmpeg e Chrome/Edge).
-- Novas capacidades para agentes entram em três lugares: SDK, ferramenta MCP/CLI quando fizer sentido, e `docs/AGENT_GUIDE.md`.
+- Novas capacidades para agentes entram em três lugares: SDK, ferramenta MCP/CLI quando fizer sentido, e o guia: o detalhe vai
+  na referência do tema (`docs/guide/<tema>.md`); o núcleo (`docs/AGENT_GUIDE.md`, ≤ 15 mil tokens, lido inteiro) só ganha
+  uma linha quando muda o fluxo ou uma regra de qualidade — mantenha o índice de referências em dia.

@@ -82,7 +82,8 @@
     "vite.config.ts",
     "tsconfig.json",
     "README.md",
-    "dist"
+    "dist",
+    "examples/lancamento-app-v11.ts"
   ],
   "engines": {
     "node": ">=20.11"

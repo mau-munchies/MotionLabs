@@ -31,3 +31,6 @@ projects/*
 
 # local brand kits wherever they live
 _brands/
+
+# createProject(overwrite) keeps the previous project.json here until the new one is saved (src/node/projectReplace.ts)
+.project.previous.json

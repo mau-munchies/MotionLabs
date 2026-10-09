@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { uid } from '../../model/project';
 import type { Keyframe } from '../../model/schema';
-import { ease, fx, kf, layer as L, type LayerSpec } from '../../sdk';
+import { ease, fx, kf, layer as L, mask, type LayerSpec } from '../../sdk';
 import { E, blockWidth, color, fitHeadline, fitSize, minText, move, num, push, text, titleMin } from '../helpers';
 import { recipe, type RecipeContext } from '../types';
 
@@ -17,13 +17,15 @@ const fadeIn = (t: number, d = 0.3) => move(t, d, 0, 1, E.out);
 // ---------- ui-panel-3d ----------
 const uiPanel = recipe({
   id: 'ui-panel-3d', name: 'Painel 3D inclinado (neon)', category: 'ui', tags: ['3d', 'painel', 'interface', 'neon', 'perspectiva', 'produto', 'tela'], energy: 'média',
-  description: 'Um painel de interface vem do fundo (z alto) e assenta inclinado em perspectiva, com borda neon (edgeGlow) e título/apoio dentro; depois segue girando devagar.',
+  description: 'Um painel de interface vem do fundo (z alto) e assenta inclinado em perspectiva, com borda neon (edgeGlow) e título/apoio dentro — ou a sua tela em HTML+CSS (html/css) — e depois segue girando devagar.',
   target: 'scene',
   params: z.object({
     title: text('Seu painel', 'título dentro do painel'), subtitle: z.string().max(80).default('tudo num só lugar').describe('apoio (pode ficar vazio)'),
     tilt: num(-16, -40, 40, 'giro em Y (graus; − = borda esquerda se afasta)'), tiltX: num(8, -30, 30, 'inclinação em X (graus; + = topo se afasta)'),
     background: color('#07080C', 'fundo'), panel: color('#11131A', 'painel'), color: color('#F4F6FB', 'texto'),
     glow: color('#3EC5FF', 'luz da borda'), glow2: color('#8E6CFF', 'segunda cor da borda (degradê)'),
+    html: z.string().max(20000).default('').describe('conteúdo do painel em HTML (uma tela de app, dashboard…; vazio = título e apoio). Ocupa o painel inteiro, recortado nos cantos; o tamanho em px vem nas notas'),
+    css: z.string().max(20000).default('').describe('CSS do html (sem scripts; animações CSS ficam desligadas — anime a camada depois com vars/keyframes)'),
   }),
   apply: (p, ctx) => {
     const W = ctx.width;
@@ -42,11 +44,17 @@ const uiPanel = recipe({
     const blockH = titleFit.size * 1.15 * titleLines + (sub ? sub * 1.6 : 0);
     const ty = -ph * 0.08 - blockH / 2 + (titleFit.size * 1.15 * titleLines) / 2;
     const land = 0.9;
-    const kids: LayerSpec[] = [
-      L.rect({ name: 'Painel', parent: id, x: 0, y: 0, width: pw, height: ph, radius: pw * 0.06, color: p.panel,
-        effects: [fx.edgeGlow({ name: 'neon', color: p.glow, color2: p.glow2, angle: 0, width: Math.round(pw * 0.035), intensity: 0, inner: 0.25 })],
-        // visible from frame 0 (small, deep in z, already moving): the scene never opens on an empty frame
-        keys: { 'effects.neon.intensity': move(0.35, 0.6, 0, 1.15, E.out) } }),
+    const html = p.html.trim();
+    const panel = L.rect({ name: 'Painel', parent: id, x: 0, y: 0, width: pw, height: ph, radius: pw * 0.06, color: p.panel,
+      effects: [fx.edgeGlow({ name: 'neon', color: p.glow, color2: p.glow2, angle: 0, width: Math.round(pw * 0.035), intensity: 0, inner: 0.25 })],
+      // visible from frame 0 (small, deep in z, already moving): the scene never opens on an empty frame
+      keys: { 'effects.neon.intensity': move(0.35, 0.6, 0, 1.15, E.out) } });
+    // your own screen: the markup fills the panel (cut to its corners) and fades in with the group, like the title does
+    const screen: LayerSpec[] = html
+      ? [L.html(html, { name: 'Tela (HTML)', parent: id, x: 0, y: 0, width: Math.round(pw), height: Math.round(ph), css: p.css,
+        masks: [mask.rect({ name: 'cantos', width: Math.round(pw), height: Math.round(ph), roundness: Math.round(pw * 0.06) })], keys: { opacity: fadeIn(0.2, 0.35) } })]
+      : [];
+    const kids: LayerSpec[] = html ? [] : [
       // interface hints: a top bar and two content rows (decorative, faint)
       L.rect({ name: 'Barra', parent: id, x: 0, y: -ph / 2 + ph * 0.11, width: pw * 0.84, height: Math.max(6, ph * 0.035), radius: ph * 0.02, color: p.color, opacity: 0.12, keys: { opacity: move(0.2, 0.4, 0, 0.12) } }),
       L.text(titleFit.text, { name: 'Título', parent: id, x: 0, y: ty, size: titleFit.size, weight: 800, color: p.color, lineHeight: 1.1, keys: { opacity: fadeIn(0.25, 0.35) } }),
@@ -56,6 +64,7 @@ const uiPanel = recipe({
       L.rect({ name: 'Linha 2', parent: id, x: -pw * 0.2, y: ph * 0.38, width: pw * 0.44, height: Math.max(6, ph * 0.04), radius: ph * 0.02, color: p.color, opacity: 0.15, keys: { opacity: move(0.55, 0.4, 0, 0.15) } }),
     ];
     return {
+      ...(html ? { notes: `ui-panel-3d: o html ocupa ${Math.round(pw)}×${Math.round(ph)} px (desenhe a tela nesse tamanho; cantos recortados com raio ${Math.round(pw * 0.06)} px)` } : {}),
       placement: 'bottom',
       layers: [
         bg(ctx, p.background),
@@ -67,6 +76,8 @@ const uiPanel = recipe({
           rotationX: [kf(0, p.tiltX + 14, E.out), kf(land, p.tiltX, ease.linear, { continuous: true }), kf(D - 0.05, p.tiltX - 5)],
           scale: push(land, D - 0.05, 0.06),
         } }),
+        panel,
+        ...screen,
         ...kids,
       ],
     };
@@ -146,8 +157,12 @@ const depthStack = recipe({
     const H = ctx.height;
     const D = ctx.duration;
     const min = minText(ctx);
-    const items = p.items.split('|').map((s) => s.trim()).filter(Boolean).slice(0, 6);
-    while (items.length < 2) items.push(items[0] ?? 'Card');
+    const all = p.items.split('|').map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    while (all.length < 2) all.push(all[0] ?? 'Card');
+    // as many cards as the scene holds: every advance ≥ 0.55 s and the last one settled ~0.65 s before the end (a
+    // 3 s scene with 4 cards ended mid-move)
+    const fits = Math.max(2, 2 + Math.floor((D - 0.65 - 0.5 - 1.0) / 0.55));
+    const items = all.slice(0, fits);
     const n = items.length;
     const cw = Math.min(blockWidth(ctx), H * 0.9);
     const ch = cw * 0.56;
@@ -186,13 +201,17 @@ const depthStack = recipe({
       const becomesFront = k ? first + (k - 1) * step : 0;
       const textOp: Keyframe[] = k ? [kf(0, 0, E.hold), kf(becomesFront + 0.2, 0, E.out), kf(becomesFront + 0.38, 1, fly.length ? E.hold : ease.linear), ...fly] : fly;
       const front = k === n - 1;
-      // the last one, alone at the front, keeps a slow drift towards the camera
-      if (front && D - 0.05 > zs[zs.length - 1].time + 0.2) {
+      // the last one, alone at the front, keeps a slow drift towards the camera. Under a second left, a z drift reads
+      // as a main move (no rest before the end, final-hold): then a gentle scale drift instead
+      const settle = zs[zs.length - 1].time;
+      const span = D - 0.05 - settle;
+      let drift: Keyframe[] | null = null;
+      if (front && span > 1) {
         zs[zs.length - 1] = { ...zs[zs.length - 1], easing: ease.linear };
         zs.push(kf(D - 0.05, -80));
-      }
+      } else if (front && span > 0.2) drift = [kf(settle, 1, ease.linear), kf(D - 0.05, 1 + 0.1 * span)];
       groups.push([
-        L.null({ id, name: `Card ${k + 1}`, x: W / 2, y: baseY, rotationX: 10, keys: { z: zs, y: ys } }),
+        L.null({ id, name: `Card ${k + 1}`, x: W / 2, y: baseY, rotationX: 10, keys: { z: zs, y: ys, ...(drift ? { scale: drift } : {}) } }),
         L.rect({ name: `Card ${k + 1} · fundo`, parent: id, x: 0, y: 0, width: cw, height: ch, radius: ch * 0.14, color: p.card, ...(fly.length ? { keys: { opacity: fly } } : {}),
           ...(front ? { effects: [fx.edgeGlow({ color: p.glow, width: Math.round(ch * 0.05), intensity: 0.9, inner: 0.2 })] } : {}) }),
         L.text(items[k], { name: `Card ${k + 1} · texto`, parent: id, x: 0, y: 0, size, weight: 800, color: p.color, ...(textOp.length ? { keys: { opacity: textOp } } : {}) }),
@@ -200,7 +219,8 @@ const depthStack = recipe({
     }
     // the farthest card first: the cards never overtake each other (the front one leaves towards the camera), so this
     // timeline order is also the far → near drawing order at every moment
-    return { placement: 'bottom', layers: [bg(ctx, p.background), ...groups.reverse().flat()] };
+    const notes = items.length < all.length ? `depth-stack: em ${D.toFixed(1)} s cabem ${items.length} cards (${all.slice(items.length).join(', ')} ficou de fora): aumente a cena ou use menos itens` : undefined;
+    return { placement: 'bottom', layers: [bg(ctx, p.background), ...groups.reverse().flat()], notes };
   },
   preview: { duration: 4.4 },
 });

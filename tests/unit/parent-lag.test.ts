@@ -39,14 +39,22 @@ describe('parent follow-through', () => {
     const sc = p.scenes[0], xy = apply(layerPose(sc.layers[1], 1, { scene: sc }).matrix, 0, 0);
     expect(xy[0]).toBeCloseTo(15 / Math.sqrt(2) - 100); expect(xy[1]).toBeCloseTo(15 / Math.sqrt(2));
   });
-  it('uses delayed depth for ordering and the same tilted parent plane for editing', () => {
+  it('lag never changes the stacking inside a 3D group (QA v1.1 R-1), and edits use the tilted parent plane', () => {
     const p = project({ name: 'depth', width: 800, height: 600, perspective: 900, scenes: [scene('s', 2, [
       layer.null({ id: 'g', x: 400, y: 300, rotationY: 30, keys: { z: [kf(0, 0), kf(1, 400)] } }),
       layer.rect({ id: 'slow', parent: 'g', lag: 0.5, x: 40, z: 20, width: 10, height: 10 }),
       layer.rect({ id: 'fast', parent: 'g', x: 40, z: 20, width: 10, height: 10 }),
     ])] });
     const sc = p.scenes[0], l = sc.layers[1];
-    expect(depthOrder(sc, 1, p.settings).map(l => l.id)).toEqual(['g', 'fast', 'slow']);
+    // same own z: the timeline order, whatever the lag
+    expect(depthOrder(sc, 1, p.settings).map(l => l.id)).toEqual(['g', 'slow', 'fast']);
+    // a delayed card stays in front of its panel while the group flies in (it used to hide behind it)
+    const fly = project({ name: 'fly', width: 800, height: 600, perspective: 900, scenes: [scene('s', 2, [
+      layer.null({ id: 'g', x: 400, y: 300, keys: { z: [kf(0, 1400), kf(0.9, 0)] } }),
+      layer.rect({ id: 'panel', parent: 'g', width: 300, height: 200 }),
+      layer.rect({ id: 'card', parent: 'g', lag: 0.15, z: -80, width: 100, height: 60 }),
+    ])] });
+    for (const t of [0.1, 0.5, 0.9, 1.5]) expect(depthOrder(fly.scenes[0], t, fly.settings).map(l => l.id)).toEqual(['g', 'panel', 'card']);
     const map = positionPlane(l, 1, sc, p.settings), xy = map.project(40, 0)!;
     expect(map.unproject(...xy)![0]).toBeCloseTo(40, 8);
     const world = apply4(pose4(l, 1, { scene: sc }), 0, 0);

@@ -404,12 +404,14 @@ export const TextAnimatorSchema = z.object({
   /**
    * Swap: at `at` s (layer time) the text changes to `to`, letter by letter — each letter of the old text leaves
    * upward (rise `y` line heights, fading unless `clip` masks it) and the new one rises in from below, `stagger` s
-   * apart. The new text keeps the alignment edge (left/center/right) of the old one.
+   * apart. The new text keeps the alignment edge (left/center/right) of the old one. A list of words swaps through
+   * them in order, one every `every` s (default 1.2 s or twice the duration).
    */
   swap: z
     .object({
-      to: z.string(),
+      to: z.union([z.string(), z.array(z.string()).min(1)]),
       at: z.number().min(0),
+      every: z.number().positive().optional(),
       duration: z.number().positive().default(0.45),
       stagger: z.number().min(0).default(0.03),
       y: z.number().default(0.9),
@@ -787,6 +789,66 @@ export const HtmlPropsSchema = z.object({
 });
 export type HtmlProps = z.infer<typeof HtmlPropsSchema>;
 
+/** A directional light of a model layer. Animate with "props.lights.<id>.intensity" (or .azimuth, .elevation, .color). */
+export const ModelLightSchema = z.object({
+  id: z.string(),
+  /** where the light comes FROM, horizontally (degrees): 0 = the camera side, 90 = the right, −90 = the left, 180 = behind */
+  azimuth: z.number(),
+  /** vertically (degrees): 90 = from above, 0 = level, negative = from below */
+  elevation: z.number(),
+  color: ColorSchema,
+  intensity: z.number().min(0),
+});
+export type ModelLight = z.infer<typeof ModelLightSchema>;
+export const DEFAULT_MODEL_LIGHTS: ModelLight[] = [
+  { id: 'key', azimuth: -35, elevation: 40, color: '#FFF4E6', intensity: 1.1 },
+  { id: 'fill', azimuth: 55, elevation: 10, color: '#DCE6FF', intensity: 0.35 },
+];
+
+/** built-in model shapes (props.shape): drawn without an asset */
+export const MODEL_SHAPES = ['frasco', 'lata', 'caixa', 'esfera', 'joia', 'anel'] as const;
+export type ModelShape = (typeof MODEL_SHAPES)[number];
+
+/**
+ * A 3D model (asset of type "model": .glb, or .obj with its .mtl/textures — or a built-in `shape`) drawn by the CPU rasterizer (z-buffer,
+ * perspective-correct textures, 2×2 supersampling) — the same pixels in the preview and the export. Always a 3D layer:
+ * x/y/z, rotation/rotationX/rotationY and scale turn it like any 3D plane, through parents and the 3D camera, and it
+ * sorts by depth with the other 3D layers. The model is centered in its width × height box (`fit`: contain = the whole
+ * model fits, cover = it fills the box, none = 1 model unit = 1 px). Lights stay fixed in the world while it turns.
+ */
+export const ModelPropsSchema = z.object({
+  /** the model asset; '' with `shape` = a built-in shape */
+  assetId: z.string().default(''),
+  /** built-in shape (when assetId is ''): frasco (bottle), lata (can), caixa (package), esfera, joia (knot), anel (ring) */
+  shape: z.enum(MODEL_SHAPES).optional(),
+  /** built-in shapes only: body color, accent color (cap, lid, band, stone) and the body's finish */
+  color: ColorSchema.default('#D9D4CC'),
+  accentColor: ColorSchema.default('#E8B04A'),
+  finish: z.enum(['brilhante', 'fosco', 'metal']).default('brilhante'),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  fit: z.enum(['contain', 'cover', 'none']).default('contain'),
+  /** hemispheric ambient: light from above (sky) and from below (ground), times `ambient` */
+  skyColor: ColorSchema.default('#FFFFFF'),
+  groundColor: ColorSchema.default('#4A4540'),
+  ambient: z.number().min(0).default(0.45),
+  /** directional lights (up to 4; a key and a fill by default) */
+  lights: z.array(ModelLightSchema).max(4).default(DEFAULT_MODEL_LIGHTS),
+  /** edge light seen at grazing angles (Fresnel): color, strength and falloff exponent */
+  rimColor: ColorSchema.default('#FFFFFF'),
+  rim: z.number().min(0).default(0.25),
+  rimPower: z.number().positive().default(3),
+  /** highlight strength (1 = from the material roughness) */
+  specular: z.number().min(0).default(1),
+  /** overall brightness multiplier, in linear light */
+  exposure: z.number().min(0).default(1),
+  /** hide faces seen from behind (materials marked double-sided always show both sides) */
+  cull: z.boolean().default(true),
+  /** facets instead of smooth shading */
+  flatShading: z.boolean().default(false),
+});
+export type ModelProps = z.infer<typeof ModelPropsSchema>;
+
 export const LayerSchema = z.discriminatedUnion('type', [
   LayerBase.extend({ type: z.literal('text'), props: TextPropsSchema }),
   LayerBase.extend({ type: z.literal('null'), props: NullPropsSchema }),
@@ -800,6 +862,7 @@ export const LayerSchema = z.discriminatedUnion('type', [
   LayerBase.extend({ type: z.literal('video'), props: VideoPropsSchema }),
   LayerBase.extend({ type: z.literal('cursor'), props: CursorPropsSchema }),
   LayerBase.extend({ type: z.literal('html'), props: HtmlPropsSchema }),
+  LayerBase.extend({ type: z.literal('model'), props: ModelPropsSchema }),
 ]);
 export type Layer = z.infer<typeof LayerSchema>;
 export type LayerType = Layer['type'];
@@ -823,8 +886,16 @@ export const AssetSchema = z.object({
   relativePath: z.string().refine((p) => /^assets\/[^\\:]+$/.test(p) && !/(^|\/)\.\.(\/|$)/.test(p), {
     message: 'caminho de asset inválido: use assets/<arquivo> (relativo à pasta do projeto, sem .., sem unidade ou barra invertida)',
   }),
-  type: z.enum(['image', 'svg', 'font', 'audio', 'video', 'lut']),
+  /** model = .glb / .obj (3D model layers); material = an .mtl library an .obj uses */
+  type: z.enum(['image', 'svg', 'font', 'audio', 'video', 'lut', 'model', 'material']),
   hash: z.string(),
+  /**
+   * model/material: files it references by name → asset id (an .obj's `mtllib`, an .mtl's `map_Kd` textures).
+   * A name missing here is looked up by the original file name among the project's assets.
+   */
+  refs: z.record(z.string(), z.string()).optional(),
+  /** model: number of triangles (informative) */
+  triangles: z.number().optional(),
   width: z.number().optional(),
   height: z.number().optional(),
   /** audio/video: length in seconds */

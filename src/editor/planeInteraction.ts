@@ -3,16 +3,44 @@ import { evaluatedLayer, numAt, resolveLayer } from '../model/interpolate';
 import { canonicalPath } from '../model/props';
 import type { Layer, Project, Scene } from '../model/schema';
 import { apply, getMeasureCtx, invert, layerBox, layerPose, parentMatrix, planePadding, type Mat } from '../render/geometry';
-import { apply4, usesPerspective, mat4, planeMap, pose4, rasterPose4, projectPose, type Mat4, type PlaneMap, type Point2 } from '../render/space3d';
+import { apply4, usesPerspective, mat4, planeMap, pose4, project3, rasterPose4, projectPose, type Mat4, type PlaneMap, type Point2 } from '../render/space3d';
+import { assets } from '../render/assets';
+import { modelLocalCorners } from '../render/modelLayer';
 
 function projectedMap(layer: Layer, t: number, scene: Scene, settings: Project['settings'], world?: Mat4): PlaneMap {
   const { matrix, view, post } = projectPose(layer, t, scene, settings, world);
   return planeMap(matrix, view, post);
 }
 
+/**
+ * A model layer is a volume, not its box: the screen rectangle around its 8 projected corners (the fitted mesh's
+ * bounds), or null while the model loads / when a corner is behind the eye.
+ */
+function modelEnvelope(layer: Layer, t: number, scene: Scene, settings: Project['settings']): Point2[] | null {
+  if (layer.type !== 'model') return null;
+  const ctx = { scene };
+  const local = modelLocalCorners(evaluatedLayer(layer, t, ctx) as typeof layer, assets, resolveLayer(layer, t, ctx));
+  if (!local) return null;
+  const { matrix, view, post } = projectPose(layer, t, scene, settings);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y, z] of local) {
+    const w = apply4(matrix, x, y, z);
+    if (view.f + w[2] < 1) return null;
+    let [px, py] = project3(view, w);
+    if (post) [px, py] = [post[0] * px + post[2] * py + post[4], post[1] * px + post[3] * py + post[5]];
+    x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
+  }
+  return Number.isFinite(x0) ? [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] : null;
+}
+
 export function planeInteraction(layer: Layer, t: number, scene: Scene, settings: Project['settings']) {
   const ctx = { scene };
   const map = projectedMap(layer, t, scene, settings);
+  const envelope = modelEnvelope(layer, t, scene, settings);
+  if (envelope) {
+    const [[x0, y0], , [x1, y1]] = envelope;
+    return { map, corners: envelope, hit: (x: number, y: number, padding = 0) => x >= x0 - padding && x <= x1 + padding && y >= y0 - padding && y <= y1 + padding };
+  }
   const box = layerBox(evaluatedLayer(layer, t, ctx), getMeasureCtx(), resolveLayer(layer, t, ctx), t);
   const corners = [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]].map(([x, y]) => map.project(x, y));
   // The renderer discards a plane if its padded source crosses the eye plane.

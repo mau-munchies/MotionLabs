@@ -376,7 +376,7 @@ class Exporter {
         break;
       }
       default: {
-        const kind = ({ procedural: 'procedural', video: 'vídeo', cursor: 'cursor' } as Record<string, string>)[L.type] ?? L.type;
+        const kind = ({ procedural: 'procedural', video: 'vídeo', cursor: 'cursor', model: 'modelo 3D' } as Record<string, string>)[L.type] ?? L.type;
         this.warn(`${where}: camada de ${kind} não existe no Lottie — virou um null (filhos continuam funcionando)`);
         this.stats.skipped++;
         json = { ...base, ty: 3 };

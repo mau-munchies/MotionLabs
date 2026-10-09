@@ -40,7 +40,7 @@ Opções: `--only claude,cursor,agents`, `--videos <pasta>`, `--dry-run`.
 
 | Ferramenta | Faz |
 |---|---|
-| `motion_guide` | guia completo (formato, receitas, QA) |
+| `motion_guide` | núcleo do guia (fluxo, qualidade, formato essencial, receitas, QA, índice); `{ ref }` abre uma referência por tema (`docs/guide/*.md`) |
 | `project_schema` / `motion_presets` | JSON Schema; objetos prontos (animações de texto, easings, transições) |
 | `project_create` · `project_read` · `project_write` · `project_validate` | ciclo do `project.json` (gravação valida e devolve erros com caminho) |
 | `asset_import` · `asset_generate` | importar imagens/SVG/fontes; gerar onda, painel ondulado, selo |
@@ -99,12 +99,13 @@ writeProject(dir, project({
 await renderVideo(dir, 'videos/teaser.mp4');
 ```
 
-`motionlabs/sdk` é puro (roda até no navegador); `motionlabs/node` adiciona arquivos e render.
+`motionlabs/node` reexporta todo o `motionlabs/sdk` e adiciona arquivos e render: num script Node, importe tudo dele
+(como acima). `motionlabs/sdk` é a parte pura (builders; roda até no navegador) — use-o só onde não há Node.
 Exemplo completo: [`examples/launch-teaser.ts`](../examples/launch-teaser.ts).
 
 ### HTTP
 
-`npx motionlabs serve --port 5173` — endpoints em [AGENT_GUIDE.md](AGENT_GUIDE.md#http-para-quem-não-tem-mcp-nem-shell).
+`npx motionlabs serve --port 5173` — endpoints em [guide/http.md](guide/http.md).
 
 ### Qualquer linguagem
 

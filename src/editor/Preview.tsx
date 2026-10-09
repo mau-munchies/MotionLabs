@@ -137,7 +137,7 @@ export function Preview() {
   const scene: Scene = project.scenes[sceneIndexAt(project, time)];
   const ectx = useMemo(() => ({ scene }), [scene]);
   const planes = useMemo(() => new Map(active.filter(({ layer, localT }) => usesPerspective(layer, localT, scene))
-    .map(({ layer, localT }) => [layer.id, planeInteraction(layer, localT, scene, project.settings)])), [active, scene, project.settings]);
+    .map(({ layer, localT }) => [layer.id, planeInteraction(layer, localT, scene, project.settings)])), [active, scene, project.settings, assetsVersion]); // a model's outline appears once it loads
   const pick = (layer: Layer, localT: number, x: number, y: number, padding: number) =>
     planes.has(layer.id) ? planes.get(layer.id)!.hit(x, y, padding) : hitTest(layer, localT, x, y, padding, ectx);
   const pathTools = usePathTools({ k, scene, ectx, active, settings: project.settings });

@@ -33,6 +33,8 @@ export interface RecipeContext {
   titleFont?: { family: string; weight: number; caps: boolean; tracking: number };
   /** whether the project has an asset with this id (recipes that take an asset id say which param is wrong) */
   hasAsset?(id: string): boolean;
+  /** the type of a project asset (undefined when there is none): recipes that need a model/image say when it is another kind */
+  assetType?(id: string): string | undefined;
 }
 
 /** Thrown by a recipe's apply for params that cannot work (a phrase too long for the scene…): a readable refusal. */

@@ -15,6 +15,7 @@ import {
   type StaggerOrder,
 } from '../model/project';
 import { valueAt } from '../model/interpolate';
+import { MODEL_SHAPES } from '../model/schema';
 import type { Keyframe, Layer, PresetConfig, Project, Scene, TextAnimator, TextAnimPhase, TextProps, TextSelector } from '../model/schema';
 import { ANIMATOR_PRESETS, DEFAULT_OUT } from '../model/textAnimator';
 import { assets } from '../render/assets';
@@ -32,6 +33,7 @@ import { ColorField, NumberField, Section } from './ui';
 import { EditPanel } from './EditPanel';
 import { BUNDLED_FONTS, bundledFont } from '../render/bundledFonts';
 import { Icon } from './Icon';
+import { TextLiveSection } from './TextLivePanel';
 
 const SYSTEM_FONTS = ['Inter', 'Arial', 'Helvetica', 'Segoe UI', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Impact'];
 
@@ -668,7 +670,12 @@ export function PropertiesPanel() {
             data-testid="text-content"
             value={layer.props.content}
             rows={3}
-            onChange={(e) => set('content', (l) => void (l.type === 'text' && (l.props.content = e.target.value)))}
+            onChange={(e) => set('content', (l) => {
+              if (l.type !== 'text') return;
+              l.props.content = e.target.value;
+              // runs no longer matching the text would be ignored by the renderer: drop them (Texto vivo → Trechos)
+              if (l.props.spans && l.props.spans.map((s) => s.text).join('') !== l.props.content) l.props.spans = null;
+            })}
           />
           <label className="field" title="Fonte. Importe TTF/OTF/WOFF2 para usar fontes próprias.">
             <span className="field-label">Fonte</span>
@@ -702,6 +709,7 @@ export function PropertiesPanel() {
 
       {layer.type === 'text' && <TextPathSection layer={layer} localT={localT} />}
       {layer.type === 'text' && <TextAnimatorSection layer={layer} localT={localT} />}
+      {layer.type === 'text' && <TextLiveSection layer={layer} />}
 
       {layer.type === 'shape' && (
         <Section title="Forma">
@@ -764,6 +772,84 @@ export function PropertiesPanel() {
                 Tamanho original ({asset.width}×{asset.height})
               </button>
             )}
+          </Section>
+        );
+      })()}
+
+      {layer.type === 'model' && (() => {
+        const asset = project.assets.find((a) => a.id === layer.props.assetId);
+        const failed = assets.models.get(layer.props.assetId);
+        const onM = (key: string, fn: (p: Extract<Layer, { type: 'model' }>['props']) => void) => set(key, (l) => void (l.type === 'model' && fn(l.props)));
+        const LIGHT_NAMES: Record<string, string> = { key: 'Luz principal', fill: 'Luz de preenchimento' };
+        return (
+          <Section title="Modelo 3D">
+            <p className="muted small-text ellipsis">
+              {!layer.props.assetId ? `forma pronta: ${layer.props.shape ?? '—'}` : asset?.originalName ?? 'asset removido'}{asset?.triangles ? ` · ${asset.triangles.toLocaleString('pt-BR')} triângulos` : ''}
+            </p>
+            {failed?.status === 'missing' && <div className="error" data-testid="model-error">{failed.error ?? 'Não foi possível carregar o modelo.'}</div>}
+            {!layer.props.assetId && (
+              <>
+                <label className="field" title="Forma pronta, sem arquivo">
+                  <span className="field-label">Forma</span>
+                  <select value={layer.props.shape ?? ''} data-testid="model-shape" onChange={(e) => onM('model-shape', (p) => void (p.shape = e.target.value as NonNullable<typeof p.shape>))}>
+                    {MODEL_SHAPES.map((sh) => <option key={sh} value={sh}>{sh}</option>)}
+                  </select>
+                </label>
+                <AnimColor layer={layer} localT={localT} label="Cor do corpo" prop="props.color" />
+                <AnimColor layer={layer} localT={localT} label="Cor do detalhe" prop="props.accentColor" />
+                <label className="field" title="Acabamento do corpo">
+                  <span className="field-label">Acabamento</span>
+                  <select value={layer.props.finish} data-testid="model-finish" onChange={(e) => onM('model-finish', (p) => void (p.finish = e.target.value as typeof p.finish))}>
+                    <option value="brilhante">Brilhante</option>
+                    <option value="fosco">Fosco</option>
+                    <option value="metal">Metal</option>
+                  </select>
+                </label>
+              </>
+            )}
+            <p className="muted small-text">Sempre 3D: gire com Rotação X/Y/Z e afaste com Z (acima). As luzes ficam paradas no mundo enquanto o modelo gira.</p>
+            <div className="grid2">
+              <AnimNumber layer={layer} prop="props.width" localT={localT} label="Largura" min={1} precision={0} tooltip="Largura da caixa onde o modelo é encaixado (px)" />
+              <AnimNumber layer={layer} prop="props.height" localT={localT} label="Altura" min={1} precision={0} tooltip="Altura da caixa onde o modelo é encaixado (px)" />
+            </div>
+            <label className="field" title="Como o modelo entra na caixa: inteiro (conter), preenchendo (cobrir) ou 1 unidade = 1 px (nenhum)">
+              <span className="field-label">Encaixe</span>
+              <select value={layer.props.fit} data-testid="model-fit" onChange={(e) => onM('model-fit', (p) => void (p.fit = e.target.value as typeof p.fit))}>
+                <option value="contain">Conter (inteiro)</option>
+                <option value="cover">Cobrir</option>
+                <option value="none">Nenhum (1 unidade = 1 px)</option>
+              </select>
+            </label>
+            <div className="grid2">
+              <AnimNumber layer={layer} prop="props.ambient" localT={localT} label="Ambiente" min={0} step={0.05} precision={2} tooltip="Intensidade da luz ambiente (céu de cima, chão de baixo)" />
+              <AnimNumber layer={layer} prop="props.exposure" localT={localT} label="Exposição" min={0} step={0.05} precision={2} tooltip="Multiplica toda a luz (1 = normal)" />
+            </div>
+            <AnimColor layer={layer} localT={localT} label="Céu" prop="props.skyColor" />
+            <AnimColor layer={layer} localT={localT} label="Chão" prop="props.groundColor" />
+            {layer.props.lights.map((l, i) => (
+              <div key={l.id} className="subsection" data-testid={`model-light-${l.id}`}>
+                <p className="small-text"><strong>{LIGHT_NAMES[l.id] ?? `Luz ${i + 1}`}</strong></p>
+                <div className="grid2">
+                  <AnimNumber layer={layer} prop={`props.lights.${l.id}.intensity`} localT={localT} label="Intensidade" min={0} step={0.05} precision={2} tooltip="Força da luz (0 = apagada)" />
+                  <AnimNumber layer={layer} prop={`props.lights.${l.id}.azimuth`} localT={localT} label="Direção" suffix="°" precision={0} tooltip="De onde vem a luz: 0 = do lado da câmera, 90 = da direita, −90 = da esquerda, 180 = de trás" />
+                  <AnimNumber layer={layer} prop={`props.lights.${l.id}.elevation`} localT={localT} label="Altura" suffix="°" precision={0} tooltip="90 = de cima, 0 = na altura do modelo, negativo = de baixo" />
+                </div>
+                <AnimColor layer={layer} localT={localT} label="Cor" prop={`props.lights.${l.id}.color`} />
+              </div>
+            ))}
+            <div className="grid2">
+              <AnimNumber layer={layer} prop="props.rim" localT={localT} label="Contorno" min={0} step={0.05} precision={2} tooltip="Luz de contorno (rim) nas bordas do modelo" />
+              <AnimNumber layer={layer} prop="props.specular" localT={localT} label="Reflexo" min={0} step={0.05} precision={2} tooltip="Força dos reflexos especulares (1 = conforme o material)" />
+            </div>
+            <AnimColor layer={layer} localT={localT} label="Cor do contorno" prop="props.rimColor" />
+            <label className="field checkbox" title="Esconde as faces vistas por trás (materiais de dupla face sempre mostram os dois lados)">
+              <input type="checkbox" data-testid="model-cull" checked={layer.props.cull} onChange={(e) => onM('model-cull', (p) => void (p.cull = e.target.checked))} />
+              <span>Esconder faces de trás</span>
+            </label>
+            <label className="field checkbox" title="Facetas planas em vez de sombreamento suave">
+              <input type="checkbox" data-testid="model-flat" checked={layer.props.flatShading} onChange={(e) => onM('model-flat', (p) => void (p.flatShading = e.target.checked))} />
+              <span>Facetado</span>
+            </label>
           </Section>
         );
       })()}

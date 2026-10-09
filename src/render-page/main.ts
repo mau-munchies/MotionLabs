@@ -4,14 +4,19 @@ import '../render/fonts';
 import { parseProject, type Project } from '../model/schema';
 import { assets, ensureFonts, renderLoaded } from '../render/assets';
 import { layerErrors, renderFrame } from '../render/renderFrame';
+import { htmlRoot } from '../render/htmlLayer';
+import { htmlOverflow, type HtmlLine, type HtmlProblem } from '../render/htmlCheck';
+import type { HtmlProps } from '../model/schema';
 
 declare global {
   interface Window {
     __renderReady?: boolean;
     __prepare?: (project: Project, dir: string) => Promise<void>;
-    __renderPixels?: (t: number) => Promise<string>;
+    __renderPixels?: (t: number, w?: number, h?: number) => Promise<string>;
     __renderTwiceEqual?: (t: number, between: number) => boolean;
     __sheet?: (times: number[], columns: number, thumbWidth: number) => Promise<string>;
+    /** review: text cut / ellipsized / covered inside html layers (props as evaluated at a time) */
+    __htmlOverflow?: (items: { key: string; props: HtmlProps; lines?: boolean }[]) => Promise<{ key: string; problems: HtmlProblem[]; lines?: HtmlLine[] }[]>;
   }
 }
 
@@ -149,14 +154,21 @@ if (jobId) {
     renderFrame(project(), t, ctx, 1);
     return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   };
-  const loadedPixels = async (t: number) => {
-    const ctx = getCtx();
-    await renderLoaded(assets, () => renderFrame(project(), t, ctx, 1));
-    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const loadedPixels = async (t: number, w?: number, h?: number) => {
+    let ctx = getCtx();
+    if (w && h) {
+      // another size (e.g. the editor preview's canvas): the same render at scale w / width
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      ctx = c.getContext('2d', { willReadFrequently: true, alpha: false })!;
+    }
+    await renderLoaded(assets, () => renderFrame(project(), t, ctx, (w || project().settings.width) / project().settings.width));
+    return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
   };
   // RGBA pixels as base64 (a JSON number[] of a 1080p frame is far too slow to transfer)
-  window.__renderPixels = async (t: number) => {
-    const blob = new Blob([await loadedPixels(t)]);
+  window.__renderPixels = async (t: number, w?: number, h?: number) => {
+    const blob = new Blob([await loadedPixels(t, w, h)]);
     const url: string = await new Promise((res) => {
       const r = new FileReader();
       r.onload = () => res(r.result as string);
@@ -207,6 +219,18 @@ if (jobId) {
       sctx.fillText(`${t.toFixed(2)}s · #${Math.round(t * fps)}`, x + 2, y + label / 2);
     }
     return sheet.toDataURL('image/png');
+  };
+  window.__htmlOverflow = async (items) => {
+    const out: { key: string; problems: HtmlProblem[]; lines?: HtmlLine[] }[] = [];
+    for (const it of items) {
+      const lines: HtmlLine[] | undefined = it.lines ? [] : undefined;
+      try {
+        out.push({ key: it.key, problems: await htmlOverflow(await htmlRoot(it.props, project(), assets), it.props.width, it.props.height, lines), lines });
+      } catch {
+        out.push({ key: it.key, problems: [] });
+      }
+    }
+    return out;
   };
   window.__renderReady = true;
 }

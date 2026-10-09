@@ -35,16 +35,48 @@ function quoteWords(quote: string): string[] {
   return out;
 }
 
-/** the smallest run of whole words containing the phrase, as [first, last] word indices (null = not found / empty) */
+/** the real words of the glued groups ("R$\u00a02.480\u00a0sem" holds "R$", "2.480" and "sem"), in order */
+const rawWords = (words: string[]) => words.flatMap((w) => w.split('\u00a0'));
+
+/**
+ * The smallest run of whole words containing the phrase, as [first, last] indices into rawWords (null = not found /
+ * empty). Real words, not glued groups: "sem nem perceber" after "R$ 2.480" marks "sem", never the money glued to it.
+ */
 function markRange(words: string[], highlight: string): [number, number] | null {
   const h = highlight.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!h) return null;
-  const has = (i: number, j: number) => words.slice(i, j + 1).join(' ').replace(/\u00a0/g, ' ').toLowerCase().includes(h);
-  const j = words.findIndex((_, k) => has(0, k));
+  const raw = rawWords(words);
+  const has = (i: number, j: number) => raw.slice(i, j + 1).join(' ').toLowerCase().includes(h);
+  const j = raw.findIndex((_, k) => has(0, k));
   if (j < 0) return null;
   let i = j;
   while (!has(i, j)) i--;
   return [i, j];
+}
+
+/**
+ * The marked part of one line, as drawn (no-break spaces kept): the text before the first marked word with the space
+ * after it, the marked text, and the glued group of its last word; null when the line has none of the marked words.
+ */
+function markedSpan(words: string[], line: number[], range: [number, number]): { lead: string; marked: string; lastGroup: number } | null {
+  let r = rawWords(words.slice(0, line[0])).length; // raw index of the line's first word
+  let text = '';
+  let lead = '';
+  let marked = '';
+  let lastGroup = -1;
+  line.forEach((g, gi) => {
+    words[g].split('\u00a0').forEach((w, si) => {
+      const sep = si > 0 ? '\u00a0' : gi > 0 ? ' ' : '';
+      if (r >= range[0] && r <= range[1]) {
+        if (!marked) lead = text + sep;
+        marked += marked ? sep + w : w;
+        lastGroup = g;
+      }
+      text += sep + w;
+      r++;
+    });
+  });
+  return marked ? { lead, marked, lastGroup } : null;
 }
 
 /** greedy lines no wider than maxW (word indices per line) */
@@ -263,13 +295,12 @@ const testimonialRich = recipe({
       const x0 = leftCx - width(content, Q, QUOTE) / 2;
       const y = q0 + li * lh + lh / 2;
       const start = d0 + line[0] * st;
-      const marked = range ? line.filter((k) => k >= range[0] && k <= range[1]) : [];
-      if (marked.length) {
-        const prefix = line.filter((k) => k < marked[0]).map((k) => words[k]).join(' ');
-        const px = prefix ? width(`${prefix} `, Q, QUOTE) : 0;
-        const pw = width(marked.map((k) => words[k]).join(' '), Q, QUOTE);
+      const span = range ? markedSpan(words, line, range) : null;
+      if (span) {
+        const px = span.lead ? width(span.lead, Q, QUOTE) : 0;
+        const pw = width(span.marked, Q, QUOTE);
         // after its words are in, and after the previous line's band: one stroke that continues on the next line
-        let t = Math.max(d0 + (marked[marked.length - 1] + 1) * st + 0.3, bandEnd);
+        let t = Math.max(d0 + (span.lastGroup + 1) * st + 0.3, bandEnd);
         // never on the avatar's frame (two things starting together read as one jolt): just after it, before the name
         if (Math.abs(t - tA) < 1 / ctx.fps) t = tA + 0.04;
         const dur = 0.25 + 0.3 * Math.min(1, pw / leftW);

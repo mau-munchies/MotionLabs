@@ -34,10 +34,11 @@ import { EDIT_OPS, editProject } from '../src/node/edit';
 import { CLIP_TRANSITIONS, type ClipTransition } from '../src/sdk/edit';
 import { withPreviews } from '../src/catalog/preview';
 import { svg } from '../src/sdk';
-import { guidePath } from '../cli/paths';
+import { readGuide } from '../cli/paths';
 import { STYLE_IDS } from '../src/styles';
 import { formatStyle, formatStyleList, requireStyle, writeStyleSheet } from '../src/node/styles';
 import { formatReframe, reframeDir } from '../src/node/reframe';
+import { beatCuts, musicAsset, sfxAsset, sfxForTransitions } from '../src/node/audioGen';
 import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
@@ -102,11 +103,14 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
     'motion_guide',
     {
       title: 'Guia de criação',
-      description: 'Formato do project.json, fluxo de trabalho, receitas de motion design e checklist de QA. Leia antes de criar o primeiro vídeo.',
-      inputSchema: {},
+      description:
+        'Sem ref: o NÚCLEO do guia — fluxo obrigatório, regras de qualidade, direção de arte, formato essencial do project.json, ' +
+        'receitas por tipo de cena e o índice de referências. Leia inteiro antes do primeiro vídeo. Com ref: uma referência ' +
+        'por tema (projeto, texto, composicao, camera-3d, modelo-3d, html, vetor, video, audio, componentes, procedurais, catalogo, lint, lottie, http).',
+      inputSchema: { ref: z.string().optional().describe('nome de uma referência do índice do núcleo (ex.: "texto"); vazio = o núcleo') },
       annotations: { readOnlyHint: true },
     },
-    async () => text(fs.readFileSync(guidePath(), 'utf8')),
+    async ({ ref }) => guard(() => text(readGuide(ref))),
   );
 
   server.registerTool(
@@ -403,7 +407,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
     {
       title: 'Importar assets',
       description:
-        'Copia arquivos locais (PNG, JPG, WebP, SVG, TTF, OTF, WOFF2, áudio MP3/WAV/M4A…, vídeo MP4/MOV/M4V/WebM) para assets/ e registra no projeto. ' +
+        'Copia arquivos locais (PNG, JPG, WebP, SVG, TTF, OTF, WOFF2, áudio MP3/WAV/M4A…, vídeo MP4/MOV/M4V/WebM, LUT .cube, modelo 3D .glb ou .obj — o .mtl e as texturas ao lado vêm junto) para assets/ e registra no projeto. ' +
         'Retorna os ids para usar em props.assetId; fontes retornam a família e o peso; vídeos retornam tamanho, fps, duração e se têm áudio ' +
         '(os frames são extraídos em segundo plano para .cache/video — camada type "video", veja motion_guide).',
       inputSchema: {
@@ -439,6 +443,54 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       guard(() => {
         const asset = importSvgString(dir, name ?? `${kind}-${color.replace('#', '')}`, svg[kind](color));
         return text(JSON.stringify(asset, null, 2));
+      }),
+  );
+
+  server.registerTool(
+    'audio_generate',
+    {
+      title: 'Gerar trilha ou efeito sonoro',
+      description:
+        'Sintetiza áudio sem licença nem download (determinístico: mesma semente = mesmo arquivo) e importa como asset. ' +
+        'kind "music": trilha (style lofi|tech|corporate|trap|cinematic; bpm, key "A minor", seed, duration = a do projeto) ' +
+        'com intro, drop e acorde final que resolve antes do fim, −14 LUFS; com add (padrão), entra no projeto como clipe de música ' +
+        '(substitui a trilha gerada antes), grava settings.beat (grade exata, 1º tempo 0), liga settings.loudness −14 e marca "drop"/"final". ' +
+        'kind "sfx": efeito (sfx whoosh|swoosh|pop|click|riser|impact|ding; duration, brightness 0–1, pitch em semitons, seed); ' +
+        'com at, entra como clipe sfx com alignPeak (o pico cai em at: riser termina em at, impact/pop/ding atacam em at). ' +
+        'kind "sfx-auto": som que acompanha a imagem — whoosh/swoosh em cada transição com cobertura e clique em cada clique de cursor ' +
+        '(também dentro de componentes), volume baixo, sem duplicar (rodar de novo não acrescenta); dryRun só planeja; cuts também em cortes secos. ' +
+        'kind "beat-cuts": propõe levar os cortes de cena para settings.beat (every beat|half|bar), mantendo a duração; apply grava.',
+      inputSchema: {
+        dir: z.string(),
+        kind: z.enum(['music', 'sfx', 'sfx-auto', 'beat-cuts']),
+        style: z.enum(['lofi', 'tech', 'corporate', 'trap', 'cinematic']).optional(),
+        sfx: z.enum(['whoosh', 'swoosh', 'pop', 'click', 'riser', 'impact', 'ding']).optional(),
+        bpm: z.number().optional(),
+        key: z.string().optional(),
+        seed: z.number().int().optional(),
+        duration: z.number().positive().optional(),
+        brightness: z.number().min(0).max(1).optional(),
+        pitch: z.number().min(-24).max(24).optional(),
+        at: z.number().min(0).optional(),
+        volume: z.number().min(0).max(4).optional(),
+        add: z.boolean().default(true).describe('music: colocar no projeto (padrão true); sfx: use at para colocar'),
+        dryRun: z.boolean().default(false).describe('sfx-auto: só planejar'),
+        cuts: z.boolean().default(false).describe('sfx-auto: também um swoosh suave em cortes secos'),
+        apply: z.boolean().default(false).describe('beat-cuts: gravar a mudança (sem isto, só a proposta)'),
+        every: z.enum(['beat', 'half', 'bar']).default('beat').describe('beat-cuts: grade de destino'),
+      },
+    },
+    async (a) =>
+      guard(() => {
+        if (a.kind === 'music') {
+          const r = musicAsset(a.dir, { style: a.style ?? 'tech', bpm: a.bpm, key: a.key, seed: a.seed, duration: a.duration, volume: a.volume, add: a.add });
+          return text(JSON.stringify(r, null, 2));
+        }
+        if (a.kind === 'sfx-auto') return text(JSON.stringify(sfxForTransitions(a.dir, { dryRun: a.dryRun, cuts: a.cuts }), null, 2));
+        if (a.kind === 'beat-cuts') return text(JSON.stringify(beatCuts(a.dir, { apply: a.apply, every: a.every }), null, 2));
+        if (!a.sfx) throw new Error('kind "sfx" precisa de sfx (whoosh, swoosh, pop, click, riser, impact ou ding)');
+        const r = sfxAsset(a.dir, a.sfx, { at: a.at, duration: a.duration, brightness: a.brightness, pitch: a.pitch, seed: a.seed, volume: a.volume });
+        return text(JSON.stringify(r, null, 2));
       }),
   );
 

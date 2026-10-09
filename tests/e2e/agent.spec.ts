@@ -67,6 +67,12 @@ test('MCP: tools list, create, import, write (valid + invalid), stills image, re
 
     const guide = await call('motion_guide', {});
     expect(textOf(guide)).toContain('Fluxo de trabalho');
+    expect(textOf(guide)).toContain('Índice de referências');
+    // a reference by name (the core's index); an unknown name lists them
+    expect(textOf(await call('motion_guide', { ref: 'texto' }))).toContain('Texto vivo');
+    const unknown = await call('motion_guide', { ref: 'nada' });
+    expect(unknown.isError).toBe(true);
+    expect(textOf(unknown)).toMatch(/Disponíveis: .*composicao/);
 
     const dir = path.join(tmp(), 'mcp-test.motion');
     const created = await call('project_create', { dir, aspect: '16:9', quality: 0.5, duration: 1 });

@@ -10,8 +10,13 @@
 import { ASPECT_SIZES, normalizeProject, uid } from '../model/project';
 import {
   parseProject,
+  DEFAULT_MODEL_LIGHTS,
+  MODEL_SHAPES,
+  ModelPropsSchema,
+  type ModelShape,
   ProjectSchema,
   TextAnimatorSchema,
+  TextAnimPhaseSchema,
   TextSelectorSchema,
   type AnimProp,
   type Asset,
@@ -46,15 +51,17 @@ import { resolveComponent } from '../components/runtime';
 import { BUILTIN_COMPONENTS } from '../components/library';
 import { closestName, componentCycle } from './components';
 import { parseTime as parseTimeSpec, type TimeBase, type TimeSpec } from '../model/timeSpec';
-import { checkOptions, CAMERA_KEYS, COMP_KEYS, CURSOR_KEYS, HTML_KEYS, IMAGE_KEYS, LAYER_KEYS, NULL_KEYS, PROJECT_KEYS, SHAPE_KEYS, TEXT_KEYS, VIDEO_KEYS } from './options';
+import { checkOptions, CAMERA_KEYS, COMP_KEYS, CURSOR_KEYS, HTML_KEYS, IMAGE_KEYS, LAYER_KEYS, MODEL_KEYS, NULL_KEYS, PROJECT_KEYS, SHAPE_KEYS, TEXT_KEYS, VIDEO_KEYS } from './options';
 import { paramProblems } from '../procedural/params';
 import { getStyle, STYLE_IDS, type Brand, type BrandAssets, type StyleId } from '../styles';
 import { brandStyle, defineBrand } from '../styles/brand';
 
 export { defineProcedural } from './procedural';
+export { mesh, encodePng } from './mesh';
+export type { Geometry as MeshGeometry, MaterialSpec, MeshPartSpec, MeshTexture } from './mesh';
 export type { ProceduralLayerOptions, ProceduralDefinition, Ctx, ProceduralApi, DrawFn } from './procedural';
 export { defineComponent } from './components';
-export { style, type StyleKit } from './style';
+export { applyFinish, style, type StyleKit, type StyleTextOptions } from './style';
 export type { Brand, BrandAssets, Style, StyleId } from '../styles';
 export { defineBrand } from '../styles/brand';
 export { audioTrack, bar, beat, beatPulse, envelopeValues, onBeats, snapToBeat } from './audio';
@@ -62,6 +69,7 @@ export type { TimeBase, TimeSpec } from '../model/timeSpec';
 export type { AudioTrackOptions, BeatGrid, BeatPulseOptions, OnBeatsOptions } from './audio';
 export type { ComponentLayerOptions, ComponentDefinition } from './components';
 export { v, finalizeVector } from './vector';
+export { icon, type IconName, type IconOptions } from './icons';
 export type { DrawOptions, Geometry, GroupTransform, ItemKeys, StopsInput } from './vector';
 export { fx, mask, finalizeNamed } from './fx';
 export { EditError, closeGap, cutOnBeat, deleteLayer, freeId, nextClip, sequence, slipVideo, split, splitInScene, splitLayer, transition, type ClipTransition, type SequenceOptions, type TransitionOptions } from './edit';
@@ -245,9 +253,9 @@ export interface LayerOptions {
   scaleX?: number;
   scaleY?: number;
   rotation?: number;
-  /** 3D tilt (degrees) around the horizontal axis — top edge goes away for positive values. Makes the layer a 3D plane */
+  /** 3D tilt (degrees) around the horizontal axis — positive values bring the top edge closer (the bottom goes away). Makes the layer a 3D plane */
   rotationX?: number;
-  /** 3D turn (degrees) around the vertical axis — the right edge goes away for positive values */
+  /** 3D turn (degrees) around the vertical axis — positive values bring the right edge closer (the left goes away) */
   rotationY?: number;
   /** depth in px: + farther (smaller, toward the center), − closer. Perspective: project({ perspective }) */
   z?: number;
@@ -340,7 +348,12 @@ export interface TextOptions extends LayerOptions {
   lineHeight?: number;
   letterSpacing?: number;
   align?: 'left' | 'center' | 'right';
-  /** letter / word / line animation (see textAnim; a hand-written animator may leave defaulted fields out) */
+  /**
+   * letter / word / line animation (see textAnim). A hand-written animator may leave defaulted fields out: unit
+   * "letter", order "forward", seed 1, clip false, no in/out; a phase written in part rests at x/y 0, scale 1,
+   * rotation 0 and starts/ends at opacity 0 (delay 0, duration 0.5, stagger 0.03, easing expoOut in / expoIn out).
+   * Only the exit: `animate: { out: textAnim.exitUp() }` or `animate: { unit: 'word', out: { y: -1, duration: 0.4 } }`
+   */
   animate?: TextAnimatorInput | TextAnimator | null;
   /**
    * text on a path (letters on the curve, rotated to it): `path` in the layer's local space ((0,0) = layer position),
@@ -426,6 +439,41 @@ export interface HtmlOptions extends LayerOptions {
   vars?: Record<string, number | string>;
 }
 
+export interface ModelOptions extends LayerOptions {
+  /** the box the model is fitted into, px (default: a square of `size`) */
+  width?: number;
+  height?: number;
+  /** square box side when width/height are not given (default 600) */
+  size?: number;
+  /** contain (default: the whole model fits the box), cover (fills it), none (1 model unit = 1 px) */
+  fit?: 'contain' | 'cover' | 'none';
+  /** hemispheric ambient light: strength (default 0.45), color from above and from below */
+  ambient?: number;
+  skyColor?: string;
+  groundColor?: string;
+  /**
+   * directional lights (max 4; default a warm key from the upper left and a cool fill from the right). azimuth: where
+   * the light comes from, 0 = the camera side, 90 = right, −90 = left; elevation: 90 = above. Animate with
+   * keys: { 'props.lights.key.intensity': [...] } (ids default to key, fill, light3, light4)
+   */
+  lights?: { id?: string; azimuth?: number; elevation?: number; color?: string; intensity?: number }[];
+  /** edge light at grazing angles: strength (default 0.25), color, falloff exponent (default 3) */
+  rim?: number;
+  rimColor?: string;
+  rimPower?: number;
+  /** highlight strength (default 1) and overall light multiplier (default 1) */
+  specular?: number;
+  exposure?: number;
+  /** hide faces seen from behind (default true) */
+  cull?: boolean;
+  /** facets instead of smooth shading */
+  flatShading?: boolean;
+  /** built-in shapes (layer.model({ shape: 'frasco' })): body color, accent color (cap, lid, band, stone), finish */
+  color?: string;
+  accentColor?: string;
+  finish?: 'brilhante' | 'fosco' | 'metal';
+}
+
 export const layer = {
   /**
    * Text. Rich text: pass runs instead of a string — `layer.text(['Made for the way you ', { text: 'think', color:
@@ -452,7 +500,7 @@ export const layer = {
         letterSpacing: o.letterSpacing ?? 0,
         align: o.align ?? 'center',
         color: o.color ?? '#ffffff',
-        animator: o.animate ?? null,
+        animator: completeAnimator(o.animate),
         ...(o.onPath ? { onPath: { offset: 0, align: 'start', baselineShift: 0, ...o.onPath } } : {}),
         ...(o.fit ? { fit: o.fit } : {}),
       },
@@ -547,6 +595,34 @@ export const layer = {
   html(markup: string, o: HtmlOptions): LayerSpec {
     checkOptions('layer.html', o, HTML_KEYS);
     return { ...base(o, 'HTML'), type: 'html', props: { width: o.width, height: o.height, html: markup, css: o.css ?? '', vars: o.vars ?? {} } } as LayerSpec;
+  },
+  /**
+   * A 3D model (asset of type "model": a .glb, or an .obj with its .mtl and textures, imported with importAssets; make
+   * one with `mesh.*` + `mesh.toGlb`) — or a built-in shape without any file: `layer.model({ shape: 'frasco' }, { color, accentColor, finish })`
+   * (frasco, lata, caixa, esfera, joia, anel). Always 3D: turn it with rotationX/rotationY/rotation (keys too), move it in depth
+   * with z; it goes through parents, the 3D camera and depth sorting like 3D planes. Drawn by the CPU rasterizer:
+   * identical pixels in preview and export.
+   */
+  model(asset: Asset | string | { shape: ModelShape }, o: ModelOptions = {}): LayerSpec {
+    checkOptions('layer.model', o, MODEL_KEYS);
+    const shape = typeof asset === 'object' && 'shape' in asset ? asset.shape : undefined;
+    if (shape !== undefined && !(MODEL_SHAPES as readonly string[]).includes(shape)) throw new Error(`layer.model: forma "${shape}" desconhecida (valem: ${MODEL_SHAPES.join(', ')})`);
+    const ref = typeof asset === 'string' || shape !== undefined ? null : (asset as Asset);
+    if (ref && ref.type !== 'model') throw new Error(`layer.model(${ref.id}): o asset é ${ref.type}, não um modelo 3D (.glb/.obj)`);
+    const size = o.size ?? 600;
+    const lightIds = ['key', 'fill', 'light3', 'light4'];
+    const lights = o.lights?.map((l, i) => ({
+      id: l.id ?? lightIds[i] ?? `light${i + 1}`, azimuth: l.azimuth ?? DEFAULT_MODEL_LIGHTS[i]?.azimuth ?? 0, elevation: l.elevation ?? DEFAULT_MODEL_LIGHTS[i]?.elevation ?? 30,
+      color: l.color ?? '#FFFFFF', intensity: l.intensity ?? 1,
+    }));
+    if (lights && lights.length > 4) throw new Error('layer.model: no máximo 4 luzes');
+    const props = ModelPropsSchema.parse({
+      assetId: typeof asset === 'string' ? asset : ref ? ref.id : '', ...(shape ? { shape } : {}), color: o.color, accentColor: o.accentColor, finish: o.finish,
+      width: o.width ?? size, height: o.height ?? size, fit: o.fit,
+      ambient: o.ambient, skyColor: o.skyColor, groundColor: o.groundColor, lights, rim: o.rim, rimColor: o.rimColor, rimPower: o.rimPower,
+      specular: o.specular, exposure: o.exposure, cull: o.cull, flatShading: o.flatShading,
+    });
+    return { ...base(o, ref ? ref.originalName.replace(/\.[^.]+$/, '') : shape ? `Modelo 3D (${shape})` : 'Modelo 3D'), type: 'model', props } as LayerSpec;
   },
   /** invisible controller: parent other layers to it (`parent: ctrl`) and animate it to move them together */
   null(o: NullOptions = {}): LayerSpec {
@@ -882,6 +958,32 @@ function issueWhere(data: unknown, path: PropertyKey[]): string {
   return at || '(raiz)';
 }
 
+/**
+ * A hand-written animator completed with the defaults TextAnimatorInput promises (a textAnim preset is already
+ * complete and passes unchanged). Unknown fields are refused with the valid ones, instead of being dropped.
+ */
+function completeAnimator(a: TextAnimatorInput | TextAnimator | null | undefined): TextAnimator | null {
+  if (a === undefined || a === null) return null;
+  if (typeof a !== 'object' || Array.isArray(a)) throw new Error('animate: use um preset (textAnim.rise(), textAnim.exitUp()…) ou um objeto { unit, in, out } — ex.: animate: { out: textAnim.exitUp() }');
+  const unknown = (o: object, valid: object, where: string) => {
+    const bad = Object.keys(o).filter((k) => !(k in valid));
+    if (bad.length)
+      throw new Error(`${where}: campo desconhecido ${bad.map((k) => `"${k}"`).join(', ')} (valem: ${Object.keys(valid).join(', ')})${bad.includes('preset') ? ' — para um movimento pronto use textAnim (ex.: out: textAnim.exitUp())' : ''}`);
+  };
+  unknown(a, TextAnimatorSchema.shape, 'animate');
+  const phase = (ph: unknown, which: 'in' | 'out') => {
+    if (ph === undefined || ph === null) return null;
+    if (typeof ph !== 'object') throw new Error(`animate.${which}: esperado um objeto de fase (ex.: textAnim.exitUp() ou { y: -1, duration: 0.4 }) ou null`);
+    // textAnim presets carry the animator options inside their phases too (dropped on validation): only fields that
+    // exist nowhere are mistakes
+    const bad = Object.keys(ph).filter((k) => !(k in TextAnimPhaseSchema.shape) && !(k in TextAnimatorSchema.shape));
+    if (bad.length) unknown(Object.fromEntries(bad.map((k) => [k, 1])), TextAnimPhaseSchema.shape, `animate.${which}`);
+    return { delay: 0, duration: 0.5, stagger: 0.03, easing: which === 'in' ? ease.expoOut : ease.expoIn, x: 0, y: 0, scale: 1, rotation: 0, opacity: 0, ...ph };
+  };
+  const inp = a as Record<string, unknown>;
+  return { unit: 'letter', order: 'forward', seed: 1, clip: false, ...inp, in: phase(inp.in, 'in'), out: phase(inp.out, 'out') } as TextAnimator;
+}
+
 // ---------- text animation presets ----------
 type PhaseOpts = Partial<TextAnimPhase>;
 type AnimOpts = {
@@ -892,7 +994,7 @@ type AnimOpts = {
   swap?: SwapInput | null;
 };
 type TypingCaret = { color?: string; width?: number; blink?: number };
-type SwapInput = { to: string; at: number; duration?: number; stagger?: number; y?: number; easing?: Easing; color?: string };
+type SwapInput = { to: string | string[]; at: number; every?: number; duration?: number; stagger?: number; y?: number; easing?: Easing; color?: string };
 type ScrambleInput = { delay?: number; duration?: number; stagger?: number; glyphs?: number; charset?: string; together?: boolean; color?: string };
 
 function phase(defaults: TextAnimPhase, o: PhaseOpts = {}): TextAnimPhase {
@@ -905,7 +1007,9 @@ function animator(defaults: Omit<TextAnimator, 'in' | 'out'>, inn: TextAnimPhase
     ...(o.swap ? { swap: swapSpec(o.swap) } : {}) };
 }
 function swapSpec(s: SwapInput): NonNullable<TextAnimator['swap']> {
-  if (typeof s.to !== 'string' || typeof s.at !== 'number') throw new Error('swap: { to: "texto novo", at: segundos } — ex.: textAnim.swap("depois", 1.5)');
+  const okTo = typeof s.to === 'string' || (Array.isArray(s.to) && s.to.length > 0 && s.to.every((w) => typeof w === 'string'));
+  if (!okTo || typeof s.at !== 'number')
+    throw new Error('swap: { to: "texto novo" (ou uma lista), at: segundos } — ex.: textAnim.swap("depois", 1.5) ou textAnim.swap(["rápido", "simples"], 1, { every: 1.2 })');
   return TextAnimatorSchema.shape.swap.unwrap().unwrap().parse(s);
 }
 
@@ -965,7 +1069,7 @@ export const textAnim = {
    * (through a mask; `clip: false` = rise + fade). The new text keeps the old one's alignment edge. On an entrance:
    * `textAnim.rise({ swap: { to: 'depois', at: 1.6 } })`.
    */
-  swap: (to: string, at: number, o: Omit<SwapInput, 'to' | 'at'> & Omit<AnimOpts, 'swap'> = {}): TextAnimator =>
+  swap: (to: string | string[], at: number, o: Omit<SwapInput, 'to' | 'at'> & Omit<AnimOpts, 'swap'> = {}): TextAnimator =>
     animator({ unit: 'letter', order: 'forward', seed: 1, clip: true }, null, { ...o, swap: { ...o, to, at } as SwapInput }),
   /**
    * Range selector (AE text animator): a window over the units (start/end/offset in % of the text) that applies
@@ -1038,6 +1142,12 @@ export const motion = {
 };
 
 // ---------- transitions (cover layers placed at the END of the outgoing scene) ----------
+/** the transitions cover a frame: without its size they would compute NaN everywhere — say so, with the fix */
+function frameOf(o: { width?: unknown; height?: unknown }, fn: string) {
+  if (!(typeof o.width === 'number' && o.width > 0 && typeof o.height === 'number' && o.height > 0))
+    throw new Error(`${fn}: passe o tamanho do quadro em width e height (ex.: ${fn}({ ...frameSize('9:16'), color: '#14213D' }) — frameSize dá { width, height } do formato)`);
+}
+
 /**
  * Scenes cut hard; a transition is a layer that covers the frame at the end of scene A,
  * and scene B starts with a background of the same color. These helpers return that cover layer.
@@ -1045,6 +1155,7 @@ export const motion = {
 export const transitions = {
   /** circle grows from (cx, cy) until it covers the frame */
   circle(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number }): LayerSpec {
+    frameOf(o, 'transitions.circle');
     const len = o.length ?? 0.45;
     const cx = o.cx ?? o.width / 2;
     const cy = o.cy ?? o.height / 2;
@@ -1052,8 +1163,23 @@ export const transitions = {
     return layer.ellipse({ name: 'Transição · círculo', x: cx, y: cy, width: r, height: r, color: o.color, fromEnd: len,
       keys: { scale: [kf(0, 0, ease.expoIn), kf(len - 1 / 30, 1)] } });
   },
+  /**
+   * the other half, at the start of the next scene: a disc in the cover color that hides the whole frame on its first
+   * frame (sized from (cx, cy) to the farthest corner, not from the frame center) and shrinks into (cx, cy) with
+   * expoOut, uncovering the scene from the edges in. Start the scene with this; `circle` closes the previous one.
+   */
+  circleOpen(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number }): LayerSpec {
+    frameOf(o, 'transitions.circleOpen');
+    const len = o.length ?? 0.45;
+    const cx = o.cx ?? o.width / 2;
+    const cy = o.cy ?? o.height / 2;
+    const r = Math.hypot(Math.max(cx, o.width - cx), Math.max(cy, o.height - cy)) * 2 + 40;
+    return layer.ellipse({ name: 'Transição · círculo abre', x: cx, y: cy, width: r, height: r, color: o.color, start: 0, duration: len,
+      keys: { scale: [kf(0, 1, ease.expoOut), kf(len, 0)] } });
+  },
   /** panel with rounded leading edge rises from the bottom (or slides from a side) */
   bar(o: { color: string; width: number; height: number; from?: 'bottom' | 'top' | 'left' | 'right'; length?: number; radius?: number }): LayerSpec {
+    frameOf(o, 'transitions.bar');
     const len = o.length ?? 0.38;
     const w = o.width + 160;
     const h = o.height + 220;
@@ -1070,6 +1196,7 @@ export const transitions = {
   },
   /** three diagonal stripes sweep across; the last color ends covering the frame */
   stripes(o: { colors: [string, string, string]; width: number; height: number; length?: number; angle?: number }): LayerSpec[] {
+    frameOf(o, 'transitions.stripes');
     const len = o.length ?? 0.5;
     const ang = o.angle ?? -12;
     const diag = Math.hypot(o.width, o.height);

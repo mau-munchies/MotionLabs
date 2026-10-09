@@ -15,8 +15,10 @@ frames, fix, then export. The same folder opens in the visual editor for humans.
   If `npx motionlabs` is not found, the package is not installed in this project — tell the user to run
   `npm i -D <path-or-git-url-of-motionlabs>` and `npx motionlabs setup`.
 
-**Before your first video in a session, read the full guide**: MCP `motion_guide` or `npx motionlabs guide`.
-It has the exact format, the transition pattern, timing/easing recipes and the QA checklist.
+**Before your first video in a session, read the guide's core in full**: MCP `motion_guide` or `npx motionlabs guide`.
+It has the mandatory workflow, the quality rules, the essential format, recipes by scene type and the QA checklist,
+plus an index of per-topic references (text, effects/light, 3D, HTML, vector, audio, catalog, every lint rule…):
+open one by name with `motion_guide { "ref": "<name>" }` or `npx motionlabs guide <name>` when the task needs it.
 
 ## Workflow
 

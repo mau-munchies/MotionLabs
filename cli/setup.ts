@@ -36,7 +36,8 @@ function agentsSection(videosDir: string) {
 Este projeto cria vídeos de motion design com **Motionlabs** (project.json → MP4).
 - Projetos de vídeo ficam em \`${videosDir}/<nome>.motion/\` (project.json + assets/). Renders vão para \`exports/\` dentro de cada pasta.
 - Ferramentas: MCP \`motionlabs\` (preferido) ou CLI \`npx motionlabs help\`. SDK: \`motionlabs/sdk\` e \`motionlabs/node\`.
-- Antes de criar um vídeo, leia o guia: \`npx motionlabs guide\` (ou a ferramenta MCP \`motion_guide\`).
+- Antes de criar um vídeo, leia o núcleo do guia inteiro: \`npx motionlabs guide\` (ou a ferramenta MCP \`motion_guide\`);
+  referências por tema quando precisar: \`npx motionlabs guide <nome>\` / \`motion_guide { ref: "<nome>" }\`.
 - Sempre revise frames (\`npx motionlabs stills <pasta>\` / \`render_stills\`) antes de exportar.
 - Editor visual para humanos: \`npx motionlabs studio --projects ${videosDir}\`.
 ${MARK_END}

@@ -6,7 +6,7 @@
  * (project, time).
  */
 import type { HtmlProps, Project } from '../model/schema';
-import type { AssetRegistry } from './assets';
+import type { AssetRegistry, UsedText } from './assets';
 
 const FREEZE = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent}';
 
@@ -48,20 +48,74 @@ export function formatVar(v: number | string, decimals?: number, locale?: string
   return String(Math.round(v * 100) / 100);
 }
 
-/** the SVG (as a data URL) of the layer at raster scale k */
-export async function htmlSvg(p: HtmlProps, k: number, project: Project, registry: AssetRegistry): Promise<string> {
+/**
+ * the layer's DOM (a detached `.ml-html` box with its <style>: fonts, frozen animations, the layer's css, vars
+ * substituted) — what the raster draws, and what the review measures for text cut inside the box (html-overflow)
+ */
+export async function htmlRoot(p: HtmlProps, project: Project, registry: AssetRegistry): Promise<Element> {
   const asset = (id: string) => registry.assetDataUrl(project, id);
   const html = await substitute(p.html, p.vars, asset, true);
   const css = await substitute(p.css, p.vars, asset, false);
-  const fonts = await registry.fontFacesFor(project, `${p.html}\n${p.css}`);
   const varCss = Object.entries(p.vars).map(([n, v]) => `--${n}:${typeof v === 'number' ? String(v) : v};`).join('');
   // XHTML: parse as HTML, serialize as XML (foreignObject content must be well-formed)
   const doc = new DOMParser().parseFromString(`<div class="ml-html">${html}</div>`, 'text/html');
   const root = doc.body.firstElementChild!;
   root.setAttribute('style', `width:${p.width}px;height:${p.height}px;overflow:hidden;position:relative;${varCss}`);
   const style = doc.createElement('style');
-  style.textContent = `${fonts}\n${FREEZE}\n.ml-html{box-sizing:border-box}\n${css}`;
+  const rest = `${FREEZE}\n.ml-html{box-sizing:border-box}\n${css}`;
+  style.textContent = rest;
   root.insertBefore(style, root.firstChild);
+  // only the font faces the text really uses go in (see fontFacesFor, QA v1.1 R-11); CSS `content` strings count too
+  const fonts = await registry.fontFacesFor(project, `${p.html}\n${p.css}`, usedText(root, css));
+  style.textContent = `${fonts}\n${rest}`;
+  return root;
+}
+
+let probe: HTMLIFrameElement | null = null;
+
+/**
+ * What the layer's text draws — font-family list, weight, style and characters per text run — read from the computed
+ * style of a copy laid out in a hidden iframe (its own document: the layer's css never touches the page). null outside
+ * a browser (every face is embedded then).
+ */
+function usedText(root: Element, extraChars: string): UsedText[] | null {
+  if (typeof document === 'undefined' || !document.body) return null;
+  if (!probe || !probe.isConnected) {
+    probe = document.createElement('iframe');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.tabIndex = -1;
+    probe.style.cssText = 'position:fixed;left:-20000px;top:0;width:10px;height:10px;border:0;visibility:hidden;pointer-events:none';
+    document.body.appendChild(probe);
+  }
+  const d = probe.contentDocument, win = probe.contentWindow;
+  if (!d?.body || !win) return null;
+  const copy = d.importNode(root, true) as Element;
+  d.body.appendChild(copy);
+  try {
+    const runs = new Map<string, UsedText>();
+    const add = (el: Element, chars: string) => {
+      const cs = win.getComputedStyle(el);
+      const key = `${cs.fontFamily}|${cs.fontWeight}|${cs.fontStyle}`;
+      if (!runs.has(key)) runs.set(key, { family: cs.fontFamily, weight: Number(cs.fontWeight) || 400, italic: cs.fontStyle !== 'normal', chars: '' });
+      runs.get(key)!.chars += chars;
+    };
+    add(copy, '');
+    const walk = d.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement;
+      if (el && el.tagName !== 'STYLE' && n.nodeValue) add(el, n.nodeValue);
+    }
+    // ::before/::after content is not a text node: its characters ride on every run
+    for (const r of runs.values()) r.chars += extraChars;
+    return [...runs.values()];
+  } finally {
+    copy.remove();
+  }
+}
+
+/** the SVG (as a data URL) of the layer at raster scale k */
+export async function htmlSvg(p: HtmlProps, k: number, project: Project, registry: AssetRegistry): Promise<string> {
+  const root = await htmlRoot(p, project, registry);
   const xhtml = new XMLSerializer().serializeToString(root);
   const W = Math.ceil(p.width * k), H = Math.ceil(p.height * k);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${p.width} ${p.height}"><foreignObject x="0" y="0" width="${p.width}" height="${p.height}">${xhtml}</foreignObject></svg>`;

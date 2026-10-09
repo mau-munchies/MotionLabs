@@ -12,6 +12,7 @@ import path from 'node:path';
 import type { Brand } from '../styles';
 import { defineBrand } from '../styles/brand';
 import { importAssets, ProjectError, readProject, writeProject, type ImportFile } from './io';
+import { asSetup } from './projectReplace';
 
 /** a kit as stored in brand.json (files relative to the kit folder) */
 export type BrandKit = Brand;
@@ -135,7 +136,8 @@ export function applyBrand(projectDir: string, idOrPath: string, o: { root?: str
   project.brand = { ...embedded, assets };
   project.settings.brand = brand.id;
   if (o.background && brand.palette?.background) project.settings.background = brand.palette.background;
-  writeProject(projectDir, project);
+  // setup, like importAssets: after createProject(overwrite) the new project is not saved yet
+  asSetup(() => writeProject(projectDir, project));
   return { brand, project, assets };
 }
 

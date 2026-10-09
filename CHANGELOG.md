@@ -1,5 +1,119 @@
 # Changelog
 
+## 1.1.0 — rascunho (não lançado; a versão do pacote continua 1.0.0)
+
+Qualidade de motion: fluidez de verdade entre keyframes, luz, texto vivo numa camada só, planos 3D com câmera 3D,
+camada HTML para telas de interface e um lint que pega os erros que custaram nota ao agente. Na revalidação às cegas
+(mesmos briefings, agente novo, só a documentação, 2 avaliadores), o Motionlabs ficou em 1º nos 4 rankings, com média
+7,98 (Remotion 7,45, HyperFrames 7,38; na v1.0 eram 7,55 / 7,2 / 7,2).
+
+### Novo
+- **Planos 3D:** `rotationX`, `rotationY` e `z` em qualquer camada ou null, todos animáveis; com um deles ≠ 0 a camada
+  vira um plano visto em perspectiva (`settings.perspective`, padrão = lente de 50 mm). Grupos 3D (null + filhos) giram
+  como um objeto só e se ordenam por profundidade; o desenho é na CPU, determinístico e igual no preview e no export.
+  Motion blur 3D amostra o plano já projetado (pais e câmeras incluídos).
+- **Câmera 3D:** `props.mode: "3d"` na camada `camera`, com alvo x/y/z, órbita (`orbitX`/`orbitY`), `dolly`, campo de
+  visão (`fov`) e roll; `parallax: 0` mantém HUDs fixos. A câmera 2D continua o padrão.
+- **Camada HTML** (`layer.html`, tipo `html`): HTML/CSS desenhado pelo navegador do preview e do export, sem scripts,
+  com `vars` animáveis por keyframe (como variável CSS e como texto: `{{n:0}}`, `{{preco:2:pt-BR}}`) e `{{asset:<id>}}`;
+  rasteriza na resolução em que aparece — o jeito certo de fazer telas de app, editores e dashboards, inclusive em 3D.
+- **Texto vivo** (uma camada só, sem calcular larguras): texto rico `props.spans` (cor/peso/itálico por trecho);
+  animadores `typing` (digitação com cursor que pisca), `scramble` (decodifica com semente) e `swap` (troca a palavra
+  letra a letra — uma palavra ou uma lista, uma a cada `every` s); `box: "ink"` mede a caixa pelos glifos desenhados e
+  `anchor: 'left' | 'right'` (SDK) põe a borda no x. SDK: `textAnim.typewriter/scramble/swap`.
+- **Luz e VFX:** efeitos `fx.bloom` (limiar, várias escalas, em luz linear), `fx.edgeGlow` (contorno luminoso) e
+  `fx.sheen` (faixa de luz que varre a camada); blend `add` em luz linear.
+- **Fluidez:** easings `backOut`, `elastic` e `bounce`; keyframe contínuo (`continuous`: passa pelo valor sem parar,
+  com inclinação limitada para não passar do vizinho); mola que herda a velocidade de chegada; `lag` no parenting
+  (follow-through dos filhos); `settings.autoMotionBlur` (blur só no que se move rápido em cada quadro).
+- **Lint da variação do agente:** `hook-missing` (o que `settings.hook.mustShow` lista não aparece até `by` s — o
+  agente preenche a partir do briefing), `number-mismatch` (o mesmo valor em R$/% diferente entre cenas),
+  `cursor-on-phone` (seta de mouse em 9:16/4:5) e `final-frame-fade` (peça principal esmaecendo no último quadro). O
+  crítico conta essas regras e foi calibrado contra as notas cegas (com qualquer defeito forte a estimativa para em 8,4;
+  `review --json` traz a `critique`).
+- **Receitas novas que já usam os recursos da 1.1** (144 no catálogo): `ui-panel-3d`, `card-flip-3d`, `depth-stack`,
+  `title-sheen`, `cta-bounce`, `word-swap`, `prompt-typing` — proporcionais ao formato e com lint limpo em 9:16, 16:9 e 1:1.
+- **Editor:** painel Plano 3D (rotação X/Y, profundidade) e Câmera 3D; seleção, arraste, escala e rotação no plano em
+  perspectiva, com clique na ordem de profundidade; caneta, vértices, trajetórias e cursor sob perspectiva; opção
+  "Passar sem parar (contínuo)" no keyframe; perspectiva e blur automático nas configurações do projeto; timeline
+  redimensionável na vertical; seção **Texto vivo** no Inspector (efeito digitação/embaralhar/trocar palavra com os
+  parâmetros, "Destacar palavra" e trechos com cor/peso/itálico).
+- **Régua de clone** `scripts/bench-clone.ts`: compara um clone ao original cena a cena (curva de movimento,
+  quantidade, posição/escala da tinta, cortes; SSIM no modo `full`) com relatório, curvas e folha lado a lado.
+- **Áudio sintetizado**, sem licença e determinístico (mesma semente = mesmo arquivo): trilhas em 5 estilos (`lofi`,
+  `tech`, `corporate`, `trap`, `cinematic`) com intro, drop e acorde final que resolve antes do fim, a −14 LUFS, já
+  com `settings.beat` exata e marcadores `drop`/`final`; efeitos (`whoosh`, `swoosh`, `pop`, `click`, `riser`, `impact`,
+  `ding`) com o pico alinhado ao instante pedido. CLI `audio music` / `audio sfx` / `audio styles`, Node `musicAsset`,
+  `sfxAsset`, `generateMusic`, `generateSfx` e MCP `audio_generate`. Som que acompanha a imagem: `audio sfx-auto` põe um
+  whoosh em cada transição com cobertura e um clique em cada clique de cursor (sem duplicar); `audio beat-cuts` leva os
+  cortes de cena para a batida sem mudar a duração (Node `sfxForTransitions`, `beatCuts`; MCP `audio_generate` com
+  `kind` `sfx-auto` / `beat-cuts`).
+- **Camada `model`** (modelos 3D): `.glb` ou `.obj` + `.mtl` com texturas (assets `model`/`material`), desenhada por
+  um rasterizador próprio na CPU (z-buffer, textura com correção de perspectiva, luz em espaço linear, antialias) —
+  sem WebGL, idêntica no preview e no export. Sempre 3D: rotação, `z`, pais, câmera 2D/3D e ordem por profundidade dos
+  planos 3D; `fit` na caixa da camada; luz ambiente hemisférica, até 4 luzes direcionais, contorno (`rim`), reflexo e
+  exposição, todos animáveis. Modelo feito em código com o SDK `mesh` (primitivas, `lathe`, texturas procedurais,
+  `mesh.toGlb` + `importGlb`); no editor, arrastar o `.glb` vira uma camada. Referência `modelo-3d` no guia.
+
+### Melhorado
+- **Guia para agentes em duas camadas:** núcleo `docs/AGENT_GUIDE.md` (~10 mil tokens, para ler inteiro) + 14
+  referências por tema em `docs/guide/` (veja *Para agentes*).
+- `motionlabs/node` documentado como entrada única para scripts (reexporta todo o SDK); teste garante que cada nome
+  importado nas docs existe no pacote. Exemplo novo "tela de app em 3D com câmera" na referência `camera-3d`.
+- Lint: camadas em perspectiva medidas pela projeção do render; `faint` amostra a vida toda da camada (faces que
+  trocam, como no card-flip); valores de contador formatados como aparecem na tela.
+- Lint/review — mais regras para o que os avaliadores citaram: `html-overflow` (no review, medido pelo navegador:
+  texto de HTML cortado, em reticências ou coberto), `static-ending` (≥ 3,5 s parado no fim), `text-effect-long`
+  (scramble > 40% do tempo de tela), `small-product` (celular/tela < 45% da largura no 9:16) e `name-mismatch` (info:
+  a mesma persona com nomes diferentes) e `tap-off-center` (toque perto da borda do botão); `transition-gap` ganhou uma janela curta (info) para quadros quase vazios
+  junto ao corte. Menos falsos positivos: `hook-missing` com HTML, `reading-time` em cards que se revezam numa cena,
+  `empty-frame` com tela cheia, `overshoot` em back/elastic/bounce e `linear-motion` em keyframe contínuo; componentes
+  (como o celular em tela cheia) contam pela área que desenham em `empty-frame`, `transition-gap` e `pacing`;
+  `html-overflow` também pega texto de HTML cortado pela borda do quadro. As receitas com toque passaram a mirar o
+  centro do botão.
+- Motion blur 3D processa só a região do plano no obturador (~40% mais rápido, pixels idênticos).
+- `render` deduz o formato pela extensão da saída (`.mov` → ProRes 4444 com alfa) e avisa quando não bate.
+- `motionlabs run` repassa as flags do script (não precisa mais de `--`).
+- Componentes/SDK: rótulo da base no `chart.bars`, "R$" no `testimonial-rich`, `countdown-launch` sem `length`,
+  `applyRecipe`/`createProject` atômicos, `applyFinish` (o acabamento do estilo) no SDK; animador de texto escrito à
+  mão aceita campos omitidos (os padrões são preenchidos).
+- `transitions.circleOpen`: o círculo que abre a cena seguinte cobre o quadro inteiro já no 1º quadro, de qualquer
+  centro (o "diagonal × 2" com expoOut mostrava os cantos quando o centro saía do meio).
+- `ui-panel-3d` aceita a sua tela em HTML+CSS (`html`/`css`) no lugar de título e apoio, recortada nos cantos do painel.
+- `textAnim.typewriter` agora gera o animador `typing` (mesmo ritmo; `stagger` vira `cps = 1/stagger`) e aceita `cps`,
+  `duration` e `caret`.
+
+### Corrigido
+- Planos que sumiam sob câmera 3D: grupos 3D se ordenam entre si e só sequências do mesmo tipo são ordenadas.
+- Plano que atravessa a câmera é recortado no plano próximo em vez de sumir; projeção exata direto da matriz do plano.
+- `lag` não muda mais o empilhamento 3D (o card sumia atrás do painel).
+- Obturador abre em 0 no começo da camada: amostras antes da cena ficavam sem câmera e geravam uma cópia nítida
+  (afetava levemente 2 quadros de `camera-demo` e `cmp-showreel` também na 1.0).
+- Camada HTML grande ou com zoom não sai mais em branco (limite de raster ~8 mil px / 32 Mpx).
+- Camada HTML: um emoji (ex.: "⚡") ou glifo fora da fonte apagava o texto inteiro do elemento; agora só as faces de
+  fonte usadas entram, pré-carregadas, e o texto aparece.
+- `chart.bars`: a linha de referência e o rótulo dela não cobrem mais o valor de uma barra baixa.
+- `depth-stack`: o texto do card de trás fica oculto até ele virar o da frente.
+- CLI pré-compilada: a reconstrução não troca mais a pasta inteira (um comando em execução não perde arquivos;
+  nova tentativa em EPERM no Windows).
+- Easings back/elastic/bounce mantêm o formato depois de um keyframe contínuo.
+
+### Quebra de compatibilidade
+- Nenhuma para projetos 1.0: os campos novos do schema são opcionais e os padrões reproduzem o comportamento anterior
+  (regressão de pixels: 505 quadros iguais, só os 2 quadros do bug do obturador mudaram). O tipo de asset ganhou
+  `model` e `material`, e o `swap.to` aceita uma lista além de uma string.
+- No sentido inverso: um projeto que usa `html`, `model`, planos 3D ou câmera 3D não abre num motor 1.0 (servidores
+  `studio`/`mcp` antigos descartam campos que não conhecem — reinicie-os depois de atualizar).
+
+### Para agentes
+O guia agora tem um **núcleo** para ler inteiro antes do primeiro vídeo — fluxo obrigatório (briefing →
+`settings.hook` e números → storyboard → montar → lint/review → stills → corrigir → render), regras de qualidade para
+Reels, direção de arte, formato essencial, receitas por tipo de cena e o resumo do lint — e **referências por tema**
+para abrir quando a tarefa pede: `motionlabs guide` (núcleo), `motionlabs guide <nome>` (`texto`, `composicao`,
+`camera-3d`, `html`, `vetor`, `audio`, `catalogo`, `lint`… — `motionlabs guide lista` mostra todas) ou MCP
+`motion_guide { ref }`. Preencha `settings.hook` com o que o briefing pede no gancho e use os recursos da 1.1 pelas
+receitas (`ui-panel-3d`, `word-swap`, `prompt-typing`…) antes de montar à mão.
+
 ## 1.0.0 — 2026-10-07
 
 Primeira versão completa: motor de motion design determinístico (`project.json` → MP4) para agentes de IA e pessoas,

@@ -21,10 +21,12 @@ Keyframes ficam na camada e o tempo é relativo ao início dela; a cena define o
 - **Componentes**: [`defineComponent`](#definecomponent)
 - **Áudio e batida**: [`beat`](#beat) · [`bar`](#bar) · [`snapToBeat`](#snaptobeat) · [`onBeats`](#onbeats) · [`beatPulse`](#beatpulse) · [`audioTrack`](#audiotrack) · [`envelopeValues`](#envelopevalues)
 - **Edição (cortes, sequências, transições)**: [`splitLayer`](#splitlayer) · [`freeId`](#freeid) · [`splitInScene`](#splitinscene) · [`deleteLayer`](#deletelayer) · [`closeGap`](#closegap) · [`slipVideo`](#slipvideo) · [`transition`](#transition) · [`cutOnBeat`](#cutonbeat) · [`split`](#split) · [`sequence`](#sequence) · [`nextClip`](#nextclip) · [`EditError`](#editerror)
-- **style**: [`style`](#style)
+- **style**: [`style`](#style) · [`applyFinish`](#applyfinish)
+- **mesh**: [`encodePng`](#encodepng) · [`mesh`](#mesh)
 - **brand**: [`defineBrand`](#definebrand)
-- **Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo**: [`createProject`](#createproject) · [`importAssets`](#importassets) · [`importSvgString`](#importsvgstring) · [`readProject`](#readproject) · [`writeProject`](#writeproject) · [`validateProject`](#validateproject) · [`resolveProjectDir`](#resolveprojectdir) · [`renderStills`](#renderstills) · [`writeStills`](#writestills) · [`renderVideo`](#rendervideo) · [`stopEngine`](#stopengine) · [`vectorLayerFromSvg`](#vectorlayerfromsvg) · [`svgToVectorItems`](#svgtovectoritems) · [`lottieToScene`](#lottietoscene) · [`lottieToLayers`](#lottietolayers) · [`exportLottie`](#exportlottie) · [`projectToLottie`](#projecttolottie) · [`analyzeAsset`](#analyzeasset) · [`readAnalysis`](#readanalysis) · [`synthBeat`](#synthbeat) · [`encodeWav`](#encodewav) · [`applyRecipe`](#applyrecipe) · [`searchCatalog`](#searchcatalog) · [`getRecipe`](#getrecipe) · [`reframeDir`](#reframedir) · [`reframeProject`](#reframeproject) · [`createBrand`](#createbrand) · [`applyBrand`](#applybrand) · [`listBrands`](#listbrands) · [`readBrand`](#readbrand) · [`updateBrand`](#updatebrand)
-- **Opções**: [`LayerOptions`](#layeroptions) · [`TextOptions`](#textoptions) · [`ShapeOptions`](#shapeoptions) · [`ImageOptions`](#imageoptions) · [`CursorOptions`](#cursoroptions) · [`CameraOptions`](#cameraoptions) · [`NullOptions`](#nulloptions) · [`HtmlOptions`](#htmloptions) · [`VideoOptions`](#videooptions) · [`CompLayerOptions`](#complayeroptions) · [`ProjectOptions`](#projectoptions) · [`DrawOptions`](#drawoptions) · [`GroupTransform`](#grouptransform) · [`ProceduralLayerOptions`](#procedurallayeroptions) · [`ProceduralDefinition`](#proceduraldefinition) · [`ComponentLayerOptions`](#componentlayeroptions) · [`ComponentDefinition`](#componentdefinition) · [`OnBeatsOptions`](#onbeatsoptions) · [`BeatPulseOptions`](#beatpulseoptions) · [`AudioTrackOptions`](#audiotrackoptions) · [`SplitOptions`](#splitoptions) · [`TransitionOptions`](#transitionoptions) · [`SequenceOptions`](#sequenceoptions) · [`CreateOptions`](#createoptions) · [`ImportOptions`](#importoptions) · [`SvgImportOptions`](#svgimportoptions) · [`LottieImportOptions`](#lottieimportoptions) · [`LottieExportOptions`](#lottieexportoptions) · [`BeatSynthOptions`](#beatsynthoptions) · [`AnalyzeOptions`](#analyzeoptions) · [`ApplyOptions`](#applyoptions) · [`ReframeDirOptions`](#reframediroptions) · [`ReframeOptions`](#reframeoptions)
+- **icons**: [`icon`](#icon)
+- **Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo**: [`createProject`](#createproject) · [`importAssets`](#importassets) · [`importSvgString`](#importsvgstring) · [`importGlb`](#importglb) · [`readProject`](#readproject) · [`writeProject`](#writeproject) · [`validateProject`](#validateproject) · [`resolveProjectDir`](#resolveprojectdir) · [`renderStills`](#renderstills) · [`writeStills`](#writestills) · [`renderVideo`](#rendervideo) · [`stopEngine`](#stopengine) · [`vectorLayerFromSvg`](#vectorlayerfromsvg) · [`svgToVectorItems`](#svgtovectoritems) · [`lottieToScene`](#lottietoscene) · [`lottieToLayers`](#lottietolayers) · [`exportLottie`](#exportlottie) · [`projectToLottie`](#projecttolottie) · [`analyzeAsset`](#analyzeasset) · [`readAnalysis`](#readanalysis) · [`synthBeat`](#synthbeat) · [`encodeWav`](#encodewav) · [`musicAsset`](#musicasset) · [`sfxAsset`](#sfxasset) · [`beatCuts`](#beatcuts) · [`sfxForTransitions`](#sfxfortransitions) · [`applyRecipe`](#applyrecipe) · [`searchCatalog`](#searchcatalog) · [`getRecipe`](#getrecipe) · [`reframeDir`](#reframedir) · [`reframeProject`](#reframeproject) · [`createBrand`](#createbrand) · [`applyBrand`](#applybrand) · [`listBrands`](#listbrands) · [`readBrand`](#readbrand) · [`updateBrand`](#updatebrand)
+- **Opções**: [`LayerOptions`](#layeroptions) · [`TextOptions`](#textoptions) · [`ShapeOptions`](#shapeoptions) · [`ImageOptions`](#imageoptions) · [`CursorOptions`](#cursoroptions) · [`CameraOptions`](#cameraoptions) · [`NullOptions`](#nulloptions) · [`HtmlOptions`](#htmloptions) · [`ModelOptions`](#modeloptions) · [`VideoOptions`](#videooptions) · [`CompLayerOptions`](#complayeroptions) · [`ProjectOptions`](#projectoptions) · [`DrawOptions`](#drawoptions) · [`GroupTransform`](#grouptransform) · [`ProceduralLayerOptions`](#procedurallayeroptions) · [`ProceduralDefinition`](#proceduraldefinition) · [`ComponentLayerOptions`](#componentlayeroptions) · [`ComponentDefinition`](#componentdefinition) · [`OnBeatsOptions`](#onbeatsoptions) · [`BeatPulseOptions`](#beatpulseoptions) · [`AudioTrackOptions`](#audiotrackoptions) · [`SplitOptions`](#splitoptions) · [`TransitionOptions`](#transitionoptions) · [`SequenceOptions`](#sequenceoptions) · [`StyleTextOptions`](#styletextoptions) · [`IconOptions`](#iconoptions) · [`CreateOptions`](#createoptions) · [`ImportOptions`](#importoptions) · [`SvgImportOptions`](#svgimportoptions) · [`LottieImportOptions`](#lottieimportoptions) · [`LottieExportOptions`](#lottieexportoptions) · [`BeatSynthOptions`](#beatsynthoptions) · [`AnalyzeOptions`](#analyzeoptions) · [`MusicAssetOptions`](#musicassetoptions) · [`SfxAssetOptions`](#sfxassetoptions) · [`TransitionSfxOptions`](#transitionsfxoptions) · [`ApplyOptions`](#applyoptions) · [`ReframeDirOptions`](#reframediroptions) · [`ReframeOptions`](#reframeoptions)
 
 ## Projeto, cenas e camadas
 
@@ -401,6 +403,16 @@ layer.html('<strong>{{progress:0}}%</strong>', {
   })
 ```
 
+### layer.model
+A 3D model (asset of type "model": a .glb, or an .obj with its .mtl and textures, imported with importAssets; make one with `mesh.*` + `mesh.toGlb`) — or a built-in shape without any file: `layer.model({ shape: 'frasco' }, { color, accentColor, finish })` (frasco, lata, caixa, esfera, joia, anel). Always 3D: turn it with rotationX/rotationY/rotation (keys too), move it in depth with z; it goes through parents, the 3D camera and depth sorting like 3D planes. Drawn by the CPU rasterizer: identical pixels in preview and export.
+```ts
+layer.model(asset: Asset | string | { shape: ModelShape }, o: ModelOptions = {}): LayerSpec
+```
+Opções: [`ModelOptions`](#modeloptions)
+```ts
+layer.model(model, { x: 540, y: 900, size: 800, rim: 0.4, keys: { rotationY: [kf(0, -30), kf(4, 150)], 'props.lights.key.intensity': [kf(0, 0.4), kf(1, 1.2)] } })
+```
+
 ### layer.null
 invisible controller: parent other layers to it (`parent: ctrl`) and animate it to move them together
 ```ts
@@ -521,7 +533,7 @@ layer.text('DECODING', { x: 540, y: 960, size: 120, animate: textAnim.scramble({
 ### textAnim.swap
 Swap the text for `to` at `at` s (layer time), letter by letter: the old letters rise out, the new ones rise in (through a mask; `clip: false` = rise + fade). The new text keeps the old one's alignment edge. On an entrance: `textAnim.rise({ swap: { to: 'depois', at: 1.6 } })`.
 ```ts
-textAnim.swap(to: string, at: number, o: Omit<SwapInput, 'to' | 'at'> & Omit<AnimOpts, 'swap'> = {}): TextAnimator
+textAnim.swap(to: string | string[], at: number, o: Omit<SwapInput, 'to' | 'at'> & Omit<AnimOpts, 'swap'> = {}): TextAnimator
 ```
 ```ts
 layer.text('antes', { x: 540, y: 960, size: 140, animate: textAnim.swap('depois', 1.5) })
@@ -670,6 +682,15 @@ transitions.circle(o: { color: string; width: number; height: number; cx?: numbe
 ```
 ```ts
 scene('A', 3, [layer.text('cena A', { x: 540, y: 960 }), transitions.circle({ color: '#14213D', width: W, height: H })])
+```
+
+### transitions.circleOpen
+the other half, at the start of the next scene: a disc in the cover color that hides the whole frame on its first frame (sized from (cx, cy) to the farthest corner, not from the frame center) and shrinks into (cx, cy) with expoOut, uncovering the scene from the edges in. Start the scene with this; `circle` closes the previous one.
+```ts
+transitions.circleOpen(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number }): LayerSpec
+```
+```ts
+scene('B', 3, [layer.rect({ x: 540, y: 960, width: W, height: H, color: '#F5F1E8' }), transitions.circleOpen({ color: '#14213D', width: W, height: H, cx: 860, cy: 400 })]) // A ended with transitions.circle({ color: '#14213D', width: W, height: H, … })
 ```
 
 ### transitions.bar
@@ -1367,6 +1388,109 @@ const s = style('tech-ousado');
 project({ name: 'Estilo', aspect: '9:16', style: 'tech-ousado', scenes: [scene('Abertura', 3, [s.label('V2.0 · beta', { x: 540, y: 700 }), s.title('Chegou', { x: 540, y: 860 }), ...s.finish({ width: W, height: H })])] });
 ```
 
+### applyFinish
+The finish of the project's style or brand (grain, paper, light leaks… — what `motionlabs apply <pasta> finish` and motion_apply { id: "finish" } add) on top of the given scenes (default: all) of a project() already built, before writeProject. The overlays cover each whole scene, above every layer; run it after the scenes are complete. Idempotent: the scene's previous "Acabamento · …" layers are replaced, never doubled. Returns what each scene got. Throws when the project has neither `style` nor `brand`.
+```ts
+applyFinish(project: Project, scenes?: number[]): { scene: number; layers: string[] }[]
+```
+```ts
+const p = project({ name: 'Reels', aspect: '9:16', style: 'tech-ousado', scenes: [scene('Abertura', 3, []), scene('Oferta', 4, [])] });
+applyFinish(p); // the style's grain on top of every scene (applyFinish(p, [1]) = only the 2nd); then writeProject
+p;
+```
+
+## mesh
+
+### encodePng
+RGBA bytes → a PNG file (bytes), e.g. textures for OBJ/MTL models written in code
+```ts
+encodePng(width: number, height: number, rgba: ArrayLike<number>): Uint8Array
+```
+```ts
+encodePng(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]) // a red and a blue pixel
+```
+
+### mesh
+3D models made in code for `layer.model`: primitives, transforms, procedural textures and the .glb writer.
+
+### mesh.box
+box of width × height × depth (model units), centered, with uvs per face
+```ts
+mesh.part(mesh.box(1, 1, 1), { color: '#B07A46', roughness: 0.8 })
+```
+
+### mesh.sphere
+UV sphere of radius r (segments around, rings top to bottom)
+```ts
+mesh.part(mesh.sphere(0.5, 48, 24), { color: '#3A5FA8', roughness: 0.2 })
+```
+
+### mesh.cylinder
+cylinder or cone (radius top, radius bottom, height, segments, caps) along +y
+```ts
+mesh.part(mesh.cylinder(0.3, 0.3, 1, 64), { color: '#E8B04A', metallic: 1 })
+```
+
+### mesh.torus
+ring of radius `radius` and tube radius `tube` in the xz plane
+```ts
+mesh.part(mesh.torus(0.5, 0.15), { color: '#C28A0A', metallic: 1, roughness: 0.35 })
+```
+
+### mesh.torusKnot
+(p, q) torus knot — segments × sides × 2 triangles (1000 × 25 = 50k)
+```ts
+mesh.torusKnot(0.5, 0.15, 2, 3, 1000, 25) // 50k triangles
+```
+
+### mesh.lathe
+surface of revolution around +y from a profile of [radius, y] points, bottom to top (bottles, vases, cups)
+```ts
+mesh.lathe([[0, -1], [0.6, -1], [0.62, 0.3], [0.2, 0.6], [0.17, 0.75], [0, 0.75]], 96) // a bottle
+```
+
+### mesh.transform
+a copy scaled, rotated (degrees, x → y → z) and translated
+```ts
+mesh.transform(mesh.cylinder(0.24, 0.24, 0.4), { translate: [0, 0.95, 0], rotate: [0, 0, 0], scale: 1 })
+```
+
+### mesh.merge
+several geometries as one (same material)
+```ts
+mesh.merge(mesh.box(1, 0.1, 1), mesh.transform(mesh.sphere(0.3), { translate: [0, 0.35, 0] }))
+```
+
+### mesh.texture
+procedural texture: fn(u, v) → [r, g, b] or [r, g, b, a] bytes, v = 0 at the top
+```ts
+mesh.texture(256, 256, (u, v) => ((Math.floor(u * 8) + Math.floor(v * 8)) % 2 ? [240, 240, 240] : [30, 30, 30]))
+```
+
+### mesh.part
+one part of a model: a geometry and its material
+```ts
+mesh.part(geometry: Geometry, material: MaterialSpec = {}): MeshPartSpec
+```
+```ts
+mesh.part(mesh.box(), { color: '#ffffff', texture: mesh.texture(64, 64, (u) => [u * 255, 120, 60]) })
+```
+
+### mesh.toGlb
+the parts as a .glb file (bytes): write it and import it with importAssets
+```ts
+mesh.toGlb([mesh.part(mesh.sphere(), { color: '#3A5FA8' })]) // Uint8Array — fs.writeFileSync('bola.glb', …)
+```
+
+### mesh.triangles
+triangles of a geometry
+```ts
+mesh.triangles(g: Geometry)
+```
+```ts
+mesh.triangles(mesh.torusKnot())
+```
+
 ## brand
 
 ### defineBrand
@@ -1379,6 +1503,331 @@ defineBrand(o: unknown): Brand
 const marca = defineBrand({ id: 'minha-marca', name: 'Minha Marca', base: 'ludico-jovem', palette: { background: '#FFF6E5', ink: '#2B1D0E', signature: '#E4572E' } });
 const s = style(marca);
 project({ name: 'Marca', aspect: '9:16', brand: marca, scenes: [scene('Abertura', 3, [s.title('Suco de verdade', { x: 540, y: 860 })])] });
+```
+
+## icons
+
+### icon
+`icon.bolt({...})`, `icon.arrowRight({...})`, or `icon.layer('arrow-right', {...})`; plus `icon.items`, `icon.svg`, `icon.names`
+
+### icon.names
+os nomes dos ícones (para `icon.layer(nome)`, `icon.items`, `icon.svg`)
+```ts
+icon.names: ICON_NAMES
+```
+```ts
+icon.names.length
+```
+
+### icon.layer
+camada vector do ícone `name` centrada em (x, y): size (px, padrão 96), color, stroke (grade de 24; padrão 2), style line|solid + opções de camada
+```ts
+icon.layer: iconLayer
+```
+```ts
+icon.layer('arrow-right', { x: 540, y: 1400, size: 72, color: '#14161C' })
+```
+
+### icon.items
+os itens vetoriais do ícone (grupos v.*), centrados em (0,0) — para compor dentro de outro layer.vector
+```ts
+layer.vector([v.circle(60), v.fill('#3A5FA8'), ...icon.items('check', { size: 64, color: '#ffffff' })], { x: 540, y: 960 })
+```
+
+### icon.svg
+o ícone como string <svg> (viewBox 0 0 24 24; size, color, stroke, style) — para camadas html
+```ts
+icon.svg('bell', { size: 32, color: '#ffffff' })
+```
+
+### icon.bolt
+ícone raio (energia, rapidez) — camada vector; mesmas opções de icon.layer
+```ts
+icon.bolt(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.bolt({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' })
+```
+
+### icon.check
+ícone visto (feito, aprovado) — camada vector; mesmas opções de icon.layer
+```ts
+icon.check(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.check({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.x
+ícone xis (fechar, erro) — camada vector; mesmas opções de icon.layer
+```ts
+icon.x(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.x({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.plus
+ícone mais (adicionar) — camada vector; mesmas opções de icon.layer
+```ts
+icon.plus(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.plus({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.minus
+ícone menos (remover) — camada vector; mesmas opções de icon.layer
+```ts
+icon.minus(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.minus({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.star
+ícone estrela (avaliação, destaque) — camada vector; mesmas opções de icon.layer
+```ts
+icon.star(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.star({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' })
+```
+
+### icon.heart
+ícone coração (curtir, favorito) — camada vector; mesmas opções de icon.layer
+```ts
+icon.heart(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.heart({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' })
+```
+
+### icon.arrowRight
+ícone seta para a direita (avançar, CTA) — camada vector; mesmas opções de icon.layer
+```ts
+icon.arrowRight(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.arrowRight({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.arrowLeft
+ícone seta para a esquerda (voltar) — camada vector; mesmas opções de icon.layer
+```ts
+icon.arrowLeft(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.arrowLeft({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.arrowUp
+ícone seta para cima (subir, crescer) — camada vector; mesmas opções de icon.layer
+```ts
+icon.arrowUp(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.arrowUp({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.arrowDown
+ícone seta para baixo (baixar, cair) — camada vector; mesmas opções de icon.layer
+```ts
+icon.arrowDown(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.arrowDown({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.chevronRight
+ícone chevron (próximo, lista) — camada vector; mesmas opções de icon.layer
+```ts
+icon.chevronRight(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.chevronRight({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.play
+ícone play (vídeo, começar) — camada vector; mesmas opções de icon.layer
+```ts
+icon.play(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.play({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' })
+```
+
+### icon.pause
+ícone pausa — camada vector; mesmas opções de icon.layer
+```ts
+icon.pause(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.pause({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.bell
+ícone sino (notificação) — camada vector; mesmas opções de icon.layer
+```ts
+icon.bell(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.bell({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' })
+```
+
+### icon.lock
+ícone cadeado (segurança, privacidade) — camada vector; mesmas opções de icon.layer
+```ts
+icon.lock(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.lock({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.clock
+ícone relógio (tempo, agenda) — camada vector; mesmas opções de icon.layer
+```ts
+icon.clock(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.clock({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.chartUp
+ícone gráfico subindo (crescimento, métrica) — camada vector; mesmas opções de icon.layer
+```ts
+icon.chartUp(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.chartUp({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.sparkle
+ícone brilho (IA, novidade) — camada vector; mesmas opções de icon.layer
+```ts
+icon.sparkle(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.sparkle({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' })
+```
+
+### icon.wifi
+ícone wi-fi (status bar, conexão) — camada vector; mesmas opções de icon.layer
+```ts
+icon.wifi(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.wifi({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.battery
+ícone bateria (status bar) — camada vector; mesmas opções de icon.layer
+```ts
+icon.battery(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.battery({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.signal
+ícone sinal de celular (status bar) — camada vector; mesmas opções de icon.layer
+```ts
+icon.signal(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.signal({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.search
+ícone lupa (busca) — camada vector; mesmas opções de icon.layer
+```ts
+icon.search(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.search({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.user
+ícone pessoa (perfil, conta) — camada vector; mesmas opções de icon.layer
+```ts
+icon.user(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.user({ x: 540, y: 960, size: 96, color: '#FBC751', style: 'solid' })
+```
+
+### icon.home
+ícone casa (início) — camada vector; mesmas opções de icon.layer
+```ts
+icon.home(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.home({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.mail
+ícone envelope (e-mail, mensagem) — camada vector; mesmas opções de icon.layer
+```ts
+icon.mail(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.mail({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.calendar
+ícone calendário (data, agenda) — camada vector; mesmas opções de icon.layer
+```ts
+icon.calendar(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.calendar({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.cart
+ícone carrinho (compra) — camada vector; mesmas opções de icon.layer
+```ts
+icon.cart(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.cart({ x: 540, y: 960, size: 96, color: '#FBC751' })
+```
+
+### icon.download
+ícone download (baixar, instalar) — camada vector; mesmas opções de icon.layer
+```ts
+icon.download(o?: IconOptions): LayerSpec
+```
+Opções: [`IconOptions`](#iconoptions)
+```ts
+icon.download({ x: 540, y: 960, size: 96, color: '#FBC751' })
 ```
 
 ## Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo
@@ -1411,6 +1860,16 @@ importSvgString(dirOrFile: string, name: string, svg: string): Asset
 ```
 ```ts
 importSvgString(dir, 'circulo', '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40"/></svg>')
+```
+
+### importGlb
+Writes GLB bytes (e.g. `mesh.toGlb([...])` from the SDK) as a model asset — for 3D models made in code.
+ const [joia] = [importGlb(dir, 'joia', mesh.toGlb([mesh.part(mesh.torusKnot(), { color: '#E8B04A', metallic: 1 })]))];
+```ts
+importGlb(dirOrFile: string, name: string, glb: Uint8Array): Asset
+```
+```ts
+importGlb(dir, 'joia', mesh.toGlb([mesh.part(mesh.torusKnot(), { color: '#E8B04A', metallic: 1, roughness: 0.3 })]))
 ```
 
 ### readProject
@@ -1451,7 +1910,7 @@ resolveProjectDir('videos/lancamento.motion/project.json') // aceita a pasta ou 
 ```
 
 ### renderStills
-Renders stills of a project (tracked: `motionlabs run` waits for it).
+Renders frames with the same renderFrame as the export and returns a labelled contact sheet: `renderStills(dir, opts?)` → `{ sheet (PNG Buffer), times, width, height }`. Options: `times` (seconds, explicit) or `every` (one frame every N s, default 0.5; at most 200 frames), `columns` (default 6), `thumbWidth` (px per thumbnail, default 270).
 ```ts
 renderStills(...args: Parameters<typeof renderStillsImpl>): ReturnType<typeof renderStillsImpl>
 ```
@@ -1460,7 +1919,7 @@ renderStills(...args: Parameters<typeof renderStillsImpl>): ReturnType<typeof re
 ```
 
 ### writeStills
-renderStills + writes the contact sheet PNG to `outPng` — review it before rendering the video.
+renderStills + writes the contact sheet PNG to `outPng` — review it before rendering the video. `writeStills(dir, outPng, { times | every, columns, thumbWidth })` (same options as renderStills); returns the result plus `outPath`.
 ```ts
 async writeStills(dirOrFile: string, outPng: string, opts: StillsOptions = {})
 ```
@@ -1469,7 +1928,7 @@ writeStills(dir, 'revisao.png', { times: [0, 1.5, 3] })
 ```
 
 ### renderVideo
-Renders a project to a video file (tracked: `motionlabs run` waits for it).
+Renders the video: `renderVideo(dir, outPath, onProgress?, opts?)`. `onProgress(frame, total, state)` is called while it renders. Options: `format` — `mp4` (default: H.264 + the soundtrack of project.audio), `webm-alpha` (VP9 with transparency), `mov-alpha` (ProRes 4444 with alpha), `png` (sequence in a .zip, or a folder when outPath does not end in .zip) or `gif`; `transparent` (png only: keep the alpha); `gif: { fps (default 15), width (default 480) }`; `concurrency` (parallel render pages; default half the CPU cores, at most 4). In Node the format comes from `format`, not from the extension (the CLI deduces it: .mov → mov-alpha). Returns `{ outPath, frames, durationSec, width, height, seconds, warnings, loudness? }`. Time (measured on a 4-core machine, default concurrency): ~0.2 s per frame for a 1080×1920 project with text/vectors/HTML/3D, ~0.4 s with bloom/heavy blur, up to ~0.7 s for long HTML + 3D + motion blur projects — a 15 s 9:16 video takes ~1.5–5 min; check `seconds` / `frames` on yours. Call `stopEngine()` at the end of the script.
 ```ts
 renderVideo(...args: Parameters<typeof renderVideoImpl>): ReturnType<typeof renderVideoImpl>
 ```
@@ -1590,6 +2049,45 @@ encodeWav(samples: Float32Array, sampleRate: number): Uint8Array
 ```ts
 const { samples, sampleRate } = synthBeat({ bpm: 120, seconds: 4 });
 encodeWav(samples, sampleRate); // bytes de um .wav (grave com fs.writeFileSync e importe)
+```
+
+### musicAsset
+Synthesized soundtrack, license-free and deterministic: `musicAsset(dir, { style, bpm?, key?, seed?, duration? })` writes the WAV into assets/ and ADDS it to the saved project.json (a `role: "music"` clip replacing an earlier generated one, `settings.beat` with the exact grid, `settings.loudness: -14` if unset, markers "drop"/"final"); `add: false` only imports. Styles: lofi, tech, corporate, trap, cinematic. Returns `{ asset, clip, music: { bpm, drop, resolveAt, sections, lufs } }`. It reads and rewrites project.json: call it AFTER writeProject (a later writeProject of an older project object drops the soundtrack).
+```ts
+musicAsset(dirOrFile: string, o: MusicAssetOptions = {}): MusicAssetResult
+```
+Opções: [`MusicAssetOptions`](#musicassetoptions)
+```ts
+musicAsset(dir, { style: 'tech', seed: 3 }).music // { bpm: 124, drop, resolveAt, … } + clip, beat grid, markers
+```
+
+### sfxAsset
+A synthesized sound effect: `sfxAsset(dir, kind, { at?, duration?, brightness?, pitch?, seed?, volume? })` — kinds whoosh, swoosh, pop, click, riser, impact, ding. With `at`, it is added to the saved project as an sfx clip with alignPeak (its loudest moment lands on `at`). Out-of-range values are refused, not clamped: a duration outside the range of its kind, brightness outside 0–1, pitch beyond ±24 semitones, `at` past the end of the video. Call it AFTER writeProject, like musicAsset.
+```ts
+sfxAsset(dirOrFile: string, kind: SfxKind, o: SfxAssetOptions = {}): SfxAssetResult
+```
+Opções: [`SfxAssetOptions`](#sfxassetoptions)
+```ts
+sfxAsset(dir, 'impact', { at: 13.5, brightness: 0.3 }) // one more: the logo lands on the final chord
+```
+
+### beatCuts
+Moves the scene cuts onto `settings.beat` (set it first, e.g. with musicAsset): `beatCuts(dir, { apply: true, every?: "beat" | "half" | "bar" })`; the total duration stays the same. Without `apply` it only returns the plan (`cuts`, and `durations: [{ scene, from, to }]` for the scenes whose length changes — a shorter scene may need its reading times checked). Works on the saved project: after writeProject and musicAsset, before sfxForTransitions; if the script keeps editing the project object, readProject it again afterwards.
+```ts
+beatCuts(dirOrFile: string, o: BeatCutOptions & { apply?: boolean } = {}): BeatCutsResult
+```
+```ts
+beatCuts(dir, { apply: true }).cuts // scene cuts moved onto the beat (same total duration)
+```
+
+### sfxForTransitions
+Sound that follows the picture: a whoosh/swoosh on every transition with a cover and a click on every cursor click, without duplicating clips already there (`dryRun: true` only plans). Works on the saved project — the guide's order is musicAsset → beatCuts({ apply: true }) → sfxForTransitions.
+```ts
+sfxForTransitions(dirOrFile: string, o: TransitionSfxOptions = {}): TransitionSfxResult
+```
+Opções: [`TransitionSfxOptions`](#transitionsfxoptions)
+```ts
+sfxForTransitions(dir).add.length // whooshes on the covers, clicks on the touches
 ```
 
 ### applyRecipe
@@ -1723,8 +2221,8 @@ updateBrand('minha-marca', { palette: { accent: '#B7C26A' } }).brand.palette // 
 | `scaleX?` | `number` |  |
 | `scaleY?` | `number` |  |
 | `rotation?` | `number` |  |
-| `rotationX?` | `number` | 3D tilt (degrees) around the horizontal axis — top edge goes away for positive values. Makes the layer a 3D plane |
-| `rotationY?` | `number` | 3D turn (degrees) around the vertical axis — the right edge goes away for positive values |
+| `rotationX?` | `number` | 3D tilt (degrees) around the horizontal axis — positive values bring the top edge closer (the bottom goes away). Makes the layer a 3D plane |
+| `rotationY?` | `number` | 3D turn (degrees) around the vertical axis — positive values bring the right edge closer (the left goes away) |
 | `z?` | `number` | depth in px: + farther (smaller, toward the center), − closer. Perspective: project({ perspective }) |
 | `opacity?` | `number` |  |
 | `visible?` | `boolean` |  |
@@ -1753,7 +2251,7 @@ Inclui também tudo de [`LayerOptions`](#layeroptions).
 | `lineHeight?` | `number` |  |
 | `letterSpacing?` | `number` |  |
 | `align?` | `'left' \| 'center' \| 'right'` |  |
-| `animate?` | `TextAnimatorInput \| TextAnimator \| null` | letter / word / line animation (see textAnim; a hand-written animator may leave defaulted fields out) |
+| `animate?` | `TextAnimatorInput \| TextAnimator \| null` | letter / word / line animation (see textAnim). A hand-written animator may leave defaulted fields out: unit "letter", order "forward", seed 1, clip false, no in/out; a phase written in part rests at x/y 0, scale 1, rotation 0 and starts/ends at opacity 0 (delay 0, duration 0.5, stagger 0.03, easing expoOut in / expoIn out). Only the exit: `animate: { out: textAnim.exitUp() }` or `animate: { unit: 'word', out: { y: -1, duration: 0.4 } }` |
 | `onPath?` | `{ path: BezierPathData` | text on a path (letters on the curve, rotated to it): `path` in the layer's local space ((0,0) = layer position), e.g. v.shape.circle(300) or v.shape.points([...], { smooth: 1 }); `offset` (px, animatable as "props.onPath.offset") |
 | `fit?` | `true \| { width?: number` | keep it inside a width: the size shrinks (never grows) until the longest line fits, measured with the font's real widths — `true` = 90% of the frame (or comp) width, `{ width, minSize }` for your own. Use it for names/titles that may get longer (a client's brand): the text keeps fitting when it changes. |
 | `box?` | `'line' \| 'ink'` | what x/y (through anchorX/anchorY) hold: 'line' (default) = the advance box; 'ink' = the painted glyphs, so anchor: 'left' puts the first letter's ink exactly on x and the vertical center is what you see |
@@ -1821,6 +2319,30 @@ Inclui também tudo de [`LayerOptions`](#layeroptions).
 | `height` | `number` |  |
 | `css?` | `string` | styles for the markup (no scripts; CSS animations/transitions are switched off — animate with vars) |
 | `vars?` | `Record<string, number \| string>` | animatable values: each reaches the markup as a CSS custom property (`var(--progress)`) and as `{{progress}}` text; keyframe them with keys: { 'props.vars.progress': [kf(0, 0), kf(1, 100)] } |
+
+### ModelOptions
+Inclui também tudo de [`LayerOptions`](#layeroptions).
+
+| opção | tipo | descrição |
+|---|---|---|
+| `width?` | `number` | the box the model is fitted into, px (default: a square of `size`) |
+| `height?` | `number` |  |
+| `size?` | `number` | square box side when width/height are not given (default 600) |
+| `fit?` | `'contain' \| 'cover' \| 'none'` | contain (default: the whole model fits the box), cover (fills it), none (1 model unit = 1 px) |
+| `ambient?` | `number` | hemispheric ambient light: strength (default 0.45), color from above and from below |
+| `skyColor?` | `string` |  |
+| `groundColor?` | `string` |  |
+| `lights?` | `{ id?: string` | directional lights (max 4; default a warm key from the upper left and a cool fill from the right). azimuth: where the light comes from, 0 = the camera side, 90 = right, −90 = left; elevation: 90 = above. Animate with keys: { 'props.lights.key.intensity': [...] } (ids default to key, fill, light3, light4) |
+| `rim?` | `number` | edge light at grazing angles: strength (default 0.25), color, falloff exponent (default 3) |
+| `rimColor?` | `string` |  |
+| `rimPower?` | `number` |  |
+| `specular?` | `number` | highlight strength (default 1) and overall light multiplier (default 1) |
+| `exposure?` | `number` |  |
+| `cull?` | `boolean` | hide faces seen from behind (default true) |
+| `flatShading?` | `boolean` | facets instead of smooth shading |
+| `color?` | `string` | built-in shapes (layer.model({ shape: 'frasco' })): body color, accent color (cap, lid, band, stone), finish |
+| `accentColor?` | `string` |  |
+| `finish?` | `'brilhante' \| 'fosco' \| 'metal'` |  |
 
 ### VideoOptions
 Inclui também tudo de [`ImageOptions`](#imageoptions).
@@ -2030,6 +2552,14 @@ Inclui também tudo de [`OnBeatsOptions`](#onbeatsoptions).
 | `width?` | `number` | frame size (dip / whip) |
 | `height?` | `number` |  |
 
+### StyleTextOptions
+Options of the kit's text helpers: every layer.text option, plus the letter case.
+Inclui também tudo de [`TextOptions`](#textoptions).
+
+| opção | tipo | descrição |
+|---|---|---|
+| `caps?` | `boolean` | capitals: the style's choice by default (its label font is often in caps); `false` keeps the text as written, `true` forces caps. In caps, words written in mixed case that start in lower case (iOS, iPhone, eBay, macOS) stay as written |
+
 ### StyleKit
 
 | opção | tipo | descrição |
@@ -2037,6 +2567,36 @@ Inclui também tudo de [`OnBeatsOptions`](#onbeatsoptions).
 | `id` | `StyleId` |  |
 | `style` | `Style` |  |
 | `palette` | `Style['palette']` |  |
+
+### MaterialSpec
+
+| opção | tipo | descrição |
+|---|---|---|
+| `name?` | `string` |  |
+| `color?` | `string` | base color (sRGB, like every color of the project) |
+| `opacity?` | `number` |  |
+| `metallic?` | `number` |  |
+| `roughness?` | `number` |  |
+| `emissive?` | `string` |  |
+| `doubleSided?` | `boolean` |  |
+| `texture?` | `MeshTexture` |  |
+
+### MeshPartSpec
+
+| opção | tipo | descrição |
+|---|---|---|
+| `geometry` | `Geometry` |  |
+| `material` | `MaterialSpec` |  |
+
+### IconOptions
+Inclui também tudo de [`LayerOptions`](#layeroptions).
+
+| opção | tipo | descrição |
+|---|---|---|
+| `size?` | `number` | drawn size in px (the 24 px grid scaled; default 96) |
+| `color?` | `string` |  |
+| `stroke?` | `number` | stroke width in grid units (default 2 = 2 px at 24 px) |
+| `style?` | `'line' \| 'solid'` | line (default) or solid |
 
 ### ValidationIssue
 
@@ -2057,7 +2617,7 @@ Inclui também tudo de [`OnBeatsOptions`](#onbeatsoptions).
 | `fps?` | `number` |  |
 | `background?` | `string` |  |
 | `duration?` | `number` |  |
-| `overwrite?` | `boolean` |  |
+| `overwrite?` | `boolean` | replace a project already there. The previous project.json stays aside until writeProject saves the new one: if the script fails or is stopped (Ctrl+C) before that — a recipe refused, an invalid project — it comes back instead of the empty project (kept meanwhile in .project.previous.json) |
 | `style?` | `string` | a ready-made style id (`motionlabs styles`): sets settings.style and the style's background |
 
 ### ImportOptions
@@ -2170,6 +2730,59 @@ Audio analysis on mono PCM samples (pure and deterministic — no I/O): loudness
 | `minBpm?` | `number` | tempo search range (default 60–200) |
 | `maxBpm?` | `number` |  |
 | `beatsPerBar?` | `number` |  |
+
+### MusicAssetOptions
+Inclui também tudo de `Partial<MusicOptions>`.
+
+| opção | tipo | descrição |
+|---|---|---|
+| `add?` | `boolean` | put it in the project (soundtrack clip + settings.beat + markers); default true |
+| `volume?` | `number` | clip volume (default 1) |
+
+### MusicAssetResult
+
+| opção | tipo | descrição |
+|---|---|---|
+| `asset` | `Asset` |  |
+| `clip` | `AudioClip \| null` |  |
+| `music` | `Omit<MusicResult, 'left' \| 'right'>` |  |
+
+### SfxAssetOptions
+Inclui também tudo de `SfxOptions`.
+
+| opção | tipo | descrição |
+|---|---|---|
+| `at?` | `number` | project second where the sound lands (its loudest moment, via alignPeak); omit to only import the asset |
+| `volume?` | `number` | clip volume (default 0.8) |
+
+### SfxAssetResult
+
+| opção | tipo | descrição |
+|---|---|---|
+| `asset` | `Asset` |  |
+| `clip` | `AudioClip \| null` |  |
+| `sfx` | `Omit<SfxResult, 'left' \| 'right'>` |  |
+
+### TransitionSfxOptions
+Inclui também tudo de `AutoSfxOptions`.
+
+| opção | tipo | descrição |
+|---|---|---|
+| `dryRun?` | `boolean` | only plan (nothing is generated or written) |
+
+### TransitionSfxResult
+Inclui também tudo de `AutoSfxPlan`.
+
+| opção | tipo | descrição |
+|---|---|---|
+| `clips` | `AudioClip[]` | the clips added (same order as `add`); empty on a dry run |
+
+### BeatCutsResult
+Inclui também tudo de `BeatCutPlan`.
+
+| opção | tipo | descrição |
+|---|---|---|
+| `applied` | `boolean` |  |
 
 ### RecipeSummary
 

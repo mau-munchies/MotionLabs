@@ -2,7 +2,11 @@
  * Automatic critic (`motionlabs review` / MCP project_review): estimates the 9 criteria a blind motion-design reviewer
  * scores (comparative test, waves 1–4) from what can be read in the project and the lint — no rendering — and points to
  * the concrete fix of the weakest ones. Then it asks the agent 9 yes/no questions to answer while looking at the sheet.
- * Rubric and weights: docs/_rascunho-critico.md. Base 8 per criterion; strong signal −1.5, weak −0.5; floor 5.
+ * Rubric and weights: docs/_rascunho-critico.md. Base 8 per criterion; strong signal −1.5, weak −0.5; floor 5; +0.5 per
+ * verifiable "nível 9" bonus (at most +1 per criterion, cap 9).
+ * Calibration against the blind reviews (v1/v1.1, 4 videos, 2 reviewers each, 6.75–8.35): the critic cannot see
+ * what reviewers praise, so it does not try to fit the number; it gates it — with any strong signal left the estimate
+ * stops at 8.4, so 8.5+ means no visible defect the reviewers cited is still there.
  */
 import type { Layer, Project } from '../model/schema';
 import type { LintIssue } from './lint';
@@ -43,6 +47,25 @@ const GENERIC_DISPLAY = new Set(['inter', 'space grotesk', 'arial', 'helvetica',
 const CTA_WORDS = /\b(baixe|baixar|comece|come[cç]ar|pe[cç]a|compre|comprar|teste|testar|assine|garanta|experimente|cadastre|inscreva|reserve|acesse|saiba|instale|entre|entrar|participe|quero|confira|descubra|ganhe|agende|fale|chame|download|get|start|try|buy|join|sign up)\b/i;
 const BRAND_PROCEDURALS = /^(grid\.|texture\.|pattern\.|light\.|particles\.)/;
 const COVER_RE = /transi|cobertura|wipe|cortina|circle|iris|flood|stripes|swipe/i;
+
+/**
+ * Lint rules that map to a criterion the blind reviewers cut points for (v1.1): text cut or truncated inside an html
+ * layer, an ending that stands still for seconds, text caught mid-scramble, a product too small in its scene, a persona
+ * renamed between scenes. (The near-empty frame after a cut is transition-gap, mapped above.)
+ */
+const DEFECT_RULES: Record<string, [CriterionId, boolean]> = {
+  'html-overflow': ['hero', true],
+  'static-ending': ['cta', true],
+  'text-effect-long': ['polish', true],
+  'small-product': ['hero', true],
+  'name-mismatch': ['brief', true],
+  'tap-off-center': ['polish', true],
+  // a ticker bleeding off the edge or a hand coming from below is on purpose: the reviewers never cut for it
+  'out-of-frame': ['hero', false],
+  'text-in-corner': ['polish', false],
+};
+/** info-level rules that still cost (the persona rename was cited by both reviewers, but lint cannot be sure) */
+const INFO_DEFECTS = new Set(['name-mismatch']);
 
 const lower = (s: unknown) => String(s ?? '').replace(/["']/g, '').trim().toLowerCase();
 const hexRgb = (c: string): [number, number, number] | null => {
@@ -86,7 +109,7 @@ export function critique(project: Project, issues: LintIssue[]): Critique {
   const { width: W, height: H, durationSec: D } = project.settings;
   const signals: CriticSignal[] = [];
   const add = (criterion: CriterionId, strong: boolean, message: string, fix: string) => signals.push({ criterion, strong, message, fix });
-  const has = (rule: string) => issues.filter((i) => i.rule === rule && i.severity !== 'info');
+  const has = (rule: string) => issues.filter((i) => i.rule === rule && (i.severity !== 'info' || INFO_DEFECTS.has(rule)));
   const layers = allLayers(project);
   const texts = layers.filter((x) => x.layer.type === 'text');
 
@@ -108,6 +131,8 @@ export function critique(project: Project, issues: LintIssue[]): Critique {
   if (tiny.length >= 4) add('polish', false, `${tiny.length} textos pequenos (muitos podem ser UI de mockup)`, 'mensagem importante ≥ 58 px na tela; UI de mockup pode ficar pequena, mas repita a mensagem fora, grande');
   if (has('linear-motion').length + has('overshoot').length >= 2) add('polish', false, 'movimentos lineares ou molas exageradas', 'expoOut nas entradas, expoIn nas saídas; damping maior nas molas');
   for (const i of has('text-out-of-frame')) add('hero', false, i.message, i.fix);
+  // rules the reviewers saw as visible defects (blind v1/v1.1): rule → criterion, strong
+  for (const [rule, [criterion, strong]] of Object.entries(DEFECT_RULES)) for (const i of has(rule)) add(criterion, strong, i.message, i.fix);
 
   // ---------- hook: first big text readable by 0.8 s ----------
   const bigFirst = texts
@@ -190,7 +215,7 @@ export function critique(project: Project, issues: LintIssue[]): Critique {
   // ---------- polish: finishing ----------
   const finishing = procs.some(({ layer }) => /^(texture\.|light\.|fx\.)/.test(String(props(layer).fn ?? ''))) || layers.some(({ layer }) => (layer.effects ?? []).some((e) => e.type === 'glitch' || e.type === 'lut')) || !!project.settings.grade;
   if (!finishing) add('polish', false, 'sem acabamento (grão, light leak, gradação)', 'texture.grain overlay 0,2–0,3 por cima de tudo; settings.grade leve para "colar" as cenas');
-  if (D > 0 && !project.audio?.length) add('polish', false, 'vídeo sem trilha', 'audioTrack com uma trilha e cortes na batida (settings.beat + onBeats)');
+  if (D > 0 && !project.audio?.length) add('polish', false, 'vídeo sem trilha', 'trilha sintetizada, sem download: `motionlabs audio music <pasta> --style tech|lofi|corporate|trap|cinematic` (SDK: musicAsset; já grava settings.beat) e cortes na batida (onBeats)');
 
   // ---------- "nível 9" bonuses (what the blind reviewers praised) ----------
   const bonus = new Map<CriterionId, string[]>();
@@ -200,6 +225,32 @@ export function critique(project: Project, issues: LintIssue[]): Critique {
     return props(layer).fn === 'chart.bars' && Number(p.baseline) > 0 && (!!p.endLabel || !!p.trend);
   })) give('metric', 'gráfico com referência e fecho');
   if (display && !GENERIC_DISPLAY.has(display) && brandDetail && colors.length <= 4) give('identity', 'fonte com personalidade + detalhe de marca + paleta curta');
+  // v1.1: one verifiable bonus (or two) per criterion, so 8.5+ is reachable — but only by a video that does what the blind
+  // reviewers praised AND keeps no strong signal (the 8.4 gate below). Before this the ceiling was ~8.1 by construction.
+  const warns = issues.filter((i) => i.severity !== 'info');
+  if (bigFirst.length && Math.min(...bigFirst) <= 0.05) give('hook', 'título grande já no quadro 0');
+  if (project.settings.hook && !has('hook-missing').length && !has('empty-first-frame').length) give('hook', 'settings.hook declarado e cumprido');
+  const products = layers.filter(({ layer }) => layer.type === 'model' ||
+    (layer.type === 'component' && /phone|device|laptop|ui-panel|screen/.test(String(props(layer).ref ?? ''))) ||
+    (layer.type === 'html' && Number(props(layer).width) >= 0.45 * W));
+  if (products.length && !has('small-product').length) {
+    give('hero', 'produto grande na tela');
+    const scenesWithProduct = new Set(products.map((x) => x.sceneIndex));
+    if (texts.some((x) => scenesWithProduct.has(x.sceneIndex) && Number(props(x.layer).fontSize ?? 0) >= 0.04 * H)) give('hero', 'produto com headline grande ao lado');
+  }
+  if (middle.length >= 2 && new Set(middle).size === 1) give('features', 'um mundo só nas cenas do meio');
+  if (cuts.length && bridged.length === cuts.length && !has('transition-gap').length && !has('crossfade-only').length) {
+    give('transitions', 'toda troca de cena tem transição desenhada, sem lacuna');
+  }
+  if ((calls.length || ctaComp.length) && !has('static-ending').length && !has('final-hold').length && !has('final-frame-fade').length) {
+    give('cta', 'chamada legível e viva até o último quadro');
+  }
+  const roles = new Set((project.audio ?? []).map((a) => a.role ?? 'music'));
+  if (finishing && roles.has('music')) give('polish', 'acabamento + trilha');
+  if (roles.has('sfx') && !warns.length) give('polish', 'efeitos sonoros e lint sem avisos');
+  if (project.settings.hook && !has('hook-missing').length && !has('name-mismatch').length && !has('number-mismatch').length) {
+    give('brief', 'gancho declarado; números e nomes coerentes entre cenas');
+  }
 
   // ---------- which criteria apply to this video ----------
   const hasMetric = procs.some(({ layer }) => /^chart\./.test(String(props(layer).fn ?? ''))) ||
@@ -218,12 +269,14 @@ export function critique(project: Project, issues: LintIssue[]): Critique {
     const kinds = new Map<string, boolean>();
     for (const x of own) kinds.set(x.fix, (kinds.get(x.fix) ?? false) || x.strong);
     const penalty = [...kinds.values()].reduce((sum, strong) => sum + (strong ? 1.5 : 0.5), 0);
-    const plus = bonus.has(c.id) ? 0.5 : 0;
+    // +0.5 per bonus, at most +1 (two different things the reviewers praised)
+    const plus = Math.min(1, 0.5 * (bonus.get(c.id)?.length ?? 0));
     const score = applies[c.id] ? Math.min(9, Math.max(5, Math.round((8 + plus - penalty) * 10) / 10)) : null;
     return { id: c.id, label: c.label, score, signals: own, bonus: bonus.get(c.id) ?? [], question: c.question };
   });
   const scored = criteria.filter((c): c is typeof c & { score: number } => c.score !== null);
-  const estimate = Math.round((scored.reduce((s, c) => s + c.score, 0) / Math.max(1, scored.length)) * 10) / 10;
+  const mean = scored.reduce((s, c) => s + c.score, 0) / Math.max(1, scored.length);
+  const estimate = Math.round((signals.some((x) => x.strong) ? Math.min(8.4, mean) : mean) * 10) / 10;
   const weakest = [...scored]
     .filter((c) => c.signals.length)
     .sort((a, b) => a.score - b.score)
@@ -236,7 +289,7 @@ const n1 = (v: number) => v.toFixed(1).replace('.', ',');
 
 /** The text block `review` prints after the lint. */
 export function formatCritique(c: Critique): string {
-  const lines = [`\nCrítico (estimativa sem render, base 8): ${n1(c.estimate)}/10`];
+  const lines = [`\nCrítico (estimativa sem render: 8 por critério, − defeitos, + acertos; com defeito forte, máx. 8,4): ${n1(c.estimate)}/10`];
   for (const k of c.criteria) lines.push(`  ${(k.score === null ? 'n/a' : n1(k.score)).padStart(4)}  ${k.label}${k.signals.length ? ` — ${k.signals.map((s) => s.message).slice(0, 2).join('; ')}` : ''}`);
   if (c.weakest.length) {
     lines.push('Mais fracos — corrija primeiro (e faça mais 1 rodada de review nos 2 piores):');

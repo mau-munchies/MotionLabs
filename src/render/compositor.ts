@@ -8,6 +8,7 @@ import { toPath2DCommands } from '../vector';
 import { layerCorners, layerPose, type Ctx } from './geometry';
 import { pathAt } from './vector';
 import { addLinear, bloom, edgeGlow, fromLight, linearColor, sheen, toLight, type LightBuf } from './fxLight';
+import { shutterTime } from './motionBlur';
 import type { EvalContext } from '../model/interpolate';
 
 export interface RenderEnv {
@@ -413,7 +414,7 @@ export function drawComposited(
       const sum = new Float32Array(r.w * r.h * 4);
       for (let i = 0; i < n; i++) {
         clearArea(tmp);
-        drawAt(tmp, t + ((i + 0.5) / n - 0.5) * span, 1);
+        drawAt(tmp, shutterTime(t, span, i, n), 1);
         const d = tmp.getImageData(r.x, r.y, r.w, r.h).data;
         for (let k = 0; k < d.length; k += 4) {
           const a8 = d[k + 3];
@@ -498,6 +499,8 @@ function dirtyRect(
   // content not bounded by its box: drawing code, cursors with ripples
   if (layer.type === 'procedural' && !layer.props.clip) return null;
   if (layer.type === 'cursor') return null;
+  // a 3D model paints its projected mesh, not its box
+  if (layer.type === 'model') return null;
   // a matte source is drawn into its own buffer: it must fit the same rect
   if (layer.matte) {
     const src = scene.layers.find((l) => l.id === layer.matte!.layer);
@@ -507,7 +510,7 @@ function dirtyRect(
   if (layer.motionBlur) {
     const n = Math.max(2, samples);
     const span = shutterAngle / 360 / fps;
-    for (let i = 0; i < n; i++) times.push(localT + ((i + 0.5) / n - 0.5) * span);
+    for (let i = 0; i < n; i++) times.push(shutterTime(localT, span, i, n));
   }
   const echo = evaluated.effects?.find((e) => e.type === 'echo' && !e.hidden);
   if (echo && echo.type === 'echo') for (let k = 1; k <= echo.count; k++) times.push(localT - k * echo.delay);
