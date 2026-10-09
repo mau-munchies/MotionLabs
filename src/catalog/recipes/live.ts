@@ -6,8 +6,24 @@ import { z } from 'zod';
 import { uid } from '../../model/project';
 import { ease, fx, kf, layer as L, textAnim, type LayerSpec } from '../../sdk';
 import { contrast } from '../../styles/color';
-import { E, color, fitSize, fitText, minText, move, num, push, text, textSize } from '../helpers';
+import { E, blockWidth, color, fitHeadline, fitSize, minText, move, num, push, pushGroup, text, textSize, titleMin, type TextFont } from '../helpers';
 import { recipe } from '../types';
+
+/** greedy word wrap at `size`: lines no wider than `maxWidth` (a single word longer than it stays alone on its line) */
+function wrap(content: string, size: number, maxWidth: number, font: TextFont): string[] {
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of content.replace(/\n/g, ' ').split(' ').filter(Boolean)) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (!cur || textSize(next, size, 1, undefined, font).width <= maxWidth) cur = next;
+    else {
+      lines.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
 
 // ---------- title-sheen ----------
 const titleSheen = recipe({
@@ -15,30 +31,37 @@ const titleSheen = recipe({
   description: 'O título sobe letra a letra e, quando assenta, uma faixa de luz (sheen) o atravessa uma vez — lançamento, premium, logo-texto.',
   target: 'scene',
   params: z.object({
-    text: text('Novo lançamento', 'título'), at: num(0.2, 0, 20, 'início (s)'),
+    text: text('Novo lançamento', 'título'), at: num(0, 0, 20, 'início (s)'),
     color: color('#8FA2FF', 'cor do título (a luz soma: em branco puro o brilho não aparece)'), shine: color('#FFFFFF', 'cor da faixa de luz'),
     angle: num(20, -80, 80, 'direção da faixa (graus)'),
   }),
   apply: (p, ctx) => {
     const W = ctx.width;
     const H = ctx.height;
-    const min = minText(ctx);
-    const t = fitText(p.text, Math.round(Math.min(W, H) * 0.13), W * 0.82, min);
+    const D = ctx.duration;
+    const tall = H > W;
+    // a headline: ≥ 8% of the frame height (two big lines in 9:16 rather than one small one)
+    const t = fitHeadline(p.text, Math.max(titleMin(ctx), Math.round(Math.min(W, H) * 0.13), tall ? Math.round(H * 0.095) : 0), Math.max(blockWidth(ctx), W * 0.82));
     const lines = t.text.split('\n').length;
     const landed = p.at + 0.45 + 0.035 * Math.min(24, p.text.length);
+    // the band crosses twice (as it lands, and again before the cut) — wide and bright enough to read as light
+    const sweep = 0.45 + 0.12 * lines;
+    const again = Math.max(landed + sweep + 0.4, D - sweep - 0.25);
+    const progress = [kf(landed, 0, E.inOut), kf(landed + sweep, 1, E.hold),
+      ...(again + sweep <= D - 0.05 ? [kf(again, 0, E.inOut), kf(again + sweep, 1)] : [])];
     const notes: string[] = [];
     if (contrast(p.color, '#FFFFFF') < 1.25) notes.push('o título é quase branco: o brilho é luz somada e quase não aparece — use uma cor um pouco mais escura ou colorida');
     return {
       layers: [
         L.text(t.text, { name: 'Título', x: W / 2, y: H / 2, size: t.size, weight: 800, color: p.color, lineHeight: 1.08,
           animate: textAnim.rise({ delay: p.at, stagger: 0.035 }),
-          effects: [fx.sheen({ name: 'brilho', at: landed, duration: 0.6 + 0.15 * lines, width: Math.round(t.size * 1.3), intensity: 1.3, color: p.shine, angle: p.angle })],
-          keys: { scale: push(landed, ctx.duration - 0.05, 0.04) } }),
+          effects: [fx.sheen({ name: 'brilho', width: Math.round(t.size * 2), intensity: 2.2, color: p.shine, angle: p.angle, progress: 0, keys: { progress } })],
+          keys: { scale: push(landed, D - 0.05, 0.06) } }),
       ],
       notes: notes.join('; ') || undefined,
     };
   },
-  preview: { duration: 2.6 },
+  preview: { duration: 3.2 },
 });
 
 // ---------- cta-bounce ----------
@@ -47,16 +70,19 @@ const ctaBounce = recipe({
   description: 'O botão entra com overshoot (ease.back) e, no clique, afunda e acende (bloom em luz linear) — a chamada final que pede o toque.',
   target: 'scene',
   params: z.object({
-    label: text('Comece agora', 'texto do botão'), click: num(1.3, 0.6, 20, 'quando clica (s)'),
+    label: text('Comece agora', 'texto do botão'), click: num(1.55, 0.6, 20, 'quando clica (s)'),
     color: color('#3B6CFF', 'cor do botão'), text: color('#FFFFFF', 'cor do texto'), glow: color('#8FB0FF', 'cor da luz no clique'),
   }),
   apply: (p, ctx) => {
     const W = ctx.width;
     const H = ctx.height;
     const min = minText(ctx);
-    const u = Math.min(W, H);
-    const size = Math.max(min, Math.min(Math.round(u * 0.065), fitSize(p.label, Math.round(u * 0.065), W * 0.62)));
-    const bw = Math.min(W * 0.86, textSize(p.label, size, 1).width + size * 2.6);
+    const tall = H > W;
+    // the button takes most of the block width (≈ 80% of a tall frame): label size from the width it must fill
+    const em = textSize(p.label, 100, 1, undefined, { family: 'Inter', weight: 700 }).width / 100;
+    const target = blockWidth(ctx) * (tall ? 0.95 : W / H < 1.2 ? 0.75 : 0.6);
+    const size = Math.max(min, Math.min(Math.round(target / (em + 2.6)), Math.round(H * (tall ? 0.06 : 0.08)), fitSize(p.label, 400, W * 0.78, undefined, { family: 'Inter', weight: 700 })));
+    const bw = Math.min(W * 0.9, textSize(p.label, size, 1, undefined, { family: 'Inter', weight: 700 }).width + size * 2.6);
     const bh = size * 2.3;
     const id = uid('ly');
     const c = p.click;
@@ -65,11 +91,12 @@ const ctaBounce = recipe({
         L.rect({ id, name: 'Botão', x: W / 2, y: H * 0.62, width: bw, height: bh, radius: bh / 2, color: p.color,
           effects: [fx.bloom({ name: 'luz', threshold: 0.08, intensity: 0, radius: Math.round(bh * 1.6), scales: 4, color: p.glow })],
           keys: {
-            // lands past full size and comes back (back 2.5 ≈ 25 % overshoot), then the press
-            scale: [kf(0, 0, ease.back(2.5)), kf(0.6, 1, E.hold), kf(c, 1, E.out), kf(c + 0.12, 0.92, E.soft), kf(c + 0.45, 1, E.inOut), kf(ctx.duration - 0.05, 1.03)],
+            // on screen from frame 0 (a pop from 18%), lands well past full size and comes back (back 3.5:
+            // ≈ 30% over), then the press sinks and springs back past 1 again
+            scale: [kf(0, 0.18, ease.back(3.5)), kf(0.55, 1, E.hold), kf(c, 1, E.out), kf(c + 0.1, 0.88, ease.back(3)), kf(c + 0.45, 1, E.inOut), kf(ctx.duration - 0.05, 1.04)],
             'effects.luz.intensity': [kf(c, 0, E.out), kf(c + 0.15, 2.6, E.inOut), kf(c + 0.9, 1)],
           } }),
-        L.text(p.label, { name: 'Botão · texto', parent: id, x: 0, y: 0, size, weight: 700, color: p.text, keys: { opacity: move(0.15, 0.25, 0, 1) } }),
+        L.text(p.label, { name: 'Botão · texto', parent: id, x: 0, y: 0, size, weight: 700, color: p.text }),
       ],
     };
   },
@@ -84,7 +111,7 @@ const wordSwap = recipe({
   params: z.object({
     lead: z.string().max(60).default('Feito para quem').describe('parte fixa (vazio = só a palavra)'),
     words: z.string().min(1).max(120).default('cria|edita|publica').describe('palavras que se revezam, separadas por | (2–5)'),
-    at: num(0.2, 0, 20, 'início (s)'), color: color('#F5F1E8', 'cor da frase'), accent: color('#FBC751', 'cor da palavra'),
+    at: num(0, 0, 20, 'início (s)'), color: color('#F5F1E8', 'cor da frase'), accent: color('#FBC751', 'cor da palavra'),
   }),
   apply: (p, ctx) => {
     const W = ctx.width;
@@ -96,24 +123,31 @@ const wordSwap = recipe({
     const lead = p.lead.trim();
     const longest = words.reduce((a, w) => (w.length > a.length ? w : a), '');
     const tall = H > W;
-    // one line when it fits; in a tall frame the lead goes above the word
-    const oneLine = `${lead} ${longest}`.trim();
-    const wide = !tall || textSize(oneLine, Math.round(Math.min(W, H) * 0.1), 1, undefined, { family: 'Inter', weight: 800 }).width < W * 0.84;
-    const size = Math.max(min, Math.min(Math.round(Math.min(W, H) * (tall ? 0.12 : 0.1)), fitSize(wide ? oneLine : longest, 400, W * 0.84, undefined, { family: 'Inter', weight: 800 }),
-      lead ? fitSize(lead, 400, W * 0.84, undefined, { family: 'Inter', weight: 800 }) : Infinity));
+    // a headline (≥ 8% of the height; 13% in wide/square frames); one line when it fits, else the lead above the word
     const font = { family: 'Inter', weight: 800 };
+    const want = Math.max(titleMin(ctx), Math.round(H * (tall ? 0.085 : 0.13)));
+    const oneLine = `${lead} ${longest}`.trim();
+    const wide = textSize(oneLine, want, 1, undefined, font).width < W * 0.84;
+    // stacked: the lead may take two lines above the word (big type instead of one shrunk line)
+    const leadFit = lead && !wide ? fitHeadline(lead, want, W * 0.86, font) : null;
+    const size = Math.max(min, Math.min(want, fitSize(wide ? oneLine : longest, 400, W * 0.84, undefined, font),
+      leadFit ? leadFit.size : lead ? fitSize(lead, 400, W * 0.84, undefined, font) : Infinity));
+    const leadText = leadFit ? leadFit.text : lead;
+    const leadLines = leadText ? leadText.split('\n').length : 0;
     const leadW = lead ? textSize(`${lead} `, size, 1, undefined, font).width : 0;
     const wordW = textSize(longest, size, 1, undefined, font).width;
-    // the whole line (lead + the longest word) is centered; the word is left-aligned after the lead
+    // the whole line (lead + the longest word) is centered; the word is left-aligned after the lead. Stacked, the
+    // block (lead lines + the word) is centered vertically
     const x0 = wide ? W / 2 - (leadW + wordW) / 2 : W / 2 - wordW / 2;
-    const yLead = wide ? H / 2 : H / 2 - size * 0.62;
-    const yWord = wide ? H / 2 : H / 2 + size * 0.62;
+    const top = H / 2 - (size * 1.1 * (leadLines + 1)) / 2;
+    const yLead = wide ? H / 2 : top + (size * 1.1 * leadLines) / 2;
+    const yWord = wide ? H / 2 : top + size * 1.1 * leadLines + size * 0.55;
     const swapLen = 0.4 + 0.03 * longest.length;
     const first = p.at + 0.9;
     const gap = Math.max(swapLen + 0.5, (D - first - 0.6) / Math.max(1, words.length - 1));
     const layers: LayerSpec[] = [];
     if (lead)
-      layers.push(L.text(lead, { name: 'Frase', x: wide ? x0 + leadW / 2 : W / 2, y: yLead, size, weight: 800, color: p.color, animate: textAnim.words({ delay: p.at }) }));
+      layers.push(L.text(leadText, { name: 'Frase', x: wide ? x0 + leadW / 2 : W / 2, y: yLead, size, weight: 800, lineHeight: 1.1, color: p.color, animate: textAnim.words({ delay: p.at }) }));
     // one layer per word: it shows its word, then swaps (letter by letter) into the next one; the next layer takes over
     let t = p.at + 0.15;
     for (let i = 0; i < words.length; i++) {
@@ -126,11 +160,11 @@ const wordSwap = recipe({
         ...(i === 0
           ? { animate: textAnim.rise({ delay: 0, stagger: 0.03, ...(last ? {} : { swap: { to: words[i + 1], at: local, duration: 0.4, stagger: 0.03 } }) }) }
           : last ? {} : { animate: textAnim.swap(words[i + 1], local, { duration: 0.4, stagger: 0.03 }) }),
-        ...(last ? { keys: { scale: push(0, D - t - 0.05, 0.03) } } : {}),
       }));
       t = end;
     }
-    return { layers };
+    // the phrase and its words push in together (a slow zoom between swaps instead of held frames)
+    return { layers: pushGroup(layers, { x: W / 2, y: H / 2, from: p.at + 0.5, to: D - 0.05, amount: 0.08, name: 'Frase' }) };
   },
   preview: { duration: 4.2 },
 });
@@ -151,16 +185,23 @@ const promptTyping = recipe({
     const H = ctx.height;
     const min = minText(ctx);
     const tall = H > W;
-    const bw = tall ? W * 0.88 : Math.min(W * 0.7, H * 1.3);
+    const bw = Math.max(blockWidth(ctx), tall ? W * 0.88 : 0);
     const send = Math.round(Math.max(min * 1.6, bw * 0.09));
     const textW = bw - send * 2.1 - bw * 0.08;
-    // measured in the highlight's weight (the widest); two big lines read better than one small one
+    // measured in the highlight's weight (the widest). Big text wrapped on several lines (up to 4 in a tall frame)
+    // reads; one long line shrunk to fit did not (v1.1 review, 9:16)
     const font = { family: 'Inter', weight: 800 };
-    const want = Math.max(min, Math.round(Math.min(W, H) * 0.058));
-    const f = fitText(p.prompt, want, textW, Math.max(min, Math.round(want * 0.85)), font);
+    const want = Math.max(min, Math.round(H * (tall ? 0.046 : 0.055)));
+    const maxLines = tall ? 4 : W / H < 1.2 ? 3 : 2;
+    let size = want;
+    let wrapped = wrap(p.prompt, size, textW, font);
+    while (size > min && (wrapped.length > maxLines || wrapped.some((l) => textSize(l, size, 1, undefined, font).width > textW))) {
+      size -= 2;
+      wrapped = wrap(p.prompt, size, textW, font);
+    }
     // never wider than the box (last resort: under the minimum size — the lint says so)
-    const t = { text: f.text, size: Math.min(f.size, fitSize(f.text, f.size, textW, undefined, font)) };
-    const lines = t.text.split('\n').length;
+    const t = { text: wrapped.join('\n'), size: Math.min(size, fitSize(wrapped.join('\n'), size, textW, undefined, font)) };
+    const lines = wrapped.length;
     const bh = Math.max(send * 1.6, t.size * 1.25 * lines + t.size * 1.4);
     const id = uid('ly');
     // the highlight as a rich-text span (the line break, if any, may fall inside it)
@@ -177,7 +218,9 @@ const promptTyping = recipe({
       layers: [
         L.rect({ id, name: 'Caixa do prompt', x: W / 2, y: H / 2, width: bw, height: bh, radius: Math.min(bh / 2, send), color: p.box,
           effects: [fx.edgeGlow({ name: 'borda', color: p.accent, width: Math.round(send * 0.35), intensity: 0.8, inner: 0.15 })],
-          keys: { scale: [kf(0, 0.9, ease.back(1.6)), kf(0.5, 1)], opacity: move(0, 0.25, 0, 1), 'effects.borda.intensity': [kf(done, 0.8, E.out), kf(done + 0.3, 1.4, E.inOut), kf(done + 1, 0.8)] } }),
+          // on screen from frame 0; after the pop it keeps a slow push-in (no held frame while the prompt sits there)
+          keys: { scale: [kf(0, 0.9, ease.back(1.6)), kf(0.5, 1, E.inOut), ...(ctx.duration - 0.05 > 0.8 ? [kf(ctx.duration - 0.05, 1.07)] : [])],
+            'effects.borda.intensity': [kf(done, 0.8, E.out), kf(done + 0.3, 1.4, E.inOut), kf(done + 1, 0.8)] } }),
         L.text(spans, { name: 'Prompt', parent: id, x: -bw / 2 + bw * 0.05, y: 0, anchorX: 0, align: 'left', size: t.size, weight: 500, color: p.color, lineHeight: 1.2,
           animate: textAnim.typewriter({ cps: p.cps, delay: p.at, caret: { color: p.accent } }) }),
         L.ellipse({ name: 'Enviar', parent: id, x: bw / 2 - send * 0.95, y: 0, width: send, height: send, color: p.accent,

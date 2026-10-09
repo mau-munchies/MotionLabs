@@ -109,3 +109,22 @@ describe('continuous keyframes', () => {
     expect(interpolateKeyframes(k, 0.5)).toBe('#808080');
   });
 });
+
+describe('continuous keyframes — QA v1.1 P2', () => {
+  it('uneven segments: no overshoot past the next value (slope limited to 3× each secant)', () => {
+    const k = [kf(0, 0), kf(0.2, 100, ease.linear, { continuous: true }), kf(3, 110)];
+    let max = -Infinity;
+    for (let t = 0; t <= 3; t += 0.005) max = Math.max(max, interpolateKeyframes(k, t) as number);
+    expect(max).toBeLessThanOrEqual(110 + 1e-9);
+    // steep change (500/s → 11/s within 0.2 s): measure right at the keyframe with a tiny step
+    expect(Math.abs(speed(k, 0.2 - 2e-6, 1e-6) - speed(k, 0.2 + 2e-6, 1e-6))).toBeLessThan(1);
+  });
+
+  it('a shaped easing leaving a continuous keyframe keeps its overshoot', () => {
+    const k = [kf(0, 0), kf(1, 100, ease.back(), { continuous: true }), kf(2, 300)];
+    let max = -Infinity;
+    for (let t = 1; t <= 2; t += 0.002) max = Math.max(max, interpolateKeyframes(k, t) as number);
+    expect(max).toBeGreaterThan(315); // back ≈ 10 % of 200 past 300
+    expect(Math.abs(speed(k, 1 - 2e-6, 1e-6) - speed(k, 1 + 2e-6, 1e-6))).toBeLessThan(2);
+  });
+});

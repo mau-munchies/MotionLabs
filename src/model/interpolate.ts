@@ -40,7 +40,14 @@ export function continuousSlope(kfs: Keyframe[], i: number): number {
   if (typeof vp !== 'number' || typeof vc !== 'number' || typeof vn !== 'number') return 0;
   if ((vc - vp) * (vn - vc) <= 0) return 0;
   const dt = next.time - prev.time;
-  return dt > 0 ? (vn - vp) / dt : 0;
+  if (dt <= 0) return 0;
+  // Catmull-Rom slope, limited to 3× each neighbouring secant (Fritsch–Carlson): with very uneven segments (a fast
+  // move then a slow drift) the curve no longer runs past the next value
+  const m = (vn - vp) / dt;
+  const sl = cur.time > prev.time ? (vc - vp) / (cur.time - prev.time) : m;
+  const sr = next.time > cur.time ? (vn - vc) / (next.time - cur.time) : m;
+  const lim = 3 * Math.min(Math.abs(sl), Math.abs(sr));
+  return Math.sign(m) * Math.min(Math.abs(m), lim);
 }
 
 /** slope (value/s) of segment i→i+1 at its start (end = false) or end, from its easing */
@@ -55,15 +62,26 @@ function easedSlope(kfs: Keyframe[], i: number, end: boolean): number {
   return (d * (b.value - a.value)) / span;
 }
 
-/** numeric segment with at least one continuous end: cubic Hermite with matched speeds */
+/**
+ * numeric segment with at least one continuous end: the segment's own eased curve, with its speed at each continuous
+ * end corrected to the continuous slope by the Hermite tangent bases (value 0 at both ends, slope 1 at one end, 0 at
+ * the other). With a linear easing this is exactly the cubic Hermite; a shaped easing (back, elastic, bounce) keeps
+ * its overshoot and bounces.
+ */
 function hermiteSegment(kfs: Keyframe[], i: number, p: number): number {
   const a = kfs[i], b = kfs[i + 1];
-  const va = a.value as number, vb = b.value as number;
+  const va = a.value as number, dv = (b.value as number) - va;
   const span = b.time - a.time;
-  const ma = a.continuous ? continuousSlope(kfs, i) : easedSlope(kfs, i, false);
-  const mb = b.continuous ? continuousSlope(kfs, i + 1) : easedSlope(kfs, i, true);
-  const p2 = p * p, p3 = p2 * p;
-  return (2 * p3 - 3 * p2 + 1) * va + (p3 - 2 * p2 + p) * span * ma + (-2 * p3 + 3 * p2) * vb + (p3 - p2) * span * mb;
+  const f = easingFn(a.easing);
+  let v = va + dv * f(p);
+  // shaped easings (overshoot, wobble, bounces): a short correction that fades fast, so it does not flatten the shape
+  const shaped = a.easing.type === 'back' || a.easing.type === 'elastic' || a.easing.type === 'bounce';
+  const q = 1 - p;
+  const startBasis = shaped ? p * q ** 6 : p * q * q; // value 0 at both ends, slope 1 at p = 0, 0 at p = 1
+  const endBasis = shaped ? -q * p ** 6 : -q * p * p; // value 0 at both ends, slope 0 at p = 0, 1 at p = 1
+  if (a.continuous) v += (continuousSlope(kfs, i) - easedSlope(kfs, i, false)) * span * startBasis;
+  if (b.continuous) v += (continuousSlope(kfs, i + 1) - easedSlope(kfs, i, true)) * span * endBasis;
+  return v;
 }
 
 export function interpolateKeyframes(kfs: Keyframe[], t: number): number | string {

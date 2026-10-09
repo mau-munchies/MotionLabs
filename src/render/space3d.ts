@@ -162,36 +162,55 @@ function homography(from: number[][], to: number[][]): number[] | null {
  */
 export function warpPlane(ctx: Ctx, src: HTMLCanvasElement, sw: number, sh: number, ox: number, oy: number, scale: number,
   m: Mat4, v: View3D, post: [number, number, number, number, number, number] | null) {
+  // source pixel (i, j) → world: affine in (i, j). World → screen: X·d = f·Wx + cx·Wz, Y·d = f·Wy + cy·Wz, d = f + Wz.
+  // So source → screen is one exact projective map (no corner fitting), valid wherever d > 0 (in front of the eye).
+  const lin = (r: number) => [m[r] / scale, m[4 + r] / scale, m[r] * ox + m[4 + r] * oy + m[12 + r]];
+  const [wx, wy, wz] = [lin(0), lin(1), lin(2)];
+  const dz = [wz[0], wz[1], wz[2] + v.f]; // d(i, j) = f + Wz
+  const Hp = [
+    [v.f * wx[0] + v.cx * wz[0], v.f * wx[1] + v.cx * wz[1], v.f * wx[2] + v.cx * wz[2]],
+    [v.f * wy[0] + v.cy * wz[0], v.f * wy[1] + v.cy * wz[1], v.f * wy[2] + v.cy * wz[2]],
+    dz,
+  ];
+  // then the scene camera (2D) and the canvas transform: one affine G
   const T = ctx.getTransform();
-  const toDevice = (i: number, j: number): [number, number] | null => {
-    const w = apply4(m, ox + i / scale, oy + j / scale);
-    if (v.f + w[2] < 1) return null; // behind the eye
-    let [x, y] = project3(v, w);
-    if (post) [x, y] = [post[0] * x + post[2] * y + post[4], post[1] * x + post[3] * y + post[5]];
-    return [T.a * x + T.c * y + T.e, T.b * x + T.d * y + T.f];
-  };
-  const S = [[0, 0], [sw, 0], [sw, sh], [0, sh]];
-  const D = S.map(([i, j]) => toDevice(i, j));
-  if (D.some((d) => !d)) return;
-  const dst = D as [number, number][];
-  const inv = homography(dst, S); // device → source pixel
+  const P = post ?? [1, 0, 0, 1, 0, 0];
+  const G = [
+    [T.a * P[0] + T.c * P[1], T.a * P[2] + T.c * P[3], T.a * P[4] + T.c * P[5] + T.e],
+    [T.b * P[0] + T.d * P[1], T.b * P[2] + T.d * P[3], T.b * P[4] + T.d * P[5] + T.f],
+    [0, 0, 1],
+  ];
+  const H = G.map((row) => [0, 1, 2].map((c) => row[0] * Hp[0][c] + row[1] * Hp[1][c] + row[2] * Hp[2][c]));
+  const inv = invert3(H); // device → source pixel
   if (!inv) return;
-  const W = ctx.canvas.width, H = ctx.canvas.height;
+  // the part of the plane in front of the eye: the source rectangle clipped by d(i, j) ≥ NEAR (no plane is dropped
+  // whole because one edge crosses the eye; a plane flying through the camera is cut, like a near clipping plane)
+  const NEAR = 1;
+  const depth = (i: number, j: number) => dz[0] * i + dz[1] * j + dz[2];
+  const poly = clipPolygon([[0, 0], [sw, 0], [sw, sh], [0, sh]], (p) => depth(p[0], p[1]) - NEAR);
+  if (poly.length < 3) return;
+  const dst = poly.map(([i, j]) => {
+    const q = H[2][0] * i + H[2][1] * j + H[2][2];
+    return [(H[0][0] * i + H[0][1] * j + H[0][2]) / q, (H[1][0] * i + H[1][1] * j + H[1][2]) / q];
+  });
+  const W = ctx.canvas.width, Hc = ctx.canvas.height;
   const x0 = Math.max(0, Math.floor(Math.min(...dst.map((d) => d[0])) - 1)), x1 = Math.min(W, Math.ceil(Math.max(...dst.map((d) => d[0])) + 1));
-  const y0 = Math.max(0, Math.floor(Math.min(...dst.map((d) => d[1])) - 1)), y1 = Math.min(H, Math.ceil(Math.max(...dst.map((d) => d[1])) + 1));
+  const y0 = Math.max(0, Math.floor(Math.min(...dst.map((d) => d[1])) - 1)), y1 = Math.min(Hc, Math.ceil(Math.max(...dst.map((d) => d[1])) + 1));
   const bw = x1 - x0, bh = y1 - y0;
-  if (bw <= 0 || bh <= 0) return;
+  if (!(bw > 0 && bh > 0)) return;
   const sd = src.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, sw, sh).data;
   const out = new ImageData(bw, bh);
   const od = out.data;
-  const [h0, h1, h2, h3, h4, h5, h6, h7, h8] = inv;
+  const [[h0, h1, h2], [h3, h4, h5], [h6, h7, h8]] = inv;
   for (let py = 0; py < bh; py++) {
     const Y = y0 + py + 0.5;
     for (let px = 0; px < bw; px++) {
       const X = x0 + px + 0.5;
       const q = h6 * X + h7 * Y + h8;
-      if (q <= 0) continue;
-      const u = (h0 * X + h1 * Y + h2) / q - 0.5, w = (h3 * X + h4 * Y + h5) / q - 0.5;
+      if (q === 0) continue;
+      const su = (h0 * X + h1 * Y + h2) / q, sv = (h3 * X + h4 * Y + h5) / q;
+      if (depth(su, sv) < NEAR) continue; // this pixel would see the part of the plane behind the eye
+      const u = su - 0.5, w = sv - 0.5;
       if (u <= -1 || w <= -1 || u >= sw || w >= sh) continue;
       const iu = Math.floor(u), iw = Math.floor(w), fu = u - iu, fw = w - iw;
       let r = 0, g = 0, b = 0, a = 0;
@@ -215,6 +234,35 @@ export function warpPlane(ctx: Ctx, src: HTMLCanvasElement, sw: number, sh: numb
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(tmp, x0, y0);
   ctx.restore();
+}
+
+/** inverse of a 3×3 matrix (rows), null when singular (a plane seen exactly edge-on) */
+function invert3(a: number[][]): number[][] | null {
+  const [[p, q, r], [s, t, u], [x, y, z]] = a;
+  const c0 = t * z - u * y, c1 = u * x - s * z, c2 = s * y - t * x;
+  const det = p * c0 + q * c1 + r * c2;
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return null;
+  const k = 1 / det;
+  return [
+    [c0 * k, (r * y - q * z) * k, (q * u - r * t) * k],
+    [c1 * k, (p * z - r * x) * k, (r * s - p * u) * k],
+    [c2 * k, (q * x - p * y) * k, (p * t - q * s) * k],
+  ];
+}
+
+/** Sutherland–Hodgman against one half-plane: keeps the points where f(p) ≥ 0 */
+function clipPolygon(poly: number[][], f: (p: number[]) => number): number[][] {
+  const out: number[][] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const fa = f(a), fb = f(b);
+    if (fa >= 0) out.push(a);
+    if ((fa >= 0) !== (fb >= 0)) {
+      const t = fa / (fa - fb);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
 }
 
 /** the topmost ancestor that is 3D (the layer itself when no parent is) */

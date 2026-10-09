@@ -147,6 +147,18 @@ export function hex6(c: string): string {
   return `#${full}`;
 }
 
+/**
+ * Width a main block (panel, card, prompt box, CTA, headline) uses in this frame: ~84% of a tall frame, ~76% of a
+ * square, ~65% of a wide one. Sized by the short side, blocks look shrunk in 9:16 (v1.1 review).
+ */
+export const blockWidth = (ctx: { width: number; height: number }) => {
+  const r = ctx.width / ctx.height;
+  return Math.round(ctx.width * (r < 0.85 ? 0.84 : r > 1.2 ? 0.65 : 0.76));
+};
+
+/** smallest headline size: 8% of the frame height (a title under it reads as a caption in Reels) */
+export const titleMin = (ctx: { width: number; height: number }) => Math.round(ctx.height * 0.08);
+
 /** smallest readable text for the frame (the lint's tiny-text rule: 3% of the height in portrait, 2.5% otherwise, plus margin) */
 export const minText = (ctx: { width: number; height: number }) => Math.ceil((ctx.height > ctx.width ? 0.031 : 0.026) * ctx.height);
 
@@ -160,6 +172,15 @@ export function fitText(content: string, size: number, maxWidth: number, min: nu
   for (let i = 0; i < one.length; i++) if (one[i] === ' ' && (cut < 0 || Math.abs(i - mid) < Math.abs(cut - mid))) cut = i;
   const two = `${one.slice(0, cut)}\n${one.slice(cut + 1)}`;
   return { text: two, size: Math.max(min, fitSize(two, size, maxWidth, undefined, font)) };
+}
+
+/**
+ * A headline at `want` px: one line while it fits at ≥ `floor` (default 85% of `want`), else two lines; never wider
+ * than `maxWidth` (a single long word shrinks instead of overflowing).
+ */
+export function fitHeadline(content: string, want: number, maxWidth: number, font?: TextFont, floor = Math.round(want * 0.85)): { text: string; size: number } {
+  const f = fitText(content, want, maxWidth, Math.min(want, floor), font);
+  return { text: f.text, size: Math.min(f.size, fitSize(f.text, f.size, maxWidth, undefined, font)) };
 }
 
 /**

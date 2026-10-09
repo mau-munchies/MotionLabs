@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { uid } from '../../model/project';
 import type { Keyframe } from '../../model/schema';
 import { ease, fx, kf, layer as L, type LayerSpec } from '../../sdk';
-import { E, color, fitSize, fitText, minText, move, num, text } from '../helpers';
+import { E, blockWidth, color, fitHeadline, fitSize, minText, move, num, push, text, titleMin } from '../helpers';
 import { recipe, type RecipeContext } from '../types';
 
 const bg = (ctx: RecipeContext, c: string) => L.rect({ name: 'Fundo', x: ctx.width / 2, y: ctx.height / 2, width: ctx.width, height: ctx.height, color: c });
@@ -31,11 +31,13 @@ const uiPanel = recipe({
     const D = ctx.duration;
     const tall = H > W;
     const min = minText(ctx);
-    const pw = tall ? W * 0.8 : Math.min(W * 0.56, H * 1.05);
-    const ph = pw * (tall ? 0.78 : 0.6);
+    // sized by the frame (84% of a tall frame, 65% of a wide one), never taller than 62% of it
+    const aspect = tall ? 0.95 : W / H < 1.2 ? 0.75 : 0.56;
+    const pw = Math.min(blockWidth(ctx), (H * 0.62) / aspect);
+    const ph = pw * aspect;
     const id = uid('ly');
-    const titleFit = fitText(p.title, Math.max(min, Math.round(pw * 0.11)), pw * 0.78, min);
-    const sub = p.subtitle.trim() ? Math.max(min, Math.min(Math.round(titleFit.size * 0.52), fitSize(p.subtitle, Math.round(titleFit.size * 0.52), pw * 0.78))) : 0;
+    const titleFit = fitHeadline(p.title, Math.max(titleMin(ctx), Math.round(pw * 0.11)), pw * 0.8, undefined, titleMin(ctx));
+    const sub = p.subtitle.trim() ? Math.max(min, Math.min(Math.round(titleFit.size * 0.45), fitSize(p.subtitle, Math.round(titleFit.size * 0.45), pw * 0.8))) : 0;
     const titleLines = titleFit.text.split('\n').length;
     const blockH = titleFit.size * 1.15 * titleLines + (sub ? sub * 1.6 : 0);
     const ty = -ph * 0.08 - blockH / 2 + (titleFit.size * 1.15 * titleLines) / 2;
@@ -43,7 +45,8 @@ const uiPanel = recipe({
     const kids: LayerSpec[] = [
       L.rect({ name: 'Painel', parent: id, x: 0, y: 0, width: pw, height: ph, radius: pw * 0.06, color: p.panel,
         effects: [fx.edgeGlow({ name: 'neon', color: p.glow, color2: p.glow2, angle: 0, width: Math.round(pw * 0.035), intensity: 0, inner: 0.25 })],
-        keys: { opacity: fadeIn(0), 'effects.neon.intensity': move(0.35, 0.6, 0, 1.15, E.out) } }),
+        // visible from frame 0 (small, deep in z, already moving): the scene never opens on an empty frame
+        keys: { 'effects.neon.intensity': move(0.35, 0.6, 0, 1.15, E.out) } }),
       // interface hints: a top bar and two content rows (decorative, faint)
       L.rect({ name: 'Barra', parent: id, x: 0, y: -ph / 2 + ph * 0.11, width: pw * 0.84, height: Math.max(6, ph * 0.035), radius: ph * 0.02, color: p.color, opacity: 0.12, keys: { opacity: move(0.2, 0.4, 0, 0.12) } }),
       L.text(titleFit.text, { name: 'Título', parent: id, x: 0, y: ty, size: titleFit.size, weight: 800, color: p.color, lineHeight: 1.1, keys: { opacity: fadeIn(0.25, 0.35) } }),
@@ -56,11 +59,13 @@ const uiPanel = recipe({
       placement: 'bottom',
       layers: [
         bg(ctx, p.background),
-        // the group: comes from deep z, lands tilted, then keeps turning slowly (passes the landing without stopping)
+        // the group: comes from deep z, lands tilted, then keeps turning and approaching (passes the landing without
+        // stopping) — the rest is a slow, visible move, not a held frame
         L.null({ id, name: 'Painel 3D', x: W / 2, y: H / 2, keys: {
-          z: [kf(0, 1600, E.out), kf(land, 0)],
-          rotationY: [kf(0, p.tilt - 24, E.out), kf(land, p.tilt, ease.linear, { continuous: true }), kf(D - 0.05, p.tilt + 7)],
-          rotationX: [kf(0, p.tiltX + 14, E.out), kf(land, p.tiltX, ease.linear, { continuous: true }), kf(D - 0.05, p.tiltX - 3)],
+          z: [kf(0, 1600, E.out), kf(land, 0, ease.linear, { continuous: true }), kf(D - 0.05, -Math.round(W * 0.16))],
+          rotationY: [kf(0, p.tilt - 24, E.out), kf(land, p.tilt, ease.linear, { continuous: true }), kf(D - 0.05, p.tilt + 14)],
+          rotationX: [kf(0, p.tiltX + 14, E.out), kf(land, p.tiltX, ease.linear, { continuous: true }), kf(D - 0.05, p.tiltX - 5)],
+          scale: push(land, D - 0.05, 0.06),
         } }),
         ...kids,
       ],
@@ -84,7 +89,8 @@ const cardFlip = recipe({
     const H = ctx.height;
     const D = ctx.duration;
     const min = minText(ctx);
-    const cw = Math.min(W * 0.62, H * 0.5);
+    // a portrait card: most of a tall frame's width, ~2/3 of a wide frame's height
+    const cw = Math.min(blockWidth(ctx) * 0.93, H * 0.52);
     const ch = cw * 1.3;
     const id = uid('ly');
     const flip = Math.min(p.at, Math.max(0.6, D - 1.2));
@@ -93,14 +99,16 @@ const cardFlip = recipe({
     const mid = flip + turn / 2;
     const size = (t: string) => Math.max(min, Math.min(Math.round(cw * 0.2), fitSize(t, Math.round(cw * 0.2), cw * 0.78)));
     const face = (name: string, c: string, label: string, show: 'before' | 'after', extra: Record<string, unknown> = {}) => {
-      // the front fades in a beat after the card starts moving, its text a beat later (no three starts on one frame)
-      const op = (d: number) => (show === 'before' ? [kf(0.05 + d, 0, E.out), kf(0.35 + d, 1, E.hold), kf(mid, 0)] : [kf(0, 0, E.hold), kf(mid, 1)]);
+      // the front is there from frame 0 (deep in z, flying in); its text fades in a beat later
+      const op = (d: number) => (show === 'before'
+        ? d ? [kf(d, 0, E.out), kf(d + 0.25, 1, E.hold), kf(mid, 0)] : [kf(0, 1, E.hold), kf(mid, 0)]
+        : [kf(0, 0, E.hold), kf(mid + d, 1)]);
       const fid = uid('ly');
       return [
         L.null({ id: fid, name: `${name} (lado)`, parent: id, x: 0, y: 0, ...extra }),
         L.rect({ name, parent: fid, x: 0, y: 0, width: cw, height: ch, radius: cw * 0.08, color: c, keys: { opacity: op(0) },
           ...(show === 'after' ? { effects: [fx.edgeGlow({ color: p.glow, width: Math.round(cw * 0.04), intensity: 0.9, inner: 0.2 })] } : {}) }),
-        L.text(label, { name: `${name} · texto`, parent: fid, x: 0, y: 0, size: size(label), weight: 800, color: p.color, keys: { opacity: op(0.06) } }),
+        L.text(label, { name: `${name} · texto`, parent: fid, x: 0, y: 0, size: size(label), weight: 800, color: p.color, keys: { opacity: op(show === 'before' ? 0.12 : 0.04) } }),
       ];
     };
     return {
@@ -122,12 +130,14 @@ const cardFlip = recipe({
 });
 
 // ---------- depth-stack ----------
+/** the front card's exit: an ease-in that already moves on its first frames */
+const LEAVE = { type: 'cubicBezier', x1: 0.45, y1: 0, x2: 0.8, y2: 0.4 } as const;
 const depthStack = recipe({
   id: 'depth-stack', name: 'Pilha de cards em profundidade', category: 'ui', tags: ['3d', 'cards', 'pilha', 'profundidade', 'lista', 'benefícios', 'passos'], energy: 'média',
   description: 'Cards empilhados em z (o da frente maior, os de trás recuados); um a um o da frente avança e sai, e a pilha anda um passo — benefícios, passos, features.',
   target: 'scene',
   params: z.object({
-    items: z.string().min(1).max(200).default('Rápido|Leve|Seguro|Seu').describe('textos dos cards separados por | (2–6)'),
+    items: z.string().min(1).max(200).default('Rápido|Leve|Seguro|Grátis').describe('textos dos cards separados por | (2–6)'),
     background: color('#0E1016', 'fundo'), card: color('#1D2129', 'cor dos cards'), color: color('#F5F1E8', 'texto'),
     glow: color('#3EC5FF', 'luz da borda do card da frente'),
   }),
@@ -139,34 +149,42 @@ const depthStack = recipe({
     const items = p.items.split('|').map((s) => s.trim()).filter(Boolean).slice(0, 6);
     while (items.length < 2) items.push(items[0] ?? 'Card');
     const n = items.length;
-    const cw = Math.min(W * 0.7, H * 0.62);
+    const cw = Math.min(blockWidth(ctx), H * 0.9);
     const ch = cw * 0.56;
     const Z = 320; // depth between slots
     const DY = -ch * 0.18; // the cards behind peek out above
     const first = 1.0;
     const step = Math.max(0.55, Math.min(1.1, (D - first - 0.8) / Math.max(1, n - 1)));
-    const size = Math.max(min, Math.min(Math.round(ch * 0.3), ...items.map((t) => fitSize(t, Math.round(ch * 0.3), cw * 0.8))));
+    const size = Math.max(min, Math.min(Math.round(ch * 0.33), ...items.map((t) => fitSize(t, Math.round(ch * 0.33), cw * 0.8))));
     const groups: LayerSpec[][] = [];
     const baseY = H / 2 + ch * 0.15;
     for (let k = 0; k < n; k++) {
       const id = uid('ly');
       const t0 = k * 0.08;
       const enter = 0.6 + t0;
-      // slot over time: k at the start, one less at every advance; the front one (slot 0) flies to the camera and fades
+      // slot over time: k at the start, one less at every advance. Every card is on screen from frame 0, deep in z and
+      // flying in. The front one (slot 0) leaves DOWN and a little towards the camera, fading fast — flying straight at
+      // the camera blew it up over the next card (blurred, overlapping)
       const zs: Keyframe[] = [kf(t0, 1800 + k * Z, E.out), kf(enter, k * Z)];
       const ys: Keyframe[] = [kf(enter, baseY + k * DY)];
-      const op = (d: number): Keyframe[] => [kf(t0 + d, 0, E.out), kf(t0 + d + 0.25, 1)];
       const fly: Keyframe[] = [];
       for (let j = 0; j <= Math.min(k, n - 2); j++) {
         const t = first + j * step;
         if (j === k) {
-          zs.push(kf(t, 0, E.in), kf(t + 0.45, -900));
-          fly.push(kf(t + 0.2, 1, E.in), kf(t + 0.45, 0));
+          // opaque while it still covers the next card (a see-through card showed both texts at once), moving from
+          // the first frame (a mild ease-in, not expoIn), faded only once it is clear
+          zs.push(kf(t, 0, LEAVE), kf(t + 0.36, -260));
+          ys.push(kf(t, baseY, LEAVE), kf(t + 0.36, baseY + ch * 1.6));
+          fly.push(kf(t + 0.18, 1, E.in), kf(t + 0.34, 0));
         } else {
           zs.push(kf(t, (k - j) * Z, E.out), kf(t + 0.5, (k - j - 1) * Z));
           ys.push(kf(t, baseY + (k - j) * DY, E.out), kf(t + 0.5, baseY + (k - j - 1) * DY));
         }
       }
+      // the text of a card behind stays hidden until the card is the front one: the front card slides down over a
+      // card of the same color, and a sliver of the next word peeking above it read as a stray dot
+      const becomesFront = k ? first + (k - 1) * step : 0;
+      const textOp: Keyframe[] = k ? [kf(0, 0, E.hold), kf(becomesFront + 0.2, 0, E.out), kf(becomesFront + 0.38, 1, fly.length ? E.hold : ease.linear), ...fly] : fly;
       const front = k === n - 1;
       // the last one, alone at the front, keeps a slow drift towards the camera
       if (front && D - 0.05 > zs[zs.length - 1].time + 0.2) {
@@ -175,9 +193,9 @@ const depthStack = recipe({
       }
       groups.push([
         L.null({ id, name: `Card ${k + 1}`, x: W / 2, y: baseY, rotationX: 10, keys: { z: zs, y: ys } }),
-        L.rect({ name: `Card ${k + 1} · fundo`, parent: id, x: 0, y: 0, width: cw, height: ch, radius: ch * 0.14, color: p.card, keys: { opacity: [...op(0.03), ...fly] },
+        L.rect({ name: `Card ${k + 1} · fundo`, parent: id, x: 0, y: 0, width: cw, height: ch, radius: ch * 0.14, color: p.card, ...(fly.length ? { keys: { opacity: fly } } : {}),
           ...(front ? { effects: [fx.edgeGlow({ color: p.glow, width: Math.round(ch * 0.05), intensity: 0.9, inner: 0.2 })] } : {}) }),
-        L.text(items[k], { name: `Card ${k + 1} · texto`, parent: id, x: 0, y: 0, size, weight: 800, color: p.color, keys: { opacity: [...op(0.06), ...fly] } }),
+        L.text(items[k], { name: `Card ${k + 1} · texto`, parent: id, x: 0, y: 0, size, weight: 800, color: p.color, ...(textOp.length ? { keys: { opacity: textOp } } : {}) }),
       ]);
     }
     // the farthest card first: the cards never overtake each other (the front one leaves towards the camera), so this
