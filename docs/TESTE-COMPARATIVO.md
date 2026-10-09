@@ -227,3 +227,31 @@ execuções do agente é grande (8,35 × 6,75 no mesmo dia, com a mesma document
 **Ações:** cursor "toque" por padrão em 9:16 e íris sem quadro morto (dev3); `exit: false` no cta-button/countdown e
 tempo da screenComp em tempo de cena (dev3); guia: coerência de números entre cenas, o que o briefing pede no gancho
 entra no gancho, último quadro completo (eu).
+
+## Revalidação v1.1 (09/10) — agentes novos com as features da v1.1, mesmos avaliadores e critérios
+Refeitos saas e app pelo Motionlabs v1.1 (agente novo, só a documentação; saas 16 min / 6 iterações, app 21 min /
+9 iterações) e comparados às cegas com os MESMOS vídeos do Remotion/HyperFrames das ondas 3–4 (os da v1), 2 avaliadores
+independentes por briefing, prompts e critérios da v1 palavra por palavra. Ordem embaralhada com semente nova
+(745661849); lado a lado sem metadados. Material e chave em `D:\Motionlabs-benchesults-v11\`.
+| | Motionlabs | Remotion | HyperFrames |
+|---|---|---|---|
+| saas — avaliador 1 (motion designer) | **8,3 (1º)** | 7,3 | 7,9 |
+| saas — avaliador 2 (diretor de criação) | **8,0 (1º)** | 7,4 | 7,2 |
+| app — avaliador 1 | **8,0 (1º)** | 7,8 | 7,3 |
+| app — avaliador 2 | **7,6 (1º)** | 7,3 | 7,1 |
+| **média das 4** | **7,98** | 7,45 | 7,38 |
+| v1 (07/10), para comparar | 7,55 | 7,2 | 7,2 |
+
+**Leitura.** 1º lugar nos 4 rankings (na v1 foram 2 de 4) e a variação caiu: 7,6–8,3 contra 6,5–8,7 na v1. A média
+subiu 0,43; os vídeos dos concorrentes são os mesmos da v1 e subiram ~0,2 (ruído de avaliador). A meta ≥ 8,5 ainda não.
+Elogios recorrentes: identidade (Unbounded + lima/violeta no saas; rosa/creme e mascote no app), transições motivadas
+(círculo que nasce do "ó", íris saindo da barra do gráfico, mergulho na tela), o gráfico do saas e a notificação/depoimento
+do app. Defeitos citados, que viram tarefas: no saas, celular pequeno demais na cena de produto (~1/3 da largura),
+quadros pegos no meio do embaralhamento de texto (scramble) parecem quebrados, um quadro quase vazio em ~10,3 s e o
+toque na borda do botão; no app, cabeçalho "oi, Ana" cortado no topo e rótulo "sem o app" truncado (dentro de camada
+HTML — o lint não vê), quadro rosa vazio em ~10 s, final quase parado por ~3,5–5 s e persona trocada ("Ana" no app ×
+"Marina" no depoimento).
+**Ressalva da v1:** o `side-by-side.mp4` do app-v1 levava a tag de metadado `comment=Made with Remotion` (A = Remotion),
+visível no banner do ffmpeg que os avaliadores rodaram; não dá para saber se influenciou as notas do Remotion no app-v1
+(7,0 e 8,0). Corrigido na v1.1 (`-map_metadata -1`).
+
