@@ -39,7 +39,7 @@ export const EXPORT_FORMAT_OPTIONS: { id: ExportFormatId; label: string; hint: s
 ];
 
 export const api = {
-  config: () => req<{ projectsDir: string; exportsDir: string; ffmpeg: { ok: boolean; version?: string }; catalogPreviewDir?: string }>('/api/config'),
+  config: () => req<{ projectsDir: string; exportsDir: string; ffmpeg: { ok: boolean; version?: string }; catalogPreviewDir?: string; build?: { version: string; branch?: string; commit?: string; dirty?: boolean } }>('/api/config'),
   /** ready-made projects for "Novo projeto" */
   templates: () => req<{ name: string; dir: string; aspect: string; width: number; height: number; durationSec: number; scenes: number }[]>('/api/templates'),
   newWorkDir: (from?: string) => req<{ dir: string }>('/api/workdir', { method: 'POST', ...(from ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from }) } : {}) }),

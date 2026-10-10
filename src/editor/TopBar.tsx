@@ -22,6 +22,9 @@ export function TopBar() {
   const [dialog, setDialog] = useState<null | 'new' | 'open' | 'settings' | 'export' | 'help'>(null);
   const [capturing, setCapturing] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  // which Motionlabs this server runs (version + branch/commit): a stale server is spotted at a glance
+  const [build, setBuild] = useState<{ version: string; branch?: string; commit?: string; dirty?: boolean } | null>(null);
+  useEffect(() => { api.config().then((c) => setBuild(c.build ?? null), () => undefined); }, []);
   useEffect(() => {
     const open = () => setDialog('help');
     window.addEventListener(SHORTCUTS_EVENT, open);
@@ -47,7 +50,13 @@ export function TopBar() {
   };
   return <header className="topbar">
     <div className="topbar-main">
-      <div className="brand"><BrandMark /><span>motionlabs<span className="brand-edition">Studio</span></span></div>
+      <div className="brand"><BrandMark /><span>motionlabs<span className="brand-edition">Studio</span></span>
+        {build && <span className="build-version" data-testid="build-version"
+          title={`Motionlabs ${build.version}${build.branch ? ` · branch ${build.branch}` : ''}${build.commit ? ` · commit ${build.commit}${build.dirty ? ' (com alterações não commitadas)' : ''}` : ''}
+O servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar.`}>
+          v{build.version}{build.branch ? <span className="build-git"> · {build.branch} {build.commit}{build.dirty ? '*' : ''}</span> : null}
+        </span>}
+      </div>
       <span className="header-divider" />
       <div className="project-identity" title={savedDir ?? 'Projeto ainda não salvo'}>
         <Menu label={name} accessibleLabel="Menu do projeto" testId="project-menu" icon="down" className="project-menu" items={[

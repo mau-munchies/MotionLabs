@@ -8,6 +8,9 @@ import { projectMenu } from './studioNavigation';
 test('header stays on one 48px row and project actions restore focus', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('project-menu').waitFor();
+  // the running version is in the header, so a stale server is spotted at a glance
+  const { version } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'package.json'), 'utf8')) as { version: string };
+  await expect(page.getByTestId('build-version')).toContainText(`v${version}`);
   for (const width of [1440, 1100, 760, 390, 360]) {
     await page.setViewportSize({ width, height: 950 });
     const header = await page.locator('.topbar-main').boundingBox();

@@ -355,7 +355,7 @@ code { user-select: text; overflow-wrap: anywhere; }
 @media (max-width: 1180px) {
   .main { grid-template-columns: 215px minmax(0, 1fr) 265px; }
   .brand { min-width: 175px; }
-  .brand-edition { display: none; }
+  .brand-edition, .topbar .build-git { display: none; }
   .file-actions { width: 186px; }
   .workspace-toolbar { gap: 7px; }
   .creation-tools button { padding-inline: 7px; }
@@ -590,6 +590,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .topbar .brand { min-width: 0; gap: 8px; font-size: 17px; letter-spacing: -.035em; font-weight: 750; flex-shrink: 0; }
 .topbar .brand > span { gap: 7px; }
 .topbar .brand-edition { text-transform: none; font-size: 10px; letter-spacing: 0; font-weight: 500; padding: 1px 5px; }
+.topbar .build-version { margin-left: 6px; font: 500 10px/1.4 var(--mono, ui-monospace, monospace); color: var(--muted); white-space: nowrap; cursor: default; }
+.topbar .build-git { opacity: .8; }
 .topbar .header-divider { height: 20px; margin: 0 3px; flex-shrink: 0; }
 .topbar .project-identity { max-width: 240px; min-width: 60px; }
 .topbar .project-menu { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; justify-content: flex-start; font-weight: 600; display: flex; }

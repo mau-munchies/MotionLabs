@@ -14,6 +14,7 @@ import { normalizeProject } from '../src/model/project';
 import { AssetSchema, parseProject, type Asset } from '../src/model/schema';
 import { probeVideo, VIDEO_EXTENSIONS, videoFrameFile } from '../src/node/video';
 import { PREVIEW_DIR } from '../src/catalog/preview';
+import { buildInfo } from './buildInfo';
 import {
   copyAssets,
   exportsDir,
@@ -66,7 +67,8 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
 
   app.get('/api/config', (_req, res) => {
     // catalogPreviewDir: the WebP previews of the motion library ("Novo projeto" shows them through /api/file)
-    res.json({ projectsDir: projectsDir(), exportsDir: exportsDir(), ffmpeg: ffmpegAvailable(), catalogPreviewDir: PREVIEW_DIR });
+    // build: which Motionlabs this server is running (version, and branch/commit in a git checkout) — shown in the top bar
+    res.json({ projectsDir: projectsDir(), exportsDir: exportsDir(), ffmpeg: ffmpegAvailable(), catalogPreviewDir: PREVIEW_DIR, build: buildInfo() });
   });
 
   app.post('/api/workdir', h((req, res) => {
