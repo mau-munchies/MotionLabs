@@ -1,11 +1,13 @@
 # Changelog
 
-## 1.1.0 — rascunho (não lançado; a versão do pacote continua 1.0.0)
+## 1.1.0 — 2026-10-10
 
 Qualidade de motion: fluidez de verdade entre keyframes, luz, texto vivo numa camada só, planos 3D com câmera 3D,
-camada HTML para telas de interface e um lint que pega os erros que custaram nota ao agente. Na revalidação às cegas
-(mesmos briefings, agente novo, só a documentação, 2 avaliadores), o Motionlabs ficou em 1º nos 4 rankings, com média
-7,98 (Remotion 7,45, HyperFrames 7,38; na v1.0 eram 7,55 / 7,2 / 7,2).
+camada HTML para telas de interface, modelos 3D, trilha e efeitos sonoros sintetizados e um lint/crítico que pega os
+erros que custaram nota ao agente. Em três rodadas às cegas (mesmos briefings, agente novo, só a documentação, 2
+avaliadores por briefing, mesmos vídeos dos concorrentes) o Motionlabs ficou em 1º na média nas três: 7,98, 7,50 e 7,55
+(Remotion 7,45 / 7,48 / 7,40; HyperFrames 7,38 / 7,20 / 7,38; na v1.0: 7,55 / 7,2 / 7,2). Detalhes e defeitos citados
+em docs/TESTE-COMPARATIVO.md.
 
 ### Novo
 - **Planos 3D:** `rotationX`, `rotationY` e `z` em qualquer camada ou null, todos animáveis; com um deles ≠ 0 a camada
