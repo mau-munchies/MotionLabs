@@ -36,6 +36,14 @@ briefing (cada exigência, na ordem) · **Nota geral** (não é a média: é a s
 
 Passe também pela tabela **"O que derrubou a nota"** do guia, linha a linha, nos quadros.
 
+**Sempre "bloqueia"** (a rodada cega 4 mostrou que custam mais de 1 ponto e que é fácil subestimá-los):
+- **trecho parado**: por mais de ~1 s nenhum elemento principal se move (um card, um relógio sozinho, um depoimento
+  esperando) — fora o último segundo, se o CTA estiver vivo;
+- **quadro ralo**: mais de ~40 % do quadro sem conteúdo por mais de ~1 s, inclusive a tela do celular meio vazia;
+- **número que deveria contar e não conta** (o valor do gráfico, o saldo) ou que conta fora de sincronia com o gráfico;
+- **mão/aparelho com cara de clip-art** (dedos ovais, polegar fantasma, tom destoando da paleta).
+Se o vídeo tiver qualquer um desses, a nota geral não passa de 7,9.
+
 ## O que você grava: `CRITICA.md` (na pasta do projeto, substitui a anterior; numere a rodada)
 
 ```

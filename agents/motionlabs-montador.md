@@ -49,4 +49,5 @@ Gancho parado depois de 0,5 s · palavra pela metade (revele por palavra) · tex
 nascendo em cima de texto · quadro vazio/escuro depois do mergulho · botão estourando o quadro no overshoot · toque fora
 do centro do botão · contador mostrando "0" · contagem congelada · rótulos de gráfico colidindo · números diferentes
 entre cenas · cor fora da paleta numa transição · celular pequeno (< 45 % da largura no 9:16) · CTA sumindo antes do fim.
-Keyframes são relativos à camada; camadas, à cena; parenting NÃO passa opacidade aos filhos.
+Trecho parado > ~1 s (depoimento esperando, relógio sozinho no fim) · quadro ou tela do app meio vazios · número que
+não conta. Keyframes são relativos à camada; camadas, à cena; parenting NÃO passa opacidade aos filhos.

@@ -297,3 +297,22 @@ curto, texto-fantasma em crossfade, mão "clip-art"). A variação entre execuç
 ganho de cada rodada de correções. Para 9: fechar as classes de defeito de forma sistemática (regras por pixels), direção
 criativa no guia (o que os avaliadores elogiaram: corte que liga gancho e produto, pergunta → resposta, payoff) e trocar a
 mão ilustrada pelo celular 3D como padrão do herói.
+
+## Rodada cega 4 (v1.1d, 10/10 ~11h50) — criador = agente especialista (diretor → montador → crítico visual)
+Mesmo protocolo e avaliadores; motor da88b23 (worktree congelado). Material: `D:\Motionlabs-bench\results-v11d\`.
+| | Motionlabs | Remotion | HyperFrames |
+|---|---|---|---|
+| saas — avaliador 1 | **8,7 (1º)** | 7,5 | 7,8 |
+| saas — avaliador 2 | **8,5 (1º)** | 6,5 | 8,0 |
+| app — avaliador 1 | 7,2 (3º) | **8,0** | 7,6 |
+| app — avaliador 2 | 7,2 (2º) | **7,6** | 6,9 |
+| **média das 4** | **7,90** | 7,40 | 7,58 |
+| rodada 3 (agente único) | 7,55 | 7,40 | 7,38 |
+
+**Leitura.** +0,35 sobre a rodada 3 e a melhor média desde a manhã da v1.1 (7,98). O saas deu o maior par de notas de
+todas as rodadas (8,7/8,5, 1º nos dois): a ideia do diretor e as transições "de autor" foram exatamente o que os dois
+avaliadores elogiaram. O app ficou em 7,2/7,2: identidade e copy premiadas, mas estático no depoimento e no final, mão
+crua e tela vazia. O crítico interno acertou o saas (8,4 × 8,6) e superestimou o app (8,4 × 7,2): ele não pesou o
+suficiente "trechos parados" e a mão. Custo ~6,5× tokens e ~4× tempo do agente único. Próximo: calibrar o crítico
+(movimento contínuo e preenchimento do quadro como bloqueio), deixar o diretor proibir trechos parados > 1 s, e a mão
+pedida no briefing — já ajustado no prompt do diretor.

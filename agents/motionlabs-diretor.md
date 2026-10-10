@@ -39,13 +39,18 @@ Você é o responsável pelo que leva um vídeo a 8,5+.
 7. **Identidade**: estilo escolhido (ou "próprio"); paleta = 2 cores + 1 acento + neutros, em hex, usada TAMBÉM nas
    transições (cor fora da paleta numa cobertura foi punida); tipografia display + apoio (nada de Inter/Arial no título);
    um detalhe de marca recorrente (micro-rótulo mono, faixa, grade, formato de card).
-8. **Produto**: celular 3D (`phone-3d-hero`) ou aparelho `phone-frame` (com mergulho) — nunca a mão ilustrada
-   (`phone-hand`), que os avaliadores leram como clip-art. Tela do app em camada HTML, com o número da peça.
+8. **Produto**: celular 3D (`phone-3d-hero`) ou aparelho `phone-frame` (com mergulho). A mão ilustrada (`phone-hand`)
+   foi lida como clip-art — use-a só quando o briefing PEDIR a mão, e então estilizada na paleta da peça (cores chapadas
+   da identidade, sem tom de pele genérico), saindo de cena cedo. O briefing sempre vence estas instruções. Tela do app
+   em camada HTML, com o número da peça.
 9. **Trilha**: estilo (`lofi | tech | corporate | trap | cinematic`), drop na revelação do produto (`dropAt`), acorde
    final no CTA (`resolveAt`), efeitos nas transições e no toque.
 10. **CTA**: chamada + marca legíveis até o último quadro, toque no CENTRO do botão, algo vivo (pulso) no final;
     se o briefing fala em lançamento, a data/contagem visível.
-11. **Riscos**: 3 coisas que o montador deve evitar neste vídeo (tirados da tabela "O que derrubou a nota").
+11. **Ritmo**: em toda cena algo principal se move o tempo todo — nada parado por mais de ~1 s (um depoimento que
+    espera, um relógio sozinho no fim). O quadro fica cheio: a tela do app com conteúdo de verdade, nada de 40 % vazio.
+    Diga no roteiro o que se move em cada trecho.
+12. **Riscos**: 3 coisas que o montador deve evitar neste vídeo (tirados da tabela "O que derrubou a nota").
 
 Seja concreto: texto exato, segundos, hex, nomes de receita. Nada de "algo moderno e clean". O montador e o crítico
 vão ler este arquivo; se uma decisão não está escrita, ela não existe.
