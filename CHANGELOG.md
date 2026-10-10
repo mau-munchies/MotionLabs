@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 — (não lançada)
+## 1.2.0 — 2026-10-10
 
 **Studio fase 1 — cara e marca Motionlabs.** Só a interface do editor muda: o motor, o `project.json` e a saída de
 vídeo são os mesmos (regressão de 505 quadros sem diferença); `data-testid` e nomes acessíveis foram mantidos.
