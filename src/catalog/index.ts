@@ -22,9 +22,11 @@ import { EDIT_RECIPES } from './recipes/edit';
 import { SCREEN_RECIPES } from './recipes/screenDive';
 import { TESTIMONIAL_RECIPES } from './recipes/testimonial';
 import { SCENE_RECIPES } from './recipes/scene';
+import { MOMENT_RECIPES } from './recipes/moments';
 import { DEPTH_RECIPES } from './recipes/depth';
 import { LIVE_RECIPES } from './recipes/live';
 import { MODEL_RECIPES } from './recipes/model';
+import { MOMENTS2_RECIPES } from './recipes/moments2';
 import { DATA_RECIPES, TEXT_RECIPES } from './recipes/text';
 import { STYLE_IDS, getStyle } from '../styles';
 import { styleParamDefaults, styleTextPass } from '../styles/apply';
@@ -36,7 +38,7 @@ import { CATEGORIES, CATEGORY_LABELS, RecipeRefusal, type Category, type Energy,
 export { CATEGORIES, CATEGORY_LABELS };
 export type { Category, Energy, Recipe, RecipeContext, RecipeResult };
 
-export const CATALOG: Recipe[] = [...LAYER_RECIPES, ...LAYER2_RECIPES, ...TEXT_RECIPES, ...TEXT2_RECIPES, ...GENERATED_RECIPES, ...COMPONENT_RECIPES, ...SCENE2_RECIPES, ...TEXTPATH_RECIPES, ...EDIT_RECIPES, ...SCREEN_RECIPES, ...TESTIMONIAL_RECIPES, ...DATA_RECIPES, ...SCENE_RECIPES, ...DEPTH_RECIPES, ...LIVE_RECIPES, ...MODEL_RECIPES].sort(
+export const CATALOG: Recipe[] = [...LAYER_RECIPES, ...LAYER2_RECIPES, ...TEXT_RECIPES, ...TEXT2_RECIPES, ...GENERATED_RECIPES, ...COMPONENT_RECIPES, ...SCENE2_RECIPES, ...TEXTPATH_RECIPES, ...EDIT_RECIPES, ...SCREEN_RECIPES, ...TESTIMONIAL_RECIPES, ...DATA_RECIPES, ...SCENE_RECIPES, ...DEPTH_RECIPES, ...LIVE_RECIPES, ...MODEL_RECIPES, ...MOMENT_RECIPES, ...MOMENTS2_RECIPES].sort(
   (a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category),
 );
 

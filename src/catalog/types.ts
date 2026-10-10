@@ -101,7 +101,7 @@ export interface Recipe<S extends z.ZodObject = z.ZodObject> {
    */
   edit?(params: z.output<S>, ctx: EditContext): { notes?: string[]; added?: Layer[] };
   /** how the quality sheet previews it */
-  preview?: { duration?: number; next?: boolean; sample?: 'text' | 'card' | 'logo'; /** background of the next scene in the sheet (default: the recipe's color) */ nextBg?: string; /** scene seconds the sheet/preview focus on (default: where things move) */ window?: [number, number];
+  preview?: { duration?: number; next?: boolean; sample?: 'text' | 'card' | 'logo'; /** background of the next scene in the sheet (default: the recipe's color) */ nextBg?: string; /** the next scene of the sheet has no title of its own (the recipe writes its text there) */ nextBare?: boolean; /** scene seconds the sheet/preview focus on (default: where things move) */ window?: [number, number];
     /** edit recipes that need a specific target (a phone instance…): builds the test project and names the target layer */
     build?: () => { project: Project; layer: string } };
 }

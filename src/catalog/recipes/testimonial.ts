@@ -124,7 +124,7 @@ function counterFrom(value: number, decimals: number): number {
 }
 
 const testimonialRich = recipe({
-  id: 'testimonial-rich', name: 'Depoimento rico', category: 'cena', tags: ['cena', 'depoimento', 'prova social', 'avaliação', 'estrelas', 'citação', 'marca-texto', 'contador'], energy: 'média',
+  id: 'testimonial-rich', name: 'Depoimento rico', category: 'cena', tags: ['cena', 'depoimento', 'prova social', 'avaliação', 'estrelas', 'citação', 'marca-texto', 'contador', 'anúncio mobile'], energy: 'média',
   description: 'Card grande de depoimento: estrelas que estouram uma a uma, a frase em letras grandes palavra a palavra com marca-texto se desenhando atrás do trecho escolhido, autor com avatar e cargo, e um contador ao vivo opcional.',
   target: 'scene',
   params: z.object({

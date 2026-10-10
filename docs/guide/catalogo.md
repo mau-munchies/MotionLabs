@@ -28,10 +28,10 @@ saídas 0.25–0.4 s expoIn, stagger em vez de tudo junto, overshoot só nas rec
 | transicao | circle-cover, bar-cover, stripes-cover, flood-contract, iris, push, whip, zoom-through, match-cut, starfield-warp, blinds, clock-wipe, shape-morph, doors, *clip-crossfade, *dip-to-black, *whip-cut, *cut-on-beat, *zoom-through-screen |
 | camera | *push-in, *ken-burns, *whip-pan, parallax-layers, *orbit, *dolly-in, *handheld, *crash-zoom, camera-push-in, camera-whip-pan, camera-parallax-pan |
 | ui | cursor-click, toast, toggle, button-press, card-stack, click-ripple, code-typing, cta-button-click, ios-notification-card, price-tag-drop, phone-mockup, phone-in-hand, before-after-slider, loader-spinner, demo-cursor-tour, ui-panel-3d, card-flip-3d, depth-stack, cta-bounce, prompt-typing |
-| dados | bar-grow, line-draw-chart, ring-progress, stat-counter, route-map, pie-chart, audio-waveform, stat-ring-counter, countdown-launch, timeline-steps, progress-goal |
+| dados | bar-grow, line-draw-chart, ring-progress, stat-counter, route-map, pie-chart, audio-waveform, stat-ring-counter, countdown-launch, timeline-steps, progress-goal, bar-to-cta, chart-delta-callout |
 | logo | *logo-draw-fill (vector), *burst-reveal, *mask-reveal, *logo-blur-scale, *logo-light-sweep, logo-sting-end |
 | fundo | gradient-shift, floating-shapes, grid-dots, flow-field-bg, starfield-bg, bokeh-bg, mesh-gradient-bg, waves-bg, halftone-bg, ascii-bg, dot-grid-bg, blob-bg |
-| cena | hook-kinetic, product-hero, product-3d-hero, phone-3d-hero, feature-grid, cta-final, review-card-proof, comparison-columns, social-proof, signature-end, testimonial-quote, testimonial-rich |
+| cena | hook-kinetic, product-hero, product-3d-hero, phone-3d-hero, feature-grid, cta-final, review-card-proof, comparison-columns, social-proof, signature-end, testimonial-quote, testimonial-rich, hook-question-answer |
 
 - `camera-*` adicionam uma **câmera 2D real** (move a cena inteira): textos e logos que devem ficar parados na tela
   precisam de `parallax: 0`. `camera-whip-pan` liga `motionBlur` na câmera. As outras receitas de câmera (*push-in, *orbit…)
@@ -96,3 +96,27 @@ Exemplo: título que sobe da máscara e sai para cima, sobre um fundo vivo:
 com tela animada), depoimentos, promoção com contagem, reel na batida, citação cinética, evento e vinheta de logo —
 9:16 e, quando faz sentido, 1:1/16:9. No editor: **Novo → Projeto pronto** (abre como cópia não salva). Para agentes:
 copie a pasta e edite (os textos têm nomes como "Título", "Marca", "Tagline"; componentes têm parâmetros).
+
+## Momentos premiados e "anúncio mobile"
+
+Receitas tiradas de cenas que tiraram 8,5+ em avaliações às cegas (use-as em vez de remontar à mão):
+- `bar-to-cta` — barras nascem; no fim da cena a barra destacada (`highlight`, -1 = a maior) cresce até cobrir o quadro e vira o
+  fundo da cena seguinte (cor = `accent`), onde a `cta` entra (vazia = só o fundo). Duas partes: precisa de uma cena seguinte; ponha o
+  conteúdo dela DEPOIS da receita (camadas novas ficam por cima do fundo). `length` = duração do crescimento.
+- `chart-delta-callout` — barras com cota entre `from` e `to` (padrão: primeira → última): linha de referência, colchete que sobe com a
+  barra de chegada e rótulo "+N" que conta na MESMA janela dessa barra (`percent: true` = "+N %"; `prefix`/`suffix` decoram). Use os
+  valores da peça: o número é a diferença exata de `values`.
+- `hook-question-answer` — a `question` está inteira no quadro 0 e a última palavra é trocada no lugar por `answer` (a partir de
+  `swapAt`, ~1,4 s, até ~2,2 s) com sublinhado; o conjunto empurra devagar o tempo todo. `font`/`size` ajustam o tipo.
+- `reveal-pullback` — "o caos era a tela do celular": a cena começa cheia de cartões empilhados e girados (`items`, separados por `|`);
+  em `at` a câmera recua (`length`) e o caos encolhe até ser a tela de um `phone-frame`, que assenta no centro (`y`); com `tidy` os cartões se
+  organizam em coluna. Ocupa a cena inteira (≥ ~2,5 s); título/legenda entram depois do recuo, acima ou abaixo do aparelho.
+- `object-through-cuts` — uma moeda (`object: coin`, `symbol`) ou um `icon` acelera até a pose do corte (`cutX/cutY`, `zoom`, `spin`) e a cena
+  seguinte o continua da MESMA posição, tamanho e ângulo (`toX/toY` = destino; `hold`, `exit`). Para um 2º/3º corte, aplique de novo na cena
+  seguinte com `from` = o `to` anterior, `intro: false`, `exit: handoff` e `hold` = duração da cena − 2 × `lead`.
+- `icon-match-cut` — match cut por ícone (variante do `match-cut`, que só faz forma lisa): o ícone cresce e gira até o lugar do selo/botão da cena
+  seguinte (`x/y/size`) e, no corte, um disco (`badge`) desabrocha atrás dele — a estrela vira o selo. Deixe o lugar livre nos primeiros 0,5 s da cena seguinte.
+- **Anúncio mobile**: a busca `motion_catalog_search { query: "anúncio mobile" }` (CLI `motionlabs catalog "anúncio mobile"`) devolve a
+  coleção de receitas para anúncio de app no celular (9:16): as três acima, `phone-in-hand`, `phone-mockup`, `zoom-through-screen`,
+  `cta-bounce`, `countdown-launch`, `testimonial-rich`, `ios-notification-card` e as de momentos (`reveal-pullback`, `object-through-cuts`,
+  `icon-match-cut`). É uma tag, não uma categoria: as abas e o `category` do catálogo não mudam.

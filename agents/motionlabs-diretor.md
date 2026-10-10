@@ -22,7 +22,8 @@ Você é o responsável pelo que leva um vídeo a 8,5+.
 2. Leia do guia (MCP `motion_guide`, ou `npx motionlabs guide`) pelo menos: **"Direção de arte"**, **"O que os
    avaliadores premiaram"** e a tabela **"O que derrubou a nota"**. Veja os estilos prontos (`style_list`/`style_get`)
    e, se houver marca, o kit (`brand_kit_get`). Se o usuário deu cores/fontes/logo, eles mandam.
-3. Se for útil, procure receitas que sirvam à ideia (`motion_catalog_search`) — mas a ideia vem antes da receita.
+3. Procure receitas que sirvam à ideia (`motion_catalog_search`), começando pelos **momentos premiados** (busca
+   "momento premiado"; em app/celular, "anúncio mobile") — mas a ideia vem antes da receita; cite no roteiro o id usado.
 
 ## A estrutura: Gancho → Prova → Virada → Chamada
 

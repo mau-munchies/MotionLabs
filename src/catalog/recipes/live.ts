@@ -68,7 +68,7 @@ const titleSheen = recipe({
 
 // ---------- cta-bounce ----------
 const ctaBounce = recipe({
-  id: 'cta-bounce', name: 'CTA que quica e acende', category: 'ui', tags: ['cta', 'botão', 'clique', 'bounce', 'back', 'bloom', 'luz', 'chamada'], energy: 'média',
+  id: 'cta-bounce', name: 'CTA que quica e acende', category: 'ui', tags: ['cta', 'botão', 'clique', 'bounce', 'back', 'bloom', 'luz', 'chamada', 'anúncio mobile'], energy: 'média',
   description: 'O botão entra com overshoot (ease.back) e, no clique, afunda e acende (bloom em luz linear), depois segue pulsando de leve até o fim — a chamada final que pede o toque (tap: um dedo toca o centro no clique).',
   target: 'scene',
   params: z.object({

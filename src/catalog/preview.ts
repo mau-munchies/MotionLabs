@@ -100,7 +100,7 @@ export function previewProject(r: Recipe, params: Record<string, unknown> = {}):
     scenes.push(scene('B', 1.8, [
       layer.rect({ name: 'Fundo B', x: W / 2, y: H / 2, width: W, height: H, color: c }),
       // scene B's title enters on the cut (what the transition-gap rule asks of the scene after a wipe)
-      layer.text('Cena B', { x: W / 2, y: H / 2, size: 130, color: readable(c), animate: textAnim.rise({ delay: 0.05 }) }),
+      ...(r.preview.nextBare ? [] : [layer.text('Cena B', { x: W / 2, y: H / 2, size: 130, color: readable(c), animate: textAnim.rise({ delay: 0.05 }) })]),
     ]));
   }
   const p = project({ name: `catalog · ${r.id}`, aspect: '9:16', background: PALETTE.ink, scenes });

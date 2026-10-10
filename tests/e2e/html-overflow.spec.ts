@@ -62,7 +62,7 @@ test('review: html text on a phone screen (screenComp) cut by the rounded corner
   const ui = `<div class="s"><b class="corner">Olá</b><b class="clock">9:41</b><b class="mid">Saldo do mês</b><b class="pay">Pagar</b><b class="left">jan</b></div>`;
   const uiCss = `.s{position:relative;width:564px;height:1204px;background:#fff8ec;font:700 30px Inter;color:#111}
 .s b{position:absolute;white-space:nowrap}
-.corner{left:4px;top:6px}.clock{left:250px;top:18px}.mid{left:120px;top:600px}.pay{left:400px;top:850px}.left{left:60px;top:850px}`;
+.corner{left:4px;top:6px}.clock{left:250px;top:18px}.mid{left:120px;top:600px}.pay{left:430px;top:770px}.left{left:60px;top:850px}`;
   const app = comp('App', { width: 564, height: 1204, duration: 2 }, [layer.html(ui, { name: 'UI', x: 282, y: 602, width: 564, height: 1204, css: uiCss })]);
   const p = project({ name: 's', aspect: '9:16', background: '#ff6fae', comps: [app], scenes: [scene('a', 2, [layer.component('phone-hand', { name: 'Celular', x: 540, y: 960, duration: 2, params: { screenComp: app.id, still: true, thumb: 1 } })])] });
   writeProject(dir, p);
