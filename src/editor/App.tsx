@@ -43,7 +43,7 @@ export function App() {
   }, [project.assets, workDir]);
 
   useEffect(() => {
-    document.title = `${dirty ? '● ' : ''}${project.name} — Motionlabs`;
+    document.title = project.name ? `${dirty ? '• ' : ''}${project.name} — Motionlabs Studio` : 'Motionlabs Studio';
   }, [dirty, project.name]);
 
   useEffect(() => {

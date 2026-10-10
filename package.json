@@ -84,6 +84,7 @@
     "tsconfig.json",
     "README.md",
     "dist",
+    "public",
     "examples/lancamento-app-v11.ts"
   ],
   "engines": {

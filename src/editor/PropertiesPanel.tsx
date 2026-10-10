@@ -29,7 +29,7 @@ import { ExpressionsSection, HierarchyFields, MotionPathSection } from './Founda
 import { VectorSection } from './VectorPanel';
 import { GraphEditor } from './GraphEditor';
 import { CompSection, ComponentSection, EffectsSection, MasksSection, ProceduralSection, componentFromSelection, precomposeSelection } from './CompositingPanels';
-import { ColorField, NumberField, Section } from './ui';
+import { ColorField, EmptyState, NumberField, Section } from './ui';
 import { SectionScope, revealSection } from './ui/Section';
 import { Tabs } from './ui/Tabs';
 import { Menu } from './ui/Menu';
@@ -586,7 +586,7 @@ export function PropertiesPanel() {
         <Section title="Composição">
           <div className="composition-summary"><div className="format-preview"><span style={{ aspectRatio: `${project.settings.width}/${project.settings.height}` }} /></div><strong>{project.settings.aspect === 'custom' ? 'Personalizado' : project.settings.aspect}</strong><span>{project.settings.width} × {project.settings.height} px</span><div className="composition-stats"><span><b>{project.settings.fps}</b> fps</span><span><b>{project.settings.durationSec.toFixed(1)}</b> segundos</span></div></div>
         </Section>
-        <div className="inspector-empty"><span className="empty-icon"><Icon name="cursor" size={22} /></span><h3>Cada detalhe, do seu jeito.</h3><p>Selecione uma camada para ajustar o visual e criar suas animações.</p></div>
+        <EmptyState icon="cursor" title="Nada selecionado" help="Clique numa camada no palco ou na lista. Shift soma à seleção." />
         <div className="motion-tip"><Icon name="diamond" size={17} /><div><strong>Seu primeiro keyframe</strong><p>Clique no losango ao lado de uma propriedade. Avance no tempo e mude o valor para criar movimento.</p></div></div>
       </div>
     );

@@ -17,7 +17,8 @@ O layout já é equivalente (estrutura / preview / inspector / timeline). A dife
 "Capture" salva o quadro atual em PNG (não captura site); "Describe a change to the agent" não tem IA dentro — monta um
 prompt com o contexto do elemento e copia; o chat de verdade é o app desktop pago deles.
 
-## Fase 1 — Cara e marca Motionlabs  ✅ aprovada (depois da v1.1)
+## Fase 1 — Cara e marca Motionlabs  ✅ implementada (etapas 1–5, na v1.2.0 ainda não lançada)
+**Status:** tokens claro/escuro, kit de UI + diálogos no app, cabeçalho 48 px + barra do palco + Capturar quadro, Inspector com abas e seções recolhíveis, estados vazios (`EmptyState`), marca nova e favicon feitos; aliases de token antigos removidos. Ver CHANGELOG 1.2.0.
 Proposta e mocks do e2 (09/10): docs/STUDIO-FASE1-PROPOSTA.md e docs/mocks/ (fora do git até a v1.2).
 **Decisões do Mau:** ferramentas de criação numa barra sobre o palco (cabeçalho de uma faixa só); Inspector com
 abas Design · Animação e seções recolhíveis; marca nova — M violeta com o vale terminando num losango (keyframe) +

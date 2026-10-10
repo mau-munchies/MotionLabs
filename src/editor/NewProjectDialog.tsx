@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { confirmDiscardChanges, openTemplate, startNewProject } from './actions';
 import { api } from './api';
 import { buildNewProject, formatSize, NEW_FORMATS, sceneRecipes, type FormatOption } from './newProjectSpec';
-import { Modal } from './ui';
+import { EmptyState, Modal } from './ui';
 
 type Start = 'blank' | 'scene' | 'template';
 type Template = Awaited<ReturnType<typeof api.templates>>[number];
@@ -100,7 +100,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
         {start === 'template' && (
           <div className="project-list">
             {templates === null && <div className="muted">Carregando…</div>}
-            {templates?.length === 0 && <div className="muted">Nenhum projeto pronto encontrado (examples/projects ou projects/*-demo.motion).</div>}
+            {templates?.length === 0 && <EmptyState icon="folder" title="Nenhum modelo encontrado" help={<span title="examples/projects ou projects/*-demo.motion">Crie um projeto do zero ou de uma cena do catálogo.</span>} />}
             {/* curated templates (examples/projects) first, internal feature demos (projects/*-demo) apart — QA P3-57;
                 test ids keep the server's order */}
             {([['Modelos', (t: Template) => isCurated(t)], ['Demos de recursos', (t: Template) => !isCurated(t)]] as const).map(([group, inGroup]) => {

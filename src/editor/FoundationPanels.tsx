@@ -5,7 +5,7 @@ import { animatablePaths, propKind } from '../model/props';
 import { BLEND_MODES, type BlendMode, type Expression, type Layer, type Project, type Scene } from '../model/schema';
 import { useEditor } from '../state/store';
 import { propLabel } from './Timeline';
-import { NumberField, Section } from './ui';
+import { EmptyState, NumberField, Section } from './ui';
 
 function change(key: string, fn: (p: Project) => void) {
   const s = useEditor.getState();
@@ -171,7 +171,7 @@ export function ExpressionsSection({ layer, scene }: { layer: Layer; scene: Scen
 
   return (
     <Section title="Expressões" count={entries.length} right={<button type="button" className="small" aria-label="Adicionar expressão" title="Adicionar expressão"><Icon name="plus" size={14} /></button>}>
-      <p className="muted small-text">Movimento procedural e determinístico — sem keyframes. Mesma semente, mesmo resultado.</p>
+      {entries.length === 0 && <EmptyState size="sm" icon="sparkle" title="Nenhuma expressão" help="Movimento procedural e determinístico, sem keyframes. Mesma semente, mesmo resultado." />}
       {entries.map(({ path, ex, i }) => (
         <div key={`${path}-${i}`} className="expression-card" data-testid={`expr-${path}-${ex.type}`}>
           <div className="row">

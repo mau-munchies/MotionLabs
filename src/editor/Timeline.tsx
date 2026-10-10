@@ -5,6 +5,7 @@ import { findLayer, sceneIndexAt, snapToFrame, totalDuration } from '../model/pr
 import { type Layer, type Project } from '../model/schema';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
+import { EmptyState } from './ui';
 
 export const PROP_LABEL: Record<string, string> = {
   x: 'Posição X',
@@ -472,7 +473,7 @@ export function Timeline() {
 
           <SoundtrackRow x={x} w={w} total={total} />
 
-          {layers.length === 0 && <div className="timeline-empty"><Icon name="diamond" size={20} /><span>Suas camadas e keyframes aparecem aqui.</span></div>}
+          {layers.length === 0 && <EmptyState size="sm" icon="layers" title="Suas camadas e keyframes aparecem aqui." className="timeline-empty" />}
           {layers.map((l) => {
             const animated = animatedPaths(l);
             const isOpen = !!expanded[l.id];

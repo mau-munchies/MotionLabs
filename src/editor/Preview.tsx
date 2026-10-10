@@ -13,6 +13,7 @@ import { useAssetsVersion, useElementSize } from './hooks';
 import { markFrame, previewScale, reportRenderTime, stopMeter } from './previewPerf';
 import { addLayer, ASSET_ACCEPT, importFiles, pickFiles } from './actions';
 import { Icon } from './Icon';
+import { EmptyState } from './ui';
 import { usePathTools } from './usePathTools';
 
 type MovePoint = { id: string; x: number; y: number };
@@ -534,12 +535,9 @@ export function Preview() {
         </svg>
       </div>
       {project.scenes[sceneIndexAt(project, time)].layers.length === 0 && pathTools.tool !== 'pen' && <div className="canvas-empty">
-        <div className="empty-art" aria-hidden="true"><span /><span /><Icon name="cursor" size={27} /></div>
-        <span className="eyebrow">UM ESPAÇO PARA CRIAR</span>
-        <h1>Dê movimento à sua ideia.</h1>
-        <p>Comece com um texto, uma forma<br />ou algo que você já criou.</p>
-        <div className="empty-actions"><button className="primary" onClick={() => addLayer('text')}><Icon name="plus" size={16} />Adicionar texto</button><button onClick={async () => importFiles(await pickFiles(ASSET_ACCEPT))}><Icon name="upload" size={16} />Importar</button></div>
-        <span className="empty-note">Ou arraste imagens e fontes para cá</span>
+        <EmptyState size="lg" as="h1" icon="cursor" eyebrow="UM ESPAÇO PARA CRIAR" title="Dê movimento à sua ideia." help={<>Comece com um texto, uma forma<br />ou algo que você já criou.</>}
+          action={<div className="empty-actions"><button className="primary" onClick={() => addLayer('text')}><Icon name="plus" size={16} />Adicionar texto</button><button onClick={async () => importFiles(await pickFiles(ASSET_ACCEPT))}><Icon name="upload" size={16} />Importar</button></div>}
+          note="Ou arraste imagens e fontes para cá" />
       </div>}
       <div className="canvas-scale" title="Escala de visualização ajustada ao espaço disponível">Ajustar <span>{Math.round(k * 100)}%</span></div>
     </div>

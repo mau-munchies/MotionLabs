@@ -12,7 +12,7 @@ import { BUILTIN_COMPONENTS } from '../components/library';
 import { ComponentDefDialog } from './ComponentDefDialog';
 import { expandComponent, resolveComponent, type ComponentModule } from '../components/runtime';
 import { useEditor } from '../state/store';
-import { ColorField, NumberField, Section } from './ui';
+import { ColorField, EmptyState, NumberField, Section } from './ui';
 import { CONTENT } from './contentDefaults';
 
 function change(key: string, fn: (p: Project) => void) {
@@ -99,7 +99,7 @@ export function EffectsSection({ layer, localT }: { layer: Layer; localT: number
   const edit = (name: string, fn: (e: Effect) => void) => commitLayer(layer.id, (l) => { const e = l.effects?.find((x) => x.name === name); if (e) fn(e); });
   return (
     <Section title="Efeitos" count={list.length} right={<button type="button" className="small" aria-label="Adicionar efeito" title="Adicionar efeito"><Icon name="plus" size={14} /></button>}>
-      {list.length === 0 && <p className="muted small-text">Sombra, brilho, bloom, borda luminosa, faixa de luz, desfoque, ajuste de cor, tingir, eco e glitch — aplicados em ordem. Tudo animável.</p>}
+      {list.length === 0 && <EmptyState size="sm" icon="sparkle" title="Nenhum efeito" help="Desfoque, brilho, sombra e mais — aplicados por cima da camada." />}
       {list.map((fx, i) => {
         const p = `effects.${fx.name}`;
         return (
@@ -237,6 +237,7 @@ export function MasksSection({ layer, scene, localT }: { layer: Layer; scene: Sc
   const others = scene.layers.filter((l) => l.id !== layer.id);
   return (
     <Section title="Máscaras e matte" count={list.length} right={<button type="button" className="small" aria-label="Adicionar máscara" title="Adicionar máscara"><Icon name="plus" size={14} /></button>}>
+      {list.length === 0 && <EmptyState size="sm" icon="layers" title="Nenhuma máscara" help="Recorte a camada com uma forma ou use outra camada como matte." />}
       {list.map((m) => {
         const p = `masks.${m.name}`;
         return (

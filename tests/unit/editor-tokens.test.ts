@@ -63,6 +63,16 @@ describe('editor tokens', () => {
     expect(css.match(/[^\n]*\[data-theme="dark"\][^{]*\{[^}]*\}/g)).toEqual([':root[data-theme="dark"] { color-scheme: dark; }']);
   });
 
+  it('the old token names are gone (use --shell/--surface/--inset/--border/--accent-hover/--danger-soft/--stage)', () => {
+    const OLD = ['--bg', '--panel', '--panel-2', '--input-bg', '--line', '--accent-2', '--danger-bg', '--canvas'];
+    const used: string[] = [];
+    for (const f of ['styles.css', ...sources])
+      fs.readFileSync(path.join(DIR, f), 'utf8').split('\n').forEach((l, i) => {
+        for (const o of OLD) if (new RegExp(`${o}(?![\\w-])`).test(l)) used.push(`${f}:${i + 1} ${o}`);
+      });
+    expect(used).toEqual([]);
+  });
+
   it('contrast (WCAG 2) in both themes: text ≥ 4.5:1, disabled text, marks and icons ≥ 3:1', () => {
     const T = tokens();
     const pairs: [string, string, number][] = [

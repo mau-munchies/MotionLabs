@@ -4,8 +4,8 @@ import type { Layer } from '../model/schema';
 import { assets } from '../render/assets';
 import { layerErrors, onLayerErrors } from '../render/renderFrame';
 import { useEditor } from '../state/store';
-import { duplicateSelection } from './actions';
-import { Section } from './ui';
+import { addLayer, duplicateSelection } from './actions';
+import { EmptyState, Section } from './ui';
 import { Icon, type IconName } from './Icon';
 
 const ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', image: 'image', cursor: 'cursor', null: 'diamond', vector: 'circle', comp: 'film', procedural: 'sparkle', component: 'layers', camera: 'camera', video: 'play', html: 'layers', model: 'cube' };
@@ -53,7 +53,7 @@ export function LayersPanel() {
 
   return (
     <Section title="Camadas" right={<span className="count-badge">{rows.length}</span>}>
-      {rows.length === 0 && <div className="layers-empty"><Icon name="layers" size={26} /><strong>Tudo começa com uma camada</strong><span>Adicione texto, formas ou imagens<br />pela barra de ferramentas.</span></div>}
+      {rows.length === 0 && <EmptyState icon="layers" title="Nenhuma camada" help="Escolha uma ferramenta ou arraste um arquivo para o palco." action={<button className="small" onClick={() => addLayer('text')}><Icon name="plus" size={14} />Texto</button>} />}
       <ul className="list layers" data-testid="layers">
         {rows.map((l) => {
           const missing = l.type === 'image' && assets.isMissing(l.props.assetId);

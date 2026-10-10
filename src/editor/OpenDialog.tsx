@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useEditor } from '../state/store';
 import { confirmDiscardChanges, openProjectDir, pickFiles } from './actions';
 import { api } from './api';
-import { Modal } from './ui';
+import { Icon } from './Icon';
+import { EmptyState, Modal } from './ui';
 
-export function OpenDialog({ onClose }: { onClose: () => void }) {
+export function OpenDialog({ onClose, onNew }: { onClose: () => void; onNew?: () => void }) {
   const [list, setList] = useState<{ name: string; dir: string; modified: number }[] | null>(null);
   const [path, setPath] = useState('');
   const [error, setError] = useState('');
@@ -43,7 +44,7 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
       <p className="muted">Projetos em <code>{projectsDir}</code></p>
       <div className="project-list">
         {list === null && <div className="muted">Carregando…</div>}
-        {list?.length === 0 && <div className="muted">Nenhum projeto salvo ainda.</div>}
+        {list?.length === 0 && <EmptyState icon="folder" title="Sem projetos salvos" help="Comece de um modelo pronto ou do zero." action={onNew && <button className="primary" onClick={onNew}><Icon name="plus" size={14} />Novo projeto</button>} />}
         {list?.map((p) => (
           <button key={p.dir} className="project-item" onClick={() => void open(p.dir)}>
             <strong>{p.name}</strong>

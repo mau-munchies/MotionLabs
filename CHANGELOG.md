@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.0 — (não lançada)
+
+**Studio fase 1 — cara e marca Motionlabs.** Só a interface do editor muda: o motor, o `project.json` e a saída de
+vídeo são os mesmos (regressão de 505 quadros sem diferença); `data-testid` e nomes acessíveis foram mantidos.
+
+### Novo
+- **Tokens de cor claro/escuro:** uma única fonte de verdade em `styles.css` (`light-dark()`), neutros grafite e acento
+  violeta Motionlabs; os nomes antigos de token foram removidos. `tests/unit/editor-tokens.test.ts` barra cor solta
+  fora dos tokens, nome antigo, `var()` indefinido e contraste abaixo de 4,5:1 (texto) / 3:1 (ícones) nos dois temas.
+- **Kit de UI próprio** (`src/editor/ui/`): botão, botão-ícone, menu, popover, abas, toggle, tooltip, campo numérico,
+  toasts e **diálogos dentro do app** no lugar de `prompt/confirm/alert`.
+- **Cabeçalho de 48 px** (projeto, estado de salvamento, tema, Exportar) com as ferramentas de criação na **barra do
+  palco** (ícones com tooltip e atalho) e **Capturar quadro** (PNG do quadro atual).
+- **Inspector com abas Design · Animação** e **seções recolhíveis** (estado guardado por tipo de camada; Alt+clique
+  abre/fecha todas; seções vazias começam fechadas com a contagem).
+- **Estados vazios** num padrão único (`EmptyState`: ícone em ladrilho violeta, uma frase, uma linha de ajuda, no
+  máximo uma ação) no palco, na lista de camadas, no Inspector, na linha do tempo, em Efeitos/Máscaras/Expressões e
+  nos diálogos Abrir e Novo projeto.
+- **Marca nova:** M violeta cujo vale termina num losango (um keyframe) no cabeçalho, favicon SVG e
+  `<title>` `• <projeto> — Motionlabs Studio` (o `•` só com alteração não salva).
+
 ## 1.1.1 — 2026-10-10
 
 **Agente especialista** para o Claude Code e as correções das rodadas cegas 3 e 4 (nada muda em projetos 1.1.0 além do

@@ -76,7 +76,7 @@ export function TopBar() {
       <Button variant="primary" className="export-button" icon="download" onClick={() => setDialog('export')} data-testid="export">Exportar</Button>
     </div>
     {dialog === 'new' && <PanelBoundary name="Novo projeto"><NewProjectDialog onClose={() => setDialog(null)} /></PanelBoundary>}
-    {dialog === 'open' && <PanelBoundary name="Abrir"><OpenDialog onClose={() => setDialog(null)} /></PanelBoundary>}
+    {dialog === 'open' && <PanelBoundary name="Abrir"><OpenDialog onClose={() => setDialog(null)} onNew={() => setDialog('new')} /></PanelBoundary>}
     {dialog === 'settings' && <PanelBoundary name="Configurações"><SettingsDialog onClose={() => setDialog(null)} /></PanelBoundary>}
     {dialog === 'export' && <PanelBoundary name="Exportar"><ExportDialog onClose={() => setDialog(null)} /></PanelBoundary>}
     {dialog === 'help' && <ShortcutsDialog onClose={() => setDialog(null)} />}
