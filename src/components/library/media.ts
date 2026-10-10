@@ -2,6 +2,14 @@ import { ease, fx, kf, layer, mask, motion, v, type LayerSpec, type VectorItem }
 import type { ComponentModule } from '../runtime';
 import { C, assetSlot, clampN, holdAtEnd } from './util';
 
+/** params of the placeholder app screen (shown when there is neither `screen` nor `screenComp`): colors of the piece */
+const APP_PARAMS = {
+  screenColor: { type: 'color', default: '#22314F', label: 'Cor da tela do app padrão (fundo; sem imagem nem composição)' },
+  appAccent: { type: 'color', default: '#F5B83D', label: 'Cor de destaque do app padrão (ícones, gráfico, selo) — a da paleta da peça' },
+  appTitle: { type: 'string', default: 'Saldo disponível', label: 'App padrão: rótulo do card principal' },
+  appValue: { type: 'string', default: 'R$ 1.347', label: 'App padrão: número grande do card principal' },
+} as const;
+
 /** Phone mockup with a screenshot slot: rises in with a slight tilt, floats, drops out. Full 9:16 frame. */
 export const phoneFrame: ComponentModule = {
   description: 'Celular (mockup) com o print da tela ou uma composição animada (UI que se transforma) na tela: sobe com leve inclinação, flutua e sai (apps, sites, demos). Tela cheia 9:16.',
@@ -15,7 +23,7 @@ export const phoneFrame: ComponentModule = {
     screen: { type: 'asset', default: '', label: 'Print da tela (imagem 9:19,5)' },
     screenComp: { type: 'comp', default: '', label: 'Tela animada: composição do projeto (564×1204 enche sem distorcer; seu tempo 0 é o início da instância — o da cena, com a instância no início dela); tem prioridade sobre a imagem' },
     frame: { type: 'color', default: C.night, label: 'Cor do aparelho' },
-    screenColor: { type: 'color', default: '#22314F', label: 'Cor da tela (sem imagem)' },
+    ...APP_PARAMS,
     tilt: { type: 'number', default: -6, min: -30, max: 30, label: 'Inclinação na entrada (°)' },
     float: { type: 'number', default: 14, min: 0, max: 120, label: 'Flutuação (px)' },
     exit: { type: 'boolean', default: true, label: 'Sair no fim (desligado: fica parado no lugar)' },
@@ -28,6 +36,72 @@ export const phoneFrame: ComponentModule = {
     return phoneLayers(p, phoneMotion(p), instance);
   },
 };
+
+/** mix two #rgb / #rrggbb colors (t = share of b); anything else is returned as is */
+function mixHex(a: string, b: string, t: number): string {
+  const rgb = (h: string) => {
+    const m = /^#([0-9a-f]{6}|[0-9a-f]{3})/i.exec(String(h).trim());
+    if (!m) return null;
+    const x = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
+    return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16));
+  };
+  const A = rgb(a);
+  const B = rgb(b);
+  if (!A || !B) return a;
+  return '#' + A.map((c, i) => Math.round(c + (B[i] - c) * t).toString(16).padStart(2, '0')).join('');
+}
+const luma = (h: string) => {
+  const m = /^#([0-9a-f]{6})/i.exec(mixHex(h, h, 0));
+  if (!m) return 0;
+  const n = parseInt(m[1], 16);
+  return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+};
+
+/**
+ * The default screen (no screenshot, no screenComp): a plausible app that fills the whole screen — status bar, header,
+ * a big balance card with a sparkline, an activity list — in the screen/accent colors. Coordinates are relative to the
+ * screen center (564 × 1204); one vector layer for the shapes, text layers on top, all with the phone's keys.
+ */
+function appScreen(p: Record<string, any>, motionKeys: ReturnType<typeof phoneMotion>): LayerSpec[] { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { cx, cy } = PHONE;
+  const bg = String(p.screenColor);
+  const dark = luma(bg) < 0.55;
+  const ink = dark ? '#FFFFFF' : '#14213D';
+  const card = mixHex(bg, dark ? '#FFFFFF' : '#000000', dark ? 0.1 : 0.05);
+  const accent = String(p.appAccent);
+  const onAccent = luma(accent) > 0.55 ? '#14213D' : '#FFFFFF';
+  const box = (name: string, w: number, h: number, x: number, y: number, r: number, color: string, opacity = 1) =>
+    v.group(name, [v.rect(w, h, { name: 'forma', x, y, roundness: r }), v.fill(color, { opacity })]);
+  const rows = [['Café da padaria', 'hoje, 08:12', '+ R$ 2,60'], ['Mercado', 'ontem', '+ R$ 0,85'], ['Farmácia', 'ontem', '+ R$ 1,40'], ['Ônibus', 'segunda', '+ R$ 0,30']];
+  const rowY = (i: number) => 100 + i * 126;
+  const shapes: VectorItem[] = [
+    box('fundo', 564, 1204, 0, 0, 80, bg),
+    box('avatar', 64, 64, -210, -486, 32, accent),
+    box('sino', 64, 64, 210, -486, 32, card),
+    box('card', 500, 380, 0, -236, 44, card),
+    box('selo', 260, 52, -104, -186, 26, accent),
+    v.group('gráfico', [v.path([[-230, -72], [-170, -92], [-110, -80], [-40, -112], [30, -98], [100, -134], [170, -122], [230, -150]], { name: 'linha', smooth: 0.8 }), v.stroke(accent, 8, { cap: 'round' })]),
+    ...rows.flatMap((_, i) => [box(`linha ${i + 1}`, 500, 108, 0, rowY(i), 30, card), box(`ícone ${i + 1}`, 60, 60, -196, rowY(i), 30, accent, 1 - i * 0.18)]),
+    box('barra de status · bateria', 46, 22, 210, -566, 8, ink, 0.85),
+    box('indicador', 170, 9, 0, 560, 4.5, ink, 0.4),
+  ];
+  const T = (text: string, x: number, y: number, size: number, weight: number, o: { color?: string; opacity?: number; align?: 'left' | 'right' } = {}) =>
+    layer.text(text, { name: `app · ${text}`, x: cx + x, y: cy + y, size, weight, color: o.color ?? ink, ...(o.opacity ? { opacity: o.opacity } : {}), ...(o.align ? { align: o.align, anchorX: o.align === 'left' ? 0 : 1 } : {}), keys: motionKeys(y) });
+  return [
+    layer.vector([v.group('app', shapes)], { name: 'tela (app padrão)', x: cx, y: cy, keys: motionKeys() }),
+    T('9:41', -210, -566, 28, 700, { align: 'left' }),
+    T('Olá, Bia', -165, -486, 34, 700, { align: 'left' }),
+    T(String(p.appTitle), -214, -378, 30, 600, { align: 'left', opacity: 0.7 }),
+    T(String(p.appValue), -214, -296, 104, 800, { align: 'left' }),
+    T('+ 12,4% no mês', -104, -186, 28, 800, { color: onAccent }),
+    T('Atividade', -250, 22, 32, 700, { align: 'left' }),
+    ...rows.flatMap(([a, b, c], i) => [
+      T(a, -150, rowY(i) - 16, 30, 700, { align: 'left' }),
+      T(b, -150, rowY(i) + 22, 26, 500, { align: 'left', opacity: 0.6 }),
+      T(c, 226, rowY(i), 30, 800, { align: 'right' }),
+    ]),
+  ];
+}
 
 /** phone-frame geometry: the device centered in the 1080×1920 frame */
 const PHONE = { cx: 540, cy: 960, W: 600, H: 1240, end: 4, out: 3.5 };
@@ -79,7 +153,9 @@ function phoneLayers(p: Record<string, any>, motionKeys: ReturnType<typeof phone
     ...(p.screenComp
       ? // an animated UI: the precomp plays inside the screen, cut to its rounded corners
         [layer.comp(String(p.screenComp), { name: 'tela', x: cx, y: cy, width: W - 36, height: H - 36, masks: [mask.rect({ name: 'recorte', width: W - 36, height: H - 36, roundness: 80 })], keys: motionKeys(), ...(remap ? { timeRemap: remap } : {}) })]
-      : assetSlot(p.screen, { name: 'tela', x: cx, y: cy, width: W - 36, height: H - 36, radius: 80, tint: p.screenColor, hint: p.screen || p.still ? undefined : 'sua tela aqui', keys: motionKeys() })),
+      : !p.screen
+        ? appScreen(p, motionKeys)
+        : assetSlot(p.screen, { name: 'tela', x: cx, y: cy, width: W - 36, height: H - 36, radius: 80, tint: p.screenColor, hint: p.screen || p.still ? undefined : 'sua tela aqui', keys: motionKeys() })),
     layer.rect({ name: 'câmera', x: cx, y: cy - H / 2 + 52, width: 170, height: 46, radius: 23, color: p.frame, keys: motionKeys(-H / 2 + 52) }),
   ];
 }
@@ -90,8 +166,11 @@ function phoneLayers(p: Record<string, any>, motionKeys: ReturnType<typeof phone
  * screen, the wrist leaves the frame at the bottom right. Both hand layers sit on the phone center with the phone's
  * keys, so they tilt, float and leave with it.
  */
+/** optional colour params: anything that is not a hex colour falls back to the automatic shade */
+const isHex = (v: unknown) => typeof v === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v);
+
 export const phoneHand: ComponentModule = {
-  description: 'Celular na mão: o mesmo mockup do phone-frame (print ou composição animada na tela) segurado por uma mão desenhada — pontas dos dedos atrás, polegar na frente da borda, punho e manga saindo do quadro. Direita ou esquerda, cor da pele e da manga. Tela cheia 9:16.',
+  description: 'Celular na mão: o mesmo mockup do phone-frame (print ou composição animada na tela) segurado por uma mão desenhada — pontas dos dedos atrás, polegar na frente da borda, punho e manga saindo do quadro. Direita ou esquerda; cores chapadas da mão, da sombra, da manga e do punho por parâmetro. Sem print nem composição, mostra um app padrão com a tela inteira preenchida (appAccent, appTitle, appValue). Tela cheia 9:16.',
   tags: ['mockup', 'celular', 'mão', 'produto', 'tela', 'app'],
   width: 1080,
   height: 1920,
@@ -102,10 +181,12 @@ export const phoneHand: ComponentModule = {
     screen: { type: 'asset', default: '', label: 'Print da tela (imagem 9:19,5)' },
     screenComp: { type: 'comp', default: '', label: 'Tela animada: composição do projeto (564×1204 enche sem distorcer; seu tempo 0 é o início da instância — o da cena, com a instância no início dela); tem prioridade sobre a imagem' },
     side: { type: 'enum', default: 'right', options: ['right', 'left'], label: 'Mão (direita: polegar à direita; esquerda: espelhada — a tela não espelha)' },
-    skin: { type: 'color', default: '#D9A07A', label: 'Cor da pele' },
+    skin: { type: 'color', default: '#E3A583', label: 'Cor da mão (chapada; combine com a paleta da peça — pode ser qualquer cor, não só tom de pele)' },
+    skinShade: { type: 'string', default: '', label: 'Cor da sombra da mão em hex (vazio = automática, a cor da mão escurecida)' },
     sleeve: { type: 'color', default: C.blue, label: 'Cor da manga' },
+    cuff: { type: 'string', default: '', label: 'Cor do punho em hex (vazio = a da manga escurecida)' },
     frame: { type: 'color', default: C.night, label: 'Cor do aparelho' },
-    screenColor: { type: 'color', default: '#22314F', label: 'Cor da tela (sem imagem)' },
+    ...APP_PARAMS,
     tilt: { type: 'number', default: -6, min: -30, max: 30, label: 'Inclinação na entrada (°)' },
     float: { type: 'number', default: 14, min: 0, max: 120, label: 'Flutuação (px)' },
     exit: { type: 'boolean', default: true, label: 'Sair no fim (desligado: fica parado no lugar)' },
@@ -120,33 +201,45 @@ export const phoneHand: ComponentModule = {
     const { cx, cy } = PHONE;
     const mirror = p.side === 'left' ? -1 : 1;
     const skin = String(p.skin);
-    const shade = (o: number) => v.fill('#000000', { opacity: o });
+    // flat shades, all solid (no translucent overlays: they read as a ghost shape where two parts overlap)
+    const shade = isHex(p.skinShade) ? String(p.skinShade) : mixHex(skin, '#5A2E22', 0.2);
+    const nail = mixHex(skin, '#FFFFFF', 0.42);
+    const cuff = isHex(p.cuff) ? String(p.cuff) : mixHex(String(p.sleeve), '#000000', 0.22);
     // a soft closed outline through the points (bezier smoothing)
-    const blob = (name: string, pts: [number, number][], paint: VectorItem) => v.group(name, [v.path(pts, { name: 'forma', closed: true, smooth: 0.6 }), paint]);
-    // fingertips on the far edge: index → pinky, smaller and slightly fanned toward the bottom
-    const tips: [number, number, number, number][] = [[-14, 112, 124, -9], [104, 118, 128, -4], [222, 110, 122, 2], [328, 92, 104, 9]];
-    const fingers = tips.map(([y, h, w, rot], i) =>
-      v.group(`dedo ${i + 1}`, [
-        // one paint per sub-group (a paint covers every shape before it in its group)
-        v.group('ponta', [v.rect(w, h, { name: 'r', roundness: h * 0.46 }), v.fill(skin)]),
-        v.group('sombra', [v.rect(w, h, { name: 'r', roundness: h * 0.46 }), shade(0.1)]),
-        v.group('dobra', [v.ellipse(w * 0.5, h * 0.18, { name: 'e', x: -w * 0.12, y: h * 0.3 }), shade(0.08)]),
-      ], { x: -300 - w * 0.5 + 64, y, rotation: rot }));
+    const blob = (name: string, pts: [number, number][], color: string) => v.group(name, [v.path(pts, { name: 'forma', closed: true, smooth: 0.6 }), v.fill(color)]);
+    // a finger lying left: an elongated capsule thinning slightly toward a rounded tip (the base hides behind the phone).
+    // A flat strip of shade just below each one separates it from the next (no outline around them)
+    const finger = (i: number, y: number, h: number, len: number, rot: number) => {
+      const cap = (dy: number, k: number) => v.rect(len + 130, h * k, { name: 'forma', x: (130 - len) / 2, y: dy, roundness: (h * k) / 2 });
+      return v.group(`dedo ${i + 1}`, [
+        v.group('sombra', [cap(8, 1), v.fill(shade)]),
+        v.group('forma', [cap(0, 1), v.fill(skin)]),
+      ], { x: -240, y, rotation: rot });
+    };
+    // index → pinky: the index and the little finger are the narrow ones, tips on the edge of the device
+    const fingers = ([[-8, 100, 150, -2], [100, 118, 156, -1], [214, 112, 150, 1], [318, 90, 134, 3]] as const).map(([y, h, len, rot], i) => finger(i, y, h, len, rot));
     const back = layer.vector([v.group('mão · atrás', [
       // forearm leaving the frame (bottom right), sleeve and cuff over it
-      blob('antebraço', [[180, 560], [395, 470], [520, 760], [600, 1010], [330, 1010], [262, 820]], v.fill(skin)),
-      blob('manga', [[248, 812], [488, 716], [640, 1040], [352, 1040]], v.fill(String(p.sleeve))),
-      // the cuff: a darker band inside the sleeve (inset from its ends so it never shades the background)
-      blob('punho', [[284, 822], [458, 752], [474, 790], [300, 860]], shade(0.22)),
+      blob('antebraço', [[180, 560], [395, 470], [520, 760], [600, 1010], [330, 1010], [262, 820]], skin),
+      blob('manga', [[248, 812], [488, 716], [640, 1040], [352, 1040]], String(p.sleeve)),
+      // the cuff: a band of the sleeve's darker shade (inset from its ends so it never shades the background)
+      blob('punho', [[284, 822], [458, 752], [474, 790], [300, 860]], cuff),
       // heel of the hand behind the phone's lower right corner
-      blob('palma', [[150, 330], [330, 280], [420, 420], [400, 600], [250, 660], [120, 560]], v.fill(skin)),
+      blob('palma', [[150, 330], [330, 280], [420, 420], [400, 600], [250, 660], [120, 560]], skin),
       ...fingers,
     ], { scaleX: mirror })], { name: 'mão (atrás)', x: cx, y: cy, keys: keys() });
-    // thumb: outline in its own frame (pointing up), then rotated over the near edge
+    // thumb: outline in its own frame (pointing up), then rotated over the near edge. Its root ends inside the pad
+    // (same flat color, drawn over it), so hand and thumb are one silhouette; the shade is a crescent on the far side
+    // the root runs straight down under the pad (narrower than it): the palm's edge takes over from the thumb's, no flare that would stick out
+    const tpts = (k: number): [number, number][] => [[-62 * k, 220], [-60 * k, 110], [-56 * k, 40], [-50 * k, -40], [-44 * k, -112], [-30 * k, -158], [0, -186], [30 * k, -158], [44 * k, -112], [52 * k, -40], [60 * k, 40], [62 * k, 110], [64 * k, 220]];
+    // shade: a crescent along the far side that tapers to nothing at both ends (no step where the thumb meets the hand)
+    const edge = ([[0, -186], [30, -158], [44, -112], [50, -40], [56, 40]] as [number, number][]).map(([x, y]) => [x * 0.85, y] as [number, number]);
+    const crescent = [...edge, ...[...edge].reverse().slice(0, -1).map(([x, y]) => [x - 10, y] as [number, number])];
     const thumb = v.group('polegar', [
-      v.group('forma', [v.path([[-60, 150], [-64, 40], [-58, -70], [-44, -132], [0, -158], [44, -132], [56, -70], [60, 40], [64, 150]], { name: 'p', closed: true, smooth: 0.55 }), v.fill(skin)]),
-      v.group('unha', [v.rect(54, 66, { name: 'r', y: -112, roundness: 24 }), v.fill('#FFFFFF', { opacity: 0.32 })]),
-      v.group('dobra', [v.path([[-30, -12], [0, -4], [30, -12]], { name: 'p', smooth: 1 }), v.stroke('#000000', 4, { opacity: 0.16, cap: 'round' })]),
+      v.group('sombra', [v.path(crescent, { name: 'p', closed: true, smooth: 0.55 }), v.fill(shade)], { x: 0 }),
+      v.group('forma', [v.path(tpts(0.8), { name: 'p', closed: true, smooth: 0.55 }), v.fill(skin)], { x: -4 }),
+      v.group('unha', [v.rect(44, 62, { name: 'r', y: -116, roundness: 22 }), v.fill(nail)], { x: -4 }),
+      v.group('articulação', [v.path([[-28, 14], [-4, 22], [24, 14]], { name: 'p', smooth: 1 }), v.stroke(shade, 5, { cap: 'round' })], { x: -4 }),
     ], (() => {
       // thumb 1: lying over the screen; 0: lifted to the side of the device, clear of the screen (for a dive into it).
       // The default 0.4 rests it on the near edge: only its tip crosses the screen's outer ~40 px, so right-aligned
@@ -154,9 +247,9 @@ export const phoneHand: ComponentModule = {
       const on = clampN(p.thumb, 0, 1, 0.4);
       return { x: 248 + 126 * (1 - on), y: 262 + 40 * (1 - on), rotation: -32 * on };
     })());
-    // the thumb pad (thenar) wraps the near edge and runs down into the forearm — no shadow, so it reads as one hand
+    // the thumb pad (thenar) wraps the near edge and runs down into the forearm, over the thumb's root
     const pad = layer.vector([v.group('mão · base', [
-      v.group('base do polegar', [v.ellipse(150, 330, { name: 'e' }), v.fill(skin)], { x: 352, y: 540, rotation: -14 }),
+      v.group('base do polegar', [v.ellipse(136, 310, { name: 'e' }), v.fill(skin)], { x: 352, y: 540, rotation: -14 }),
     ], { scaleX: mirror })], { name: 'mão (base do polegar)', x: cx, y: cy, keys: keys() });
     // the thumb rests on the screen, with a soft shadow on it
     const front = layer.vector([v.group('mão · frente', [thumb], { scaleX: mirror })], {

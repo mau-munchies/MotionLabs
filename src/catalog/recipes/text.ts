@@ -230,6 +230,8 @@ const barGrow = recipe({
   params: z.object({
     values: valuesParam('35, 55, 48, 80, 100'), color: color(PALETTE.muted, 'cor das barras'), accent: color(PALETTE.accent, 'cor da maior barra'),
     width: num(0.78, 0.4, 0.92, 'largura do gráfico (fração)'), height: num(0.32, 0.15, 0.6, 'altura do gráfico (fração)'), y: yPos(0.62),
+    counter: z.boolean().default(true).describe('rótulo do valor da maior barra contando de 0 ao valor final junto com o crescimento dela (mesmo início, duração e easing) — mostra o número de `values` como está, então os valores têm de ser os da peça (o mesmo número do título/app); barras só ilustrativas ou número já em outro lugar = false'),
+    prefix: z.string().max(8).default('').describe('antes do número do rótulo (ex.: R$ )'), suffix: z.string().max(8).default('').describe('depois do número do rótulo (ex.: %, mil)'),
   }),
   apply: (p, ctx) => {
     const vals = parseValues(p.values);
@@ -243,13 +245,37 @@ const barGrow = recipe({
     const top = vals.indexOf(Math.max(...vals));
     const axis = L.vector([v.lineDraw([[0, 0], [W, 0]], { name: 'eixo', width: 4, color: p.color, duration: 0.5 })], {
       name: 'Eixo', x: x0, y: base + 2, opacity: 0.6 });
+    // the highlighted bar breathes after it settles (scaleY 1 -> 1.03, anchored on the base) until a second before the end
+    // (final-hold keeps ~1 s still); the counter label follows its top
+    const SB = 1.03;
+    const topEnd = 0.25 + top * 0.08 + 0.6;
+    const breathe: Keyframe[] = [];
+    for (let t = topEnd; t + 1.2 <= ctx.duration - 1.0 + 1e-6; t += 1.2) breathe.push(kf(t + 0.6, SB, E.inOut), kf(t + 1.2, 1, E.inOut));
     const bars = vals.map((val, i) =>
       L.rect({
         name: `Barra ${i + 1}`, x: x0 + slot * (i + 0.5), y: base, anchorY: 1, width: bw, height: Math.max(2, (Math.abs(val) / max) * H), radius: Math.min(16, bw * 0.18),
-        color: i === top ? p.accent : p.color, keys: { scaleY: move(0.25 + i * 0.08, 0.6, 0, 1, E.out) },
+        color: i === top ? p.accent : p.color, keys: { scaleY: [...move(0.25 + i * 0.08, 0.6, 0, 1, E.out), ...(i === top ? breathe : [])] },
       }),
     );
-    return { layers: [axis, ...bars] };
+    // the number counts with the biggest bar: same start (0.25 + i × 0.08), same 0.6 s and the same easing (expoOut, the
+    // counter's own) — blind round 4: "o número do gráfico nunca conta"
+    const maxV = vals[top];
+    const layers = [axis, ...bars];
+    if (p.counter && maxV > 0) {
+      const dec = Number.isInteger(maxV) ? 0 : 1;
+      const chars = `${p.prefix}${maxV.toFixed(dec)}${p.suffix}`.length + Math.floor(maxV.toFixed(0).length / 3);
+      const size = Math.max(minText(ctx), Math.round(Math.min(ctx.height * 0.05, (slot * 1.5) / (chars * 0.62 + 0.4))));
+      const barH = (maxV / max) * H;
+      layers.push(L.procedural('chart.counter', {
+        name: 'Valor da maior barra', x: x0 + slot * (top + 0.5), y: base - barH - size * 1.05, width: Math.min(ctx.width * 0.9, size * (chars * 0.64 + 1)), height: size * 1.6,
+        params: { from: 0, to: maxV, decimals: dec, prefix: p.prefix, suffix: p.suffix, separator: '.', decimalMark: ',', size, weight: 800, font: 'Inter', color: p.accent,
+          duration: 0.6, delay: 0.25 + top * 0.08, pop: false, fit: true },
+        keys: {
+          opacity: move(0.25 + top * 0.08, 0.1, 0, 1, E.out),
+          ...(breathe.length ? { y: [kf(topEnd, base - barH - size * 1.05), ...breathe.map((k) => kf(k.time, base - barH * Number(k.value) - size * 1.05, E.inOut))] } : {}),
+        } }));
+    }
+    return { layers };
   },
   preview: { duration: 2.4 },
 });

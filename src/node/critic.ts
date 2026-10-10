@@ -75,6 +75,9 @@ const DEFECT_RULES: Record<string, [CriterionId, boolean]> = {
   'overshoot-frame': ['cta', true],
   'text-collision': ['polish', true],
   'text-crossfade': ['transitions', true],
+  // v1.3: a poor frame after a dive/cover is the same cost as the gap; glued labels may be a tight design on purpose
+  'thin-after-cover': ['transitions', true],
+  'text-touching': ['polish', false],
   'chart-sync': ['metric', true],
   // a ticker bleeding off the edge or a hand coming from below is on purpose: the reviewers never cut for it
   'out-of-frame': ['hero', false],

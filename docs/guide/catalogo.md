@@ -53,6 +53,14 @@ saídas 0.25–0.4 s expoIn, stagger em vez de tudo junto, overshoot só nas rec
   segundo por número e segurar o fim). `mode: "clock"` vira relógio de lançamento em
   4 cards (`clock: "02:14:30:05"` = DD:HH:MM:SS, `from` = quantos segundos correm, nomes em `units`); `ring: false` tira
   o anel e `goColor` pinta o "JÁ!" (vazio = cor do anel) — não pinte o anel da cor do fundo para escondê-lo.
+  A linha de baixo do relógio diz "FALTAM 2 DIAS" (dias do `clock`); **passe `date` quando o briefing tiver a data**
+  ("FALTAM 2 DIAS · 24/10") — a receita nunca inventa uma data (`daysLabel: false` = só a data). Relógio, anel e "JÁ!"
+  **respiram em loop até o último quadro** e, no 9:16, o conjunto ocupa ~90% da largura: nada fica parado > 1 s sem você pedir.
+- **Vivos por padrão** (blind round 4, "nada principal parado > 1 s"): `testimonial-rich` empurra o card (1,00→1,06) e o faz flutuar o tempo
+  todo, o autor entra ~0,8 s depois do marca-texto, as estrelas dão "pop" em onda e, **sem `counter`**, um selo "★★★★★ 5,0" (do `rating`)
+  entra embaixo do card (com número, ele conta); `bar-grow` mostra o valor da maior
+  barra contando de 0 até ele com o mesmo início, duração e easing do crescimento dela e a barra destacada respira depois (o número é o de `values` como está: use os valores da peça;
+  barras só ilustrativas ou número já no título = `counter: false`; `prefix`/`suffix` decoram o número); `cta-bounce` já pulsa até o último quadro (`keepAlive`).
 - **Receitas v1.1 com os recursos novos por padrão** (use-as em vez de montar à mão):
   - `ui-panel-3d` — painel de interface inclinado em 3D (null com `rotationX/rotationY/z`, painel e textos como filhos), vindo
     de z alto com expoOut e girando devagar depois (keyframe `continuous`), borda neon `edgeGlow` (`tilt`, `tiltX`, `glow`, `glow2`).

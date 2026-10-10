@@ -676,21 +676,23 @@ const ctaFinal = recipe({
     const tagY = cy + brand * 0.75 + tagH / 2;
     const by = Math.max(H * 0.62, (tag ? tagY + tagH / 2 : cy + brand * 0.6) + Math.min(W, H) * 0.09);
     const b = pill(ctx, { name: 'Botão', x: W / 2, y: by, label: p.cta, color: p.accent, ink: p.ink,
-      keys: { scaleX: move(0.95, 0.6, 0, 1, E.out) } });
+      keys: { scaleX: move(0.1, 0.3, 0, 1, E.out) } });
     const [btn, label] = b.layers;
+    // the cover opens on a finished call: the brand is whole from frame 0 (it only settles) and the rest follows within
+    // ~0.6 s — a bare or brand-only frame after the cover reads as an empty end card (lint thin-after-cover)
     const layers: LayerSpec[] = [
       bg(ctx, p.background),
       L.text(p.brand, { name: 'Marca', x: W / 2, y: cy, size: brand, weight: 800, color: p.color,
-        keys: { scale: [...move(0.1, 0.7, 0.6, 1, E.soft), ...push(0.8, ctx.duration - 0.05, 0.05).slice(1)], opacity: move(0.1, 0.25, 0, 1) } }),
+        keys: { scale: [...move(0.05, 0.35, 0.85, 1, E.soft), ...push(0.8, ctx.duration - 0.05, 0.05).slice(1)] } }),
       { ...btn, expressions: { scale: expr.oscillate(1.1, 0.025) } },
-      { ...label, keyframes: { opacity: move(1.25, 0.35, 0, 1, E.out) } },
+      { ...label, keyframes: { opacity: move(0.25, 0.2, 0, 1, E.out) } },
     ];
     if (tag)
       layers.push(L.text(tag.text, { name: 'Tagline', x: W / 2, y: tagY, size: tag.size, weight: 500, color: p.color,
-        lineHeight: 1.15, animate: textAnim.words({ delay: 0.5, stagger: 0.07 }) }));
+        lineHeight: 1.15, animate: textAnim.words({ delay: 0.05, stagger: 0.05 }) }));
     if (p.url.trim())
       layers.push(L.text(p.url, { name: 'Endereço', x: W / 2, y: by + b.bh * 1.05, size: Math.max(min, fitSize(p.url, min, W * 0.8)), weight: 500, color: p.color,
-        keys: { opacity: move(1.45, 0.5, 0, 0.75, E.out) } }));
+        keys: { opacity: move(0.3, 0.3, 0, 0.75, E.out) } }));
     // the whole end card rides a slow push once it is in (a long brand shrinks: its own push alone is too small)
     return { placement: 'bottom', layers: [layers[0], ...pushGroup(layers.slice(1), { x: W / 2, y: (cy + by) / 2, from: 1.5, to: ctx.duration - 0.05, name: 'Fechamento' })] };
   },

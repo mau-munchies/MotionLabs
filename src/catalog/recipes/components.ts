@@ -174,8 +174,9 @@ export const COMPONENT_RECIPES = [
   componentRecipe({ id: 'ticker-band', ref: 'ticker', name: 'Faixa rolante', category: 'enfase', tags: ['faixa', 'marquee', 'promoção', 'ticker', 'loop'], energy: 'média',
     description: 'Uma faixa inclinada com texto e separadores rolando sem parar — frete grátis, promoção, chamada repetida.', y: 0.82 }),
   componentRecipe({ id: 'countdown-launch', ref: 'countdown', name: 'Contagem regressiva', category: 'dados', tags: ['contagem', 'lançamento', 'tempo', 'evento', 'urgência'], energy: 'intensa',
-    description: 'Contagem regressiva: para um LANÇAMENTO, o relógio (dias, horas, min, seg) com a data embaixo (mode: "clock", date: "15 DE NOVEMBRO" — o padrão quando há data ou o rótulo fala em lançamento); para algo que começa agora (ao vivo, evento), números descem num anel que se esvazia até a palavra final, um por segundo.', size: 0.7,
+    description: 'Contagem regressiva: para um LANÇAMENTO, o relógio (dias, horas, min, seg) com "FALTAM 3 DIAS" (+ a data, se vier) embaixo (mode: "clock" — o padrão quando há data ou o rótulo fala em lançamento; sem `date` a linha diz só "FALTAM N DIAS", passe date: "24/10" quando o briefing tiver a data); para algo que começa agora (ao vivo, evento), números descem num anel que se esvazia até a palavra final, um por segundo. Relógio, anel e palavra final respiram em loop até o último quadro; no 9:16 ocupa ~90% da largura.', size: 0.7,
     hold: 'hold',
+    reels: { hero: 800, heroShare: 0.9, span: 800 },
     // the first number is on the layer's first frame (QA round 3: the ring was empty ~0.3 s after the cut)
     fromFirstFrame: true,
     // 9:16: the label above the ring (inside it, it sat on the ring's stroke — QA round 3)

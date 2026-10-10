@@ -84,6 +84,9 @@ export const LINT_RULES = [
   'small-product',
   'name-mismatch',
   'tap-off-center',
+  // v1.3 — a poor frame after a cover/dive, and labels stuck to each other
+  'thin-after-cover',
+  'text-touching',
 ] as const;
 export type LintRule = (typeof LINT_RULES)[number];
 
@@ -1728,12 +1731,18 @@ function faint(layer: Layer, sc: Scene): boolean {
 }
 
 /** a layer whose box covers ≥ 90% of the frame (a background, not content) */
-function coversFrame(layer: Layer, scene: Scene, charWidth: number, W: number, H: number): boolean {
+function coversFrame(layer: Layer, scene: Scene, charWidth: number, W: number, H: number, always = false): boolean {
+  const covers = (t: number) => {
+    const rect = current && layer.type === 'component' ? coverRect(current, layer, t, scene, charWidth) : worldRect(layer, t, scene, charWidth).rect;
+    const w = Math.max(0, Math.min(W, rect.x1) - Math.max(0, rect.x0));
+    const h = Math.max(0, Math.min(H, rect.y1) - Math.max(0, rect.y0));
+    return w * h >= 0.9 * W * H;
+  };
   const t = Math.min(layer.duration / 2, 1);
-  const rect = current && layer.type === 'component' ? coverRect(current, layer, t, scene, charWidth) : worldRect(layer, t, scene, charWidth).rect;
-  const w = Math.max(0, Math.min(W, rect.x1) - Math.max(0, rect.x0));
-  const h = Math.max(0, Math.min(H, rect.y1) - Math.max(0, rect.y0));
-  return w * h >= 0.9 * W * H;
+  if (!covers(t)) return false;
+  // a background keeps covering the frame for its whole life; an intentional close (a big element framed up close for a
+  // moment, then pulled back) covers it at one sample only — that one is content (v1.3, saas round 4)
+  return !always || (covers(layer.duration * 0.5) && covers(Math.max(t, layer.duration * 0.95 - 1e-3)));
 }
 
 /**
@@ -1747,7 +1756,7 @@ function ruleEmptyFrame({ project, th, issues }: Ctx) {
     // a full-frame precomp, video or html is the content itself (a screen the camera dives into), not a background
     const content = (l: Layer) => l.type === 'comp' || l.type === 'video' || l.type === 'html';
     if (sc.layers.some((l) => isShown(l) && content(l) && coversFrame(l, sc, th.charWidth, W, H))) return;
-    const bgIds = new Set(sc.layers.filter((l) => isShown(l) && l.type !== 'null' && l.type !== 'camera' && coversFrame(l, sc, th.charWidth, W, H)).map((l) => l.id));
+    const bgIds = new Set(sc.layers.filter((l) => isShown(l) && l.type !== 'null' && l.type !== 'camera' && coversFrame(l, sc, th.charWidth, W, H, true)).map((l) => l.id));
     let runStart: number | null = null;
     let last = 0;
     const flush = (t: number) => {
@@ -2235,7 +2244,10 @@ function ruleTransitionGap({ project, th, issues }: Ctx) {
  */
 function visibleContent(project: Project, sc: Scene, t: number, charWidth: number): number {
   const frame = project.settings;
-  const rich = (l: Layer) => l.type === 'comp' || l.type === 'video' || l.type === 'html' || l.type === 'image' || l.type === 'model';
+  // a device component (phone-frame / phone-hand…) showing a screen comp is the screen the dive goes into: content, not a cover
+  const carriesScreen = (l: Layer) =>
+    l.type === 'component' && Object.entries(l.props.params ?? {}).some(([k, v]) => /screen/i.test(k) && typeof v === 'string' && project.comps.some((c) => c.id === v));
+  const rich = (l: Layer) => carriesScreen(l) || l.type === 'comp' || l.type === 'video' || l.type === 'html' || l.type === 'image' || l.type === 'model';
   // the topmost cover hides what is under it — unless it is masked (an iris: the hole shows the content)
   let top = -1;
   sc.layers.forEach((l, i) => {
@@ -2307,6 +2319,55 @@ function shortGap(project: Project, si: number, th: LintThresholds, issues: Lint
 }
 
 /**
+ * thin-after-cover (saas/app round 4: a scene that comes out of a dive or a cover and stays poor): after a cut with a
+ * cover (the previous scene ends under one, or this one starts under one), the visible content (covers and backgrounds
+ * aside) stays under 10% of the frame for 0.3 s or more, within the first 2 s after the cover clears. The long gap
+ * (transition-gap, 3%/0.15 s) and empty-frame (8%) already say it when they fire: this one only adds the middle band.
+ */
+function ruleThinAfterCover({ project, th, issues }: Ctx) {
+  const frame = project.settings;
+  const STEP = 1 / 30;
+  project.scenes.forEach((sc, si) => {
+    if (si === 0 || sc.duration < 0.9) return;
+    const prev = project.scenes[si - 1];
+    const fromPrev = prev.layers.some((l) => isTransientCover(l, prev, prev.duration - STEP, frame, th.charWidth));
+    let clear = 0;
+    let inside = false;
+    for (const l of sc.layers)
+      if (isTransientCover(l, sc, 0, frame, th.charWidth)) {
+        inside = true;
+        let t = 0;
+        while (t < sc.duration && coverFraction(l, sc, t, frame, th.charWidth) >= 0.9) t += STEP;
+        clear = Math.max(clear, t);
+      }
+    if (!fromPrev && !inside) return;
+    const end = Math.min(sc.duration - 0.3, clear + 2);
+    let from: number | null = null;
+    let found: [number, number] | null = null;
+    for (let t = clear; t <= end + 1e-9 && !found; t += STEP) {
+      const thin = visibleContent(project, sc, t, th.charWidth) < 0.1;
+      if (thin && from === null) from = t;
+      if (!thin && from !== null) {
+        if (t - from >= 0.3) found = [from, t];
+        from = null;
+      }
+    }
+    if (!found && from !== null && end - from >= 0.3) found = [from, end];
+    if (!found) return;
+    const [a, b] = found;
+    // 0.3–0.6 s is a beat of a title waiting for the rest (info); longer is a poor frame the viewer sits on (warn)
+    const severity = b - a >= 0.6 ? 'warn' : 'info';
+    // already said by a louder rule on the same stretch
+    if (issues.some((i) => (i.rule === 'empty-frame' || i.rule === 'transition-gap') && i.severity === 'warn' && i.path === `scenes[${si}]` && (i.time ?? 0) >= sc.start + a - 0.35 && (i.time ?? 0) <= sc.start + b + 0.1)) return;
+    issues.push({
+      rule: 'thin-after-cover', severity, path: `scenes[${si}]`, time: r2(sc.start + a),
+      message: `quadro pobre depois da cobertura/mergulho: de ${fmt(sc.start + a)} a ${fmt(sc.start + b)} a cena "${sc.name}" mostra menos de 10% da tela com conteúdo`,
+      fix: 'Traga a peça principal (ou um apoio grande) para dentro do quadro assim que a cobertura sai; se a tela do mergulho continua, mantenha-a na cena nova em vez de recomeçar do fundo.',
+    });
+  });
+}
+
+/**
  * Volume keyframes of a soundtrack clip are in seconds OF THE CLIP (0 = when it starts playing). Keys past its length
  * never play — usually project times written by mistake; when every reachable value is 0 the clip is silent (QA P3-58).
  */
@@ -2354,6 +2415,7 @@ export function lintProject(project: Project, opts: LintOptions = {}): LintIssue
   ruleFontUnavailable(ctx);
   ruleAudioKeyframes(ctx);
   ruleTransitionGap(ctx);
+  ruleThinAfterCover(ctx);
   ruleEmptyFirstFrame(ctx);
   ruleComponentFrame(ctx);
   ruleComponentContrast(ctx);
@@ -3782,8 +3844,9 @@ function ruleTextCollision({ project, th, issues }: Ctx) {
   const { fps } = project.settings;
   project.scenes.forEach((sc, si) => {
     const hits = new Map<string, { n: number; best: number; issue: LintIssue }>();
+    const touches = new Map<string, { n: number; best: number; issue: LintIssue }>();
     for (let t = 0; t < sc.duration; t += 0.25) {
-      const texts: { text: string; rect: Rect; who: string; path: string }[] = [];
+      const texts: { text: string; rect: Rect; who: string; path: string; em?: number; parent?: string }[] = [];
       sc.layers.forEach((l, li) => {
         const lt = t - l.start;
         if (!isShown(l) || lt < 0 || lt >= windowEnd(l, sc) || numAt(l, 'opacity', lt, { scene: sc }) < 0.5) return;
@@ -3800,7 +3863,7 @@ function ruleTextCollision({ project, th, issues }: Ctx) {
           const pitch = (r.y1 - r.y0) / lines;
           const pad = Math.max(0, (pitch - 0.75 * em) / 2);
           for (let k = 0; k < lines; k++)
-            texts.push({ text: l.props.content.replace(/\s+/g, ' ').trim(), rect: { x0: r.x0, x1: r.x1, y0: r.y0 + k * pitch + pad, y1: r.y0 + (k + 1) * pitch - pad }, who: l.name, path: `scenes[${si}].layers[${li}]` });
+            texts.push({ text: l.props.content.replace(/\s+/g, ' ').trim(), rect: { x0: r.x0, x1: r.x1, y0: r.y0 + k * pitch + pad, y1: r.y0 + (k + 1) * pitch - pad }, who: l.name, path: `scenes[${si}].layers[${li}]`, em: l.props.fontSize * Math.hypot(matrix[2], matrix[3]), parent: l.parent ?? '' });
         } else if (l.type === 'procedural' && BUILTIN_PROCEDURALS[l.props.fn]?.draw) {
           const { matrix } = worldRect(l, lt, sc, th.charWidth);
           const w = l.props.width;
@@ -3813,13 +3876,39 @@ function ruleTextCollision({ project, th, issues }: Ctx) {
         }
       });
       const now = new Set<string>();
+      const nowTouch = new Set<string>();
       for (let i = 0; i < texts.length; i++)
         for (let j = i + 1; j < texts.length; j++) {
           const a = texts[i];
           const b = texts[j];
           if (a.text === b.text || a.path === b.path && !a.who.includes('(')) continue;
           const small = Math.min(rectArea(a.rect), rectArea(b.rect));
-          if (small <= 0 || overlap(a.rect, b.rect) < 0.25 * small) continue;
+          if (small <= 0) continue;
+          if (overlap(a.rect, b.rect) < 0.25 * small) {
+            // text-touching: two text layers stacked with the ink bands closer than a quarter of the smaller line height
+            // (and sharing a column): labels glued together, not touching by accident of a card behind them
+            if (!a.em || !b.em || a.path === b.path || a.parent !== b.parent) continue;
+            // the same size: lines of one headline block (kinetic words stacked with a tight lead) — the leading is the design
+            if (Math.abs(a.em - b.em) < 0.1 * Math.max(a.em, b.em)) continue;
+            const shared = Math.min(a.rect.x1, b.rect.x1) - Math.max(a.rect.x0, b.rect.x0);
+            const narrow = Math.min(a.rect.x1 - a.rect.x0, b.rect.x1 - b.rect.x0);
+            const gap = Math.max(a.rect.y0, b.rect.y0) - Math.min(a.rect.y1, b.rect.y1);
+            if (shared < 0.3 * narrow || gap >= 0.25 * Math.min(a.em, b.em)) continue;
+            const tk = [a.text, b.text].sort().join('|');
+            if (nowTouch.has(tk)) continue;
+            nowTouch.add(tk);
+            const th2 = touches.get(tk);
+            if (th2) {
+              th2.n++;
+              th2.best = Math.max(th2.best, th2.n);
+            } else
+              touches.set(tk, { n: 1, best: 1, issue: {
+                rule: 'text-touching', severity: 'warn', path: b.path, layer: b.who, time: r2(sc.start + t),
+                message: `"${a.text.slice(0, 30)}" (${a.who}) e "${b.text.slice(0, 30)}" (${b.who}) ficam grudados a partir de ${fmt(sc.start + t)}: folga menor que ¼ da altura da linha`,
+                fix: 'Dê ao menos meia linha de folga entre os dois (afaste a posição ou reduza o tamanho de um) ou junte-os num só texto com quebra de linha.',
+              } });
+            continue;
+          }
           const key = [a.text, b.text].sort().join('|');
           if (now.has(key)) continue;
           now.add(key);
@@ -3836,8 +3925,10 @@ function ruleTextCollision({ project, th, issues }: Ctx) {
         }
       // a collision must persist (2 samples in a row, ~0.5 s): a run breaks when the pair stops overlapping
       for (const [k, h] of hits) if (!now.has(k)) h.n = 0;
+      for (const [k, h] of touches) if (!nowTouch.has(k)) h.n = 0;
     }
     for (const h of hits.values()) if (h.best >= 2) issues.push(h.issue);
+    for (const h of touches.values()) if (h.best >= 2) issues.push(h.issue);
   });
 }
 

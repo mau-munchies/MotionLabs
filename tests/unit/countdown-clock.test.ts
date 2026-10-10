@@ -228,7 +228,7 @@ describe('countdown-launch picks the launch clock for a launch (QA round 3: a ge
     const d = Object.fromEntries(Object.entries(countdown.params).map(([k, s]) => [k, (s as { default: unknown }).default]));
     for (const m of ['clock', 'numbers']) {
       const date = (countdown.build({ ...d, mode: m, date: '15 DE NOVEMBRO' }) as (L & { y?: number })[]).find((l) => l.name === 'data')!;
-      expect(date.props!.content).toBe('15 DE NOVEMBRO');
+      expect(date.props!.content).toBe(m === 'clock' ? 'FALTAM 2 DIAS · 15 DE NOVEMBRO' : '15 DE NOVEMBRO'); // the clock adds the days left (daysLabel)
       expect((date.y ?? 0) + 20).toBeLessThanOrEqual(countdown.height);
     }
     expect((countdown.build(d) as L[]).some((l) => l.name === 'data')).toBe(false);

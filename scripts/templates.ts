@@ -89,11 +89,12 @@ function agenda(aspect: Format, rows: [string, string][], o: { kicker: string; t
   return out;
 }
 
+
 const TEMPLATES: Template[] = [
   {
     id: 'lancamento-produto', name: 'Lançamento de produto', formats: ['9:16', '16:9'],
-    make: (aspect) =>
-      build('Lançamento de produto', aspect, [['Gancho', 3.2], ['Produto', 4], ['Benefícios', 4.4], ['Chamada', 4.4]], [
+    make: (aspect) => {
+      const p = build('Lançamento de produto', aspect, [['Gancho', 3.2], ['Produto', 4], ['Benefícios', 4.4], ['Chamada', 4.4]], [
         [0, 'hook-kinetic', { line1: 'Chegou o', line2: 'jeito mais', line3: 'simples de criar', background: INK, color: PAPER, accent: CORAL }],
         [0, 'circle-cover', { color: NAVY }],
         [1, 'product-hero', { title: 'Seu Produto', subtitle: 'feito para durar', background: NAVY, glow: AMBER, color: PAPER }],
@@ -101,7 +102,9 @@ const TEMPLATES: Template[] = [
         [2, 'feature-grid', { title: 'Por que você vai amar', items: 'Rápido|Leve|Durável|Do seu jeito', background: INK, card: '#1D2129', color: PAPER, accent: CORAL }],
         [2, 'bar-cover', { color: INK }],
         [3, 'cta-final', { brand: 'Sua Marca', tagline: 'feito para o seu dia', cta: 'Compre agora', url: 'suamarca.com', background: INK, color: PAPER, accent: CORAL, ink: INK }],
-      ]),
+      ]);
+      return p;
+    },
   },
   {
     id: 'app-saas', name: 'Lançamento de app', formats: ['9:16'],
@@ -132,7 +135,8 @@ const TEMPLATES: Template[] = [
         [1, 'phone-mockup', { screenComp: 'cp_tela', frame: '#0B0F19', tilt: -6, float: 14, fit: 0.86, length: 5 }],
         [1, 'shape-morph', { color: INK }],
         [2, 'stat-counter', { to: 38, prefix: '+', suffix: '%', label: 'mais tempo livre por semana', color: PAPER, accent: TEAL, y: 0.3 }],
-        [2, 'bar-grow', { values: '30, 42, 55, 70, 100', color: '#A7ADB8', accent: TEAL, width: 0.78, height: 0.28, y: 0.7 }],
+        // the scene's number is the "+38%" above: the bars are illustrative, so no value label (one number per piece)
+        [2, 'bar-grow', { values: '30, 42, 55, 70, 100', color: '#A7ADB8', accent: TEAL, width: 0.78, height: 0.28, y: 0.7, counter: false }],
         [2, 'circle-cover', { color: INK }],
         [3, 'cta-final', { brand: 'Seu App', tagline: 'sua semana no lugar', cta: 'Baixe grátis', url: 'seuapp.com', background: INK, color: PAPER, accent: TEAL, ink: INK }],
       ], { background: '#1B2233', comps: [screen] });
@@ -156,8 +160,8 @@ const TEMPLATES: Template[] = [
   },
   {
     id: 'promo-contagem', name: 'Promoção com contagem', formats: ['9:16'],
-    make: (aspect) =>
-      build('Promoção com contagem', aspect, [['Oferta', 4.4], ['Contagem', 5], ['Chamada', 4.4]], [
+    make: (aspect) => {
+      const p = build('Promoção com contagem', aspect, [['Oferta', 4.4], ['Contagem', 5], ['Chamada', 4.4]], [
         [0, 'gradient-shift', { from: '#3B1F4A', to: '#6A2148' }],
         [0, 'blur-tracking-in', { text: 'OFERTA', size: 150, y: 0.22, color: PAPER }],
         [0, 'price-tag-drop', { old: '199,90', price: '129,90', badge: '-35%', posY: 0.58, length: 4.4 }],
@@ -167,12 +171,18 @@ const TEMPLATES: Template[] = [
         [1, 'countdown-launch', { from: 3, go: 'AGORA', label: 'ACABA EM', color: CORAL, text: PAPER, length: 5 }],
         [1, 'whip', { color: '#3B1F4A', streak: AMBER }],
         [2, 'gradient-shift', { from: '#3B1F4A', to: INK }],
-        [2, 'text-rise-letters', { text: 'Só hoje', size: 120, y: 0.25, color: PAPER }],
+        // the title is whole from the first frame (it only settles): the cover opens on a finished call, not on bare background
+        // a card of the piece's plum behind the call, there from frame 0 (the first frame is never bare background)
+        [2, () => [layer.rect({ name: 'Cartão da chamada', x: 540, y: 935, width: 900, height: 730, radius: 64, color: '#6A2148' })]],
+        [2, () => [layer.text('Só hoje', { name: 'Título · Só hoje', x: 540, y: 750, size: 120, weight: 800, color: PAPER, fit: { width: 907 },
+          keys: { scale: [kf(0.06, 0.9, ease.expoOut), kf(0.45, 1)] } })]],
         // the last frame keeps the button whole (final-frame-fade)
         [2, 'cta-button-click', { label: 'Garantir oferta →', posY: 0.6, length: 4.4, exit: false }],
         // the call stays (the ✓ confirms beside it): a slow push keeps the end alive (pacing)
         [2, 'camera-push-in', { amount: 0.06 }],
-      ], { background: INK }),
+      ], { background: INK });
+      return p;
+    },
   },
   {
     id: 'reel-batida', name: 'Reel no ritmo da batida', formats: ['9:16'],

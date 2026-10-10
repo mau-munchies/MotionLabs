@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { uid } from '../../model/project';
+import type { Keyframe } from '../../model/schema';
 import { expr, kf, layer as L, mask, textAnim, v, type KeyMap, type LayerSpec } from '../../sdk';
 import { E, color, fitSize, fitText, minText, move, num, push, text, textSize, type TextFont } from '../helpers';
 import { RecipeRefusal, recipe } from '../types';
@@ -270,8 +271,12 @@ const testimonialRich = recipe({
     const cardId = uid('ly');
     const layers: LayerSpec[] = [
       L.rect({ name: 'Fundo', x: W / 2, y: H / 2, width: W, height: H, color: p.background }),
+      // alive by default (blind round 4: "depoimento parado 6,5–10 s"): the whole card keeps drifting and tilting for the
+      // whole scene (a slow oscillation, up to ~15 px/s), the quote mark rocks, the stars shine in a loop — in any 1 s
+      // window something principal moves, with or without a counter
       L.rect({ id: cardId, name: 'Card', x: cx, y: cardY, width: cardW, height: cardH, radius: Q * 0.55, color: p.card,
-        keys: built ? { scale: push(0, D - 0.05, 0.03) } : { scale: [...move(0.05, 0.55, 0.94, 1, E.out), ...push(0.65, D - 0.05, 0.03).slice(1)], opacity: move(0.05, 0.3, 0, 1) } }),
+        expressions: { y: expr.oscillate(0.4, u * 0.015), rotation: expr.oscillate(0.27, 0.5, 1.2) },
+        keys: built ? { scale: push(0, D - 0.05, 0.06) } : { scale: [...move(0.05, 0.55, 0.94, 1, E.out), ...push(0.65, D - 0.05, 0.06).slice(1)], opacity: move(0.05, 0.3, 0, 1) } }),
       // 16:9: a vertical hairline between the columns
       ...(wide
         ? [L.rect({ name: 'Divisória', parent: cardId, x: innerLeft + leftW + gapCol / 2, y: 0, width: Math.max(2, Q * 0.03), height: cardH - 2 * pad, color: p.color, opacity: 0.12,
@@ -286,20 +291,29 @@ const testimonialRich = recipe({
     const rowShift = Math.max(0, quoteRight + S * 0.35 - (leftCx - ((n - 1) / 2) * starGap - S / 2));
     const starY = top + S / 2;
     layers.push(L.text('“', { name: 'Aspas', parent: cardId, x: quoteX, y: starY + Q * 0.25, size: Math.round(Q * 2.2), font: p.markFont, weight: 700, color: p.accent, opacity: 0.9,
+      expressions: { rotation: expr.oscillate(0.5, 4) },
       ...(built ? {} : { keys: { opacity: move(0.1, 0.4, 0, 0.9, E.out), y: move(0.1, 0.5, starY + Q * 0.65, starY + Q * 0.25, E.out) } }) }));
+    // the stars shine one after the other, again and again (the lint's final-hold wants ~1 s without keyed motion at the end: the card's oscillation carries the last second)
+    const shineFrom = built ? 0.3 : 0.15 + n * 0.1 + 0.5;
+    const shinePeriod = 1.7;
+    const shine = (i: number): Keyframe[] => {
+      const out: Keyframe[] = [];
+      for (let t = shineFrom + i * 0.14; t + 0.45 < D - 1.05; t += shinePeriod) out.push(kf(t, 1, E.inOut), kf(t + 0.2, 1.25, E.inOut), kf(t + 0.45, 1, E.inOut));
+      return out;
+    };
     for (let i = 0; i < n; i++) {
       // the card is never empty: the stars start right after it (0.15 s), one every 0.1 s
       const t = 0.15 + i * 0.1;
       layers.push(L.vector([v.star(5, S / 2, S * 0.23, { outerRoundness: 14 }), v.fill(p.accent)], {
         name: `Estrela ${i + 1}`, parent: cardId, x: leftCx + (i - (n - 1) / 2) * starGap + rowShift, y: starY,
-        ...(built ? {} : { keys: { scale: [kf(t, 0, E.out), kf(t + 0.24, 1.08, E.inOut), kf(t + 0.46, 1)], rotation: move(t, 0.46, -24, 0, E.out) } }),
+        keys: { scale: [...(built ? [] : [kf(t, 0, E.out), kf(t + 0.24, 1.08, E.inOut), kf(t + 0.46, 1)]), ...shine(i)], ...(built ? {} : { rotation: move(t, 0.46, -24, 0, E.out) }) },
       }));
     }
 
     // quote lines (left-aligned at their centered start), word by word; marker bands behind the phrase, line by line
     const q0 = top + S + gapStars;
     // the author enters right after the last word
-    const tA = built ? 0 : d0 + words.length * st + 0.25;
+    const tA = built ? 1.0 : d0 + words.length * st + 0.25; // assembled: the author line slides in ~0.8 s after the marker starts (a visible secondary beat)
     let bandEnd = 0;
     lines.forEach((line, li) => {
       const content = line.map((k) => words[k]).join(' ');
@@ -333,7 +347,9 @@ const testimonialRich = recipe({
     const ax = wide ? rightCx : -rowW / 2 + A / 2;
     const tx = wide ? rightCx : -rowW / 2 + A * 1.3;
     const side = wide ? {} : { align: 'left' as const, anchorX: 0 };
-    const enter = (t: number, y: number): KeyMap => (built ? {} : { opacity: move(t, 0.4, 0, 1, E.out), y: move(t, 0.5, y + qa * 0.4, y, E.out) });
+    // assembled: on screen from the first frame (a key at 0, 60%), then it slides and fills in at t
+    const fade = (t: number, hi: number, lo: number): Keyframe[] => (built ? [kf(0, lo * hi), kf(t, lo * hi), kf(t + 0.4, hi, E.out)] : move(t, 0.4, 0, hi, E.out));
+    const enter = (t: number, y: number): KeyMap => ({ opacity: fade(t, 1, 0.6), y: move(t, 0.5, y + qa * 0.4, y, E.out) });
     if (p.avatar)
       layers.push(L.image(p.avatar, { name: 'Avatar', parent: cardId, x: ax, y: ay, width: A, height: A, masks: [mask.ellipse({ name: 'círculo', width: A, height: A })], keys: enter(tA, ay) }));
     else {
@@ -342,7 +358,7 @@ const testimonialRich = recipe({
         L.ellipse({ id: aid, name: 'Avatar', parent: cardId, x: ax, y: ay, width: A, height: A, color: p.accent, keys: enter(tA, ay) }),
         // opacity is not inherited from the parent: the initial fades in with its circle
         L.text(p.author.trim().charAt(0).toUpperCase() || '?', { name: 'Avatar · inicial', parent: aid, x: 0, y: 0, size: Math.max(Math.round(A * 0.46), Math.min(min, Math.round(A * 0.66))), weight: 800, color: p.card,
-          ...(built ? {} : { keys: { opacity: move(tA, 0.4, 0, 1, E.out) } }) }),
+          keys: { opacity: fade(tA, 1, 0.6) } }),
       );
     }
     // name over role, as one block centered on the avatar (16:9: under it)
@@ -352,7 +368,7 @@ const testimonialRich = recipe({
     if (au.role) {
       const roleY = blockTop + au.nameH + au.roleH / 2;
       layers.push(L.text(au.role.text, { name: 'Cargo', parent: cardId, x: tx, y: roleY, size: au.role.size, weight: 500, color: p.color, opacity: 0.7, lineHeight: 1.15, ...side,
-        ...(built ? {} : { keys: { ...enter(tA + 0.16, roleY), opacity: move(tA + 0.16, 0.4, 0, 0.7, E.out) } }) }));
+        keys: { ...enter(tA + 0.16, roleY), opacity: fade(tA + 0.16, 0.7, 0.8) } }));
     }
 
     // footer: a hairline, then the live counter (the number counts up and slows down; a dot keeps pulsing)
@@ -393,6 +409,23 @@ const testimonialRich = recipe({
             ...(built ? {} : { keys: { opacity: move(tC + 0.1, 0.4, 0, 0.75, E.out) } }) })]
           : []),
       );
+    }
+    // proof chip under the card (child of it, so it drifts with it): the live counter is the footer when there is one; without it
+    // a seal derived from the rating ("★★★★★ 5,0" — no invented number) pops in as a late secondary beat
+    if (!hasCounter) {
+      const room = (H - cardH) / 2;
+      const cs = Math.min(Math.round(u * 0.042), Math.floor((room * 0.85) / 2.3));
+      if (cs >= Math.max(24, min * 0.6)) {
+        const label = `${'★'.repeat(n)} ${n.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}`;
+        const cw = textSize(label, cs, 1, undefined, NAME_FONT).width + cs * 1.6;
+        const tS = built ? 1.9 : tA + 0.9;
+        const sy = cardH / 2 + cs * 0.4 + cs * 1.15;
+        const pop = { scale: [kf(tS, 0, E.out), kf(tS + 0.24, 1.12, E.inOut), kf(tS + 0.45, 1)], opacity: move(tS, 0.15, 0, 1) };
+        layers.push(
+          L.rect({ name: 'Selo · fundo', parent: cardId, x: 0, y: sy, width: cw, height: cs * 2.1, radius: cs * 1.05, color: p.accent, keys: pop }),
+          L.text(label, { name: 'Selo', parent: cardId, x: 0, y: sy, size: cs, weight: 800, color: p.card, keys: pop }),
+        );
+      }
     }
     return { placement: 'bottom', layers };
   },

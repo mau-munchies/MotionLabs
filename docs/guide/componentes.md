@@ -26,7 +26,11 @@ pelo `screen`.
 `phone-frame` ocupa o quadro 9:16 inteiro (1080×1920) com o aparelho centrado em 600×1240; a **tela mede 564×1204** —
 é o tamanho da comp do `screenComp`. Para um celular menor ou deslocado mude `scale`/`x`/`y` da instância (`scale: 0.8`
 → tela ~451×963 na tela final), não width/height. "Zoom para dentro da tela": anime o `scale` da instância até ~1.9.
-`phone-hand` é o mesmo aparelho (mesma tela e `screenComp`) segurado por uma mão: `side` `right`/`left`, `skin`, `sleeve`.
+`phone-hand` é o mesmo aparelho (mesma tela e `screenComp`) segurado por uma mão: `side` `right`/`left`. A mão é chapada, só
+com cores dos parâmetros — `skin` (qualquer cor, combine com a paleta da peça), `skinShade` (sombra; vazio = `skin` escurecida),
+`sleeve` e `cuff` (punho; vazio = `sleeve` escurecida). `thumb` 0–1 deita ou recolhe o polegar.
+Sem `screen` nem `screenComp` os dois mostram um **app padrão que enche a tela** (barra de status, cabeçalho, card com o número
+e gráfico, lista de 4 linhas) nas cores `screenColor` (fundo), `appAccent` (destaque), com `appTitle` e `appValue` (o número).
 **Mergulho na tela** (`*zoom-through-screen`, layer = id da instância, até o fim da cena): o aparelho e a mão saem do
 quadro com motion blur, o conteúdo da tela segue nítido e a cena seguinte começa com a mesma comp enchendo o quadro
 por `handoff` s (padrão 0,35; fade nos últimos 60%), segurando o último quadro da comp (não volta ao começo), **por
