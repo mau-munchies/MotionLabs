@@ -1,8 +1,18 @@
 # Changelog
 
-## 1.1.1 — em andamento
+## 1.1.1 — 2026-10-10
 
-Correções da rodada cega 3 e atritos dos agentes criadores (nada muda em projetos 1.1.0 além do que está listado).
+**Agente especialista** para o Claude Code e as correções das rodadas cegas 3 e 4 (nada muda em projetos 1.1.0 além do
+que está listado). Na rodada cega 4, com o agente especialista, o Motionlabs ficou com média 7,90 (Remotion 7,40,
+HyperFrames 7,58) e o maior par de notas de todas as rodadas no saas (8,7 e 8,5, 1º nos dois avaliadores).
+
+### Novo
+- **Agente especialista (Claude Code):** `npx motionlabs setup` instala, além da skill `motionlabs-video`, três
+  subagentes em `.claude/agents/` — `motionlabs-diretor` (conceito antes de montar: 3 ideias → 1, gancho pergunta →
+  resposta, corte que liga gancho e produto, roteiro com texto exato, um número só, paleta, trilha, ritmo → `CONCEITO.md`),
+  `motionlabs-montador` (monta pelo SDK até o lint ficar `ready`, corrige a crítica, renderiza) e `motionlabs-critico`
+  (olha os quadros com a rubrica dos avaliadores às cegas → `CRITICA.md` com notas, tempos e correções; aprova só com
+  ≥ 8,5). A skill roda o loop diretor → montador → crítico → correção (até 3 rodadas) → MP4.
 
 ### Melhorado
 - **Áudio:** `musicPlan({ style, duration, bpm?, key?, seed?, dropAt?, resolveAt? })` (CLI `audio plan`, MCP
@@ -26,6 +36,12 @@ Correções da rodada cega 3 e atritos dos agentes criadores (nada muda em proje
   sobreposição de propósito: `data-ml-overlap` / `ml-allow-overlap`); `contrast` mede o texto de componentes;
   `tiny-text` é mais brando com texto de apoio (~40 px no 9:16 ao lado de um título); `final-hold` aceita o pulso
   pequeno de um CTA vivo; `out-of-frame` ignora o braço do `phone-hand`.
+- **Receitas (rodada 3):** `cta-bounce` com o toque no centro do botão e o pico do pulo ≤ 90 % da largura;
+  `chart.bars` sem valores "de passagem" enquanto as barras crescem, folga entre o rótulo da referência e os valores e
+  `closeAt` (tendência e selo entram até 80 % da duração); `zoom-through-screen` também mergulha no **celular 3D**
+  (`phone-3d-hero`). Lint novo: `overshoot-frame` (elemento estourando o quadro no pulo), `text-collision` (texto sobre
+  texto), `text-crossfade` (dois textos no mesmo lugar meio transparentes), `chart-sync` (contador × barras fora de
+  sincronia); `tap-off-center` também pega o anel do toque saindo do alvo. O crítico automático pesa todas essas.
 - **Templates** regenerados sem `hook-static`/`cover-origin`: `depoimentos` (uma avaliação nova chega logo depois da
   nota), `lancamento-produto`, `app-saas`, `promo-contagem`; `fx-light-demo` com uma linha de apoio que encadeia o
   gancho.
