@@ -34,7 +34,7 @@ desktop do HyperFrames (base da frente B).
 | B2 | **Apontar o que mudar**: clicar numa camada, **desenhar** sobre o quadro ou **comentar** num ponto e num segundo; até 10 pedidos se acumulam e vão juntos ao agente (arquivo de pedidos na pasta do projeto + ferramenta MCP `editor_requests`/`editor_selection` que o agente lê); "Pedir ao agente sobre esta camada" | Sonnet | 500–700 mil |
 | B3 | **Canvas profissional** (fase 2 do PLANO-STUDIO): réguas, área segura, grade, ímã com guias, zoom/pan, seleção por laço, setas, menu de contexto, alças de escala livre, editar texto no canvas | Sonnet | 800 mil–1,2 M |
 | B4 | **Painéis** (fase 3): catálogo visual das receitas com "adicionar no playhead" (inclui os momentos premiados da A3); painel de Lint/Review com o crítico e "copiar para o agente" | Sonnet | 400–600 mil |
-| B5 | (opcional) **Variáveis**: um vídeo vira modelo; variações de produto/preço/idioma em lote | Sonnet | ~400 mil |
+| B5 | **Variáveis**: um vídeo vira modelo; variações de produto/preço/idioma em lote | Sonnet | ~400 mil |
 
 Fora desta versão (decidir depois): narração com voz (precisa de TTS — download/licença), docking de painéis e editor
 de código (pacotes npm novos), render distribuído.
@@ -42,10 +42,10 @@ de código (pacotes npm novos), render distribuído.
 ## Ordem recomendada e custo
 
 1. **A1 + A2 + A4** (~0,5–0,8 M) → 2. **A3** (~0,3–0,4 M) → 3. **A5 rodada cega 5** (~2 M) — fecha a frente de
-   qualidade com uma medição. 4. **B1 + B2** (~0,8–1,1 M), o diferencial humano + agente. 5. **B3**, **B4** e, se
-   houver fôlego, **B5**.
+   qualidade com uma medição. 4. **B1 + B2** (~0,8–1,1 M), o diferencial humano + agente. 5. **B3**, **B4** e
+   **B5** (~1,6–2,2 M).
 - **Só a frente A:** ~2,8–3,3 M tokens (dos quais ~2 M são a rodada cega).
-- **v1.3 completa (A + B1–B4):** ~5–6,5 M tokens; ~2–3 dias de trabalho do orquestrador.
+- **v1.3 completa (A + B, decisão do Mau em 10/10):** ~5,4–6,9 M tokens; ~3 dias de trabalho do orquestrador.
 - Regra de calibragem: anotar a % semanal antes/depois de A1 e ajustar o resto.
 
 ## Critérios de pronto
@@ -56,8 +56,8 @@ de código (pacotes npm novos), render distribuído.
 - Frente B pronta com capturas claro/escuro e um teste humano no Studio (abrir, apontar, pedir ao agente, desfazer).
 - Release 1.3.0 como as anteriores (worktree limpo, tag, push e Release só com ok do Mau).
 
-## Decisões para o Mau
+## Decisões do Mau (10/10/2026)
 
-1. **Ordem**: qualidade primeiro (A → B, recomendado) ou Studio primeiro?
-2. **Rodada cega 5** (~2 M tokens) entra nesta versão?
-3. **Variáveis (B5)** entram ou ficam para a 1.4?
+1. A v1.3 leva **as duas frentes inteiras** (A1–A5 e B1–B5).
+2. Ordem: qualidade primeiro (A → B).
+3. Rodada cega 5 entra, mas só roda com ok do Mau na hora (~2 M tokens).

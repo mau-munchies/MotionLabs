@@ -9,11 +9,11 @@ handoffs antigos inteiros. Fale com o Mau em pt-BR, com notas curtas de progress
 - Branch local de trabalho: `v1.1` (contém tudo + os planos). Crie `v1.3` a partir dela e trabalhe lá.
 - Nunca commitar `Videoteste/` nem `HyperFrames-x86_64.AppImage` (não rastreados de propósito).
 
-## Decisões já tomadas (padrão; o Mau pode mudar)
+## Decisões do Mau
 
-1. Ordem: **frente A (nota 9) primeiro**, depois B1 + B2, depois B3/B4.
+1. Ordem: **frente A (nota 9) primeiro**, depois B1 + B2, depois B3, B4 e B5.
 2. Rodada cega 5 entra, **só** depois de A1–A4 prontos, e só com ok do Mau na hora (custa ~2 M tokens).
-3. B5 (Variáveis) fica para a 1.4.
+3. **A v1.3 só fecha com as duas frentes inteiras**: A1–A5 e B1–B5 (inclui Variáveis).
 
 ## Como trabalhar (economia sem perder qualidade)
 
@@ -59,5 +59,6 @@ handoffs antigos inteiros. Fale com o Mau em pt-BR, com notas curtas de progress
 ## Prompt para colar na sessão nova
 
 > Você vai tocar a v1.3 do Motionlabs em modo econômico. Leia `docs/HANDOFF-V1.3.md` e `docs/PLANO-V1.3.md` e comece
-> pela frente A (A2, depois A1 e A4, depois A3). Autorizo commits locais e merges na branch `v1.3`; push só com meu ok.
+> pela frente A (A2, depois A1 e A4, depois A3, depois A5) e siga com a frente B inteira (B1 a B5) — a v1.3 só
+> fecha com as duas frentes. Autorizo commits locais e merges na branch `v1.3`; push só com meu ok.
 > Me avise os tokens gastos ao fim de cada tarefa e pare para pedir meu ok antes da rodada cega 5.
