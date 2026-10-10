@@ -9,6 +9,8 @@ ponto de entrada; o resto está linkado. O histórico completo está em `docs/HA
 O Mau voltou a usar o Claude para terminar a v1.2 e pediu para **economizar a cota semanal** (≈33 % usados no fim da
 manhã de 10/10). Esta seção manda sobre o resto do arquivo quando houver conflito.
 
+**▶ FEITO 10/10 noite:** tarefas 1–5 concluídas. Etapas 2–3 `dcffc09`, 4 `944e6a7`, 5 `22ebe5d`, correção do QA `50cab64`; **tag local `v1.2.0` = `6065023`** (branch `release/v1.2.0`, worktree `D:\Motionlabs-rel111`), mesclada no `v1.1`. QA final: tsc limpo, vitest 1338/1338, e2e 99/99, regressão 0 diferentes. **Falta só: push + Release no GitHub (com ok do Mau).** Decisões mantidas: seções do Inspector abertas por padrão (menos as vazias); M violeta fixo nos dois temas.
+
 **Estado do git (10/10 ~13h):**
 - **`main` no GitHub = `6116004` = v1.1.1** (tag `v1.1.1`, Release publicada para os amigos do Mau:
   https://github.com/mau-munchies/MotionLabs/releases/tag/v1.1.1). Contém tudo até `166216b` + a release 1.1.0 mesclada.
