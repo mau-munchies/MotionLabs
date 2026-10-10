@@ -190,6 +190,8 @@ Depois: **`project_review` na cópia** e corrija o que o lint apontar — texto 
 peças encostando nas bordas, lacunas depois de transições. Mexa nas camadas dentro do "Reenquadro" (posições relativas a
 ele) ou na escala dele.
 
+**Um vídeo, várias versões** (produto, preço, idioma): declare `project.variables`, escreva `{{var.nome}}` nos textos/cores/imagens e gere uma pasta por linha de um CSV com `project_variants` / `motionlabs variants <pasta> tabela.csv` (o lint vem por linha — texto longo estoura a caixa); detalhes na referência `variaveis`.
+
 ## Direção de arte (o que faz um vídeo parecer profissional)
 
 **O que os avaliadores premiaram** (3 rodadas às cegas — a diferença entre 7,5 e 8+ está aqui, não no lint):
@@ -510,6 +512,7 @@ ou o arquivo `docs/guide/<nome>.md`. A referência completa do SDK (cada funçã
 | `html` | desenhar uma tela/interface em HTML+CSS (`layer.html`) — painéis de app, telas de produto, tipografia de interface |
 | `catalogo` | procurar a receita pronta certa e seus parâmetros: lista completa por categoria, receitas de componente e as v1.1 |
 | `procedurais` | usar fundos, partículas, gráficos e contadores desenhados por código, ou escrever um procedural seu |
+| `variaveis` | transformar o vídeo em modelo: `{{var.nome}}` (texto, cor, número, imagem), valores pelo Studio/MCP, e variações em lote por CSV/JSON (produto, preço, idioma) com lint por linha |
 | `componentes` | usar componentes prontos (botão, celular, cards, contagem, legendas…) ou criar os seus |
 | `lint` | entender um aviso do lint/review, ajustar limiares ou desligar regras — a tabela completa |
 | `vetor` | ícones prontos (`icon.*`), animar logo/ilustração em SVG, formas, trim paths, morph e operadores |

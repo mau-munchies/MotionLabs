@@ -162,7 +162,7 @@ test('editor: Ctrl+Shift+D splits the selected video layer at the playhead', asy
   await expect(bars).toHaveCount(1);
   // playhead to 0.5 s (15 frames at 30 fps), then split
   await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => undefined);
-  for (let i = 0; i < 15; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 15; i++) await page.keyboard.press('.');
   await page.getByTestId('split').click();
   await expect(bars).toHaveCount(2);
   // the second part shows the clip 0.5 s later

@@ -7,6 +7,8 @@ import { useEditor } from '../state/store';
 import { addLayer, duplicateSelection } from './actions';
 import { EmptyState, Section } from './ui';
 import { Icon, type IconName } from './Icon';
+import { ContextMenu } from './ui/Menu';
+import { layerMenuItems, restoreFocus, selectForMenu } from './layerMenu';
 
 const ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', image: 'image', cursor: 'cursor', null: 'diamond', vector: 'circle', comp: 'film', procedural: 'sparkle', component: 'layers', camera: 'camera', video: 'play', html: 'layers', model: 'cube' };
 
@@ -21,6 +23,7 @@ export function LayersPanel() {
   const selectLayers = useEditor((s) => s.selectLayers);
   const [editing, setEditing] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string; row: HTMLElement | null } | null>(null);
   const si = sceneIndexAt(project, time);
   const scene = project.scenes[si];
   // panel shows the top-most layer first
@@ -84,6 +87,11 @@ export function LayersPanel() {
                 setDragId(null);
               }}
               className={`${selected.includes(l.id) ? 'active' : ''} ${l.visible ? '' : 'hidden-layer'}`}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                selectForMenu(l.id);
+                setMenu({ x: e.clientX, y: e.clientY, id: l.id, row: e.currentTarget });
+              }}
               onClick={(e) => {
                 if (e.shiftKey || e.ctrlKey || e.metaKey)
                   selectLayers(selected.includes(l.id) ? selected.filter((x) => x !== l.id) : [...selected, l.id]);
@@ -152,6 +160,9 @@ export function LayersPanel() {
           );
         })}
       </ul>
+      {menu && (
+        <ContextMenu at={menu} label="Menu da camada" items={layerMenuItems(menu.id)} onClose={() => { const row = menu.row; setMenu(null); restoreFocus(row); }} />
+      )}
     </Section>
   );
 }

@@ -38,6 +38,13 @@ export const EXPORT_FORMAT_OPTIONS: { id: ExportFormatId; label: string; hint: s
   { id: 'gif', label: 'GIF otimizado', hint: '15 fps, 480 px de largura, paleta otimizada, sem áudio', download: 'Baixar GIF' },
 ];
 
+/** Result of POST /api/review: the project lint + the automatic critic (structural copy of src/node: the editor stays browser-safe). */
+export interface ReviewIssue { rule: string; severity: 'error' | 'warn' | 'info'; path: string; layer?: string; time?: number; message: string; fix: string }
+export interface ReviewReport {
+  issues: ReviewIssue[];
+  critique: { estimate: number; ready: boolean; weakest: { id: string; label: string; score: number; fix: string }[] };
+}
+
 export const api = {
   config: () => req<{ projectsDir: string; exportsDir: string; ffmpeg: { ok: boolean; version?: string }; catalogPreviewDir?: string; build?: { version: string; branch?: string; commit?: string; dirty?: boolean } }>('/api/config'),
   /** ready-made projects for "Novo projeto" */
@@ -73,6 +80,7 @@ export const api = {
       headers: { 'Content-Type': 'application/octet-stream' },
       body: file,
     }),
+  review: (project: Project, dir?: string | null) => req<ReviewReport>('/api/review', json({ project, dir })),
   zipUrl: (dir: string) => `/api/project/zip?dir=${encodeURIComponent(dir)}`,
   captureFrame: (project: Project, dir: string, time: number) => req<{ id: string; outPath: string; width: number; height: number; time: number; frame: number }>('/api/capture', json({ project, dir, time })),
   captureUrl: (id: string) => `/api/captures/${id}`,

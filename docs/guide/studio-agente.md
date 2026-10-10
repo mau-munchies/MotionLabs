@@ -43,3 +43,53 @@ O humano aponta no Studio o que mudar e envia; você lê, atende e marca como fe
   O Studio mostra `feito` + a nota sozinho (relê a cada ~3 s). Faça `project_write`, confira com `render_stills` e só então marque.
 - **"Esta camada", "aqui":** `editor_selection { dir }` · `motionlabs selection <pasta>` devolvem cena, tempo e camadas (ids e nomes) que ele tem selecionados agora.
 - Até 10 pedidos por envio. SDK: `readRequests`, `markRequestsDone`, `readSelection` em `motionlabs/node`.
+
+## Palco (vista do humano)
+
+O humano trabalha com a **vista** do palco; nada dela entra no render, na captura de quadro ou no `project.json`.
+
+- **Zoom e pan:** Ctrl/⌘ + roda (ou pinça) dá zoom no cursor, 10 %–800 %; roda = pan vertical, Shift + roda = horizontal; Espaço + arrastar (ou botão do meio) = mão.
+  Ctrl+0 ajusta, Ctrl+1 = 100 %, Ctrl+= / Ctrl+- aproximam/afastam (só com o mouse sobre o palco). O menu no canto traz Ajustar, 50 %, 100 %, 200 % e "Ampliar seleção".
+  Coordenadas do projeto não mudam com o zoom: uma camada arrastada a 200 % anda a metade em px de tela, o mesmo em px do projeto.
+- **Réguas** (Shift+R) em px do projeto, com a origem no canto do quadro. **Guias:** arraste da régua para criar, arraste a guia para mover, de volta à régua para apagar,
+  duplo clique para digitar a posição. Ficam por projeto no navegador (localStorage, chave = pasta do projeto) — **não** estão no `project.json`; o agente não as vê.
+- **Grade** (Ctrl+'): 8 % do lado menor, 40 ou 80 px. **Área segura:** ação 90 %, títulos 80 % e, em 9:16, as zonas de interface do Reels/TikTok
+  (topo ~14 %, base ~20 %, lateral direita ~12 %) — componha títulos e CTAs dentro delas, o humano as verá sobre o quadro.
+- Menu **Vista** (olho, na barra do palco) liga/desliga tudo; as escolhas são lembradas por usuário.
+
+### Interações do humano no palco
+
+Tudo isto é só da interface: o que chega ao `project.json` são os valores finais (`x`, `y`, `scale`, `scaleX`, `scaleY`, `props.content`), como se tivessem sido escritos pelo SDK.
+
+- **Ímã** (Vista → Ímã, ligado por padrão): ao mover ou redimensionar, bordas e centros encaixam no quadro, nas outras camadas visíveis, nas guias e (grade ligada) na grade,
+  a ~6 px de **tela**; três objetos com o mesmo vão mostram a distância. Alt ou Ctrl segurado desliga na hora. Não há rotação no encaixe (usa a caixa do contorno).
+- **Laço:** arrastar no fundo vazio seleciona as camadas que o retângulo toca (travadas e ocultas ficam de fora); Shift soma, Alt subtrai.
+- **Setas** movem a seleção 1 px (Shift: 10 px) pelo mesmo caminho do arrastar (cria/ajusta keyframe de posição no tempo atual, respeita camadas travadas);
+  uma rajada vale um passo no Desfazer. Sem camada selecionada, ← → continuam avançando quadros; `,` e `.` (Shift = 10) avançam quadros sempre.
+- **Botão direito** na camada (no palco ou em Camadas): duplicar, apagar, ordem (frente/trás/topo/fundo), travar, ocultar, ampliar seleção e "Pedir ao agente sobre esta camada";
+  no fundo: selecionar tudo, ajustar zoom, réguas, grade, área segura, ímã.
+- **Escala livre:** as alças do meio das bordas mudam só a largura (`scaleX`) ou só a altura (`scaleY`); os cantos são livres (`scaleX` e `scaleY`), com **Shift** proporcional
+  (muda `scale`, o multiplicador único) e **Alt** a partir do centro. A borda oposta fica parada (por isso `x`/`y` também mudam). Para o agente: tamanho final no mundo = `scale × scaleX` por `scale × scaleY`.
+  Camadas em perspectiva 3D e a câmera mantêm só os cantos uniformes.
+- **Texto no palco:** duplo clique numa camada de texto edita no lugar (Enter = quebra de linha, Ctrl/⌘+Enter ou clique fora confirma, Esc cancela; um passo no Desfazer).
+  Se o conteúdo é só uma variável (`{{var.nome}}`), o palco não edita: avisa e leva ao campo Texto do inspetor.
+
+## Biblioteca (painel esquerdo, aba "Biblioteca")
+
+O humano vê o mesmo catálogo que `motion_catalog_search` / `motion_apply` usam, como cartões com a prévia animada (WebP de `examples/out/catalog`; sem prévia, um quadro estático).
+
+- **Busca** com a lógica de `searchCatalog` (sem acento, todas as palavras), **categoria** e chips das coleções **"Momento premiado"** e **"Anúncio mobile"** (tags de mesmo nome na receita).
+- Clicar no cartão abre o formulário dos parâmetros (texto, número, cor, sim/não, lista de opções, com os padrões da receita; arrays/objetos ficam no padrão) e **"Adicionar no playhead"**.
+- Aplica `applyRecipe` na cena sob o playhead, com `at` = tempo atual dentro da cena, como **um passo no Desfazer**; seleciona as camadas criadas e mostra as notas da receita num aviso.
+  Receitas `target: 'layer'` pedem uma camada selecionada da cena atual (e do tipo que a receita aceita); transições "duas partes" pedem uma cena seguinte.
+  Quando não dá, o botão fica desabilitado e o painel diz por quê. Nada é gravado em disco: é uma edição como outra qualquer (Ctrl+S salva).
+- O que o humano adicionou aparece no próximo `project_read`; o agente deve reler o projeto antes de mexer (rodada normal do Studio).
+
+## Revisão (painel esquerdo, aba "Revisão")
+
+Roda o lint do projeto **aberto no Studio (inclusive o não salvo)** e a nota do crítico automático, sem renderizar: `POST /api/review { project, dir? }` → `{ issues, critique }` (`server/review.ts`; o mesmo `lintProject` + `critique` do `project_review`, menos a folha de contato e o lint de pixels).
+
+- Mostra a **nota estimada** (0–10), o veredito **Pronto / Ainda não está pronto** e os pontos mais fracos; os avisos vêm agrupados em **Erros, Avisos e Sugestões**, cada um com regra, tempo, camada, mensagem e correção sugerida.
+- Clicar num aviso leva o playhead ao tempo e seleciona a camada (quando o caminho do aviso é `scenes[i].layers[j]`).
+- Atualiza ao abrir a aba, ao **salvar** e no botão **"Revisar de novo"**.
+- **"Copiar para o agente"** copia uma lista numerada pronta para colar: regra, tempo, camada, mensagem e "Correção sugerida". O agente confere o resultado com `project_lint`/`project_review` depois de corrigir.

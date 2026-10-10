@@ -68,6 +68,9 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   presets [pasta] [--width --height]  objetos prontos (animador de texto, easings, expressões, transições, composição) em JSON
   reframe <pasta> <9:16|16:9|1:1|4:5>   outro formato: fundos cobrem o quadro novo, conteúdo cabe na área segura; grava
       uma cópia <nome>-9x16.motion ao lado (--out <pasta> · --in-place reescreve o original · --force); mostra o lint
+  variants <pasta> <tabela.csv|json>   o vídeo como modelo: uma pasta de projeto por linha da tabela (colunas = variáveis de
+      project.variables, usadas como {{var.nome}}; coluna "nome" nomeia a linha; célula vazia = valor padrão), cada uma com o lint
+      · --out <pasta> (padrão <nome>-variantes ao lado) · --force substitui · --render exporta um MP4 por linha
   brand <list|show|create|update|apply>   kits de marca reutilizáveis (_brands/<id>/: cores e fontes por papel sobre um
       estilo, logo/produto/fontes, tom, "nunca") — brand create <brand.json> · brand show <id> · brand update <id>
       <mudanças.json> · brand apply <pasta> <id> · --brands <pasta> (padrão: MOTION_BRANDS_DIR ou ./_brands)
@@ -197,6 +200,7 @@ async function main() {
       next: { type: 'string' },
       division: { type: 'string' },
       'no-ripple': { type: 'boolean', default: false },
+      render: { type: 'boolean', default: false },
       done: { type: 'string' },
       note: { type: 'string' },
     },
@@ -320,6 +324,32 @@ async function main() {
       const { formatLint, lintProject } = await import('../src/node/lint');
       const issues = lintProject(r.project, { dir: r.dir });
       out(json, `${formatReframe(r)}\n\nLint do projeto reenquadrado:\n${formatLint(issues)}`, { dir: r.dir, from: r.from, to: r.to, report: r.report, issues });
+      return;
+    }
+
+    case 'variants': {
+      // the video as a template: one project folder per table row (CSV/JSON), each linted; --render exports an MP4 for each
+      const dir = need(0, 'a pasta do projeto');
+      const table = need(1, 'a tabela de variações (.csv ou .json)');
+      const { formatVariants, makeVariants, readVariantTable } = await import('../src/node/variants');
+      const r = makeVariants(dir, readVariantTable(path.resolve(table)), { outDir: o.out, force: o.force });
+      const renders: { name: string; file?: string; error?: string }[] = [];
+      if (o.render) {
+        const { renderVideo } = await import('../src/node/engine');
+        for (const v of r.variants) {
+          if (v.error) continue;
+          const target = path.join(v.dir, 'exports', `${path.basename(v.dir).replace(/\.motion$/, '')}.mp4`);
+          try {
+            const res = await renderVideo(v.dir, target, undefined, { format: 'mp4' });
+            renders.push({ name: v.name, file: res.outPath });
+          } catch (e) {
+            renders.push({ name: v.name, error: (e as Error).message });
+          }
+        }
+      }
+      const tail = renders.map((x) => `  MP4 ${x.name}: ${x.file ?? `falhou — ${x.error}`}`).join('\n');
+      out(json, formatVariants(r) + (tail ? `\n${tail}` : ''), { ...r, renders });
+      if (r.variants.some((v) => v.error || v.issues.some((i) => i.severity === 'error')) || renders.some((x) => x.error)) process.exitCode = 1;
       return;
     }
 

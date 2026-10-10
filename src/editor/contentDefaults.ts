@@ -4,6 +4,8 @@
  */
 export const CONTENT = {
   black: '#000000',
+  /** a new color variable starts with this */
+  variable: '#7055E8',
   white: '#FFFFFF',
   /** text highlight, animator and selector color */
   highlight: '#FBC751',

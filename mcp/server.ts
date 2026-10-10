@@ -38,6 +38,8 @@ import { readGuide } from '../cli/paths';
 import { STYLE_IDS } from '../src/styles';
 import { formatStyle, formatStyleList, requireStyle, writeStyleSheet } from '../src/node/styles';
 import { formatReframe, reframeDir } from '../src/node/reframe';
+import { applyVariables, formatVariants, makeVariants } from '../src/node/variants';
+import { variableRefs } from '../src/model/variables';
 import { beatCuts, musicAsset, musicPlan, sfxAsset, sfxForTransitions } from '../src/node/audioGen';
 import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
@@ -105,7 +107,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
   // <projeto>/.motionlabs/history (o humano volta pelo Studio, o agente por project_history). Fica aqui, na porta de
   // entrada das ferramentas — writeProject em si não cria histórico (scripts, testes e modelos não passam por aqui).
   {
-    const WRITERS = new Set(['project_write', 'asset_import', 'asset_generate', 'audio_generate', 'procedural_add', 'component_add', 'motion_apply', 'timeline_edit', 'vector_from_svg', 'brand_kit_apply']);
+    const WRITERS = new Set(['project_write', 'asset_import', 'asset_generate', 'audio_generate', 'procedural_add', 'component_add', 'motion_apply', 'timeline_edit', 'vector_from_svg', 'brand_kit_apply', 'project_variables']);
     type Register = (name: string, config: unknown, handler: (...a: unknown[]) => unknown) => unknown;
     const inner = server.registerTool.bind(server) as unknown as Register;
     (server as unknown as { registerTool: Register }).registerTool = (name, config, handler) =>
@@ -311,6 +313,72 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       guard(() => {
         const r = reframeDir(dir, aspect, { out, force: overwrite });
         return text(`${formatReframe(r)}\n\nLint do projeto reenquadrado:\n${formatLint(lintProject(r.project, { dir: r.dir }))}`);
+      }),
+  );
+
+  server.registerTool(
+    'project_variables',
+    {
+      title: 'Variáveis do projeto',
+      description:
+        'O vídeo como modelo: project.variables (text, color, number, image) usadas como {{var.nome}} em textos, html e props em string (cor, id de asset, fonte). ' +
+        'action "list": declaradas, valor atual e quantas vezes cada uma é usada (e referências a variáveis que não existem). ' +
+        'action "set" + values {nome: valor}: troca o valor atual (grava). Para declarar variáveis novas, use project_write com project.variables.',
+      inputSchema: {
+        dir: z.string(),
+        action: z.enum(['list', 'set']).default('list'),
+        values: z.record(z.string(), z.union([z.string(), z.number()])).optional().describe('action set: nome → novo valor'),
+      },
+    },
+    async ({ dir, action, values }) =>
+      guard(() => {
+        const project = readProject(dir);
+        let current = project;
+        if (action === 'set') {
+          if (!values || !Object.keys(values).length) throw new Error('action "set" precisa de values: {"preco": "R$ 59"}');
+          current = applyVariables(project, values, { keep: true });
+          writeProject(dir, current);
+        }
+        const refs = variableRefs(current);
+        const lines = Object.entries(current.variables ?? {}).map(
+          ([k, v]) => `- ${k} (${v.type}${v.label ? `, "${v.label}"` : ''}): ${JSON.stringify(v.value)} · usada ${refs.get(k) ?? 0}×`,
+        );
+        const missing = [...refs.keys()].filter((k) => !(k in (current.variables ?? {})));
+        return text(
+          `${action === 'set' ? 'Valores trocados.\n' : ''}${lines.join('\n') || 'O projeto não tem variáveis.'}` +
+            (missing.length ? `\nReferências sem variável declarada: ${missing.map((m) => `{{var.${m}}}`).join(', ')}` : ''),
+        );
+      }),
+  );
+
+  server.registerTool(
+    'project_variants',
+    {
+      title: 'Variações em lote',
+      description:
+        'Uma pasta de projeto por linha da tabela: rows = [{nome: "pt", produto: "Café", preco: "R$ 49"}, ...] (colunas = nomes das variáveis; "nome" ' +
+        'dá nome à variação; célula vazia = valor padrão). Grava <outDir>/<nome>.motion (padrão: <projeto>-variantes ao lado), com os assets copiados, ' +
+        'e devolve o lint POR LINHA — texto longo de um idioma estourando a caixa aparece aí. render: true exporta também um MP4 por variação.',
+      inputSchema: {
+        dir: z.string(),
+        rows: z.array(z.record(z.string(), z.union([z.string(), z.number()]))).min(1),
+        outDir: z.string().optional(),
+        overwrite: z.boolean().default(false).describe('substituir variações que já existam'),
+        render: z.boolean().default(false).describe('exportar um MP4 por variação (lento)'),
+      },
+    },
+    async ({ dir, rows, outDir, overwrite, render }) =>
+      guard(async () => {
+        const r = makeVariants(dir, rows, { outDir, force: overwrite });
+        let extra = '';
+        if (render) {
+          for (const v of r.variants) {
+            if (v.error) continue;
+            const res = await renderVideo(v.dir, path.join(v.dir, 'exports', `${path.basename(v.dir).replace(/\.motion$/, '')}.mp4`));
+            extra += `\n  MP4 ${v.name}: ${where(res.outPath)}`;
+          }
+        }
+        return text(formatVariants(r) + extra);
       }),
   );
 

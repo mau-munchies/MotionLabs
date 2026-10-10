@@ -16,6 +16,7 @@ import { clipVolumeAt } from '../audio/envelope';
 import { type Style } from '../styles';
 import { projectBrand, projectStyle } from '../styles/brand';
 import { canonicalPath } from '../model/props';
+import { resolveVariables, variableRefs } from '../model/variables';
 import type { Easing, Keyframe, Layer, Project, Scene, TextAnimator, VectorItem } from '../model/schema';
 import { rankCount, splitUnits, unitRanks } from '../model/textAnimator';
 import { apply, layerPose, RIPPLE_DURATION, type Mat } from '../render/geometry';
@@ -87,6 +88,9 @@ export const LINT_RULES = [
   // v1.3 — a poor frame after a cover/dive, and labels stuck to each other
   'thin-after-cover',
   'text-touching',
+  // v1.3 — variables ({{var.x}})
+  'variable-unknown',
+  'variable-unused',
 ] as const;
 export type LintRule = (typeof LINT_RULES)[number];
 
@@ -2396,7 +2400,8 @@ function ruleAudioKeyframes({ project, issues }: Ctx) {
 }
 
 /** Design checks on the JSON alone. Text widths are measured for bundled fonts, estimated otherwise — confirm with render_stills. */
-export function lintProject(project: Project, opts: LintOptions = {}): LintIssue[] {
+export function lintProject(raw: Project, opts: LintOptions = {}): LintIssue[] {
+  const project = resolveVariables(raw); // the checks see the texts as they will be drawn
   const ctx: Ctx = { project, th: { ...DEFAULT_THRESHOLDS, ...opts.thresholds }, issues: [], dir: opts.dir };
   projection = { width: project.settings.width, height: project.settings.height, perspective: project.settings.perspective };
   current = project;
@@ -2438,6 +2443,7 @@ export function lintProject(project: Project, opts: LintOptions = {}): LintIssue
   ruleSmallProduct(ctx);
   ruleNames(ctx);
   ruleTaps(ctx);
+  ruleVariables(raw, ctx);
   return finalizeIssues(ctx.issues, opts);
 }
 
@@ -4023,4 +4029,32 @@ function ruleChartSync({ project, issues }: Ctx) {
         });
       }
   });
+}
+
+// ---------- variables (v1.3): {{var.x}} must point at a declared variable; a declared one should be used ----------
+
+function ruleVariables(raw: Project, { issues }: Ctx) {
+  const refs = variableRefs(raw);
+  const declared = raw.variables ?? {};
+  for (const [name, n] of refs) {
+    if (name in declared) continue;
+    const near = Object.keys(declared).find((k) => k.toLowerCase() === name.toLowerCase());
+    issues.push({
+      rule: 'variable-unknown',
+      severity: 'warn',
+      path: 'variables',
+      message: `o projeto usa {{var.${name}}} (${n}×), mas a variável não existe — o texto sai com as chaves`,
+      fix: near ? `o nome é sensível a maiúsculas: use {{var.${near}}}` : `declare "${name}" em project.variables (ou troque a referência por uma variável existente)`,
+    });
+  }
+  for (const name of Object.keys(declared)) {
+    if (refs.has(name)) continue;
+    issues.push({
+      rule: 'variable-unused',
+      severity: 'info',
+      path: `variables.${name}`,
+      message: `a variável "${name}" está declarada e nada a usa`,
+      fix: `escreva {{var.${name}}} no texto/cor/imagem que ela deve controlar, ou apague a variável`,
+    });
+  }
 }

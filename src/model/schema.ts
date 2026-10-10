@@ -7,6 +7,7 @@ const CSS_NAMED_COLORS = new Set('aliceblue antiquewhite aqua aquamarine azure b
 /** #rgb/#rgba/#rrggbb/#rrggbbaa, rgb()/rgba()/hsl()/hsla() or a CSS color name — what canvas and the editor accept. */
 export function isCssColor(v: string): boolean {
   return (
+    /^\{\{\s*var\.[A-Za-z_]\w*\s*\}\}$/.test(v) || // a variable: resolved to a real color before drawing
     /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ||
     /^(rgb|rgba|hsl|hsla)\(\s*[-\d.%]+(\s*[,\s/]\s*[-\d.%]+){2,3}\s*\)$/i.test(v) ||
     CSS_NAMED_COLORS.has(v.toLowerCase())
@@ -1067,6 +1068,16 @@ export const ProjectBrandSchema = BrandSchema.extend({
 });
 export type ProjectBrand = z.infer<typeof ProjectBrandSchema>;
 
+/** project.variables: a named value the video uses as `{{var.<name>}}` (text, color, number or image = project asset id) */
+export const VARIABLE_NAME = /^[A-Za-z_]\w*$/;
+export const VariableSchema = z.object({
+  type: z.enum(['text', 'color', 'number', 'image']),
+  value: z.union([z.string(), z.number()]),
+  label: z.string().optional(),
+  description: z.string().optional(),
+});
+export type Variable = z.infer<typeof VariableSchema>;
+
 export const ProjectSchema = z.object({
   version: z.literal(1),
   name: z.string(),
@@ -1075,6 +1086,8 @@ export const ProjectSchema = z.object({
   brand: ProjectBrandSchema.optional(),
   scenes: z.array(SceneSchema).min(1),
   assets: z.array(AssetSchema),
+  /** variables: the video as a template (`{{var.<name>}}` in texts, html and string props); see resolveVariables */
+  variables: z.record(z.string().regex(VARIABLE_NAME, 'nome de variável: letras, números e _, sem começar por número'), VariableSchema).optional(),
   /** reusable compositions, drawn by `comp` layers */
   comps: z.array(z.lazy(() => CompSchema)).default([]),
   /** procedurals written for this project (layers reference them by name in props.fn) */

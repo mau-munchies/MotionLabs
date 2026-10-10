@@ -22,6 +22,7 @@ import { checkModelFile } from '../render/model3d/check';
 import { FileLockedError, readTextWithRetry, writeFileAtomic } from './fsRetry';
 import { asSetup, commitReplacement, holdPrevious } from './projectReplace';
 import { getStyle, STYLE_IDS } from '../styles';
+import { resolveVariables } from '../model/variables';
 
 export interface ValidationIssue {
   path: string;
@@ -486,7 +487,8 @@ function compRecursionIssues(project: Project): ValidationIssue[] {
 export function validateProject(data: unknown): { ok: true; project: Project } | { ok: false; issues: ValidationIssue[] } {
   const r = ProjectSchema.safeParse(data);
   if (r.success) {
-    const project = r.data;
+    const original = r.data;
+    const project = resolveVariables(original); // references are checked as they will be drawn ({{var.x}} filled in)
     const issues: ValidationIssue[] = [];
     // references the schema cannot express
     const assetIds = new Set(project.assets.map((a) => a.id));
@@ -543,8 +545,8 @@ export function validateProject(data: unknown): { ok: true; project: Project } |
     const { width, height } = project.settings;
     if (width % 2 || height % 2) issues.push({ path: 'settings', message: 'largura e altura precisam ser pares (H.264)' });
     if (issues.length) return { ok: false, issues };
-    normalizeProject(project);
-    return { ok: true, project };
+    normalizeProject(original);
+    return { ok: true, project: original };
   }
   return { ok: false, issues: r.error.issues.map((i) => ({ path: formatPath(i.path), message: withLayerName(data, i) })) };
 }

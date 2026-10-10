@@ -7,6 +7,7 @@ import { htmlKey, htmlSvg } from './htmlLayer';
 import { drawModel, modelLocalCorners } from './modelLayer';
 import { compositeSamples, shutterTime } from './motionBlur';
 import { canonicalPath } from '../model/props';
+import { resolveVariables } from '../model/variables';
 import { applyGrade, gradeIsNeutral } from '../model/lut';
 import { makeApi, resolveParams, resolveProcedural, runProcedural } from '../procedural/runtime';
 import { componentTime, expandComponent, resolveComponent } from '../components/runtime';
@@ -51,6 +52,7 @@ export function renderFrame(
   scale: number,
   registry: AssetRegistry = defaultAssets,
 ): void {
+  project = resolveVariables(project); // {{var.x}} → values (same object when there are no variables)
   const { width, height, background } = project.settings;
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);

@@ -14,6 +14,7 @@ import { evaluateVector } from '../render/vector';
 import { flatten, transformPaths } from '../vector';
 import fs from 'node:fs';
 import { critique, formatCritique, type Critique } from './critic';
+import { resolveVariables } from '../model/variables';
 
 export interface ReviewOptions {
   /** one frame every N seconds (default: 0.5 s, spread so the sheet has at most ~24 frames) */
@@ -89,7 +90,8 @@ export async function reviewProject(dirOrFile: string, o: ReviewOptions = {}): P
     });
     issues.push(...layerErrorIssues(project, failed));
     // text cut / ellipsized / covered inside html layers: laid out and measured on this page
-    const samples = htmlSamples(project);
+    // with {{var.x}} resolved: the text measured is the text the video shows
+    const samples = htmlSamples(resolveVariables(project));
     if (samples.length) {
       const found = await page.evaluate(
         (items) => (window as unknown as { __htmlOverflow?: (i: unknown) => Promise<{ key: string; problems: HtmlProblem[] }[]> }).__htmlOverflow?.(items) ?? [],

@@ -3,7 +3,7 @@
 import {
   applyFinish, audioTrack, parseTime, timeline, bar, beat, beatPulse, comp, defineComponent, defineProcedural, ease, envelopeValues, expr, frameSize, fx, kf, layer,
   coversOnTop, defineBrand, icon, isCover, mask, mergeKeys, mesh, encodePng, motion, onBeats, path, project, scene, snapToBeat, style, svg, textAnim, transitions, v, type Asset,
-  EditError, closeGap, cutOnBeat, deleteLayer, freeId, nextClip, sequence, slipVideo, split, splitInScene, splitLayer, transition,
+  EditError, closeGap, cutOnBeat, deleteLayer, freeId, nextClip, sequence, slipVideo, split, splitInScene, splitLayer, transition, variable, vref,
 } from '../src/sdk';
 
 const photo: Asset = { id: 'as_foto', originalName: 'foto.jpg', relativePath: 'assets/foto.jpg', type: 'image', hash: 'h', width: 1600, height: 1200 };
@@ -22,6 +22,10 @@ export const EXAMPLES: Record<string, () => unknown> = {
   // ---------- project, scenes, keyframes ----------
   'project': () =>
     project({ name: 'Lançamento', aspect: '9:16', background: '#14213D', scenes: [scene('Abertura', 3, [layer.text('Olá', { x: 540, y: 960 })])] }),
+  'vref': () => vref('preco'), // "{{var.preco}}"
+  'variable': () =>
+    project({ name: 'Anúncio', aspect: '9:16', variables: [variable('preco', { type: 'text', value: 'R$ 49,90', label: 'Preço' })],
+      scenes: [scene('Oferta', 3, [layer.text(`Só ${vref('preco')}`, { x: 540, y: 960 })])] }),
   'scene': () => scene('Abertura', 3, [layer.rect({ x: 540, y: 960, width: W, height: H, color: '#14213D' }), layer.text('Olá', { x: 540, y: 960 })]),
   'coversOnTop': () => {
     const sc = scene('A', 3, [layer.rect({ x: 540, y: 960, width: W, height: H, color: '#F5F1E8' }), transitions.circle({ color: '#14213D', width: W, height: H })]);

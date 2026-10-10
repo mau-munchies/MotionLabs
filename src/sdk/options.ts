@@ -34,7 +34,7 @@ export const PROCEDURAL_KEYS = { ...LAYER_KEYS, width: 1, height: 1, params: 1, 
 export const COMPONENT_KEYS = { ...LAYER_KEYS, params: 1, width: 1, height: 1 } as const satisfies Keys<ComponentLayerOptions>;
 export const PROJECT_KEYS = {
   name: 1, aspect: 1, quality: 1, width: 1, height: 1, fps: 1, background: 1, scenes: 1, assets: 1, comps: 1, procedurals: 1, components: 1,
-  audio: 1, beat: 1, markers: 1, shutterAngle: 1, motionBlurSamples: 1, autoMotionBlur: 1, perspective: 1, grade: 1, audioMix: 1, loudness: 1, style: 1, brand: 1, hook: 1,
+  audio: 1, beat: 1, markers: 1, variables: 1, shutterAngle: 1, motionBlurSamples: 1, autoMotionBlur: 1, perspective: 1, grade: 1, audioMix: 1, loudness: 1, style: 1, brand: 1, hook: 1,
 } as const satisfies Keys<ProjectOptions>;
 
 /** Names agents carry over from project.json / CSS / other tools → the SDK option. */

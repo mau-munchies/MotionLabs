@@ -547,6 +547,43 @@
         ]
       }
     },
+    "variables": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z_]\\w*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "color",
+              "number",
+              "image"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "value"
+        ]
+      }
+    },
     "comps": {
       "default": [],
       "type": "array",
@@ -3316,7 +3353,8 @@
                     "caixa",
                     "esfera",
                     "joia",
-                    "anel"
+                    "anel",
+                    "celular"
                   ]
                 },
                 "color": {
@@ -3335,6 +3373,10 @@
                     "fosco",
                     "metal"
                   ]
+                },
+                "screen": {
+                  "default": "",
+                  "type": "string"
                 },
                 "width": {
                   "type": "number",

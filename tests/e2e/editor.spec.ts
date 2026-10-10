@@ -37,7 +37,7 @@ test('edit → keyframes → undo/redo → save → reload → open', async ({ p
 
   // playhead to 1s (Shift+→ = 10 frames)
   await blur(page);
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+.');
   await expect(page.getByTestId('timecode')).toContainText('00:01.00');
 
   // change values at 1s → second keyframes

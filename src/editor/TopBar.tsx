@@ -5,6 +5,7 @@ import { api } from './api';
 import { OpenDialog } from './OpenDialog';
 import { NewProjectDialog } from './NewProjectDialog';
 import { SettingsDialog } from './SettingsDialog';
+import { VARIABLES_EVENT, VariablesDialog } from './VariablesDialog';
 import { ExportDialog } from './ExportDialog';
 import { SHORTCUTS_EVENT, ShortcutsDialog } from './ShortcutsDialog';
 import { PanelBoundary } from './ui';
@@ -20,7 +21,7 @@ export function TopBar() {
   const name = useEditor(s => s.project.name), dirty = useEditor(s => s.dirty);
   const canUndo = useEditor(s => s.past.length > 0), canRedo = useEditor(s => s.future.length > 0);
   const savedDir = useEditor(s => s.savedDir);
-  const [dialog, setDialog] = useState<null | 'new' | 'open' | 'settings' | 'export' | 'help' | 'rounds'>(null);
+  const [dialog, setDialog] = useState<null | 'new' | 'open' | 'settings' | 'export' | 'help' | 'rounds' | 'variables'>(null);
   const [capturing, setCapturing] = useState(false);
   const { theme, toggleTheme } = useTheme();
   useAgentWatch();
@@ -31,6 +32,11 @@ export function TopBar() {
     const open = () => setDialog('help');
     window.addEventListener(SHORTCUTS_EVENT, open);
     return () => window.removeEventListener(SHORTCUTS_EVENT, open);
+  }, []);
+  useEffect(() => {
+    const open = () => setDialog('variables');
+    window.addEventListener(VARIABLES_EVENT, open);
+    return () => window.removeEventListener(VARIABLES_EVENT, open);
   }, []);
   const exportZip = async () => {
     if ((!savedDir || useEditor.getState().dirty) && !(await saveProject())) return;
@@ -63,6 +69,7 @@ O servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar
       <div className="project-identity" title={savedDir ?? 'Projeto ainda não salvo'}>
         <Menu label={name} accessibleLabel="Menu do projeto" testId="project-menu" icon="down" className="project-menu" items={[
           { label: 'Configurações do projeto', icon: 'settings', onSelect: () => setDialog('settings') },
+          { label: 'Variáveis', icon: 'text', testId: 'variables-button', onSelect: () => setDialog('variables') },
           { label: 'Salvar como', icon: 'copy', shortcut: 'Ctrl+Shift+S', onSelect: () => { void saveProject(true); } },
           { label: 'Baixar projeto .zip', icon: 'download', onSelect: () => { void exportZip(); } },
           { label: 'Rodadas do agente', icon: 'replay', testId: 'agent-rounds-button', onSelect: () => setDialog('rounds') },
@@ -92,6 +99,7 @@ O servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar
     {dialog === 'new' && <PanelBoundary name="Novo projeto"><NewProjectDialog onClose={() => setDialog(null)} /></PanelBoundary>}
     {dialog === 'open' && <PanelBoundary name="Abrir"><OpenDialog onClose={() => setDialog(null)} onNew={() => setDialog('new')} /></PanelBoundary>}
     {dialog === 'settings' && <PanelBoundary name="Configurações"><SettingsDialog onClose={() => setDialog(null)} /></PanelBoundary>}
+    {dialog === 'variables' && <PanelBoundary name="Variáveis"><VariablesDialog onClose={() => setDialog(null)} /></PanelBoundary>}
     {dialog === 'export' && <PanelBoundary name="Exportar"><ExportDialog onClose={() => setDialog(null)} /></PanelBoundary>}
     {dialog === 'help' && <ShortcutsDialog onClose={() => setDialog(null)} />}
   </header>;

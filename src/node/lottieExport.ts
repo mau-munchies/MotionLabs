@@ -11,6 +11,7 @@ import { dotLottieBytes } from './dotLottie';
 import { bundledFont, effectiveWeight } from '../render/bundledFonts';
 import AdmZip from 'adm-zip';
 import type { Project } from '../model/schema';
+import { resolveVariables } from '../model/variables';
 
 const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const FONT_MIME: Record<string, string> = { '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2' };
@@ -72,7 +73,9 @@ export function exportLottie(dirOrFile: string, outPath?: string, opts: LottieFi
 }
 
 /** Same as exportLottie, for a project object (e.g. the editor's, not saved yet) whose assets live in `dir`. */
-export function exportProjectLottie(project: Project, dir: string, outPath: string, opts: LottieFileOptions = {}): LottieFileResult {
+export function exportProjectLottie(raw: Project, dir: string, outPath: string, opts: LottieFileOptions = {}): LottieFileResult {
+  // the exported animation shows the variables' current values, as the MP4 does
+  const project = resolveVariables(raw);
   const final = path.resolve(outPath);
   const ext = path.extname(final).toLowerCase();
   if (ext === '.lottie') {

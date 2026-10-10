@@ -11,7 +11,7 @@ test('keyframes: shift-click selects several, dragging one moves the group, Ctrl
   await page.getByRole('button', { name: '+ Retângulo', exact: true }).click();
   await page.getByTestId('kf-toggle-x').click();
   await blur(page);
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+.');
   await page.getByTestId('prop-x').fill('1400');
   await page.getByTestId('prop-x').press('Enter');
   const kfs = page.locator('[data-testid^="kf-x-"]');

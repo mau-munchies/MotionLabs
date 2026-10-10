@@ -1,6 +1,7 @@
 import type { Asset, Project } from '../model/schema';
 import { bundledFamiliesIn, fontFace } from './bundledFonts';
 import { cleanFontFamily } from '../model/project';
+import { resolveVariables } from '../model/variables';
 import { parseCube, type Lut3D } from '../model/lut';
 import { loadModel, modelDepsKey, type LoadedModel } from './modelAssets';
 
@@ -496,7 +497,8 @@ export function fontCss(weight: number, size: number, family: string): string {
 }
 
 /** Waits until every font used by text layers is loaded (or known missing). */
-export async function ensureFonts(project: Project): Promise<void> {
+export async function ensureFonts(raw: Project): Promise<void> {
+  const project = resolveVariables(raw); // a font can come from a variable
   // every bundled Inter weight: procedurals set ctx.font in code (no text layer tells us which weight they need),
   // and a canvas draw never waits for a face to load
   const specs = new Set<string>([400, 500, 600, 700, 800].map((w) => fontCss(w, 32, 'Inter')));

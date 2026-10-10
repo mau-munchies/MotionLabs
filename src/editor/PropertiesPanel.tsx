@@ -39,6 +39,7 @@ import { BUNDLED_FONTS, bundledFont } from '../render/bundledFonts';
 import { Icon, type IconName } from './Icon';
 import { TextLiveSection } from './TextLivePanel';
 import { CONTENT } from './contentDefaults';
+import { TextVariableNote } from './VariablesDialog';
 
 const SYSTEM_FONTS = ['Inter', 'Arial', 'Helvetica', 'Segoe UI', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Impact'];
 
@@ -715,6 +716,7 @@ export function PropertiesPanel() {
               if (l.props.spans && l.props.spans.map((s) => s.text).join('') !== l.props.content) l.props.spans = null;
             })}
           />
+          <TextVariableNote layerId={layer.id} layerName={layer.name} content={layer.props.content} />
           <label className="field" title="Fonte. Importe TTF/OTF/WOFF2 para usar fontes próprias.">
             <span className="field-label">Fonte</span>
             <select value={layer.props.fontFamily} onChange={(e) => set('font', (l) => void (l.type === 'text' && (l.props.fontFamily = e.target.value)))}>

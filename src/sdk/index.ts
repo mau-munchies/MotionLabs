@@ -40,7 +40,10 @@ import {
   type Mask,
   type Matte,
   type AudioClip,
+  type Variable,
+  VARIABLE_NAME,
 } from '../model/schema';
+import { varRef } from '../model/variables';
 import { finalizeNamed, fx as fxb } from './fx';
 import { finalizeVector } from './vector';
 import { procedural as proceduralLayer } from './procedural';
@@ -849,6 +852,30 @@ export interface ProjectOptions {
    * 1.5) — the lint rule hook-missing checks it. Ex.: `hook: { mustShow: ['Celular na mão', 'Título'] }`
    */
   hook?: { mustShow: string[]; by?: number };
+  /**
+   * variables (o vídeo como modelo): `variables: [variable('preco', { type: 'text', value: 'R$ 49' })]` (ou um objeto nome → definição);
+   * use `vref('preco')` ("{{var.preco}}") em textos, html e props em string (cor, id de asset, fonte). Ver guide variaveis.
+   */
+  variables?: VariableDecl[] | Record<string, Variable>;
+}
+
+/** A declared variable (what `variable(name, def)` returns): `ref` is the placeholder to write in layers. */
+export interface VariableDecl extends Variable {
+  name: string;
+  /** "{{var.<name>}}" */
+  ref: string;
+}
+
+/** Declares a variable: `variable('preco', { type: 'text', value: 'R$ 49', label: 'Preço' })`. Use it in `project({ variables: [...] })`. */
+export function variable(name: string, def: Variable): VariableDecl {
+  if (!VARIABLE_NAME.test(name)) throw new Error(`variable("${name}"): nome inválido — letras, números e _, sem começar por número`);
+  if (!['text', 'color', 'number', 'image'].includes(def.type)) throw new Error(`variable("${name}"): type deve ser text, color, number ou image`);
+  return { ...def, name, ref: varRef(name) };
+}
+
+/** "{{var.preco}}" — the reference to a variable, to write in a text, html, color or asset id. */
+export function vref(name: string): string {
+  return varRef(name);
 }
 
 /** Frame size for an aspect ratio (1080-based). */
@@ -861,6 +888,16 @@ export function frameSize(aspect: Exclude<Aspect, 'custom'> = '16:9', quality = 
 function checkStyle(id: string): StyleId {
   if (!getStyle(id)) throw new Error(`project({ style: "${id}" }): estilo inexistente (existem: ${STYLE_IDS.join(', ')})`);
   return id as StyleId;
+}
+
+function variablesMap(v: VariableDecl[] | Record<string, Variable>): Record<string, Variable> {
+  const entries: [string, Variable][] = Array.isArray(v) ? v.map((d) => [d.name, d]) : Object.entries(v);
+  const out: Record<string, Variable> = {};
+  for (const [k, d] of entries) {
+    variable(k, d); // validates the name and the type
+    out[k] = { type: d.type, value: d.value, ...(d.label !== undefined ? { label: d.label } : {}), ...(d.description !== undefined ? { description: d.description } : {}) };
+  }
+  return out;
 }
 
 /** Assembles and validates a project (throws with readable paths if something is wrong). */
@@ -901,6 +938,7 @@ export function project(o: ProjectOptions): Project {
     audio: o.audio ?? [],
     markers: (o.markers ?? []).map((m) => ({ id: m.id ?? uid('mk'), time: m.time, label: m.label ?? '' })),
     ...(brand ? { brand } : {}),
+    ...(o.variables ? { variables: variablesMap(o.variables) } : {}),
   };
   if (o.beat) (p.settings as Record<string, unknown>).beat = { offset: 0, beatsPerBar: 4, ...o.beat };
   if (o.grade) {

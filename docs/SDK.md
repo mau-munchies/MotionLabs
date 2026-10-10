@@ -14,7 +14,7 @@ import { project, scene, layer, v, kf, ease, motion, textAnim, fx, mask, beat, a
 Keyframes ficam na camada e o tempo é relativo ao início dela; a cena define o início das camadas.
 
 ## Índice
-- **Projeto, cenas e camadas**: [`kf`](#kf) · [`parseTime`](#parsetime) · [`timeline`](#timeline) · [`mergeKeys`](#mergekeys) · [`scene`](#scene) · [`isCover`](#iscover) · [`coversOnTop`](#coversontop) · [`comp`](#comp) · [`frameSize`](#framesize) · [`project`](#project) · [`ease`](#ease) · [`expr`](#expr) · [`path`](#path) · [`layer`](#layer) · [`textAnim`](#textanim) · [`motion`](#motion) · [`transitions`](#transitions) · [`svg`](#svg)
+- **Projeto, cenas e camadas**: [`kf`](#kf) · [`parseTime`](#parsetime) · [`timeline`](#timeline) · [`mergeKeys`](#mergekeys) · [`scene`](#scene) · [`isCover`](#iscover) · [`coversOnTop`](#coversontop) · [`comp`](#comp) · [`variable`](#variable) · [`vref`](#vref) · [`frameSize`](#framesize) · [`project`](#project) · [`ease`](#ease) · [`expr`](#expr) · [`path`](#path) · [`layer`](#layer) · [`textAnim`](#textanim) · [`motion`](#motion) · [`transitions`](#transitions) · [`svg`](#svg)
 - **Formas vetoriais (`v.*`)**: [`finalizeVector`](#finalizevector) · [`v`](#v)
 - **Efeitos e máscaras (`fx.*`, `mask.*`)**: [`finalizeNamed`](#finalizenamed) · [`fx`](#fx) · [`mask`](#mask)
 - **Procedurais**: [`defineProcedural`](#defineprocedural)
@@ -106,6 +106,25 @@ comp(name: string, o: { width: number; height: number; duration: number; id?: st
 ```ts
 const badge = comp('Selo', { width: 400, height: 400, duration: 2 }, [layer.ellipse({ x: 200, y: 200, width: 380, height: 380, color: '#FBC751' })]);
 layer.comp(badge, { x: 540, y: 400 }); // list it in project({ comps: [badge] })
+```
+
+### variable
+Declares a variable: `variable('preco', { type: 'text', value: 'R$ 49', label: 'Preço' })`. Use it in `project({ variables: [...] })`.
+```ts
+variable(name: string, def: Variable): VariableDecl
+```
+```ts
+project({ name: 'Anúncio', aspect: '9:16', variables: [variable('preco', { type: 'text', value: 'R$ 49,90', label: 'Preço' })],
+      scenes: [scene('Oferta', 3, [layer.text(`Só ${vref('preco')}`, { x: 540, y: 960 })])] })
+```
+
+### vref
+"{{var.preco}}" — the reference to a variable, to write in a text, html, color or asset id.
+```ts
+vref(name: string): string
+```
+```ts
+vref('preco') // "{{var.preco}}"
 ```
 
 ### frameSize
@@ -2416,6 +2435,16 @@ Inclui também tudo de [`LayerOptions`](#layeroptions).
 | `audioMix?` | `{ ducking?: { amount?: number` | soundtrack mix: `ducking` lowers the music (audioTrack role "music") while voice/sfx clips play — `{ ducking: {} }` uses −10 dB, attack 0.08 s, release 0.35 s; `{ ducking: { amount: -14 } }` goes deeper |
 | `loudness?` | `number \| null` | loudness target of the exported audio in LUFS (e.g. −14 for Reels/YouTube; two-pass loudnorm). Default: as mixed |
 | `hook?` | `{ mustShow: string[]` | what the briefing asks to see in the hook: layer names (or ids) that must be whole on screen by `by` s (default 1.5) — the lint rule hook-missing checks it. Ex.: `hook: { mustShow: ['Celular na mão', 'Título'] }` |
+| `variables?` | `VariableDecl[] \| Record<string, Variable>` | variables (o vídeo como modelo): `variables: [variable('preco', { type: 'text', value: 'R$ 49' })]` (ou um objeto nome → definição); use `vref('preco')` ("{{var.preco}}") em textos, html e props em string (cor, id de asset, fonte). Ver guide variaveis. |
+
+### VariableDecl
+A declared variable (what `variable(name, def)` returns): `ref` is the placeholder to write in layers.
+Inclui também tudo de `Variable`.
+
+| opção | tipo | descrição |
+|---|---|---|
+| `name` | `string` |  |
+| `ref` | `string` | "{{var.<name>}}" |
 
 ### DrawOptions
 

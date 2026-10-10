@@ -24,7 +24,7 @@ test('vector layer: line-draw with trim keyframes, add operator, save → reopen
   await page.getByTestId('vec-desenho-end').press('Enter');
   await page.getByTestId('kf-toggle-props.items.desenho.end').click();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+.');
   await page.getByTestId('vec-desenho-end').fill('100');
   await page.getByTestId('vec-desenho-end').press('Enter');
   let s = await state(page);
