@@ -2,8 +2,8 @@
 
 Preparado em 10/10/2026, depois da v1.2.0 (Studio de cara nova) publicada. Dono: Mau. Execução em **modo econômico**:
 um orquestrador em Opus 5.5 + subagentes Sonnet 5.5 (implementação, QA) e Haiku 5.5 (mecânico). Referências:
-`docs/TESTE-COMPARATIVO.md` (rodadas cegas 1–4), `docs/PLANO-STUDIO.md` (fases 2–6), relatório do app desktop do
-HyperFrames (seção 4 abaixo).
+`docs/TESTE-COMPARATIVO.md` (rodadas cegas 1–4), `docs/PLANO-STUDIO.md` (fases 2–6), leitura da documentação do app
+desktop do HyperFrames (base da frente B).
 
 ## Onde estamos
 
