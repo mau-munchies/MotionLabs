@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { encodeWavStereo } from '../audio/analyze';
-import { generateMusic, MUSIC_STYLES, STYLE_INFO, type MusicOptions, type MusicResult, type MusicStyle } from '../audio/gen/music';
+import { generateMusic, musicPlan, MUSIC_STYLES, STYLE_INFO, type MusicOptions, type MusicPlan, type MusicResult, type MusicStyle } from '../audio/gen/music';
 import { generateSfx, SFX_DURATIONS, SFX_KINDS, type SfxKind, type SfxOptions, type SfxResult } from '../audio/gen/sfx';
 import { applyBeatCuts, planBeatCuts, planTransitionSfx, type AutoSfxOptions, type AutoSfxPlan, type BeatCutOptions, type BeatCutPlan } from '../audio/sync';
 import { uid } from '../model/project';
@@ -18,8 +18,8 @@ import type { Asset, AudioClip, Project } from '../model/schema';
 import { audioTrack } from '../sdk/audio';
 import { importAssets, readProject, resolveProjectDir, writeProject } from './io';
 
-export { generateMusic, generateSfx, MUSIC_STYLES, SFX_KINDS, STYLE_INFO, SFX_DURATIONS };
-export type { MusicOptions, MusicResult, MusicStyle, SfxKind, SfxOptions, SfxResult };
+export { generateMusic, generateSfx, musicPlan, MUSIC_STYLES, SFX_KINDS, STYLE_INFO, SFX_DURATIONS };
+export type { MusicOptions, MusicPlan, MusicResult, MusicStyle, SfxKind, SfxOptions, SfxResult };
 
 /** generated soundtrack files are named `trilha-…wav`: a new one replaces the clips of the previous ones */
 const MUSIC_PREFIX = 'trilha-';

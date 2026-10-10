@@ -247,6 +247,26 @@ describe('blind round 2: what the reviewers saw and the creators ran into', () =
     expect(only(lintProject(alone), 'hook-static')).toEqual([]);
   });
 
+  it('cover-origin: a circle born as a small disc on a text still on screen; born from the background or from its own color it is the move', () => {
+    const circle = (x: number, y: number, color: string) => layer.ellipse({ name: 'Transição · círculo', x, y, width: 2300, height: 2300, color, start: 2, duration: 0.45, keys: { scale: [kf(0, 0, ease.in), kf(0.42, 1)] } });
+    const p = (c: ReturnType<typeof circle>, extra: Layers = []) => project({ name: 'c', aspect: '9:16', scenes: [scene('a', 2.45, [bg(), layer.text('CAOS', { name: 'Caos', x: 540, y: 900, size: 215, color: '#FFFFFF' }), ...extra, c]), scene('b', 3, [bg('#7C5CFF')])] });
+    expect(only(lintProject(p(circle(540, 900, '#7C5CFF'))), 'cover-origin')).toEqual([expect.objectContaining({ message: expect.stringMatching(/sobre "Caos"/) })]);
+    expect(only(lintProject(p(circle(540, 1700, '#7C5CFF'))), 'cover-origin')).toEqual([]);
+    const button = layer.rect({ name: 'Botão', x: 540, y: 1500, width: 600, height: 160, radius: 80, color: '#7C5CFF' });
+    expect(only(lintProject(p(circle(540, 1500, '#7C5CFF'), [button])), 'cover-origin')).toEqual([]);
+  });
+
+  it('hook-static measures the real still stretch (QA R-37: cards ready at 0.89 s, only a tremble until the circle at 1.97 s = 1.08 s)', () => {
+    const tremble = { rotation: { type: 'wiggle', freq: 3, amp: 4, seed: 1, octaves: 1 } } as never;
+    const cards = [0, 0.18, 0.36, 0.54].map((st, i) => layer.rect({ name: `Evento ${i + 1}`, x: 540, y: 700 + i * 190, width: 860, height: 160, radius: 24, color: '#2A2F45', start: st,
+      expressions: tremble, keys: { scale: [kf(0, 0.6, ease.out), kf(0.35, 1)], opacity: [kf(0, 0), kf(0.12, 1)] } }));
+    const circle = layer.ellipse({ name: 'Transição · círculo', x: 540, y: 960, width: 2300, height: 2300, color: '#101317', start: 1.97, duration: 0.45, keys: { scale: [kf(0, 0, ease.in), kf(0.42, 1)] } });
+    const p = project({ name: 'saas', aspect: '9:16', scenes: [scene('a', 2.42, [bg(), layer.text('CAOS', { name: 'Caos', x: 540, y: 400, size: 215 }), ...cards, circle]), scene('b', 3, [bg('#202020')])] });
+    const hook = only(lintProject(p), 'hook-static');
+    expect(hook).toEqual([expect.objectContaining({ severity: 'warn' })]);
+    expect(hook[0].time).toBeLessThan(1);
+  });
+
   it('counter-zero: a counter waiting at "+0" on screen; the default 0.1 s delay is fine', () => {
     const counter = (delay: number) => vid(4, [layer.procedural('chart.counter', { name: 'Contador', x: 540, y: 960, width: 900, height: 200, params: { from: 0, to: 5111, prefix: '+', delay, duration: 1.4 } })]);
     expect(only(lintProject(counter(1.6)), 'counter-zero')).toEqual([expect.objectContaining({ severity: 'warn', message: expect.stringMatching(/\+0/) })]);
@@ -296,5 +316,51 @@ describe('blind round 2: what the reviewers saw and the creators ran into', () =
     expect(only(lintProject(hand), 'out-of-frame')).toEqual([]);
     const pink = project({ name: 'c', aspect: '9:16', scenes: [scene('a', 6, [bg('#FF6FB5'), layer.component('countdown', { name: 'Contagem', x: 540, y: 960, duration: 6, params: { mode: 'clock', clock: '07:23:59:04', text: '#FFFFFF', from: 4, hold: true } })])] });
     expect(only(lintProject(pink), 'contrast')).toEqual(expect.arrayContaining([expect.objectContaining({ severity: 'warn', message: expect.stringMatching(/do componente countdown .*#FF6FB5/) })]));
+  });
+});
+
+describe('blind round 3: what the lint let through', () => {
+  type Layers = ReturnType<typeof layer.rect>[];
+  const vid = (D: number, layers: Layers) => project({ name: 'v', aspect: '9:16', scenes: [scene('a', D, [bg(), ...layers]), scene('b', 2, [bg('#202020')])] });
+
+  it('overshoot-frame: a button whose back overshoot reaches the frame edges; a smaller one stays inside', () => {
+    const button = (width: number) => vid(3, [layer.rect({ name: 'Botão', x: 540, y: 1260, width, height: 236, radius: 118, color: '#3B6CFF', keys: { scale: [kf(0, 0.18, ease.back(3.5)), kf(0.55, 1)] } })]);
+    expect(only(lintProject(button(860)), 'overshoot-frame')).toEqual([expect.objectContaining({ severity: 'warn', message: expect.stringMatching(/nas duas laterais/) })]);
+    expect(only(lintProject(button(700)), 'overshoot-frame')).toEqual([]);
+  });
+
+  it('text-collision: two texts over each other at rest; stacked lines with a tight gap do not touch', () => {
+    const over = vid(3, [layer.text('sem Pauta', { name: 'Rótulo', x: 300, y: 1000, size: 44 }), layer.text('5h', { name: 'Valor', x: 300, y: 1004, size: 44 })]);
+    expect(only(lintProject(over), 'text-collision')).toEqual([expect.objectContaining({ severity: 'warn' })]);
+    const stacked = vid(3, [layer.text('Call com cliente', { name: 'Evento', x: 300, y: 944, size: 48 }), layer.text('09:00', { name: 'Hora', x: 300, y: 996, size: 30 })]);
+    expect(only(lintProject(stacked), 'text-collision')).toEqual([]);
+  });
+
+  it('text-crossfade: two different texts half-faded in the same place (a crossfade fused into a ghost); a quick swap is fine', () => {
+    const fade = (len: number) => vid(3, [
+      layer.text('9 conflitos', { name: 'Antes', x: 540, y: 960, size: 80, keys: { opacity: [kf(1, 1), kf(1 + len, 0)] } }),
+      layer.text('Dia organizado', { name: 'Depois', x: 540, y: 960, size: 80, keys: { opacity: [kf(1, 0), kf(1 + len, 1)] } }),
+    ]);
+    expect(only(lintProject(fade(0.6)), 'text-crossfade')).toEqual([expect.objectContaining({ severity: 'warn' })]);
+    expect(only(lintProject(fade(0.1)), 'text-crossfade')).toEqual([]);
+  });
+
+  it('chart-sync: a total that keeps counting after the bars stopped; one ending with them is fine', () => {
+    const chart = (duration: number) => vid(4, [
+      layer.procedural('chart.bars', { name: 'Gráfico', x: 540, y: 1100, width: 900, height: 700, params: { values: [180, 420, 760, 1240, 1810, 2480], delay: 0.3, stagger: 0.07, grow: 0.5 } }),
+      layer.procedural('chart.counter', { name: 'Total', x: 540, y: 500, width: 900, height: 200, start: 0.3, params: { from: 180, to: 2480, delay: 0, duration } }),
+    ]);
+    expect(only(lintProject(chart(2.2)), 'chart-sync')).toEqual([expect.objectContaining({ message: expect.stringMatching(/depois de as barras/) })]);
+    expect(only(lintProject(chart(1.0)), 'chart-sync')).toEqual([]);
+  });
+
+  it('tap-off-center: the finger leaving right after the tap drags the click ring off the button', () => {
+    const tap = (leave: number) => vid(3, [
+      layer.rect({ name: 'Botão', x: 540, y: 1260, width: 700, height: 200, radius: 100, color: '#3B6CFF' }),
+      layer.cursor({ name: 'Toque', style: 'touch', size: 90, start: 0.5, duration: 1.5, clicks: [0.75], smoothing: false,
+        points: [{ time: 0, x: 800, y: 1600 }, { time: 0.6, x: 560, y: 1270 }, { time: leave, x: 560, y: 1270 }, { time: leave + 0.4, x: 860, y: 1840 }] }),
+    ]);
+    expect(only(lintProject(tap(0.85)), 'tap-off-center')).toEqual([expect.objectContaining({ message: expect.stringMatching(/anel do toque sai/) })]);
+    expect(only(lintProject(tap(1.3)), 'tap-off-center')).toEqual([]);
   });
 });

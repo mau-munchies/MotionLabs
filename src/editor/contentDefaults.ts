@@ -1,0 +1,15 @@
+/**
+ * Colors new content starts with (an effect, a stroke, a highlight): project data, not interface. Besides styles.css,
+ * this is the one place in the editor where a color may be written (tests/unit/editor-tokens.test.ts).
+ */
+export const CONTENT = {
+  black: '#000000',
+  white: '#FFFFFF',
+  /** text highlight, animator and selector color */
+  highlight: '#FBC751',
+  /** edge glow, and its second color */
+  glow: '#7CF7FF',
+  glow2: '#B06CFF',
+  /** a new vector fill */
+  fill: '#FF7A45',
+} as const;

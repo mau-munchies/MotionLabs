@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyRecipe, getRecipe } from '../../src/catalog';
 import { lintProject } from '../../src/node/lint';
+import { valueAt } from '../../src/model/interpolate';
 import { project, scene } from '../../src/sdk';
 
 const IDS = ['ui-panel-3d', 'card-flip-3d', 'depth-stack', 'title-sheen', 'cta-bounce', 'word-swap', 'prompt-typing'];
@@ -44,13 +45,33 @@ describe('cta-bounce keeps alive (cf P3: it ended still)', () => {
       expect(Math.max(...scale)).toBeGreaterThan(3.4);
       const finger = p.scenes[0].layers.find((l) => l.type === 'cursor')!;
       expect(finger.type === 'cursor' && finger.props.style).toBe(aspect === '9:16' ? 'touch' : 'arrow');
-      expect(finger.start + finger.duration).toBeLessThan(2.2); // it leaves after the tap
+      // it stays on the button's center while the ripple plays (the ripple follows it), then leaves (click 1.55)
+      expect(finger.start + finger.duration).toBeLessThan(1.55 + 1);
+      if (finger.type === 'cursor') {
+        const at = (t: number) => { const ps = finger.props.points; const lt = t - finger.start; const i = ps.findIndex((q) => q.time > lt); return i <= 0 ? ps[Math.max(0, i < 0 ? ps.length - 1 : 0)] : ps[i - 1]; };
+        for (const t of [1.55, 1.8, 2.0]) expect([at(t).x, at(t).y]).toEqual([button.x, button.y]);
+      }
       expect(lintProject(p).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
     }
     const still = project({ name: 'c', aspect: '9:16', scenes: [scene('CTA', 4, [])] });
     applyRecipe(still, 'cta-bounce', { keepAlive: false }, { scene: 0 });
     expect(still.scenes[0].layers.find((l) => l.name === 'Botão')!.keyframes.scale.at(-1)!.value).toBe(1.04); // the old slow push
     expect(still.scenes[0].layers.some((l) => l.type === 'cursor')).toBe(false);
+  });
+});
+
+describe('cta-bounce overshoot inside the frame (QA round 3: a wide button burst past the sides on landing)', () => {
+  it('the landing peak keeps the button within 90% of the width, in every format; a narrow button keeps the full back', () => {
+    for (const aspect of ['9:16', '1:1', '16:9'] as const)
+      for (const label of ['Comece agora', 'Baixe grátis e organize a semana']) {
+        const p = project({ name: 'c', aspect, scenes: [scene('CTA', 4, [])] });
+        applyRecipe(p, 'cta-bounce', { label }, { scene: 0 });
+        const b = p.scenes[0].layers.find((l) => l.name === 'Botão')!;
+        const w = b.type === 'shape' ? b.props.width : 0;
+        let peak = 0;
+        for (let t = 0; t <= 0.55; t += 1 / 60) peak = Math.max(peak, Number(valueAt(b, 'scale', t)));
+        expect(w * peak, `${aspect} "${label}"`).toBeLessThanOrEqual(p.settings.width * 0.9 + 1);
+      }
   });
 });
 

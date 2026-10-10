@@ -697,7 +697,7 @@ layer.image(photo, { x: 540, y: 1800, width: 2160, keys: motion.scrollX(540, 4, 
 Scenes cut hard; a transition is a layer that covers the frame at the end of scene A, and scene B starts with a background of the same color. These helpers return that cover layer.
 
 ### transitions.circle
-circle grows from (cx, cy) until it covers the frame. Start it from an object (a button, an icon) or from the background — never from inside a card or a phone screen: a disc of another color growing in a card reads as a hole punched in it (QA blind round 2: "disco branco furando o card"). It casts a soft shadow by default (`shadow: false` turns it off), so while it is small it reads as a shape coming forward, not a hole; `ring` adds a border in a contrasting color (`ringWidth` px, default 1.5% of the short side) for when it must start inside a card.
+circle grows from (cx, cy) until it covers the frame — by default from the middle of the bottom edge (a dome rising from outside the content; QA round 3: born in the middle, it grew over the title). Start it from an object (a button, an icon) or from the background — never from inside a card or a phone screen: a disc of another color growing in a card reads as a hole punched in it (QA blind round 2: "disco branco furando o card"). It casts a soft shadow by default (`shadow: false` turns it off), so while it is small it reads as a shape coming forward, not a hole; `ring` adds a border in a contrasting color (`ringWidth` px, default 1.5% of the short side) for when it must start inside a card.
 ```ts
 transitions.circle(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number; shadow?: boolean; ring?: string; ringWidth?: number }): LayerSpec
 ```
@@ -706,7 +706,7 @@ scene('A', 3, [layer.text('cena A', { x: 540, y: 960 }), transitions.circle({ co
 ```
 
 ### transitions.circleOpen
-the other half, at the start of the next scene: an iris — the cover color over the whole frame with a round HOLE at (cx, cy) that grows (expoOut) until it clears the farthest corner, revealing the new scene from that point out. On the first frame the hole is already open (~12% of the short side), so only the previous scene's last frame is solid color: no flat frame held on the cut (QA blind round 2: a disc shrinking OVER the new scene read as a pink blot, and two solid frames at the peak as a dead frame). Start the scene with this; `circle` closes the previous one.
+the other half, at the start of the next scene: an iris — the cover color over the whole frame with a round HOLE at (cx, cy) — by default the middle of the bottom edge, like `circle` — that grows (expoOut) until it clears the farthest corner, revealing the new scene from that point out. On the first frame the hole is already open (~12% of the short side), so only the previous scene's last frame is solid color: no flat frame held on the cut (QA blind round 2: a disc shrinking OVER the new scene read as a pink blot, and two solid frames at the peak as a dead frame). Start the scene with this; `circle` closes the previous one.
 ```ts
 transitions.circleOpen(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number }): LayerSpec
 ```

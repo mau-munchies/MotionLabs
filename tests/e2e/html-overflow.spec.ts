@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { comp, layer, project, scene } from '../../src/sdk';
+import { comp, kf, layer, project, scene } from '../../src/sdk';
 import { writeProject } from '../../src/node/io';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -72,4 +72,16 @@ test('review: html text on a phone screen (screenComp) cut by the rounded corner
   expect(lines).toMatch(/"9:41" na tela de "Celular" coberto por "câmera"/);
   expect(lines).toMatch(/"Pagar" na tela de "Celular" coberto por "mão \(polegar\)"/);
   expect(lines).not.toMatch(/Saldo do mês|"jan"/);
+});
+
+test('review: two states of an html crossfading in place, both half-faded → text-crossfade', async () => {
+  test.setTimeout(240_000);
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'motionlabs-html-ghost-')), 'g.motion');
+  const markup = `<div class="s"><b class="a">9 conflitos</b><b class="b">Dia organizado</b></div>`;
+  const css = `.s{position:relative;width:600px;height:300px;font:700 48px Inter;color:#fff}.s b{position:absolute;left:40px;top:120px;white-space:nowrap}.a{opacity:calc(1 - var(--f))}.b{opacity:var(--f)}`;
+  const p = project({ name: 'g', aspect: '9:16', background: '#101418', scenes: [scene('a', 3, [layer.html(markup, { name: 'App', x: 540, y: 960, width: 600, height: 300, css, vars: { f: 0 }, keys: { 'props.vars.f': [kf(1, 0), kf(1.8, 1)] } })])] });
+  writeProject(dir, p);
+  const out = execFileSync(process.execPath, [BIN, 'review', dir, path.join(path.dirname(dir), 'sheet.png'), '--all'], { cwd: ROOT, encoding: 'utf8', timeout: 220_000 });
+  expect(out).toMatch(/text-crossfade/);
+  expect(out).toMatch(/"9 conflitos" e "Dia organizado"|"Dia organizado" e "9 conflitos"/);
 });

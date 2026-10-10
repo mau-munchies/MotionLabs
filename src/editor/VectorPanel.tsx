@@ -6,6 +6,7 @@ import type { Layer, Project, VectorItem } from '../model/schema';
 import { useEditor } from '../state/store';
 import { ColorField, NumberField, Section } from './ui';
 import { bakeToPath } from './pathEditing';
+import { CONTENT } from './contentDefaults';
 
 function change(key: string, fn: (p: Project) => void) {
   const s = useEditor.getState();
@@ -49,8 +50,8 @@ const NEW_ITEM: Record<string, (name: string) => VectorItem> = {
   rect: (name) => ({ type: 'rect', name, x: 0, y: 0, width: 240, height: 160, roundness: 24 }),
   ellipse: (name) => ({ type: 'ellipse', name, x: 0, y: 0, width: 220, height: 220 }),
   polystar: (name) => ({ type: 'polystar', name, x: 0, y: 0, star: true, points: 5, outerRadius: 140, innerRadius: 60, outerRoundness: 0, innerRoundness: 0, rotation: 0 }),
-  fill: (name) => ({ type: 'fill', name, color: '#FF7A45', opacity: 1, rule: 'nonzero' }),
-  stroke: (name) => ({ type: 'stroke', name, color: '#FFFFFF', opacity: 1, width: 8, cap: 'round', join: 'round', miterLimit: 4, dash: [], dashOffset: 0 }),
+  fill: (name) => ({ type: 'fill', name, color: CONTENT.fill, opacity: 1, rule: 'nonzero' }),
+  stroke: (name) => ({ type: 'stroke', name, color: CONTENT.white, opacity: 1, width: 8, cap: 'round', join: 'round', miterLimit: 4, dash: [], dashOffset: 0 }),
   trim: (name) => ({ type: 'trim', name, start: 0, end: 100, offset: 0, mode: 'simultaneous' }),
   repeater: (name) => ({ type: 'repeater', name, copies: 6, offset: 0, x: 0, y: 0, anchorX: 0, anchorY: 0, scale: 1, rotation: 60, startOpacity: 1, endOpacity: 1, composite: 'below' }),
   roundCorners: (name) => ({ type: 'roundCorners', name, radius: 20 }),

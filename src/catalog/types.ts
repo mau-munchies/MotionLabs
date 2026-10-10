@@ -35,6 +35,11 @@ export interface RecipeContext {
   hasAsset?(id: string): boolean;
   /** the type of a project asset (undefined when there is none): recipes that need a model/image say when it is another kind */
   assetType?(id: string): string | undefined;
+  /**
+   * the scene opens on a transition (a cover at its start, or the previous scene ends with one): what is built from
+   * nothing right after the cut reads as an empty frame there, so scene recipes start assembled (QA blind round 2)
+   */
+  opensWithCover?: boolean;
 }
 
 /** Thrown by a recipe's apply for params that cannot work (a phrase too long for the scene…): a readable refusal. */

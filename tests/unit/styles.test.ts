@@ -96,5 +96,5 @@ describe('styles: demo of each style', () => {
       expect(v.ok ? [] : v.issues).toEqual([]);
       if (v.ok)
         expect(lintProject(v.project).filter((i) => i.severity === 'warn' || i.rule === 'off-style').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
-    });
+    }, 30_000); // a full ~15 s project through the whole lint (~4 s since the round-3 rules)
 });

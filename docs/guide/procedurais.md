@@ -28,6 +28,10 @@ use uma camada `procedural`. Ela chama uma função pura de (tempo, parâmetros,
   legenda "– – antes da Pauta" embaixo do gráfico e as barras encolhem um pouco; a linha se interrompe atrás dos valores que cruza), `trend: true` (linha pelo topo das barras com ponto na ponta, `trendColor`) e
   `endLabel: "+6h livres"` (selo que salta acima da barra em destaque ou da última; `endColor`/`endTextColor`).
   O selo tem o tamanho dos valores e o rótulo da referência 0,8 dele; `labelSize` (px) fixa os dois.
+  **Quando cada parte aparece** (segundos da camada): as barras terminam em `delay + stagger × (n − 1) + grow`
+  (padrões 0 / 0,08 / 0,7); depois a referência (+0,3 s), a tendência (+0,7 s) e por último o selo (+0,05 s, salta em
+  0,35 s). Ex.: 6 barras com `delay: 0.65`, referência, tendência e selo → o selo só assenta em ~3,2 s. **O selo precisa
+  de ~1 s na tela antes do corte/cobertura**: cena longa o bastante, ou `delay`/`stagger`/`grow` menores.
   Componentes com parâmetro do tipo `comp` (ex.: `phone-frame` → `screenComp`) mostram uma **composição do
   projeto** naquele espaço — a tela do celular vira uma UI animada (liste a comp em `project.comps`).
   `phone-frame` ocupa o quadro 9:16 inteiro (1080×1920) com o aparelho centrado em 600×1240; a **tela mede 564×1204** —
@@ -36,8 +40,9 @@ use uma camada `procedural`. Ela chama uma função pura de (tempo, parâmetros,
   `phone-hand` é o mesmo aparelho (mesma tela e `screenComp`) segurado por uma mão: `side` `right`/`left`, `skin`, `sleeve`.
   **Mergulho na tela** (`*zoom-through-screen`, layer = id da instância, até o fim da cena): o aparelho e a mão saem do
   quadro com motion blur, o conteúdo da tela segue nítido e a cena seguinte começa com a mesma comp enchendo o quadro
-  por `handoff` s (padrão 0,8) e saindo em fade, segurando o último quadro da comp (não volta ao começo); `handoff` ≥ a
-  duração da cena = a tela fica a cena inteira.
+  por `handoff` s (padrão 0,35; fade nos últimos 60%), segurando o último quadro da comp (não volta ao começo), **por
+  baixo** das camadas da cena seguinte — comece as entradas dela no fim do handoff; `handoff` ≥ a duração da cena = a
+  tela fica a cena inteira.
   **Tempo da tela:** a `screenComp` roda no tempo da camada (`screenTime: "layer"`, padrão) — o segundo 0 da comp é o
   início da instância, então com a instância começando junto da cena **a tela segue o tempo da cena** (o que a comp faz
   em 2 s aparece 2 s depois do início da cena), sem esticar, qualquer que seja a duração da instância. No mergulho ela

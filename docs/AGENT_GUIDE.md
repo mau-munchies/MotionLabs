@@ -98,7 +98,7 @@ avisa a maioria (`project_lint` / `motionlabs lint`); olhe também a folha de co
 | 8 | **Acabamento** | `texture.grain` (blend overlay), `light.leaks` (screen, 0,5–0,8), glitch nos golpes (efeito `fx.glitch({ times })` na camada ou procedural `fx.glitch` por cima) | — |
 | 9 | **Final curto** | segure **0,6–1,5 s** parado no fim — menos acusa `final-hold`; 3,5 s ou mais quase parado acusa `static-ending` | `final-hold`, `static-ending` |
 | 10 | **Revise antes do MP4** | `project_lint` sem avisos + `render_stills` olhando ritmo, vazios e legibilidade | todos |
-| 11 | **Nunca mudo** | sem música do cliente, **depois de gravar o projeto** e nesta ordem: `motionlabs audio music <pasta> --style tech\|lofi\|corporate\|trap\|cinematic` (trilha sintetizada, sem licença, com batida e marcadores) → `audio beat-cuts <pasta> --apply` (cortes na batida; **muda a duração das cenas** — proteja as de leitura, como o CTA, com `--keep cta,3`: id, nome ou número a partir de 1) → `audio sfx-auto <pasta>` (whoosh em cada cobertura, clique em cada toque); avulso: `audio sfx <pasta> pop --at <s>`. SDK: `musicAsset` → `beatCuts({ apply: true, keep })` → `sfxForTransitions`, tudo antes do `review` final — referência `audio` | — |
+| 11 | **Nunca mudo** | sem música do cliente, **depois de gravar o projeto** e nesta ordem: `motionlabs audio music <pasta> --style tech\|lofi\|corporate\|trap\|cinematic` (trilha sintetizada, sem licença, com batida e marcadores) → `audio beat-cuts <pasta> --apply` (cortes na batida; **muda a duração das cenas**, nunca abaixo do tempo de leitura; `--keep cta,3` fixa uma cena: id, nome ou número a partir de 1) → `audio sfx-auto <pasta>` (whoosh em cada cobertura, clique em cada toque); avulso: `audio sfx <pasta> pop --at <s>`. SDK: `musicAsset` → `beatCuts({ apply: true, keep })` → `sfxForTransitions`, tudo antes do `review` final. Precisa do BPM para dimensionar as cenas antes de gravar? `musicPlan({ style, duration })` / `audio plan` dá `bpm`/`beat`/`barSec` sem gravar nada; depois `musicAsset` com as mesmas opções — referência `audio` | — |
 
 **Fontes display embutidas** (use `fontFamily` com o nome exato; pesos disponíveis entre parênteses):
 Inter, Oswald, Space Grotesk, Playfair Display, Unbounded e JetBrains Mono também têm **versão variável**: qualquer peso
@@ -191,7 +191,18 @@ ele) ou na escala dele.
 
 ## Direção de arte (o que faz um vídeo parecer profissional)
 
-Avaliações às cegas premiam sempre as mesmas decisões. Faça-as de propósito:
+**O que os avaliadores premiaram** (3 rodadas às cegas — a diferença entre 7,5 e 8+ está aqui, não no lint):
+- **Um corte que liga o gancho ao produto**: o que o gancho mostra *vira* o produto ("o calendário lotado era a tela
+  do celular") — match cut, mergulho na tela, o mesmo objeto atravessando o corte.
+- **Pergunta no gancho → resposta em ~2 s**: "seu troco sumindo?" → "seu troco guardado." (troca de palavra no lugar).
+- **Um número só**, o mesmo em todas as cenas (saldo, gráfico, depoimento) — e ele é o payoff do vídeo.
+- **Paleta única, inclusive nas transições**: um wipe roxo fora da paleta foi punido; cobertura = cor da marca.
+- **Transição que nasce de um elemento** ("a estrela vira íris", o círculo que sai do "ó"), nunca de um ponto aleatório.
+- **O aparelho, não a mão**: a mão ilustrada (`phone-hand`) leu como clip-art → `phone-frame` (funciona com o mergulho
+  `*zoom-through-screen`), ou o celular 3D `phone-3d-hero` quando não houver mergulho.
+- **Sem crossfade entre cenas com texto**: as duas frases sobrepostas deixam um fantasma; use cobertura ou corte seco.
+
+E as decisões que eles sempre premiam — faça-as de propósito:
 
 1. **Frame 0 nunca vazio.** O herói (produto, palavra, logo) já está entrando no primeiro quadro e assenta até ~0,3 s;
    o título fica legível até ~0,6–1,0 s. Nada de fundo liso esperando o conteúdo.
@@ -234,7 +245,8 @@ Avaliações às cegas premiam sempre as mesmas decisões. Faça-as de propósit
     "R$ 2.480" no saldo e "+R$ 4.820" no gráfico derruba a credibilidade do anúncio inteiro. O lint (`number-mismatch`)
     compara valores em R$/$/€/% entre cenas — mesmo rótulo antes do número ou os mesmos dígitos trocados.
 14. **Celular é toque, não mouse.** Em anúncio de app (9:16), o clique é um toque (ponto + anel), nunca a seta do
-    mouse, e nunca por cima do texto do botão (`cursor-on-phone`). O **último quadro está completo**: nada esmaecendo,
+    mouse (`cursor-on-phone`); o toque mira o **centro** do botão — pode cobrir parte do texto —, nunca a borda
+    (`tap-off-center`). O **último quadro está completo**: nada esmaecendo,
     botão e marca nítidos (`final-frame-fade`; componentes com saída: `exit: false` no da última cena).
 15. **Use o tempo para lapidar.** Depois do 1º render válido, faça pelo menos 3 rodadas de `review` olhando
     especificamente estes itens e o checklist acima — a diferença entre "ok" e "profissional" está nessas rodadas.
@@ -287,7 +299,7 @@ Avaliações às cegas premiam sempre as mesmas decisões. Faça-as de propósit
 | `video` | `assetId` (asset de vídeo), `width`, `height`, `trimIn` (s), `playbackRate`, `loop`, `volume`, `muted`, `time` (time remap em `props.time`) — referência `video` |
 | `model` | `assetId` (asset `model`: .glb ou .obj+.mtl), `width`, `height` (caixa onde o modelo é encaixado), `fit`, luzes (`ambient`, `lights[]`, `rim`…). Sempre 3D: gire com `rotationX/Y`. SDK `layer.model`; modelo feito em código com `mesh.*` — referência `modelo-3d` |
 | `cursor` | `points` [{id,time,x,y}] trajetória, `clicks` [{id,time}] (onda + aperto), `size`, `color`, `style` arrow/dot/**touch** (toque de dedo: o padrão certo em vídeo de celular, 9:16/4:5 — seta ali acusa `cursor-on-phone`), `smoothing`, `rippleColor`. O cursor aparece desde o `start` da camada, **parado no 1º ponto** até o tempo dele: para ele surgir já se mexendo, comece a camada nesse instante (pontos a partir de 0) ou dê um fadeIn em `opacity` até lá |
-| `null` | `size` (só a alça no editor). **Nunca é desenhada** — serve de pai para mover um grupo (referência `projeto`, *Parenting*) |
+| `null` | `size` (só a alça no editor). **Nunca é desenhada** — serve de pai para mover um grupo (referência `projeto`, *Parenting*). O pai passa posição, rotação e escala, **não a opacidade** (diferente do After Effects): para o fade de um grupo, anime a `opacity` de cada filho ou ponha o grupo numa comp e anime a camada `comp` |
 | `comp` | `compId`, `width`, `height` (tamanho desenhado), `time` (time remap via keyframes em `props.time`), `speed`, `loop` (referência `composicao`) |
 
 **Posicionar texto.** A caixa do texto tem a largura da linha mais longa; `x/y` é o ponto de ancoragem dessa caixa e
@@ -359,7 +371,8 @@ já reordena sozinho; se você empurrar camadas à mão depois da transição, c
 `p.scenes.forEach(coversOnTop)`).
 
 - **Círculo**: `transitions.circle({ color, width, height, cx, cy })` no fim da cena A (cresce com expoIn em ~0.45 s e
-  fecha exatamente no corte; nascendo dentro de um card, dê `ring` — borda — para não ler como um furo) e, para abrir
+  fecha exatamente no corte; **nasce de um elemento que sai ou de um ponto livre do quadro**, nunca em cima de
+  texto/card que continua na tela — o disco crescendo por cima lê como furo; dentro de um card, dê `ring`) e, para abrir
   a cena B, `transitions.circleOpen({ … })`: uma **íris** — a cor da cobertura com um buraco redondo em (cx, cy) que já
   está aberto no quadro 0 e cresce (expoOut) revelando a cena. À mão: retângulo do quadro com máscara elíptica
   **invertida** que cresce (como a receita `iris`). Não segure o quadro coberto: até ~0,15 s de cor chapada no corte é
@@ -395,7 +408,10 @@ Antes de animar à mão, aplique uma receita (testada, sem avisos do lint, edit�
 **Buscar:** `motion_catalog_search {query?, category?, energy?}` / `motionlabs catalog [busca]`. **Aplicar:**
 `motion_apply {dir, id, params?, scene?, layer?, at?}` / `motionlabs apply <pasta> <id> --params '{…}' --scene N`. Receitas
 marcadas com * **animam uma camada existente** (passe `layer`); as demais **adicionam camadas** à cena — muitas penduradas
-num **null pai** (grupo, painel 3D, push-in): para mover ou escalar o conjunto, mexa no pai; os filhos têm x/y relativos a ele. Lista completa,
+num **null pai** (grupo, painel 3D, push-in): para mover ou escalar o conjunto, mexa no pai; os filhos têm x/y relativos a ele.
+**Tempos:** nas que adicionam camadas, `at` desloca a receita inteira e os tempos dos parâmetros (`click`, `delay`…)
+contam **a partir do `at`**; transições e saídas presas ao fim da cena ignoram `at`. Nas marcadas com *, `at` é quando a
+animação começa, no tempo da camada animada. Lista completa,
 parâmetros e detalhes: referência **`catalogo`**.
 
 | cena | comece por |
@@ -448,6 +464,8 @@ As regras que mais derrubam nota numa avaliação às cegas — e a correção t
 - [ ] Transições: último frame da cena A = cor de fundo da cena B; nenhum "piscar" de cor.
 - [ ] Cada texto fica parado tempo suficiente para ler; nada quica quando deveria estar sendo lido.
 - [ ] O fim segura parado 0,6–1,5 s (nem menos, nem segundos a fio).
+- [ ] Dúvida numa miniatura (palavra-fantasma "sem letras", traço fino, recorte)? Confira em resolução cheia:
+  `motionlabs stills <pasta> --times 2.4 --width 1080 --columns 1` (MCP `render_stills` com `thumbWidth: 1080`).
 
 **O que derrubou a nota** (avaliadores às cegas, v1.1 e rodada 2) — confira cada linha **olhando os quadros** antes do
 MP4; o lint pega só parte:
@@ -460,8 +478,8 @@ MP4; o lint pega só parte:
 | scramble longo (parece texto quebrado) | `text-effect-long` | embaralhado ≤ 40% do tempo de tela do texto |
 | a mesma pessoa com nomes diferentes | `name-mismatch` (info) | um nome só na saudação da tela e no depoimento |
 | texto cortado/truncado dentro do HTML | `html-overflow` (só no `review`) | caixa maior, fonte menor ou texto mais curto no markup |
-| toque na borda do botão | `tap-off-center` | o cursor/toque mira o **centro** do botão (até 40% do meio-tamanho), nunca a borda nem o texto |
-| disco/mancha da transição sobre o conteúdo | — | a cobertura sai inteira do quadro; nada dela fica por cima |
+| toque na borda do botão | `tap-off-center` | o cursor/toque mira o **centro** do botão (até 40% do meio-tamanho; pode cobrir parte do texto), nunca a borda |
+| disco/mancha da transição sobre o conteúdo | — | nasce de um elemento que sai ou de um ponto livre, nunca sobre texto/card que fica; sai inteira do quadro |
 | o mesmo círculo em todas as transições | — | varie dentro da família (`s.transition(i)`, outro centro/forma) |
 | gancho parado depois de 0,5 s | `hook-static` | algo segue se mexendo: troca de palavra, push-in, segunda peça |
 | contagem congelada / contador "+0" | `frozen-countdown` / `counter-zero` | o número anda até o valor final e nunca aparece zerado na tela |

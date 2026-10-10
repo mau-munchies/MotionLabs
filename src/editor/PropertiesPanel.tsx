@@ -34,6 +34,7 @@ import { EditPanel } from './EditPanel';
 import { BUNDLED_FONTS, bundledFont } from '../render/bundledFonts';
 import { Icon } from './Icon';
 import { TextLiveSection } from './TextLivePanel';
+import { CONTENT } from './contentDefaults';
 
 const SYSTEM_FONTS = ['Inter', 'Arial', 'Helvetica', 'Segoe UI', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Impact'];
 
@@ -202,7 +203,7 @@ function PhaseEditor({ phase, onChange, side }: { phase: TextAnimPhase; onChange
           tooltip="Giro aleatório por unidade (±, em graus)" />
       </div>
       <label className="field checkbox" title={`As unidades ${side === 'in' ? 'começam' : 'terminam'} nesta cor e passam para a cor do texto`}>
-        <input type="checkbox" checked={!!phase.color} onChange={(e) => set({ color: e.target.checked ? '#FBC751' : undefined })} />
+        <input type="checkbox" checked={!!phase.color} onChange={(e) => set({ color: e.target.checked ? CONTENT.highlight : undefined })} />
         <span>{side === 'in' ? 'Começar' : 'Terminar'} em outra cor</span>
       </label>
       {phase.color && <ColorField label="Cor" value={phase.color} onChange={(c) => set({ color: c })} />}
@@ -312,7 +313,7 @@ function SelectorEditor({ layer, sel, localT, update }: { layer: Layer; sel: Tex
         <NumberField label="Desfoque" suffix="em" value={sel.blur} min={0} step={0.05} onBegin={begin} onEnd={end} onChange={(v) => update('sel-blur', (x) => void (x.blur = v))} tooltip="Desfoque, em fração do tamanho da fonte" />
       </div>
       <label className="field checkbox">
-        <input type="checkbox" checked={!!sel.color} onChange={(e) => update('sel-color+', (x) => void (x.color = e.target.checked ? '#FBC751' : undefined))} />
+        <input type="checkbox" checked={!!sel.color} onChange={(e) => update('sel-color+', (x) => void (x.color = e.target.checked ? CONTENT.highlight : undefined))} />
         <span>Trocar a cor</span>
       </label>
       {sel.color && <ColorField label="Cor" value={sel.color} onChange={(c) => update('sel-color', (x) => void (x.color = c))} />}
@@ -320,7 +321,7 @@ function SelectorEditor({ layer, sel, localT, update }: { layer: Layer; sel: Tex
   );
 }
 
-const NEW_SELECTOR: TextSelector = { start: 0, end: 30, offset: -30, shape: 'smooth', amount: 1, x: 0, y: -0.4, scale: 1.2, rotation: 0, opacity: 1, blur: 0, spread: 0, color: '#FBC751' };
+const NEW_SELECTOR: TextSelector = { start: 0, end: 30, offset: -30, shape: 'smooth', amount: 1, x: 0, y: -0.4, scale: 1.2, rotation: 0, opacity: 1, blur: 0, spread: 0, color: CONTENT.highlight };
 
 function TextAnimatorSection({ layer, localT }: { layer: Layer; localT: number }) {
   if (layer.type !== 'text') return null;

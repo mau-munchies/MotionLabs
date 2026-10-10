@@ -1,0 +1,78 @@
+/* Motionlabs Studio — fase 1: tokens propostos (mock). Uma fonte só: cada cor é light-dark(claro, escuro) e o tema
+   escolhe pelo color-scheme da raiz (data-theme). Contrastes medidos em docs/STUDIO-FASE1-PROPOSTA.md. */
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: swap; src: url('../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: swap; src: url('../../node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-024F, U+1E00-1EFF; }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 100 800; font-display: swap; src: url('../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); }
+
+:root { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* a subtree can pin one scheme (the side-by-side sheet uses it) */
+.scheme-light { color-scheme: light; }
+.scheme-dark { color-scheme: dark; }
+
+:root, .scheme-light, .scheme-dark {
+  /* superfícies: casca do app → cartões → campos → menus/popovers */
+  --shell: light-dark(#F2F2F5, #111114);
+  --surface: light-dark(#FFFFFF, #19191E);
+  --inset: light-dark(#F6F6F9, #212127);
+  --raised: light-dark(#FFFFFF, #25252C);
+  --stage: light-dark(#E9E9EF, #0C0C0F);
+
+  /* texto: principal, secundário, suave (≥ 4,5:1) e desligado (≥ 3:1, só controle desativado) */
+  --text: light-dark(#1C1B22, #EDECF2);
+  --text-2: light-dark(#45444F, #CAC8D3);
+  --muted: light-dark(#676574, #A09DAD);
+  --off: light-dark(#8B8996, #73707F);
+
+  /* separadores e estados: lavagens do texto, funcionam sobre qualquer superfície */
+  --border: light-dark(#E3E3EA, #2B2B33);
+  --border-strong: light-dark(#CFCFD9, #3B3B45);
+  --hover: color-mix(in oklab, var(--text) 6%, transparent);
+  --press: color-mix(in oklab, var(--text) 11%, transparent);
+
+  /* acento violeta Motionlabs. acento-tinta = texto/ícone violeta numa superfície; sobre-acento = texto num fundo violeta */
+  --accent: light-dark(#7055E8, #A38AFA);
+  --accent-hover: light-dark(#5F45D8, #B6A2FF);
+  --on-accent: light-dark(#FFFFFF, #170F2E);
+  --accent-ink: light-dark(#5A3ED2, #B4A0FF);
+  --accent-soft: light-dark(#EEEAFE, #2A2340);
+  --accent-line: light-dark(#D6CCFB, #4B3E72);
+  --ring: var(--accent-ink);
+
+  /* papéis reservados: seleção = acento; agulha = texto (não confunde com o clipe selecionado); keyframe = âmbar */
+  --selection: var(--accent);
+  --playhead: var(--text);
+  --kf: light-dark(#B0761A, #E8BF6A);
+
+  /* status (texto ≥ 4,5:1 na superfície) */
+  --ok: light-dark(#23845B, #5FC497);
+  --warn: light-dark(#9A6410, #E3B25B);
+  --danger: light-dark(#C2384A, #F28C99);
+  --danger-soft: light-dark(#FDECEE, #3A2228);
+
+  /* sombras: flutuantes ganham um anel fino que define a borda */
+  --shadow-card: 0 1px 2px light-dark(rgb(28 27 34 / .05), rgb(0 0 0 / .4));
+  --shadow-pop: 0 14px 36px light-dark(rgb(28 27 34 / .14), rgb(0 0 0 / .55)), 0 0 0 1px light-dark(rgb(28 27 34 / .07), rgb(255 255 255 / .06));
+  --shadow-primary: 0 1px 2px rgb(40 20 110 / .25), inset 0 1px 0 rgb(255 255 255 / .18);
+}
+
+:root {
+  /* geometria */
+  --r-sm: 4px; --r-md: 6px; --r-lg: 10px; --r-xl: 14px;
+  --ctl-sm: 24px; --ctl: 28px; --ctl-lg: 32px;
+  --gap: 6px; /* entre os cartões da casca */
+
+  /* tipo: Inter (já vem no projeto), números tabulares nos campos; JetBrains Mono para tempo e código */
+  --font: 'Inter', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --fs-10: 10px; --fs-11: 11px; --fs-12: 12px; --fs-13: 13px; --fs-15: 15px; --fs-18: 18px;
+
+  /* movimento: tudo ≤ 220 ms; abrir é ease-out, fechar é mais curto */
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --dur-hover: 140ms; --dur-open: 120ms; --dur-close: 90ms; --dur-expand: 160ms; --dur-theme: 220ms;
+
+  /* marca: valores fixos, nunca usados como cor de interface */
+  --brand-violet: #7055E8;
+  --brand-ink: #FFFFFF;
+}
+@media (prefers-reduced-motion: reduce) { :root { --dur-hover: 0ms; --dur-open: 0ms; --dur-close: 0ms; --dur-expand: 0ms; --dur-theme: 0ms; } }

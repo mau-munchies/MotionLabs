@@ -13,13 +13,13 @@
   },
   "scenes": [
     {
-      "id": "sc_32f6e95fe4",
+      "id": "sc_d79857ac50",
       "name": "Gancho",
       "start": 0,
       "duration": 3.2,
       "layers": [
         {
-          "id": "ly_014c2a8573",
+          "id": "ly_7818bddd69",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -49,7 +49,7 @@
           }
         },
         {
-          "id": "ly_6ea7676fb5",
+          "id": "ly_2d6470e890",
           "name": "Gancho",
           "visible": true,
           "locked": false,
@@ -67,7 +67,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_7c54d763aa",
+                "id": "kf_2b89ea5377",
                 "time": 1.2,
                 "value": 1,
                 "easing": {
@@ -79,7 +79,7 @@
                 }
               },
               {
-                "id": "kf_c333fd8040",
+                "id": "kf_6d32091605",
                 "time": 3.1500000000000004,
                 "value": 1.04,
                 "easing": {
@@ -96,7 +96,7 @@
           }
         },
         {
-          "id": "ly_485299d200",
+          "id": "ly_3df695443d",
           "name": "Linha 1",
           "visible": true,
           "locked": false,
@@ -112,7 +112,7 @@
           "rotation": 0,
           "opacity": 1,
           "keyframes": {},
-          "parent": "ly_6ea7676fb5",
+          "parent": "ly_2d6470e890",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -155,7 +155,7 @@
           }
         },
         {
-          "id": "ly_ef084263aa",
+          "id": "ly_68a68d50dd",
           "name": "Linha 2",
           "visible": true,
           "locked": false,
@@ -173,7 +173,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_58e6d451c9",
+                "id": "kf_878ab716d4",
                 "time": 1.15,
                 "value": 1,
                 "easing": {
@@ -185,7 +185,7 @@
                 }
               },
               {
-                "id": "kf_e9080f7ba1",
+                "id": "kf_d1feaf77e7",
                 "time": 3.1500000000000004,
                 "value": 1.05,
                 "easing": {
@@ -194,7 +194,7 @@
               }
             ]
           },
-          "parent": "ly_6ea7676fb5",
+          "parent": "ly_2d6470e890",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -211,7 +211,7 @@
             "align": "center",
             "color": "#FF5A36",
             "animator": {
-              "unit": "letter",
+              "unit": "word",
               "order": "forward",
               "seed": 1,
               "clip": true,
@@ -237,7 +237,7 @@
           }
         },
         {
-          "id": "ly_23211e9ad2",
+          "id": "ly_9570b1e769",
           "name": "Linha 3",
           "visible": true,
           "locked": false,
@@ -253,7 +253,7 @@
           "rotation": 0,
           "opacity": 1,
           "keyframes": {},
-          "parent": "ly_6ea7676fb5",
+          "parent": "ly_2d6470e890",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -275,9 +275,9 @@
               "seed": 1,
               "clip": true,
               "in": {
-                "delay": 0.85,
+                "delay": 1.2,
                 "duration": 0.5,
-                "stagger": 0.08,
+                "stagger": 0.16,
                 "easing": {
                   "type": "cubicBezier",
                   "x1": 0.16,
@@ -296,7 +296,7 @@
           }
         },
         {
-          "id": "ly_5d354659c0",
+          "id": "ly_ddc3aa3ccf",
           "name": "Sublinhado",
           "visible": true,
           "locked": false,
@@ -314,8 +314,8 @@
           "keyframes": {
             "scaleX": [
               {
-                "id": "kf_ab083d4306",
-                "time": 1.15,
+                "id": "kf_c2206e6221",
+                "time": 0.95,
                 "value": 0,
                 "easing": {
                   "type": "cubicBezier",
@@ -326,8 +326,8 @@
                 }
               },
               {
-                "id": "kf_0c748628c0",
-                "time": 1.7,
+                "id": "kf_adf2f2b3da",
+                "time": 1.45,
                 "value": 1,
                 "easing": {
                   "type": "linear"
@@ -336,8 +336,8 @@
             ],
             "opacity": [
               {
-                "id": "kf_4ad90daaca",
-                "time": 1.15,
+                "id": "kf_8c6025c4d5",
+                "time": 0.95,
                 "value": 0,
                 "easing": {
                   "type": "cubicBezier",
@@ -348,8 +348,8 @@
                 }
               },
               {
-                "id": "kf_13e7a87444",
-                "time": 1.23,
+                "id": "kf_e165444d0b",
+                "time": 1.03,
                 "value": 1,
                 "easing": {
                   "type": "linear"
@@ -357,7 +357,7 @@
               }
             ]
           },
-          "parent": "ly_6ea7676fb5",
+          "parent": "ly_2d6470e890",
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
@@ -372,7 +372,7 @@
           }
         },
         {
-          "id": "ly_88e482f18d",
+          "id": "ly_ee0b322e91",
           "name": "Transição · círculo",
           "visible": true,
           "locked": false,
@@ -381,16 +381,16 @@
           "anchorX": 0.5,
           "anchorY": 0.5,
           "x": 960,
-          "y": 540,
+          "y": 1080,
           "scale": 1,
           "scaleX": 1,
           "scaleY": 1,
           "rotation": 0,
           "opacity": 1,
           "keyframes": {
-            "scale": [
+            "props.width": [
               {
-                "id": "kf_2cdc682f80",
+                "id": "kf_62675a5d1c",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -402,22 +402,55 @@
                 }
               },
               {
-                "id": "kf_595439198d",
-                "time": 0.4166666666666667,
-                "value": 1,
+                "id": "kf_e2b7d88713",
+                "time": 0.45,
+                "value": 2929.9826989101507,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "props.height": [
+              {
+                "id": "kf_46a3a6a9a7",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_23891d9276",
+                "time": 0.45,
+                "value": 2929.9826989101507,
                 "easing": {
                   "type": "linear"
                 }
               }
             ]
           },
+          "effects": [
+            {
+              "type": "dropShadow",
+              "name": "sombra",
+              "color": "#000000",
+              "opacity": 0.3,
+              "angle": 90,
+              "distance": 9,
+              "softness": 32
+            }
+          ],
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
           "props": {
             "shape": "ellipse",
-            "width": 2242.9071700822983,
-            "height": 2242.9071700822983,
+            "width": 2929.9826989101507,
+            "height": 2929.9826989101507,
             "color": "#14213D",
             "cornerRadius": 0,
             "strokeColor": "#ffffff",
@@ -427,13 +460,13 @@
       ]
     },
     {
-      "id": "sc_dcf792c514",
+      "id": "sc_2b1472f2e2",
       "name": "Produto",
       "start": 3.2,
       "duration": 4,
       "layers": [
         {
-          "id": "ly_aae33b8896",
+          "id": "ly_3b01dadaab",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -463,7 +496,7 @@
           }
         },
         {
-          "id": "ly_1f2e1f8d57",
+          "id": "ly_17e0c1190b",
           "name": "Brilho",
           "visible": true,
           "locked": false,
@@ -481,7 +514,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_8f19d3f5e6",
+                "id": "kf_901817c826",
                 "time": 0,
                 "value": 0.6,
                 "easing": {
@@ -493,7 +526,7 @@
                 }
               },
               {
-                "id": "kf_58357b3cc2",
+                "id": "kf_e712de63c1",
                 "time": 0.9,
                 "value": 1,
                 "easing": {
@@ -503,7 +536,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_3c7189aab3",
+                "id": "kf_e0e8d1c069",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -515,7 +548,7 @@
                 }
               },
               {
-                "id": "kf_1c164c471a",
+                "id": "kf_d3280339de",
                 "time": 0.6,
                 "value": 1,
                 "easing": {
@@ -566,7 +599,7 @@
           }
         },
         {
-          "id": "ly_f31f396248",
+          "id": "ly_41b6eed735",
           "name": "Sombra",
           "visible": true,
           "locked": false,
@@ -584,7 +617,7 @@
           "keyframes": {
             "scaleX": [
               {
-                "id": "kf_2e7203f0ff",
+                "id": "kf_5c7de7425f",
                 "time": 0.2,
                 "value": 0.3,
                 "easing": {
@@ -595,7 +628,7 @@
                 }
               },
               {
-                "id": "kf_9746688eae",
+                "id": "kf_758418e05b",
                 "time": 0.95,
                 "value": 1,
                 "easing": {
@@ -605,7 +638,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_4a57cfec7f",
+                "id": "kf_32059beab9",
                 "time": 0.35,
                 "value": 0,
                 "easing": {
@@ -617,7 +650,7 @@
                 }
               },
               {
-                "id": "kf_2f8e3d0a86",
+                "id": "kf_4300a6f05e",
                 "time": 0.85,
                 "value": 0.35,
                 "easing": {
@@ -656,7 +689,7 @@
           }
         },
         {
-          "id": "ly_2458dbcd91",
+          "id": "ly_7c8d6b0ac7",
           "name": "Produto (exemplo)",
           "visible": true,
           "locked": false,
@@ -674,7 +707,7 @@
           "keyframes": {
             "y": [
               {
-                "id": "kf_8cc53b813c",
+                "id": "kf_3328fd3189",
                 "time": 0.2,
                 "value": 1548.72,
                 "easing": {
@@ -685,7 +718,7 @@
                 }
               },
               {
-                "id": "kf_fd9ac51acc",
+                "id": "kf_a489b5a68c",
                 "time": 0.95,
                 "value": 540,
                 "easing": {
@@ -695,7 +728,7 @@
             ],
             "rotation": [
               {
-                "id": "kf_1901ff7b95",
+                "id": "kf_2110f6ed99",
                 "time": 0.2,
                 "value": 12,
                 "easing": {
@@ -706,7 +739,7 @@
                 }
               },
               {
-                "id": "kf_278700de76",
+                "id": "kf_ac72e788a3",
                 "time": 0.95,
                 "value": 0,
                 "easing": {
@@ -716,7 +749,7 @@
             ],
             "scale": [
               {
-                "id": "kf_450c55c30e",
+                "id": "kf_3e9d28fa78",
                 "time": 0.95,
                 "value": 1,
                 "easing": {
@@ -728,7 +761,7 @@
                 }
               },
               {
-                "id": "kf_17720c3d02",
+                "id": "kf_9785595e1a",
                 "time": 3.95,
                 "value": 1.06,
                 "easing": {
@@ -866,7 +899,7 @@
           }
         },
         {
-          "id": "ly_3b13199b1f",
+          "id": "ly_30938f823a",
           "name": "Título",
           "visible": true,
           "locked": false,
@@ -884,7 +917,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_ec125a2a09",
+                "id": "kf_9bed893b5e",
                 "time": 1.4,
                 "value": 1,
                 "easing": {
@@ -896,7 +929,7 @@
                 }
               },
               {
-                "id": "kf_aacab3914a",
+                "id": "kf_a5b9d812bf",
                 "time": 3.95,
                 "value": 1.04,
                 "easing": {
@@ -918,7 +951,7 @@
             "align": "left",
             "color": "#F5F1E8",
             "animator": {
-              "unit": "letter",
+              "unit": "word",
               "order": "forward",
               "seed": 1,
               "clip": true,
@@ -944,7 +977,7 @@
           }
         },
         {
-          "id": "ly_a2dd9709e3",
+          "id": "ly_20cb971b73",
           "name": "Apoio",
           "visible": true,
           "locked": false,
@@ -999,7 +1032,7 @@
           }
         },
         {
-          "id": "ly_a1c839208f",
+          "id": "ly_114bb6ff30",
           "name": "Portal",
           "visible": true,
           "locked": false,
@@ -1017,7 +1050,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_3f087ae30e",
+                "id": "kf_c96d0587c6",
                 "time": 0,
                 "value": 0.02,
                 "easing": {
@@ -1029,7 +1062,7 @@
                 }
               },
               {
-                "id": "kf_875cf13de6",
+                "id": "kf_c657adb0cb",
                 "time": 0.4666666666666667,
                 "value": 22.229071700822985,
                 "easing": {
@@ -1039,7 +1072,7 @@
             ],
             "rotation": [
               {
-                "id": "kf_c6968ff2a5",
+                "id": "kf_b36be54f91",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -1051,7 +1084,7 @@
                 }
               },
               {
-                "id": "kf_b369bd860b",
+                "id": "kf_cd152bb1ff",
                 "time": 0.5,
                 "value": 40,
                 "easing": {
@@ -1121,13 +1154,13 @@
       ]
     },
     {
-      "id": "sc_039eb0e370",
+      "id": "sc_50917cd21e",
       "name": "Benefícios",
       "start": 7.2,
       "duration": 4.4,
       "layers": [
         {
-          "id": "ly_31f413207a",
+          "id": "ly_3500a74b77",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -1157,7 +1190,7 @@
           }
         },
         {
-          "id": "ly_d6dc1a2fcb",
+          "id": "ly_3bbd852d39",
           "name": "Título",
           "visible": true,
           "locked": false,
@@ -1175,7 +1208,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_fe51d6c802",
+                "id": "kf_0287a77702",
                 "time": 0.8,
                 "value": 1,
                 "easing": {
@@ -1187,7 +1220,7 @@
                 }
               },
               {
-                "id": "kf_31d386669f",
+                "id": "kf_ccb4be3ec2",
                 "time": 4.3500000000000005,
                 "value": 1.05,
                 "easing": {
@@ -1209,7 +1242,7 @@
             "align": "left",
             "color": "#F5F1E8",
             "animator": {
-              "unit": "letter",
+              "unit": "word",
               "order": "forward",
               "seed": 1,
               "clip": true,
@@ -1235,7 +1268,7 @@
           }
         },
         {
-          "id": "ly_15e1d367fb",
+          "id": "ly_394582a9eb",
           "name": "Grade",
           "visible": true,
           "locked": false,
@@ -1253,7 +1286,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_271b5e25ef",
+                "id": "kf_d19434725c",
                 "time": 1.3,
                 "value": 1,
                 "easing": {
@@ -1265,7 +1298,7 @@
                 }
               },
               {
-                "id": "kf_e6bba4c56b",
+                "id": "kf_f616d9e2ab",
                 "time": 4.3500000000000005,
                 "value": 1.05,
                 "easing": {
@@ -1282,7 +1315,7 @@
           }
         },
         {
-          "id": "ly_14a806cba1",
+          "id": "ly_92d3c1a9d1",
           "name": "Card 1",
           "visible": true,
           "locked": false,
@@ -1300,7 +1333,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_4185395c47",
+                "id": "kf_520c747b1b",
                 "time": 0.2,
                 "value": 0.86,
                 "easing": {
@@ -1312,7 +1345,7 @@
                 }
               },
               {
-                "id": "kf_990843cac3",
+                "id": "kf_95d8f234e6",
                 "time": 0.8,
                 "value": 1,
                 "easing": {
@@ -1322,7 +1355,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_7529eaa403",
+                "id": "kf_4dfb246f59",
                 "time": 0.2,
                 "value": 0,
                 "easing": {
@@ -1334,7 +1367,7 @@
                 }
               },
               {
-                "id": "kf_33025cd79f",
+                "id": "kf_1078c144d1",
                 "time": 0.55,
                 "value": 1,
                 "easing": {
@@ -1343,7 +1376,7 @@
               }
             ]
           },
-          "parent": "ly_15e1d367fb",
+          "parent": "ly_394582a9eb",
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
@@ -1358,7 +1391,7 @@
           }
         },
         {
-          "id": "ly_00f76607d1",
+          "id": "ly_a57d6d87b5",
           "name": "Ícone 1",
           "visible": true,
           "locked": false,
@@ -1376,7 +1409,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_05d0ae7bca",
+                "id": "kf_4798295d39",
                 "time": 0.35,
                 "value": 0,
                 "easing": {
@@ -1387,7 +1420,7 @@
                 }
               },
               {
-                "id": "kf_0fa0c1c068",
+                "id": "kf_67e4498d7e",
                 "time": 0.9,
                 "value": 1,
                 "easing": {
@@ -1396,7 +1429,7 @@
               }
             ]
           },
-          "parent": "ly_14a806cba1",
+          "parent": "ly_92d3c1a9d1",
           "presetIn": null,
           "presetOut": null,
           "type": "vector",
@@ -1492,7 +1525,7 @@
           }
         },
         {
-          "id": "ly_59950b11d0",
+          "id": "ly_d29b92423c",
           "name": "Rótulo 1",
           "visible": true,
           "locked": false,
@@ -1510,7 +1543,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_2264075e7e",
+                "id": "kf_d01cf43702",
                 "time": 0.4,
                 "value": 0,
                 "easing": {
@@ -1522,7 +1555,7 @@
                 }
               },
               {
-                "id": "kf_c04ec866e6",
+                "id": "kf_91c05f6885",
                 "time": 0.75,
                 "value": 1,
                 "easing": {
@@ -1531,7 +1564,7 @@
               }
             ]
           },
-          "parent": "ly_14a806cba1",
+          "parent": "ly_92d3c1a9d1",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -1548,7 +1581,7 @@
           }
         },
         {
-          "id": "ly_9dc31dedf9",
+          "id": "ly_b808b3a148",
           "name": "Card 2",
           "visible": true,
           "locked": false,
@@ -1566,7 +1599,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_f3adafaf31",
+                "id": "kf_0622b184c9",
                 "time": 0.30000000000000004,
                 "value": 0.86,
                 "easing": {
@@ -1578,7 +1611,7 @@
                 }
               },
               {
-                "id": "kf_4caec64236",
+                "id": "kf_be00c55d84",
                 "time": 0.9,
                 "value": 1,
                 "easing": {
@@ -1588,7 +1621,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_eddcb4894c",
+                "id": "kf_ceae4c8d54",
                 "time": 0.30000000000000004,
                 "value": 0,
                 "easing": {
@@ -1600,7 +1633,7 @@
                 }
               },
               {
-                "id": "kf_37f4c8ef8d",
+                "id": "kf_f03c7f0622",
                 "time": 0.65,
                 "value": 1,
                 "easing": {
@@ -1609,7 +1642,7 @@
               }
             ]
           },
-          "parent": "ly_15e1d367fb",
+          "parent": "ly_394582a9eb",
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
@@ -1624,7 +1657,7 @@
           }
         },
         {
-          "id": "ly_a9eb8b87a5",
+          "id": "ly_704da917cf",
           "name": "Ícone 2",
           "visible": true,
           "locked": false,
@@ -1642,7 +1675,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_1aa6d537df",
+                "id": "kf_7f7092f71d",
                 "time": 0.45000000000000007,
                 "value": 0,
                 "easing": {
@@ -1653,7 +1686,7 @@
                 }
               },
               {
-                "id": "kf_42711a8aea",
+                "id": "kf_23e7412000",
                 "time": 1,
                 "value": 1,
                 "easing": {
@@ -1662,7 +1695,7 @@
               }
             ]
           },
-          "parent": "ly_9dc31dedf9",
+          "parent": "ly_b808b3a148",
           "presetIn": null,
           "presetOut": null,
           "type": "vector",
@@ -1692,7 +1725,7 @@
           }
         },
         {
-          "id": "ly_ab0fd638c7",
+          "id": "ly_2ff217e5ba",
           "name": "Rótulo 2",
           "visible": true,
           "locked": false,
@@ -1710,7 +1743,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_adfb58caf5",
+                "id": "kf_cf087764d2",
                 "time": 0.5,
                 "value": 0,
                 "easing": {
@@ -1722,7 +1755,7 @@
                 }
               },
               {
-                "id": "kf_c26c36a257",
+                "id": "kf_aa5e100a75",
                 "time": 0.85,
                 "value": 1,
                 "easing": {
@@ -1731,7 +1764,7 @@
               }
             ]
           },
-          "parent": "ly_9dc31dedf9",
+          "parent": "ly_b808b3a148",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -1748,7 +1781,7 @@
           }
         },
         {
-          "id": "ly_8c7410e7a0",
+          "id": "ly_6457f780a9",
           "name": "Card 3",
           "visible": true,
           "locked": false,
@@ -1766,7 +1799,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_cdfef8e7bf",
+                "id": "kf_4a5358e402",
                 "time": 0.4,
                 "value": 0.86,
                 "easing": {
@@ -1778,7 +1811,7 @@
                 }
               },
               {
-                "id": "kf_f3c446fe5e",
+                "id": "kf_1d1dfbfc3d",
                 "time": 1,
                 "value": 1,
                 "easing": {
@@ -1788,7 +1821,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_d59cc2ef18",
+                "id": "kf_947d0a831b",
                 "time": 0.4,
                 "value": 0,
                 "easing": {
@@ -1800,7 +1833,7 @@
                 }
               },
               {
-                "id": "kf_23d6b68d28",
+                "id": "kf_65c3cca84b",
                 "time": 0.75,
                 "value": 1,
                 "easing": {
@@ -1809,7 +1842,7 @@
               }
             ]
           },
-          "parent": "ly_15e1d367fb",
+          "parent": "ly_394582a9eb",
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
@@ -1824,7 +1857,7 @@
           }
         },
         {
-          "id": "ly_9ea7c83b35",
+          "id": "ly_861aa4a819",
           "name": "Ícone 3",
           "visible": true,
           "locked": false,
@@ -1842,7 +1875,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_40c65f6361",
+                "id": "kf_52c6bf5d35",
                 "time": 0.55,
                 "value": 0,
                 "easing": {
@@ -1853,7 +1886,7 @@
                 }
               },
               {
-                "id": "kf_b2e855227a",
+                "id": "kf_531fcd8247",
                 "time": 1.1,
                 "value": 1,
                 "easing": {
@@ -1862,7 +1895,7 @@
               }
             ]
           },
-          "parent": "ly_8c7410e7a0",
+          "parent": "ly_6457f780a9",
           "presetIn": null,
           "presetOut": null,
           "type": "vector",
@@ -1915,7 +1948,7 @@
           }
         },
         {
-          "id": "ly_a0b9ae559e",
+          "id": "ly_5f3b6b4fdf",
           "name": "Rótulo 3",
           "visible": true,
           "locked": false,
@@ -1933,7 +1966,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_a3e7a6bbdb",
+                "id": "kf_a3c82e9b83",
                 "time": 0.6000000000000001,
                 "value": 0,
                 "easing": {
@@ -1945,7 +1978,7 @@
                 }
               },
               {
-                "id": "kf_7e00ce4827",
+                "id": "kf_26f43ffb0f",
                 "time": 0.9500000000000001,
                 "value": 1,
                 "easing": {
@@ -1954,7 +1987,7 @@
               }
             ]
           },
-          "parent": "ly_8c7410e7a0",
+          "parent": "ly_6457f780a9",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -1971,7 +2004,7 @@
           }
         },
         {
-          "id": "ly_b919fb29ed",
+          "id": "ly_92ae4058ad",
           "name": "Card 4",
           "visible": true,
           "locked": false,
@@ -1989,7 +2022,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_305198f735",
+                "id": "kf_c8960e35f4",
                 "time": 0.5,
                 "value": 0.86,
                 "easing": {
@@ -2001,7 +2034,7 @@
                 }
               },
               {
-                "id": "kf_dcc8349781",
+                "id": "kf_411ed563f0",
                 "time": 1.1,
                 "value": 1,
                 "easing": {
@@ -2011,7 +2044,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_ec9f3c067a",
+                "id": "kf_33f994517b",
                 "time": 0.5,
                 "value": 0,
                 "easing": {
@@ -2023,7 +2056,7 @@
                 }
               },
               {
-                "id": "kf_67ca9a32f5",
+                "id": "kf_f2ac147cd0",
                 "time": 0.85,
                 "value": 1,
                 "easing": {
@@ -2032,7 +2065,7 @@
               }
             ]
           },
-          "parent": "ly_15e1d367fb",
+          "parent": "ly_394582a9eb",
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
@@ -2047,7 +2080,7 @@
           }
         },
         {
-          "id": "ly_fada09e539",
+          "id": "ly_77bd5ddfd7",
           "name": "Ícone 4",
           "visible": true,
           "locked": false,
@@ -2065,7 +2098,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_2288031d72",
+                "id": "kf_f53486b531",
                 "time": 0.65,
                 "value": 0,
                 "easing": {
@@ -2076,7 +2109,7 @@
                 }
               },
               {
-                "id": "kf_b4d221bed9",
+                "id": "kf_ce96854321",
                 "time": 1.2000000000000002,
                 "value": 1,
                 "easing": {
@@ -2085,7 +2118,7 @@
               }
             ]
           },
-          "parent": "ly_b919fb29ed",
+          "parent": "ly_92ae4058ad",
           "presetIn": null,
           "presetOut": null,
           "type": "vector",
@@ -2189,7 +2222,7 @@
           }
         },
         {
-          "id": "ly_a73f680b31",
+          "id": "ly_25c3f0e1a0",
           "name": "Rótulo 4",
           "visible": true,
           "locked": false,
@@ -2207,7 +2240,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_c25d121381",
+                "id": "kf_56946e8f4b",
                 "time": 0.7,
                 "value": 0,
                 "easing": {
@@ -2219,7 +2252,7 @@
                 }
               },
               {
-                "id": "kf_991333cd52",
+                "id": "kf_b6b112209d",
                 "time": 1.0499999999999998,
                 "value": 1,
                 "easing": {
@@ -2228,7 +2261,7 @@
               }
             ]
           },
-          "parent": "ly_b919fb29ed",
+          "parent": "ly_92ae4058ad",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -2245,7 +2278,7 @@
           }
         },
         {
-          "id": "ly_d114301eba",
+          "id": "ly_f0e75b61fc",
           "name": "Transição · barra",
           "visible": true,
           "locked": false,
@@ -2263,7 +2296,7 @@
           "keyframes": {
             "y": [
               {
-                "id": "kf_65048d3150",
+                "id": "kf_68b00d60dc",
                 "time": 0,
                 "value": 1840,
                 "easing": {
@@ -2275,7 +2308,7 @@
                 }
               },
               {
-                "id": "kf_aa627d38d9",
+                "id": "kf_558b04754f",
                 "time": 0.31333333333333335,
                 "value": 540,
                 "easing": {
@@ -2300,13 +2333,13 @@
       ]
     },
     {
-      "id": "sc_b789a1c283",
+      "id": "sc_deef99c077",
       "name": "Chamada",
       "start": 11.600000000000001,
       "duration": 4.4,
       "layers": [
         {
-          "id": "ly_0e84c0f26f",
+          "id": "ly_613fc11673",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -2336,7 +2369,7 @@
           }
         },
         {
-          "id": "ly_7cf00ca44d",
+          "id": "ly_f39768f15e",
           "name": "Fechamento",
           "visible": true,
           "locked": false,
@@ -2354,7 +2387,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_413f7804ed",
+                "id": "kf_2f3b0b1a8f",
                 "time": 1.5,
                 "value": 1,
                 "easing": {
@@ -2366,7 +2399,7 @@
                 }
               },
               {
-                "id": "kf_457bfd7db7",
+                "id": "kf_b020436f01",
                 "time": 4.3500000000000005,
                 "value": 1.04,
                 "easing": {
@@ -2383,7 +2416,7 @@
           }
         },
         {
-          "id": "ly_d5856264de",
+          "id": "ly_0ccb62cc17",
           "name": "Marca",
           "visible": true,
           "locked": false,
@@ -2401,7 +2434,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_6a960306ef",
+                "id": "kf_9c37e8714c",
                 "time": 0.1,
                 "value": 0.6,
                 "easing": {
@@ -2412,7 +2445,7 @@
                 }
               },
               {
-                "id": "kf_3ef80c8022",
+                "id": "kf_d3bd1b71ad",
                 "time": 0.7999999999999999,
                 "value": 1,
                 "easing": {
@@ -2420,7 +2453,7 @@
                 }
               },
               {
-                "id": "kf_26043c87db",
+                "id": "kf_ddb8862e54",
                 "time": 4.3500000000000005,
                 "value": 1.05,
                 "easing": {
@@ -2430,7 +2463,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_1ee69773be",
+                "id": "kf_88e352efbf",
                 "time": 0.1,
                 "value": 0,
                 "easing": {
@@ -2442,7 +2475,7 @@
                 }
               },
               {
-                "id": "kf_235299c65f",
+                "id": "kf_b10ccc0caf",
                 "time": 0.35,
                 "value": 1,
                 "easing": {
@@ -2451,7 +2484,7 @@
               }
             ]
           },
-          "parent": "ly_7cf00ca44d",
+          "parent": "ly_f39768f15e",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -2468,7 +2501,7 @@
           }
         },
         {
-          "id": "ly_9c80ee95f3",
+          "id": "ly_825f1753fd",
           "name": "Botão",
           "visible": true,
           "locked": false,
@@ -2486,7 +2519,7 @@
           "keyframes": {
             "scaleX": [
               {
-                "id": "kf_c41a7390e6",
+                "id": "kf_aac965d6ba",
                 "time": 0.95,
                 "value": 0,
                 "easing": {
@@ -2498,7 +2531,7 @@
                 }
               },
               {
-                "id": "kf_f6011a97fc",
+                "id": "kf_a02994e9c6",
                 "time": 1.5499999999999998,
                 "value": 1,
                 "easing": {
@@ -2516,7 +2549,7 @@
               "wave": "sine"
             }
           },
-          "parent": "ly_7cf00ca44d",
+          "parent": "ly_f39768f15e",
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
@@ -2531,7 +2564,7 @@
           }
         },
         {
-          "id": "ly_cfa83fa0a2",
+          "id": "ly_bb4afff694",
           "name": "Botão · texto",
           "visible": true,
           "locked": false,
@@ -2549,7 +2582,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_39431ea056",
+                "id": "kf_9d6c89a14f",
                 "time": 1.25,
                 "value": 0,
                 "easing": {
@@ -2561,7 +2594,7 @@
                 }
               },
               {
-                "id": "kf_9e5b0a1ab9",
+                "id": "kf_fd55e57c8e",
                 "time": 1.6,
                 "value": 1,
                 "easing": {
@@ -2570,7 +2603,7 @@
               }
             ]
           },
-          "parent": "ly_9c80ee95f3",
+          "parent": "ly_825f1753fd",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -2579,7 +2612,7 @@
             "fontFamily": "Inter",
             "fontSize": 65,
             "fontWeight": 700,
-            "lineHeight": 1.1,
+            "lineHeight": 1.15,
             "letterSpacing": 0,
             "align": "center",
             "color": "#111318",
@@ -2587,7 +2620,7 @@
           }
         },
         {
-          "id": "ly_fa16bafd30",
+          "id": "ly_352556a9b6",
           "name": "Tagline",
           "visible": true,
           "locked": false,
@@ -2603,7 +2636,7 @@
           "rotation": 0,
           "opacity": 1,
           "keyframes": {},
-          "parent": "ly_7cf00ca44d",
+          "parent": "ly_f39768f15e",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -2643,7 +2676,7 @@
           }
         },
         {
-          "id": "ly_64da65e906",
+          "id": "ly_68e902ba5d",
           "name": "Endereço",
           "visible": true,
           "locked": false,
@@ -2661,7 +2694,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_fa38fd0606",
+                "id": "kf_a3b0f9723c",
                 "time": 1.45,
                 "value": 0,
                 "easing": {
@@ -2673,7 +2706,7 @@
                 }
               },
               {
-                "id": "kf_74f7e37ada",
+                "id": "kf_5c8760a827",
                 "time": 1.95,
                 "value": 0.75,
                 "easing": {
@@ -2682,7 +2715,7 @@
               }
             ]
           },
-          "parent": "ly_7cf00ca44d",
+          "parent": "ly_f39768f15e",
           "presetIn": null,
           "presetOut": null,
           "type": "text",

@@ -83,5 +83,5 @@ describe('lint: style-never (warn)', () => {
 describe('the demo of every style follows its own style', () => {
   it.each(STYLE_IDS)('%s: no off-style, no style-never', (id) => {
     expect(lintProject(styleDemo(id)).filter((i) => i.rule === 'off-style' || i.rule === 'style-never').map((i) => i.message)).toEqual([]);
-  });
+  }, 30_000); // a full ~15 s project through the whole lint
 });

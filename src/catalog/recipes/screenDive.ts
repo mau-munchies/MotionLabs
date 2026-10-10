@@ -15,7 +15,11 @@ import { z } from 'zod';
 import { BUILTIN_COMPONENTS } from '../../components/library';
 import { componentTime } from '../../components/runtime';
 import { valueAt } from '../../model/interpolate';
-import type { Layer, Project } from '../../model/schema';
+import type { Layer, Project, Scene } from '../../model/schema';
+import { evaluatedLayer } from '../../model/interpolate';
+import { apply } from '../../render/geometry';
+import { PHONE_SCREEN, builtinMesh } from '../../render/model3d/builtin';
+import { apply4, mul4, project3, projectPose, type Mat4 } from '../../render/space3d';
 import { EditError, comp, ease, kf, layer, mask, project, scene, textAnim, type KeyMap, type LayerSpec } from '../../sdk';
 import { num } from '../helpers';
 import { aboveBackdrops } from '../placement';
@@ -34,10 +38,163 @@ const NOTCH = { y: 960 - 620 + 52, w: 170, h: 46 };
 const placed = (spec: LayerSpec, duration: number): Layer => scene('·', duration, [spec]).layers[0];
 
 
-function dive(p: { duration: number; comp?: string; settle: number; handoff: number }, ctx: EditContext) {
+type DiveParams = { duration: number; comp?: string; settle: number; handoff: number };
+
+/**
+ * model space → layer space for the built-in phone, as render/modelLayer's modelFit (a model's box is its width × height
+ * around the anchor; computed here without the text-measuring canvas, so it runs in Node too)
+ */
+function phoneFit(l: Extract<Layer, { type: 'model' }>): Mat4 {
+  const { min, max } = builtinMesh('celular');
+  const w = l.props.width;
+  const h = l.props.height;
+  const ex = Math.max(1e-9, max[0] - min[0]);
+  const ey = Math.max(1e-9, max[1] - min[1]);
+  const fit = l.props.fit ?? 'contain';
+  const k = fit === 'none' ? 1 : fit === 'cover' ? Math.max(w / ex, h / ey) : Math.min(w / ex, h / ey);
+  const c = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+  const m = new Float64Array(16);
+  m[0] = k; m[5] = -k; m[10] = -k; m[15] = 1;
+  m[12] = -l.anchorX * w + w / 2 - k * c[0];
+  m[13] = -l.anchorY * h + h / 2 + k * c[1];
+  m[14] = k * c[2];
+  return m;
+}
+
+/** the 4 frame-px corners of a 3D phone's screen (model layer, shape 'celular') at layer time lt — as the render projects it */
+function phoneScreenQuad(l: Extract<Layer, { type: 'model' }>, lt: number, sc: Scene, settings: { width: number; height: number; perspective?: number }): [number, number][] {
+  const { matrix, view, post } = projectPose(l, lt, sc, settings);
+  const ev = evaluatedLayer(l, lt, { scene: sc }) as Extract<Layer, { type: 'model' }>;
+  const mv = mul4(matrix, phoneFit(ev));
+  const S = PHONE_SCREEN;
+  return [[-S.w / 2, S.h / 2], [S.w / 2, S.h / 2], [S.w / 2, -S.h / 2], [-S.w / 2, -S.h / 2]].map(([x, y]) => {
+    const [px, py] = project3(view, apply4(mv, x, y, 0.05));
+    return post ? apply(post, px, py) : [px, py];
+  });
+}
+
+/**
+ * The dive into a 3D phone (layer.model shape 'celular' with a live screen, phone-3d-hero): the layer itself turns to
+ * face the viewer and comes forward until its screen covers the frame at the cut — position and scale solved through
+ * the scene's own projection (its 3D camera included) — while what is drawn over it fades; the next scene goes on with
+ * the screen's composition filling the frame, as for the 2D phones.
+ */
+function diveModel(p: DiveParams, ctx: EditContext) {
+  const A = ctx.target as Extract<Layer, { type: 'model' }>;
+  const compId = p.comp || A.props.screen || '';
+  if (A.props.assetId || A.props.shape !== 'celular' || !compId)
+    throw new EditError('o mergulho num modelo 3D funciona no celular embutido com tela viva: layer.model({ shape: "celular" }, { screen: comp }) — a receita phone-3d-hero');
+  if (!ctx.project.comps.some((c) => c.id === compId)) throw new EditError(`composição inexistente: ${compId}`);
+  if (A.parent) throw new EditError('a camada não pode ter pai (parent): o mergulho calcula a posição no quadro');
+  const next = ctx.project.scenes[ctx.sceneIndex + 1];
+  if (!next) throw new EditError('o mergulho precisa de uma próxima cena: ela começa com a tela enchendo o quadro');
+  const { width: W, height: H, perspective } = ctx.project.settings;
+  const settings = { width: W, height: H, perspective };
+  const s = ctx.scene;
+  if (A.start + A.duration < s.duration - 1e-6) throw new EditError('o celular precisa ir até o fim da cena (o corte é o fim da cena)');
+  const T = s.duration - A.start;
+  const t0 = T - p.duration;
+  if (t0 < 0.3) throw new EditError(`cena curta demais para o mergulho: o celular precisa de ${(0.3 + p.duration).toFixed(2)} s até o fim da cena`);
+  // the scene's last frame: the screen covers the frame THERE (reached on the cut itself, the last frame still showed
+  // the phone at ~70% and the cut jumped)
+  const last = Math.max(t0 + 0.1, T - 1 / ctx.project.settings.fps);
+  const ectx = { scene: s };
+  const props = ['x', 'y', 'scale', 'rotationX', 'rotationY', 'rotation'] as const;
+  type P = (typeof props)[number];
+  const from = Object.fromEntries(props.map((k) => [k, Number(valueAt(A, k, t0, ectx))])) as Record<P, number>;
+  // facing the viewer: the nearest whole turn of each rotation
+  const face = (v: number) => Math.round(v / 360) * 360;
+  // the layer at the cut with these values (its other keys kept: the camera, the lights, the screen)
+  const posed = (v: Partial<Record<P, number>>) => {
+    const L = structuredClone(A);
+    for (const k of props) delete L.keyframes[k];
+    Object.assign(L, { x: from.x, y: from.y, scale: from.scale, rotationX: face(from.rotationX), rotationY: face(from.rotationY), rotation: face(from.rotation) }, v);
+    L.expressions = undefined;
+    return L;
+  };
+  const measure = (x: number, y: number, k: number) => {
+    const q = phoneScreenQuad(posed({ x, y, scale: k }), last, s, settings);
+    const xs = q.map((c) => c[0]);
+    const ys = q.map((c) => c[1]);
+    return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  };
+  // solve: the screen centered on the frame, just covering it (2% over: no sliver of bezel at the edges)
+  let x = from.x;
+  let y = from.y;
+  let k = Math.max(1e-3, from.scale);
+  for (let it = 0; it < 40; it++) {
+    const m = measure(x, y, k);
+    if (!(m.w > 0 && m.h > 0)) break;
+    const grow = Math.max(W / m.w, H / m.h) * 1.02;
+    k *= Math.min(4, Math.max(0.25, grow));
+    // the center: a finite-difference step on x and y
+    const m1 = measure(x, y, k);
+    const gx = (measure(x + 10, y, k).cx - m1.cx) / 10 || 1;
+    const gy = (measure(x, y + 10, k).cy - m1.cy) / 10 || 1;
+    x += (W / 2 - m1.cx) / gx;
+    y += (H / 2 - m1.cy) / gy;
+    if (Math.abs(grow - 1.02) < 1e-4 && Math.abs(W / 2 - m1.cx) < 0.5 && Math.abs(H / 2 - m1.cy) < 0.5) break;
+  }
+  const end = measure(x, y, k);
+  if (!(end.w >= W - 1 && end.h >= H - 1))
+    throw new EditError('não consegui fazer a tela do celular encher o quadro no corte (a câmera 3D está muito perto ou de lado?)');
+
+  // 1) the phone dives: from its pose at t0 to the solved one at the cut (expoIn: it accelerates into the screen)
+  const target: Record<P, number> = { x, y, scale: k, rotationX: face(from.rotationX), rotationY: face(from.rotationY), rotation: face(from.rotation) };
+  for (const key of props) {
+    const kept = (A.keyframes[key] ?? []).filter((f) => f.time < t0 - 1e-6);
+    if (Math.abs(target[key] - from[key]) < 1e-9 && !A.keyframes[key]) continue;
+    A.keyframes[key] = [...kept, kf(t0, from[key], ease.expoIn), kf(last, target[key])];
+  }
+  if (A.expressions) for (const key of props) delete A.expressions[key];
+  // 2) what is drawn over the phone (its name, a glow) fades during the first half of the dive
+  const i = s.layers.indexOf(A);
+  const faded: string[] = [];
+  for (const l of s.layers.slice(i + 1)) {
+    if (l.type === 'camera' || l.type === 'null' || l.name.startsWith('Transição')) continue;
+    const lt = A.start + t0 - l.start;
+    if (lt >= l.duration || lt + p.duration < 0) continue;
+    const a = Math.max(0, lt);
+    const o = Number(valueAt(l, 'opacity', a, ectx));
+    l.keyframes.opacity = [...(l.keyframes.opacity ?? []).filter((f) => f.time < a - 1e-6), kf(a, o, ease.inOut), kf(a + p.duration * 0.5, 0)];
+    faded.push(l.name);
+  }
+
+  // 3) the next scene: the screen's composition filling the frame like the screen at the cut, from the frame of the
+  // cut (the phone shows it in its own time, looping), for `handoff` s, then fading — as in the 2D dive
+  const comp = ctx.project.comps.find((c) => c.id === compId)!;
+  // the comp time the phone showed on the scene's last frame, one frame on (it loops: at exactly its length it would
+  // show its first frame again — take the end instead)
+  const lastShown = ((last % comp.duration) + comp.duration) % comp.duration;
+  const cut = Math.min(comp.duration - 1 / ctx.project.settings.fps, lastShown + 1 / ctx.project.settings.fps);
+  const nd = next.duration;
+  const hd = Math.min(p.handoff, nd);
+  const whole = hd >= nd - 1e-6;
+  const fade = Math.min(0.3, hd * 0.6);
+  const settle: KeyMap = {
+    ...(p.settle > 0 ? { scale: [kf(0, 1, ease.expoOut), kf(Math.min(0.6, hd), 1 + p.settle)] } : {}),
+    ...(whole ? {} : { opacity: [kf(hd - fade, 1, ease.inOut), kf(hd, 0)] }),
+  };
+  const N = placed(layer.comp(compId, { name: 'Tela (continua do mergulho)', x: W / 2, y: H / 2, width: end.w, height: end.h, timeRemap: [kf(0, cut), kf(hd, cut + hd)], loop: false, keys: settle }), hd);
+  const ids = new Set(ctx.project.scenes.flatMap((x2) => x2.layers.map((l) => l.id)));
+  let nid = `${A.id}_tela_cheia`;
+  for (let n = 2; ids.has(nid); n++) nid = `${A.id}_tela_cheia${n}`;
+  N.id = nid;
+  next.layers.splice(aboveBackdrops(next, W, H), 0, N);
+  return {
+    added: [N],
+    notes: [
+      `mergulho de ${p.duration} s no celular 3D até o fim da cena: ele vira de frente e avança até a tela cobrir o quadro (escala ${k.toFixed(2)})${faded.length ? `; saem em fade por cima dele: ${faded.join(', ')}` : ''}`,
+      `a cena seguinte começa com a composição ${compId} enchendo o quadro${whole ? ' (a cena inteira)' : ` por ${hd.toFixed(2)} s, saindo em fade — ponha o conteúdo da cena por baixo dela`}`,
+    ],
+  };
+}
+
+function dive(p: DiveParams, ctx: EditContext) {
   const A = ctx.target;
+  if (A.type === 'model') return diveModel(p, ctx);
   if (A.type !== 'component' || !SCREENS[A.props.ref])
-    throw new EditError('o mergulho na tela funciona numa instância de phone-frame ou phone-hand (informe o id dela em layer)');
+    throw new EditError('o mergulho na tela funciona numa instância de phone-frame ou phone-hand, ou no celular 3D (layer.model shape "celular", receita phone-3d-hero) — informe o id dela em layer');
   if (A.parent) throw new EditError('a instância não pode ter pai (parent): o mergulho calcula a posição no quadro');
   const next = ctx.project.scenes[ctx.sceneIndex + 1];
   if (!next) throw new EditError('o mergulho precisa de uma próxima cena: ela começa com a tela enchendo o quadro');
@@ -132,11 +289,13 @@ function dive(p: { duration: number; comp?: string; settle: number; handoff: num
 
   // 4) the next scene starts with the same content filling the frame, from the frame of the cut, settling (expoOut),
   // for `handoff` s and then fading into the scene's own content (a0: kept for the whole scene, it piled up under the
-  // title and the chart); past the comp's end it holds its last frame instead of looping back to its first values
+  // title and the chart); past the comp's end it holds its last frame instead of looping back to its first values.
+  // It sits UNDER the next scene's layers (right above its background): what enters there is drawn over it, so it is
+  // short and fades from early on (QA round 3: 0.8 s under a title and a calendar read as a pile-up)
   const nd = next.duration;
   const hd = Math.min(p.handoff, nd);
   const whole = hd >= nd - 1e-6;
-  const fade = Math.min(0.3, hd / 2);
+  const fade = Math.min(0.3, hd * 0.6);
   const fullW = sw * fill;
   const fullH = sh * fill;
   const settle: KeyMap = {
@@ -191,12 +350,12 @@ const zoomThroughScreen = recipe({
   id: 'zoom-through-screen', name: 'Mergulho na tela', category: 'transicao', tags: ['transição', 'celular', 'tela', 'zoom', 'mergulho', 'app', 'mockup', 'duas partes'], energy: 'intensa',
   description: 'A câmera mergulha na tela do celular (phone-frame ou phone-hand): o aparelho e a mão saem do quadro, o conteúdo da tela fica nítido e a cena seguinte começa com ele enchendo o quadro, sem emenda. Precisa de uma cena seguinte; se posiciona no fim da cena (at é ignorado). A tela animada (screenComp) segue o tempo da camada — o da cena, com a instância no início dela — e continua contando na cena seguinte a partir do corte.',
   target: 'layer',
-  accepts: ['component'],
+  accepts: ['component', 'model'],
   params: z.object({
     duration: num(0.7, 0.3, 2, 'duração do mergulho (s; termina no fim da cena)'),
     comp: z.string().optional().describe('composição que enche a próxima cena (padrão: a screenComp da instância)'),
     settle: num(0.04, 0, 0.15, 'quanto a tela ainda cresce no começo da próxima cena (fração; 0 = nada)'),
-    handoff: num(0.8, 0.2, 60, 'quanto a tela cheia continua na próxima cena (s) antes de sair em fade e dar lugar ao conteúdo dela (≥ a duração da cena = a cena inteira, sem fade)'),
+    handoff: num(0.35, 0.2, 60, 'quanto a tela cheia continua na próxima cena (s), saindo em fade nos últimos 60%; ela fica POR BAIXO das camadas da cena (logo acima do fundo): o que entra ali nesse tempo é desenhado por cima — comece as entradas ao fim dela. ≥ a duração da cena = a cena inteira, sem fade'),
   }),
   apply: () => ({}),
   edit: dive,

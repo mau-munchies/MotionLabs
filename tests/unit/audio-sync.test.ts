@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyBeatCuts, planBeatCuts, planTransitionSfx, soundMoments } from '../../src/audio/sync';
+import { applyBeatCuts, planBeatCuts, planTransitionSfx, sceneReadTime, soundMoments } from '../../src/audio/sync';
 import { applyRecipe } from '../../src/catalog';
-import type { Project } from '../../src/model/schema';
+import type { Layer, Project } from '../../src/model/schema';
 import { audioTrack, layer, project, scene } from '../../src/sdk';
 
 const bg = (d: number, c: string) => layer.rect({ name: 'Fundo', x: 540, y: 960, width: 1080, height: 1920, color: c, duration: d });
@@ -139,5 +139,54 @@ describe('reveal accent (sfx-auto)', () => {
     ];
     expect(planTransitionSfx(p, { reveal: { at: 3.1, style: 'riser-hit' } }).add).toEqual([]);
     expect(() => planTransitionSfx(p, { reveal: { at: 20 } })).toThrow(/reveal: 20 s fica fora do vídeo/);
+  });
+});
+
+describe('beat cuts respect reading time', () => {
+  // the app agent of blind round 3: aligning the hook shortened the testimonial (the absorbing scene, CTA kept) from 3.6
+  // to 3.2 s — below the time to read it — and the agent ended up keeping every scene
+  const QUOTE = 'Guardei dinheiro para a viagem sem nem perceber, recomendo muito'; // + " demais": ~3,4 s to read
+  function agentCase(): Project {
+    const p = project({ name: 'app', aspect: '9:16', scenes: [
+      scene('hook', 2.3, [bg(2.3, '#111'), layer.text('Seu dinheiro some?', { x: 540, y: 960, size: 90, duration: 2.3 })]),
+      scene('produto', 2.8, [bg(2.8, '#222'), layer.text('Cofrinho', { x: 540, y: 960, size: 120, duration: 2.8 })]),
+      scene('depoimento', 3.6, [bg(3.6, '#333'), layer.text(`${QUOTE} demais`, { x: 540, y: 960, size: 60, duration: 3.6 })]),
+      scene('cta', 3.3, [bg(3.3, '#444'), layer.text('Baixe já', { x: 540, y: 960, size: 120, duration: 3.3 })]),
+    ] });
+    p.settings.beat = { bpm: 120, offset: 0, beatsPerBar: 4 };
+    return p;
+  }
+
+  it('the testimonial (3.6 s) never drops below its reading time; the cut goes to the other beat instead', () => {
+    const p = agentCase();
+    const need = sceneReadTime(p.scenes[2]);
+    expect(need).toBeGreaterThan(3.2);
+    expect(need).toBeLessThanOrEqual(3.6);
+    // the old behaviour: both cuts go later (+0.2 s each) and the testimonial absorbs −0.4 s
+    const blind = planBeatCuts(p, { keep: ['cta'], readingTime: false });
+    expect(blind.scenes[2].duration).toBeCloseTo(3.2, 3);
+    const plan = planBeatCuts(p, { keep: ['cta'] });
+    expect(plan.scenes[2].duration).toBeGreaterThanOrEqual(need - 1e-6);
+    // the cuts still land on the beat (no keep needed beyond the CTA), the total is the same
+    expect(plan.cuts.length).toBe(2);
+    for (const c of plan.cuts) expect(Math.abs(c.to / 0.5 - Math.round(c.to / 0.5))).toBeLessThan(1e-6);
+    expect(plan.notes.some((n) => /batida anterior .*tempo de leitura/.test(n))).toBe(true);
+    expect(plan.scenes.reduce((s, c) => s + c.duration, 0)).toBeCloseTo(12, 6);
+    for (const [i, sc] of plan.scenes.entries()) expect(sc.duration).toBeGreaterThanOrEqual(Math.min(p.scenes[i].duration, sceneReadTime(p.scenes[i])) - 1e-6);
+    applyBeatCuts(p, plan);
+    expect(p.scenes[2].duration).toBeGreaterThanOrEqual(need - 1e-6);
+    expect(p.scenes[3].duration).toBe(3.3);
+  });
+
+  it('a scene already under its reading time is never shortened; when no beat works the cut stays', () => {
+    const p = agentCase();
+    // 70 letters in the hook (~3.9 s) in a 2.3 s scene: it may grow, never shrink
+    (p.scenes[0].layers[1] as Extract<Layer, { type: 'text' }>).props.content = 'Seu dinheiro some no fim do mês e você nem sabe para onde ele foi, de novo';
+    const plan = planBeatCuts(p, { keep: ['cta'] });
+    expect(plan.scenes[0].duration).toBeGreaterThanOrEqual(2.3 - 1e-6);
+    // ghost text (opacity < 0.35) does not count
+    const q = agentCase();
+    (q.scenes[2].layers[1] as Extract<Layer, { type: 'text' }>).opacity = 0.2;
+    expect(sceneReadTime(q.scenes[2])).toBe(0);
   });
 });

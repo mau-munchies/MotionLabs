@@ -13,13 +13,13 @@
   },
   "scenes": [
     {
-      "id": "sc_b59830202b",
+      "id": "sc_32f399170c",
       "name": "Nota",
       "start": 0,
       "duration": 3.8,
       "layers": [
         {
-          "id": "ly_be9e595654",
+          "id": "ly_2c8238e727",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -49,7 +49,7 @@
           }
         },
         {
-          "id": "ly_747996c339",
+          "id": "ly_7c72ecf6d7",
           "name": "Estrela 1",
           "visible": true,
           "locked": false,
@@ -67,7 +67,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_4a49eaee7c",
+                "id": "kf_db576d11e1",
                 "time": 0.05,
                 "value": 0,
                 "easing": {
@@ -78,7 +78,7 @@
                 }
               },
               {
-                "id": "kf_411bb6e304",
+                "id": "kf_7cda688f4a",
                 "time": 0.55,
                 "value": 1,
                 "easing": {
@@ -88,7 +88,7 @@
             ],
             "rotation": [
               {
-                "id": "kf_aa24809827",
+                "id": "kf_e9822a38b1",
                 "time": 0.05,
                 "value": -40,
                 "easing": {
@@ -99,7 +99,7 @@
                 }
               },
               {
-                "id": "kf_12d1157c63",
+                "id": "kf_bbd739e034",
                 "time": 0.55,
                 "value": 0,
                 "easing": {
@@ -137,7 +137,7 @@
           }
         },
         {
-          "id": "ly_5510326ac1",
+          "id": "ly_98e90e9017",
           "name": "Estrela 2",
           "visible": true,
           "locked": false,
@@ -155,7 +155,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_11b4754654",
+                "id": "kf_e478c9fa62",
                 "time": 0.14,
                 "value": 0,
                 "easing": {
@@ -166,7 +166,7 @@
                 }
               },
               {
-                "id": "kf_94cf7a07da",
+                "id": "kf_62dae4946e",
                 "time": 0.64,
                 "value": 1,
                 "easing": {
@@ -176,7 +176,7 @@
             ],
             "rotation": [
               {
-                "id": "kf_e3262957ce",
+                "id": "kf_edda8fe00d",
                 "time": 0.14,
                 "value": -40,
                 "easing": {
@@ -187,7 +187,7 @@
                 }
               },
               {
-                "id": "kf_a43b662227",
+                "id": "kf_67e2d63805",
                 "time": 0.64,
                 "value": 0,
                 "easing": {
@@ -225,7 +225,7 @@
           }
         },
         {
-          "id": "ly_0be9376e23",
+          "id": "ly_6b5b392575",
           "name": "Estrela 3",
           "visible": true,
           "locked": false,
@@ -243,7 +243,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_9a918fff21",
+                "id": "kf_e7cf92038d",
                 "time": 0.22999999999999998,
                 "value": 0,
                 "easing": {
@@ -254,7 +254,7 @@
                 }
               },
               {
-                "id": "kf_62cbd354c2",
+                "id": "kf_126cc31bf7",
                 "time": 0.73,
                 "value": 1,
                 "easing": {
@@ -264,7 +264,7 @@
             ],
             "rotation": [
               {
-                "id": "kf_72ac3182b2",
+                "id": "kf_2b664a61c1",
                 "time": 0.22999999999999998,
                 "value": -40,
                 "easing": {
@@ -275,7 +275,7 @@
                 }
               },
               {
-                "id": "kf_d4919b4062",
+                "id": "kf_0c886d632a",
                 "time": 0.73,
                 "value": 0,
                 "easing": {
@@ -313,7 +313,7 @@
           }
         },
         {
-          "id": "ly_9ef46366b8",
+          "id": "ly_e380bc2dc1",
           "name": "Estrela 4",
           "visible": true,
           "locked": false,
@@ -331,7 +331,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_cac086ed2e",
+                "id": "kf_a64238a41a",
                 "time": 0.32,
                 "value": 0,
                 "easing": {
@@ -342,7 +342,7 @@
                 }
               },
               {
-                "id": "kf_7864686341",
+                "id": "kf_1116552bad",
                 "time": 0.8200000000000001,
                 "value": 1,
                 "easing": {
@@ -352,7 +352,7 @@
             ],
             "rotation": [
               {
-                "id": "kf_550a6f2fc8",
+                "id": "kf_06c1939246",
                 "time": 0.32,
                 "value": -40,
                 "easing": {
@@ -363,7 +363,7 @@
                 }
               },
               {
-                "id": "kf_d440514e45",
+                "id": "kf_51af09b807",
                 "time": 0.8200000000000001,
                 "value": 0,
                 "easing": {
@@ -401,7 +401,7 @@
           }
         },
         {
-          "id": "ly_bc2ba909d9",
+          "id": "ly_36c1e00a34",
           "name": "Estrela 5",
           "visible": true,
           "locked": false,
@@ -419,7 +419,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_ca2ba95c89",
+                "id": "kf_3f33253d38",
                 "time": 0.41,
                 "value": 0,
                 "easing": {
@@ -430,7 +430,7 @@
                 }
               },
               {
-                "id": "kf_2a8d9789db",
+                "id": "kf_9691b8d232",
                 "time": 0.9099999999999999,
                 "value": 1,
                 "easing": {
@@ -440,7 +440,7 @@
             ],
             "rotation": [
               {
-                "id": "kf_b7d1a4f203",
+                "id": "kf_80cfd091df",
                 "time": 0.41,
                 "value": -40,
                 "easing": {
@@ -451,7 +451,7 @@
                 }
               },
               {
-                "id": "kf_95229fd293",
+                "id": "kf_038c9b6865",
                 "time": 0.9099999999999999,
                 "value": 0,
                 "easing": {
@@ -489,7 +489,7 @@
           }
         },
         {
-          "id": "ly_980b380ef3",
+          "id": "ly_93d0ff86f3",
           "name": "Nota",
           "visible": true,
           "locked": false,
@@ -507,7 +507,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_865787d503",
+                "id": "kf_831e9ba62b",
                 "time": 1.2,
                 "value": 1,
                 "easing": {
@@ -519,7 +519,7 @@
                 }
               },
               {
-                "id": "kf_9ae0a596e2",
+                "id": "kf_c60c42efe4",
                 "time": 3.75,
                 "value": 1.06,
                 "easing": {
@@ -567,7 +567,7 @@
           }
         },
         {
-          "id": "ly_91a29b38b3",
+          "id": "ly_980925da29",
           "name": "Frase",
           "visible": true,
           "locked": false,
@@ -622,7 +622,373 @@
           }
         },
         {
-          "id": "ly_cb1539a3eb",
+          "id": "ly_bf3fdbab0f",
+          "name": "Card",
+          "visible": true,
+          "locked": false,
+          "start": 1.1,
+          "duration": 2.65,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 129.6,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "y": [
+              {
+                "id": "kf_8ad6d10be2",
+                "time": 0,
+                "value": -128.72,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_31ac444c4d",
+                "time": 0.6,
+                "value": 129.6,
+                "easing": {
+                  "type": "linear"
+                }
+              },
+              {
+                "id": "kf_6801a2900d",
+                "time": 2.25,
+                "value": 129.6,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_d8e63aa803",
+                "time": 2.6,
+                "value": -128.72,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "dropShadow",
+              "name": "sombra",
+              "color": "#000000",
+              "opacity": 0.25,
+              "angle": 90,
+              "distance": 10,
+              "softness": 30
+            }
+          ],
+          "presetIn": null,
+          "presetOut": null,
+          "type": "shape",
+          "props": {
+            "shape": "rect",
+            "width": 950.4,
+            "height": 128.72,
+            "color": "#F5F1E8",
+            "cornerRadius": 25.744,
+            "strokeColor": "#ffffff",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "id": "ly_b7ec245944",
+          "name": "Ícone",
+          "visible": true,
+          "locked": false,
+          "start": 1.1,
+          "duration": 2.65,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": -416.09999999999997,
+          "y": 0,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "props.items.check.items.trim.end": [
+              {
+                "id": "kf_376008f614",
+                "time": 0.45,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_de10f1752d",
+                "time": 0.8500000000000001,
+                "value": 100,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "scale": [
+              {
+                "id": "kf_a574957acb",
+                "time": 0.3,
+                "value": 0,
+                "easing": {
+                  "type": "spring",
+                  "stiffness": 170,
+                  "damping": 23,
+                  "mass": 1
+                }
+              },
+              {
+                "id": "kf_172e9febda",
+                "time": 0.75,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "parent": "ly_bf3fdbab0f",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "vector",
+          "props": {
+            "items": [
+              {
+                "type": "ellipse",
+                "name": "disco",
+                "x": 0,
+                "y": 0,
+                "width": 66,
+                "height": 66
+              },
+              {
+                "type": "fill",
+                "name": "fill",
+                "color": "#F2C14E",
+                "opacity": 1,
+                "rule": "nonzero"
+              },
+              {
+                "type": "group",
+                "name": "check",
+                "x": 0,
+                "y": 0,
+                "anchorX": 0,
+                "anchorY": 0,
+                "scale": 1,
+                "scaleX": 1,
+                "scaleY": 1,
+                "rotation": 0,
+                "opacity": 1,
+                "items": [
+                  {
+                    "type": "path",
+                    "name": "path",
+                    "paths": [
+                      {
+                        "vertices": [
+                          [
+                            -13.794000000000002,
+                            0.7260000000000001
+                          ],
+                          [
+                            -4.356000000000001,
+                            10.164000000000001
+                          ],
+                          [
+                            14.520000000000003,
+                            -10.89
+                          ]
+                        ],
+                        "inTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "outTangents": [
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ],
+                          [
+                            0,
+                            0
+                          ]
+                        ],
+                        "closed": false
+                      }
+                    ]
+                  },
+                  {
+                    "type": "trim",
+                    "name": "trim",
+                    "start": 0,
+                    "end": 0,
+                    "offset": 0,
+                    "mode": "simultaneous"
+                  },
+                  {
+                    "type": "stroke",
+                    "name": "stroke",
+                    "color": "#F5F1E8",
+                    "opacity": 1,
+                    "width": 5.9399999999999995,
+                    "cap": "round",
+                    "join": "round",
+                    "miterLimit": 4,
+                    "dash": [],
+                    "dashOffset": 0
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "ly_b60c284c24",
+          "name": "Título",
+          "visible": true,
+          "locked": false,
+          "start": 1.1,
+          "duration": 2.65,
+          "anchorX": 0,
+          "anchorY": 0,
+          "x": -362.21999999999997,
+          "y": -35.64999999999999,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_b029b3339e",
+                "time": 0.38,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_06f7005f8a",
+                "time": 0.73,
+                "value": 1,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "parent": "ly_bf3fdbab0f",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "Nova avaliação",
+            "fontFamily": "Inter",
+            "fontSize": 33,
+            "fontWeight": 700,
+            "lineHeight": 1.15,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#111318",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_062f2231dd",
+          "name": "Texto",
+          "visible": true,
+          "locked": false,
+          "start": 1.1,
+          "duration": 2.65,
+          "anchorX": 0,
+          "anchorY": 0,
+          "x": -362.21999999999997,
+          "y": 7.520000000000005,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "opacity": [
+              {
+                "id": "kf_3f54e2d42a",
+                "time": 0.48,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_f030e21d3f",
+                "time": 0.83,
+                "value": 0.8,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "parent": "ly_bf3fdbab0f",
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "\"Recomendo!\"",
+            "fontFamily": "Inter",
+            "fontSize": 29,
+            "fontWeight": 500,
+            "lineHeight": 1.15,
+            "letterSpacing": 0,
+            "align": "left",
+            "color": "#111318",
+            "animator": null
+          }
+        },
+        {
+          "id": "ly_f825705976",
           "name": "Transição · círculo",
           "visible": true,
           "locked": false,
@@ -631,16 +997,16 @@
           "anchorX": 0.5,
           "anchorY": 0.5,
           "x": 540,
-          "y": 540,
+          "y": 1080,
           "scale": 1,
           "scaleX": 1,
           "scaleY": 1,
           "rotation": 0,
           "opacity": 1,
           "keyframes": {
-            "scale": [
+            "props.width": [
               {
-                "id": "kf_36f54d43e0",
+                "id": "kf_a2f73cab2c",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -652,22 +1018,55 @@
                 }
               },
               {
-                "id": "kf_95f8bf0a15",
-                "time": 0.4166666666666667,
-                "value": 1,
+                "id": "kf_fbe8abe0ca",
+                "time": 0.45,
+                "value": 2454.953415699773,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "props.height": [
+              {
+                "id": "kf_b77595ffbf",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_2103fcf2f4",
+                "time": 0.45,
+                "value": 2454.953415699773,
                 "easing": {
                   "type": "linear"
                 }
               }
             ]
           },
+          "effects": [
+            {
+              "type": "dropShadow",
+              "name": "sombra",
+              "color": "#000000",
+              "opacity": 0.3,
+              "angle": 90,
+              "distance": 9,
+              "softness": 32
+            }
+          ],
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
           "props": {
             "shape": "ellipse",
-            "width": 1567.3506473629427,
-            "height": 1567.3506473629427,
+            "width": 2454.953415699773,
+            "height": 2454.953415699773,
             "color": "#14213D",
             "cornerRadius": 0,
             "strokeColor": "#ffffff",
@@ -677,13 +1076,13 @@
       ]
     },
     {
-      "id": "sc_4dcd3c2b09",
+      "id": "sc_b3c506c1ce",
       "name": "Depoimento",
       "start": 3.8,
       "duration": 4.4,
       "layers": [
         {
-          "id": "ly_832b4b326b",
+          "id": "ly_0fddf0b827",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -713,7 +1112,7 @@
           }
         },
         {
-          "id": "ly_85636e9110",
+          "id": "ly_57bfd887dc",
           "name": "Aspas",
           "visible": true,
           "locked": false,
@@ -731,7 +1130,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_9d5d8c5cab",
+                "id": "kf_b28bce767f",
                 "time": 0,
                 "value": 0.4,
                 "easing": {
@@ -742,7 +1141,7 @@
                 }
               },
               {
-                "id": "kf_fbaa9cfd2a",
+                "id": "kf_a43ab8ba54",
                 "time": 0.6,
                 "value": 1,
                 "easing": {
@@ -752,7 +1151,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_bbac0577be",
+                "id": "kf_0d3ad1ae8f",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -764,7 +1163,7 @@
                 }
               },
               {
-                "id": "kf_98c3377be0",
+                "id": "kf_4614748aec",
                 "time": 0.3,
                 "value": 0.9,
                 "easing": {
@@ -789,7 +1188,7 @@
           }
         },
         {
-          "id": "ly_547f154558",
+          "id": "ly_ea059e1315",
           "name": "Depoimento",
           "visible": true,
           "locked": false,
@@ -807,7 +1206,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_3ffc22d823",
+                "id": "kf_8a907f40fb",
                 "time": 1.4,
                 "value": 1,
                 "easing": {
@@ -819,7 +1218,7 @@
                 }
               },
               {
-                "id": "kf_eb81b5be28",
+                "id": "kf_444dd05d1f",
                 "time": 4.3500000000000005,
                 "value": 1.05,
                 "easing": {
@@ -867,7 +1266,7 @@
           }
         },
         {
-          "id": "ly_baffe335b0",
+          "id": "ly_ebbb3cc1a1",
           "name": "Autor",
           "visible": true,
           "locked": false,
@@ -885,7 +1284,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_82ca2fcc2c",
+                "id": "kf_2892c4040e",
                 "time": 1.25,
                 "value": 0,
                 "easing": {
@@ -897,7 +1296,7 @@
                 }
               },
               {
-                "id": "kf_c2a9f4e773",
+                "id": "kf_1d0a76ac1c",
                 "time": 1.75,
                 "value": 0.85,
                 "easing": {
@@ -907,7 +1306,7 @@
             ],
             "y": [
               {
-                "id": "kf_9c6459f5f0",
+                "id": "kf_aaaac4364e",
                 "time": 1.25,
                 "value": 602.14,
                 "easing": {
@@ -919,7 +1318,7 @@
                 }
               },
               {
-                "id": "kf_1aa27fd9f0",
+                "id": "kf_81f2b19f71",
                 "time": 1.75,
                 "value": 582.14,
                 "easing": {
@@ -944,7 +1343,7 @@
           }
         },
         {
-          "id": "ly_dab944898d",
+          "id": "ly_0e254ee9ef",
           "name": "Transição · barra",
           "visible": true,
           "locked": false,
@@ -962,7 +1361,7 @@
           "keyframes": {
             "y": [
               {
-                "id": "kf_b2bc5847f6",
+                "id": "kf_73814401fa",
                 "time": 0,
                 "value": 1840,
                 "easing": {
@@ -974,7 +1373,7 @@
                 }
               },
               {
-                "id": "kf_997c300332",
+                "id": "kf_f84c8c690b",
                 "time": 0.31333333333333335,
                 "value": 540,
                 "easing": {
@@ -999,13 +1398,13 @@
       ]
     },
     {
-      "id": "sc_df1b9818da",
+      "id": "sc_0a210a9d9b",
       "name": "Avaliação",
       "start": 8.2,
       "duration": 4.6,
       "layers": [
         {
-          "id": "ly_87a0326d16",
+          "id": "ly_4f10b74c4d",
           "name": "Fundo gradiente",
           "visible": true,
           "locked": false,
@@ -1102,7 +1501,7 @@
           }
         },
         {
-          "id": "ly_d363babdc3",
+          "id": "ly_de191136aa",
           "name": "Card de depoimento",
           "visible": true,
           "locked": false,
@@ -1120,7 +1519,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_e13c5c23f7",
+                "id": "kf_c14b94a4ac",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -1132,7 +1531,7 @@
                 }
               },
               {
-                "id": "kf_4285886fa4",
+                "id": "kf_d9432e98d7",
                 "time": 0.12,
                 "value": 1,
                 "easing": {
@@ -1142,7 +1541,7 @@
             ],
             "scale": [
               {
-                "id": "kf_9fdaaed920",
+                "id": "kf_de1d696412",
                 "time": 1.3,
                 "value": 1,
                 "easing": {
@@ -1154,7 +1553,7 @@
                 }
               },
               {
-                "id": "kf_181e7fef8c",
+                "id": "kf_825a8b8435",
                 "time": 4.55,
                 "value": 1.04,
                 "easing": {
@@ -1184,7 +1583,7 @@
           }
         },
         {
-          "id": "ly_07152cf030",
+          "id": "ly_32a65604c6",
           "name": "Transição · círculo",
           "visible": true,
           "locked": false,
@@ -1193,16 +1592,16 @@
           "anchorX": 0.5,
           "anchorY": 0.5,
           "x": 540,
-          "y": 540,
+          "y": 1080,
           "scale": 1,
           "scaleX": 1,
           "scaleY": 1,
           "rotation": 0,
           "opacity": 1,
           "keyframes": {
-            "scale": [
+            "props.width": [
               {
-                "id": "kf_916b9ac629",
+                "id": "kf_927cb80fe9",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -1214,22 +1613,55 @@
                 }
               },
               {
-                "id": "kf_afc04215be",
-                "time": 0.4166666666666667,
-                "value": 1,
+                "id": "kf_d1ac4834cf",
+                "time": 0.45,
+                "value": 2454.953415699773,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "props.height": [
+              {
+                "id": "kf_d5b8033494",
+                "time": 0,
+                "value": 0,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.7,
+                  "y1": 0,
+                  "x2": 0.84,
+                  "y2": 0
+                }
+              },
+              {
+                "id": "kf_97acf0606f",
+                "time": 0.45,
+                "value": 2454.953415699773,
                 "easing": {
                   "type": "linear"
                 }
               }
             ]
           },
+          "effects": [
+            {
+              "type": "dropShadow",
+              "name": "sombra",
+              "color": "#000000",
+              "opacity": 0.3,
+              "angle": 90,
+              "distance": 9,
+              "softness": 32
+            }
+          ],
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
           "props": {
             "shape": "ellipse",
-            "width": 1567.3506473629427,
-            "height": 1567.3506473629427,
+            "width": 2454.953415699773,
+            "height": 2454.953415699773,
             "color": "#111318",
             "cornerRadius": 0,
             "strokeColor": "#ffffff",
@@ -1239,13 +1671,13 @@
       ]
     },
     {
-      "id": "sc_c2f9e43357",
+      "id": "sc_5df5393933",
       "name": "Assinatura",
       "start": 12.799999999999999,
       "duration": 3.6,
       "layers": [
         {
-          "id": "ly_a76cfe83da",
+          "id": "ly_fef61e3470",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -1275,7 +1707,7 @@
           }
         },
         {
-          "id": "ly_0eb2e74fea",
+          "id": "ly_d1f5964f70",
           "name": "Assinatura",
           "visible": true,
           "locked": false,
@@ -1293,7 +1725,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_d806999c22",
+                "id": "kf_a5569cc801",
                 "time": 1.5,
                 "value": 1,
                 "easing": {
@@ -1305,7 +1737,7 @@
                 }
               },
               {
-                "id": "kf_3789b14d14",
+                "id": "kf_fec07b65b4",
                 "time": 3.5500000000000003,
                 "value": 1.04,
                 "easing": {
@@ -1322,7 +1754,7 @@
           }
         },
         {
-          "id": "ly_acef7ea0be",
+          "id": "ly_235e538f85",
           "name": "Marca",
           "visible": true,
           "locked": false,
@@ -1340,7 +1772,7 @@
           "keyframes": {
             "effects.foco.radius": [
               {
-                "id": "kf_f7fcf4a9f6",
+                "id": "kf_d9f7423c85",
                 "time": 0.1,
                 "value": 24,
                 "easing": {
@@ -1352,7 +1784,7 @@
                 }
               },
               {
-                "id": "kf_9ffdef696e",
+                "id": "kf_16dee7ee7d",
                 "time": 0.9,
                 "value": 0,
                 "easing": {
@@ -1362,7 +1794,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_46823e5f48",
+                "id": "kf_d16c592b00",
                 "time": 0.1,
                 "value": 0,
                 "easing": {
@@ -1374,7 +1806,7 @@
                 }
               },
               {
-                "id": "kf_448d43d53b",
+                "id": "kf_27553c17df",
                 "time": 0.5,
                 "value": 1,
                 "easing": {
@@ -1384,7 +1816,7 @@
             ],
             "scale": [
               {
-                "id": "kf_d4135087ac",
+                "id": "kf_ad9bb4ada5",
                 "time": 0.1,
                 "value": 1.08,
                 "easing": {
@@ -1396,7 +1828,7 @@
                 }
               },
               {
-                "id": "kf_675dd3d22b",
+                "id": "kf_f9a92ac1e8",
                 "time": 1,
                 "value": 1,
                 "easing": {
@@ -1404,7 +1836,7 @@
                 }
               },
               {
-                "id": "kf_5171b32a71",
+                "id": "kf_c672689d31",
                 "time": 3.5500000000000003,
                 "value": 1.04,
                 "easing": {
@@ -1413,7 +1845,7 @@
               }
             ]
           },
-          "parent": "ly_0eb2e74fea",
+          "parent": "ly_d1f5964f70",
           "effects": [
             {
               "type": "blur",
@@ -1437,7 +1869,7 @@
           }
         },
         {
-          "id": "ly_86c1091565",
+          "id": "ly_325a40d3c7",
           "name": "Linha",
           "visible": true,
           "locked": false,
@@ -1455,7 +1887,7 @@
           "keyframes": {
             "props.items.linha.items.trim.end": [
               {
-                "id": "kf_ec2d63a822",
+                "id": "kf_a2930f8f34",
                 "time": 0.7,
                 "value": 0,
                 "easing": {
@@ -1467,7 +1899,7 @@
                 }
               },
               {
-                "id": "kf_ae787b855a",
+                "id": "kf_befbef0496",
                 "time": 1.4,
                 "value": 100,
                 "easing": {
@@ -1476,7 +1908,7 @@
               }
             ]
           },
-          "parent": "ly_0eb2e74fea",
+          "parent": "ly_d1f5964f70",
           "presetIn": null,
           "presetOut": null,
           "type": "vector",
@@ -1560,7 +1992,7 @@
           }
         },
         {
-          "id": "ly_61f25d0dfd",
+          "id": "ly_558574601d",
           "name": "Slogan",
           "visible": true,
           "locked": false,
@@ -1576,7 +2008,7 @@
           "rotation": 0,
           "opacity": 1,
           "keyframes": {},
-          "parent": "ly_0eb2e74fea",
+          "parent": "ly_d1f5964f70",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -1616,7 +2048,7 @@
           }
         },
         {
-          "id": "ly_ac0ba1258e",
+          "id": "ly_3e14aa73c7",
           "name": "Endereço",
           "visible": true,
           "locked": false,
@@ -1634,7 +2066,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_4f9b661f7d",
+                "id": "kf_849ef276d2",
                 "time": 1.4,
                 "value": 0,
                 "easing": {
@@ -1646,7 +2078,7 @@
                 }
               },
               {
-                "id": "kf_dadeb9e695",
+                "id": "kf_e7004a864f",
                 "time": 1.9,
                 "value": 1,
                 "easing": {
@@ -1655,7 +2087,7 @@
               }
             ]
           },
-          "parent": "ly_0eb2e74fea",
+          "parent": "ly_d1f5964f70",
           "presetIn": null,
           "presetOut": null,
           "type": "text",

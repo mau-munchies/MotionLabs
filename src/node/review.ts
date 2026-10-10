@@ -134,7 +134,12 @@ export function htmlSamples(project: Project): HtmlSample[] {
   const add = (l: Layer, sc: Scene, path: string, base: number) => {
     if (l.type !== 'html') return;
     const end = Math.max(0, Math.min(l.duration, sc.duration - l.start));
-    for (const lt of [Math.min(0.6, end * 0.3), end * 0.6, Math.max(0, end - 0.05)]) {
+    // and the middle of every change of a var (a crossfade between two states is half-way there)
+    const mids = Object.entries(l.keyframes)
+      .filter(([k]) => k.startsWith('props.vars.'))
+      .flatMap(([, kfs]) => kfs.slice(1).map((k, i) => (kfs[i].time + k.time) / 2))
+      .filter((t) => t > 0 && t < end);
+    for (const lt of [Math.min(0.6, end * 0.3), end * 0.6, Math.max(0, end - 0.05), ...new Set(mids)]) {
       const ev = evaluatedLayer(l, lt, { scene: sc });
       if (ev.type !== 'html') continue;
       const props = ev.props;
@@ -436,13 +441,18 @@ export function htmlOverflowIssues(samples: HtmlSample[], found: { key: string; 
       seen.add(id);
       const text = p.text.length > 40 ? `${p.text.slice(0, 39)}…` : p.text;
       out.push({
-        rule: 'html-overflow', severity: 'warn', path: s.path, layer: s.layer, time: s.time,
-        message: p.kind === 'cut'
+        severity: 'warn', path: s.path, layer: s.layer, time: s.time,
+        message: p.kind === 'ghost'
+          ? `textos "${text}" e "${(p.where ?? '').slice(0, 40)}" aparecem um sobre o outro, os dois meio transparentes, na camada html em ${s.time.toFixed(2)}s: o crossfade lê como texto fantasma`
+          : p.kind === 'cut'
           ? `texto "${text}" cortado (${p.where}) dentro da camada html: passa da caixa ou de um elemento com overflow escondido`
           : p.kind === 'ellipsis'
             ? `texto "${text}" truncado com reticências dentro da camada html`
             : `texto "${text}" coberto por outro elemento (${p.where}) dentro da camada html`,
-        fix: p.kind === 'covered'
+        rule: p.kind === 'ghost' ? 'text-crossfade' : 'html-overflow',
+        fix: p.kind === 'ghost'
+          ? 'Troque o crossfade no lugar por uma troca rápida (≤ 0,15 s) ou por um movimento (o estado novo entra deslizando e o antigo sai), sem fundir os dois textos.'
+          : p.kind === 'covered'
           ? 'Tire o elemento de cima do texto (posição, z-index ou ordem no HTML) ou mova o texto para uma área livre. Sobreposição de propósito (cards empilhados)? Marque o grupo com data-ml-overlap (ou a classe ml-allow-overlap).'
           : 'Dê espaço ao texto no CSS (largura/altura maiores, fonte menor, quebra de linha) ou encurte o texto; confira a folha.',
       });

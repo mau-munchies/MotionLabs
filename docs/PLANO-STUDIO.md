@@ -18,6 +18,10 @@ O layout já é equivalente (estrutura / preview / inspector / timeline). A dife
 prompt com o contexto do elemento e copia; o chat de verdade é o app desktop pago deles.
 
 ## Fase 1 — Cara e marca Motionlabs  ✅ aprovada (depois da v1.1)
+Proposta e mocks do e2 (09/10): docs/STUDIO-FASE1-PROPOSTA.md e docs/mocks/ (fora do git até a v1.2).
+**Decisões do Mau:** ferramentas de criação numa barra sobre o palco (cabeçalho de uma faixa só); Inspector com
+abas Design · Animação e seções recolhíveis; marca nova — M violeta com o vale terminando num losango (keyframe) +
+favicon. Manter os data-testid/aria-label do e2e; nada em src/render (regressão não muda).
 - Tokens novos de cor (claro/escuro com uma fonte só de verdade, como o `light-dark()` deles), neutros grafite, **acento
   violeta Motionlabs**; teste que barra hex solto fora dos tokens.
 - Marca: logo M revisado, favicon (hoje vazio), wordmark, título.

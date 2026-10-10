@@ -13,13 +13,13 @@
   },
   "scenes": [
     {
-      "id": "sc_b40ae747a5",
+      "id": "sc_3f01768aee",
       "name": "Problema",
       "start": 0,
       "duration": 3.4,
       "layers": [
         {
-          "id": "ly_49206992e1",
+          "id": "ly_f54bb368f7",
           "name": "Fundo gradiente",
           "visible": true,
           "locked": false,
@@ -116,7 +116,7 @@
           }
         },
         {
-          "id": "ly_03251cc27e",
+          "id": "ly_b281d0281e",
           "name": "Linha 1",
           "visible": true,
           "locked": false,
@@ -145,7 +145,7 @@
             "align": "center",
             "color": "#F5F1E8",
             "animator": {
-              "unit": "letter",
+              "unit": "word",
               "order": "forward",
               "seed": 1,
               "clip": true,
@@ -171,7 +171,7 @@
           }
         },
         {
-          "id": "ly_6706b12a5f",
+          "id": "ly_900b640bf9",
           "name": "Linha 2",
           "visible": true,
           "locked": false,
@@ -226,7 +226,7 @@
           }
         },
         {
-          "id": "ly_929b65fed0",
+          "id": "ly_091612f05b",
           "name": "Linha 3",
           "visible": true,
           "locked": false,
@@ -281,7 +281,7 @@
           }
         },
         {
-          "id": "ly_41612e9dce",
+          "id": "ly_64647a3ea6",
           "name": "Contador",
           "visible": true,
           "locked": false,
@@ -299,7 +299,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_9e07bcf05e",
+                "id": "kf_6be50be34d",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -311,7 +311,7 @@
                 }
               },
               {
-                "id": "kf_1692ba3fcb",
+                "id": "kf_cf29060bad",
                 "time": 0.2,
                 "value": 1,
                 "easing": {
@@ -321,7 +321,7 @@
             ],
             "y": [
               {
-                "id": "kf_00e35bab24",
+                "id": "kf_9149865b1a",
                 "time": 0,
                 "value": 1576,
                 "easing": {
@@ -333,7 +333,7 @@
                 }
               },
               {
-                "id": "kf_690944d96c",
+                "id": "kf_c1f2611084",
                 "time": 0.5,
                 "value": 1536,
                 "easing": {
@@ -346,7 +346,7 @@
           "presetOut": null,
           "type": "comp",
           "props": {
-            "compId": "cp_e10d5c8ec6",
+            "compId": "cp_cb42144580",
             "width": 579,
             "height": 135,
             "time": 0,
@@ -355,7 +355,7 @@
           }
         },
         {
-          "id": "ly_3811d62d2b",
+          "id": "ly_df2c229d65",
           "name": "Câmera · aproximação",
           "visible": true,
           "locked": false,
@@ -373,7 +373,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_293eaf7a17",
+                "id": "kf_f15e3aef1a",
                 "time": 0,
                 "value": 1,
                 "easing": {
@@ -385,7 +385,7 @@
                 }
               },
               {
-                "id": "kf_d5d9d21e00",
+                "id": "kf_918542e20f",
                 "time": 3.4,
                 "value": 1.1,
                 "easing": {
@@ -395,7 +395,7 @@
             ],
             "x": [
               {
-                "id": "kf_93b9c8719e",
+                "id": "kf_b4ce272d8a",
                 "time": 0,
                 "value": 540,
                 "easing": {
@@ -407,7 +407,7 @@
                 }
               },
               {
-                "id": "kf_3d01a3e984",
+                "id": "kf_75240984bb",
                 "time": 3.4,
                 "value": 540,
                 "easing": {
@@ -417,7 +417,7 @@
             ],
             "y": [
               {
-                "id": "kf_9e7cdc3e0e",
+                "id": "kf_2fbe7224ba",
                 "time": 0,
                 "value": 960,
                 "easing": {
@@ -429,7 +429,7 @@
                 }
               },
               {
-                "id": "kf_7aaf12afdd",
+                "id": "kf_743dd090d2",
                 "time": 3.4,
                 "value": 960,
                 "easing": {
@@ -452,7 +452,7 @@
           }
         },
         {
-          "id": "ly_0876e19591",
+          "id": "ly_5a673121d2",
           "name": "Relógio",
           "visible": true,
           "locked": false,
@@ -470,7 +470,7 @@
           "keyframes": {
             "props.items.relogio.items.trim.end": [
               {
-                "id": "kf_41036fe562",
+                "id": "kf_9648a94741",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -482,7 +482,7 @@
                 }
               },
               {
-                "id": "kf_e6dd8a718e",
+                "id": "kf_9e43433db7",
                 "time": 0.5666666666666667,
                 "value": 100,
                 "easing": {
@@ -545,13 +545,13 @@
       ]
     },
     {
-      "id": "sc_e2e9038e89",
+      "id": "sc_64edd6e455",
       "name": "App",
       "start": 3.4,
       "duration": 5,
       "layers": [
         {
-          "id": "ly_9132fa2b8f",
+          "id": "ly_f089da170c",
           "name": "Celular com a tela do app",
           "visible": true,
           "locked": false,
@@ -569,7 +569,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_c1f3e6a0b4",
+                "id": "kf_b8249238d7",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -581,7 +581,7 @@
                 }
               },
               {
-                "id": "kf_acd903c860",
+                "id": "kf_96948aa72d",
                 "time": 0.12,
                 "value": 1,
                 "easing": {
@@ -612,7 +612,7 @@
           }
         },
         {
-          "id": "ly_2d2a0b85a2",
+          "id": "ly_dbfb4adf63",
           "name": "Forma",
           "visible": true,
           "locked": false,
@@ -630,7 +630,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_79cd6603ec",
+                "id": "kf_ec85c01853",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -642,7 +642,7 @@
                 }
               },
               {
-                "id": "kf_75b7efb04d",
+                "id": "kf_7f896e31d9",
                 "time": 0.28800000000000003,
                 "value": 1,
                 "easing": {
@@ -654,7 +654,7 @@
                 }
               },
               {
-                "id": "kf_09f1f004a1",
+                "id": "kf_717a50e79c",
                 "time": 0.7666666666666667,
                 "value": 14.098192407915421,
                 "easing": {
@@ -664,7 +664,7 @@
             ],
             "rotation": [
               {
-                "id": "kf_7b787f35c2",
+                "id": "kf_339462396d",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -676,7 +676,7 @@
                 }
               },
               {
-                "id": "kf_ef4e25dece",
+                "id": "kf_d9ed81ab79",
                 "time": 0.8,
                 "value": 90,
                 "easing": {
@@ -754,7 +754,7 @@
                 ],
                 "keys": [
                   {
-                    "id": "pk_1b562fa44e",
+                    "id": "pk_2372e9fc59",
                     "time": 0,
                     "paths": [
                       {
@@ -824,7 +824,7 @@
                     }
                   },
                   {
-                    "id": "pk_826c57ae2f",
+                    "id": "pk_3eaa9649e0",
                     "time": 0.36000000000000004,
                     "paths": [
                       {
@@ -942,7 +942,7 @@
                     }
                   },
                   {
-                    "id": "pk_61e76276a4",
+                    "id": "pk_feb43469bb",
                     "time": 0.8,
                     "paths": [
                       {
@@ -1070,13 +1070,13 @@
       ]
     },
     {
-      "id": "sc_6669d90eb2",
+      "id": "sc_f9c587be27",
       "name": "Resultado",
       "start": 8.4,
       "duration": 4.2,
       "layers": [
         {
-          "id": "ly_f92232a5bc",
+          "id": "ly_146226ce03",
           "name": "Número",
           "visible": true,
           "locked": false,
@@ -1094,7 +1094,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_2cc3785491",
+                "id": "kf_a9ff4440c9",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -1106,7 +1106,7 @@
                 }
               },
               {
-                "id": "kf_175e56e712",
+                "id": "kf_16ec042400",
                 "time": 0.2,
                 "value": 1,
                 "easing": {
@@ -1119,7 +1119,7 @@
           "presetOut": null,
           "type": "comp",
           "props": {
-            "compId": "cp_eb36cf8939",
+            "compId": "cp_a2802cc2ad",
             "width": 961,
             "height": 334,
             "time": 0,
@@ -1128,7 +1128,7 @@
           }
         },
         {
-          "id": "ly_149d50d710",
+          "id": "ly_88b813b1f2",
           "name": "Traço",
           "visible": true,
           "locked": false,
@@ -1146,7 +1146,7 @@
           "keyframes": {
             "scaleX": [
               {
-                "id": "kf_0f39fc028e",
+                "id": "kf_1676969083",
                 "time": 0.5,
                 "value": 0,
                 "easing": {
@@ -1158,7 +1158,7 @@
                 }
               },
               {
-                "id": "kf_55836bda4c",
+                "id": "kf_59e6ecad3d",
                 "time": 1.1,
                 "value": 1,
                 "easing": {
@@ -1181,7 +1181,7 @@
           }
         },
         {
-          "id": "ly_8abf9e530f",
+          "id": "ly_c0afa6354e",
           "name": "Legenda",
           "visible": true,
           "locked": false,
@@ -1199,7 +1199,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_c87aed8fd6",
+                "id": "kf_1cc1b4e898",
                 "time": 0.7,
                 "value": 0,
                 "easing": {
@@ -1211,7 +1211,7 @@
                 }
               },
               {
-                "id": "kf_0f840519e6",
+                "id": "kf_3fa2ac0cae",
                 "time": 1.2,
                 "value": 0.9,
                 "easing": {
@@ -1221,7 +1221,7 @@
             ],
             "y": [
               {
-                "id": "kf_7461963335",
+                "id": "kf_c4aa80ea04",
                 "time": 0.7,
                 "value": 861,
                 "easing": {
@@ -1233,7 +1233,7 @@
                 }
               },
               {
-                "id": "kf_68d33bb98f",
+                "id": "kf_31cb5c8615",
                 "time": 1.2,
                 "value": 837,
                 "easing": {
@@ -1258,7 +1258,7 @@
           }
         },
         {
-          "id": "ly_4b94886bb9",
+          "id": "ly_e26ca57a7e",
           "name": "Eixo",
           "visible": true,
           "locked": false,
@@ -1276,7 +1276,7 @@
           "keyframes": {
             "props.items.eixo.items.trim.end": [
               {
-                "id": "kf_da6ea494bd",
+                "id": "kf_5341e777ac",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -1288,7 +1288,7 @@
                 }
               },
               {
-                "id": "kf_d226029b0a",
+                "id": "kf_32d9e8d54f",
                 "time": 0.5,
                 "value": 100,
                 "easing": {
@@ -1380,7 +1380,7 @@
           }
         },
         {
-          "id": "ly_a07608c9ec",
+          "id": "ly_a4fb9a52fb",
           "name": "Barra 1",
           "visible": true,
           "locked": false,
@@ -1398,7 +1398,7 @@
           "keyframes": {
             "scaleY": [
               {
-                "id": "kf_929369fd39",
+                "id": "kf_8f5e9b522d",
                 "time": 0.25,
                 "value": 0,
                 "easing": {
@@ -1410,7 +1410,7 @@
                 }
               },
               {
-                "id": "kf_bb1f817429",
+                "id": "kf_9634613ab9",
                 "time": 0.85,
                 "value": 1,
                 "easing": {
@@ -1433,7 +1433,7 @@
           }
         },
         {
-          "id": "ly_f400884197",
+          "id": "ly_8023b940d9",
           "name": "Barra 2",
           "visible": true,
           "locked": false,
@@ -1451,7 +1451,7 @@
           "keyframes": {
             "scaleY": [
               {
-                "id": "kf_3e9e0618fb",
+                "id": "kf_1213674ae9",
                 "time": 0.33,
                 "value": 0,
                 "easing": {
@@ -1463,7 +1463,7 @@
                 }
               },
               {
-                "id": "kf_95fe91b7da",
+                "id": "kf_c0cc17753e",
                 "time": 0.9299999999999999,
                 "value": 1,
                 "easing": {
@@ -1486,7 +1486,7 @@
           }
         },
         {
-          "id": "ly_2a409b712d",
+          "id": "ly_5eb6e578d5",
           "name": "Barra 3",
           "visible": true,
           "locked": false,
@@ -1504,7 +1504,7 @@
           "keyframes": {
             "scaleY": [
               {
-                "id": "kf_eae2f5c367",
+                "id": "kf_f8132babbf",
                 "time": 0.41000000000000003,
                 "value": 0,
                 "easing": {
@@ -1516,7 +1516,7 @@
                 }
               },
               {
-                "id": "kf_d255eff024",
+                "id": "kf_ce43f90af6",
                 "time": 1.01,
                 "value": 1,
                 "easing": {
@@ -1539,7 +1539,7 @@
           }
         },
         {
-          "id": "ly_5f1ab8cce9",
+          "id": "ly_61eff06c3e",
           "name": "Barra 4",
           "visible": true,
           "locked": false,
@@ -1557,7 +1557,7 @@
           "keyframes": {
             "scaleY": [
               {
-                "id": "kf_5ca4d9e996",
+                "id": "kf_3acc5dcad5",
                 "time": 0.49,
                 "value": 0,
                 "easing": {
@@ -1569,7 +1569,7 @@
                 }
               },
               {
-                "id": "kf_2c930a252e",
+                "id": "kf_ce5d2cba52",
                 "time": 1.0899999999999999,
                 "value": 1,
                 "easing": {
@@ -1592,7 +1592,7 @@
           }
         },
         {
-          "id": "ly_3e7b15b579",
+          "id": "ly_b1dfe5ae10",
           "name": "Barra 5",
           "visible": true,
           "locked": false,
@@ -1610,7 +1610,7 @@
           "keyframes": {
             "scaleY": [
               {
-                "id": "kf_a7becb8637",
+                "id": "kf_c6bad24a49",
                 "time": 0.5700000000000001,
                 "value": 0,
                 "easing": {
@@ -1622,7 +1622,7 @@
                 }
               },
               {
-                "id": "kf_0313f7d363",
+                "id": "kf_5422325165",
                 "time": 1.17,
                 "value": 1,
                 "easing": {
@@ -1645,7 +1645,7 @@
           }
         },
         {
-          "id": "ly_ae1c77ebe7",
+          "id": "ly_2d03502d26",
           "name": "Transição · círculo",
           "visible": true,
           "locked": false,
@@ -1654,7 +1654,7 @@
           "anchorX": 0.5,
           "anchorY": 0.5,
           "x": 540,
-          "y": 960,
+          "y": 1920,
           "scale": 1,
           "scaleX": 1,
           "scaleY": 1,
@@ -1663,7 +1663,7 @@
           "keyframes": {
             "props.width": [
               {
-                "id": "kf_b7073c1537",
+                "id": "kf_57dc51789e",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -1675,9 +1675,9 @@
                 }
               },
               {
-                "id": "kf_96feafaaf5",
+                "id": "kf_aa28ab7593",
                 "time": 0.45,
-                "value": 2242.9071700822983,
+                "value": 4028.984833262719,
                 "easing": {
                   "type": "linear"
                 }
@@ -1685,7 +1685,7 @@
             ],
             "props.height": [
               {
-                "id": "kf_cc8ec18824",
+                "id": "kf_e10b2cd0c0",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -1697,9 +1697,9 @@
                 }
               },
               {
-                "id": "kf_6c9700687e",
+                "id": "kf_4269096827",
                 "time": 0.45,
-                "value": 2242.9071700822983,
+                "value": 4028.984833262719,
                 "easing": {
                   "type": "linear"
                 }
@@ -1722,8 +1722,8 @@
           "type": "shape",
           "props": {
             "shape": "ellipse",
-            "width": 2242.9071700822983,
-            "height": 2242.9071700822983,
+            "width": 4028.984833262719,
+            "height": 4028.984833262719,
             "color": "#111318",
             "cornerRadius": 0,
             "strokeColor": "#ffffff",
@@ -1733,13 +1733,13 @@
       ]
     },
     {
-      "id": "sc_91330e5865",
+      "id": "sc_2b1ef239f6",
       "name": "Chamada",
       "start": 12.600000000000001,
       "duration": 4.4,
       "layers": [
         {
-          "id": "ly_4c750d4f8b",
+          "id": "ly_c9493fc268",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -1769,7 +1769,7 @@
           }
         },
         {
-          "id": "ly_65d44dfe72",
+          "id": "ly_e33135468c",
           "name": "Fechamento",
           "visible": true,
           "locked": false,
@@ -1787,7 +1787,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_ab653b343b",
+                "id": "kf_fe7805c586",
                 "time": 1.5,
                 "value": 1,
                 "easing": {
@@ -1799,7 +1799,7 @@
                 }
               },
               {
-                "id": "kf_128ec5f92f",
+                "id": "kf_0d4263c13c",
                 "time": 4.3500000000000005,
                 "value": 1.04,
                 "easing": {
@@ -1816,7 +1816,7 @@
           }
         },
         {
-          "id": "ly_aa1a599ada",
+          "id": "ly_06d621f54f",
           "name": "Marca",
           "visible": true,
           "locked": false,
@@ -1834,7 +1834,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_47cf8e8591",
+                "id": "kf_8a075aec40",
                 "time": 0.1,
                 "value": 0.6,
                 "easing": {
@@ -1845,7 +1845,7 @@
                 }
               },
               {
-                "id": "kf_dc485ea936",
+                "id": "kf_1ff0fb132b",
                 "time": 0.7999999999999999,
                 "value": 1,
                 "easing": {
@@ -1853,7 +1853,7 @@
                 }
               },
               {
-                "id": "kf_0b7032c963",
+                "id": "kf_fb31e8e10a",
                 "time": 4.3500000000000005,
                 "value": 1.05,
                 "easing": {
@@ -1863,7 +1863,7 @@
             ],
             "opacity": [
               {
-                "id": "kf_7f2b11cff0",
+                "id": "kf_35b7e053cf",
                 "time": 0.1,
                 "value": 0,
                 "easing": {
@@ -1875,7 +1875,7 @@
                 }
               },
               {
-                "id": "kf_d2d9d60a44",
+                "id": "kf_ae3f49ffd1",
                 "time": 0.35,
                 "value": 1,
                 "easing": {
@@ -1884,7 +1884,7 @@
               }
             ]
           },
-          "parent": "ly_65d44dfe72",
+          "parent": "ly_e33135468c",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -1901,7 +1901,7 @@
           }
         },
         {
-          "id": "ly_5831c24ffa",
+          "id": "ly_1b5e044d93",
           "name": "Botão",
           "visible": true,
           "locked": false,
@@ -1919,7 +1919,7 @@
           "keyframes": {
             "scaleX": [
               {
-                "id": "kf_695c8922a8",
+                "id": "kf_3c98d356b1",
                 "time": 0.95,
                 "value": 0,
                 "easing": {
@@ -1931,7 +1931,7 @@
                 }
               },
               {
-                "id": "kf_a393d8d1f5",
+                "id": "kf_7216459778",
                 "time": 1.5499999999999998,
                 "value": 1,
                 "easing": {
@@ -1949,7 +1949,7 @@
               "wave": "sine"
             }
           },
-          "parent": "ly_65d44dfe72",
+          "parent": "ly_e33135468c",
           "presetIn": null,
           "presetOut": null,
           "type": "shape",
@@ -1964,7 +1964,7 @@
           }
         },
         {
-          "id": "ly_9264b48191",
+          "id": "ly_0cede2bd96",
           "name": "Botão · texto",
           "visible": true,
           "locked": false,
@@ -1982,7 +1982,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_d44353f2ba",
+                "id": "kf_c1ae7875e1",
                 "time": 1.25,
                 "value": 0,
                 "easing": {
@@ -1994,7 +1994,7 @@
                 }
               },
               {
-                "id": "kf_dd6cb3c56d",
+                "id": "kf_1eb13bcae0",
                 "time": 1.6,
                 "value": 1,
                 "easing": {
@@ -2003,7 +2003,7 @@
               }
             ]
           },
-          "parent": "ly_5831c24ffa",
+          "parent": "ly_1b5e044d93",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -2020,7 +2020,7 @@
           }
         },
         {
-          "id": "ly_41fa2f91f5",
+          "id": "ly_4df5d375e6",
           "name": "Tagline",
           "visible": true,
           "locked": false,
@@ -2036,7 +2036,7 @@
           "rotation": 0,
           "opacity": 1,
           "keyframes": {},
-          "parent": "ly_65d44dfe72",
+          "parent": "ly_e33135468c",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -2076,7 +2076,7 @@
           }
         },
         {
-          "id": "ly_436005021e",
+          "id": "ly_44f0691ecd",
           "name": "Endereço",
           "visible": true,
           "locked": false,
@@ -2094,7 +2094,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_030a66293a",
+                "id": "kf_54619faf6f",
                 "time": 1.45,
                 "value": 0,
                 "easing": {
@@ -2106,7 +2106,7 @@
                 }
               },
               {
-                "id": "kf_fe6dea2866",
+                "id": "kf_b797575d78",
                 "time": 1.95,
                 "value": 0.75,
                 "easing": {
@@ -2115,7 +2115,7 @@
               }
             ]
           },
-          "parent": "ly_65d44dfe72",
+          "parent": "ly_e33135468c",
           "presetIn": null,
           "presetOut": null,
           "type": "text",
@@ -2144,7 +2144,7 @@
       "duration": 5,
       "layers": [
         {
-          "id": "ly_74069ed842",
+          "id": "ly_d4deabb2ef",
           "name": "Fundo da tela",
           "visible": true,
           "locked": false,
@@ -2174,7 +2174,7 @@
           }
         },
         {
-          "id": "ly_ca20386383",
+          "id": "ly_04a64b9255",
           "name": "Título da tela",
           "visible": true,
           "locked": false,
@@ -2229,7 +2229,7 @@
           }
         },
         {
-          "id": "ly_89fce7799d",
+          "id": "ly_6869ee14d1",
           "name": "Card 1",
           "visible": true,
           "locked": false,
@@ -2247,7 +2247,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_f9052ffebe",
+                "id": "kf_197e656194",
                 "time": 0.5,
                 "value": 0,
                 "easing": {
@@ -2259,7 +2259,7 @@
                 }
               },
               {
-                "id": "kf_47716bc46c",
+                "id": "kf_9f51cfd317",
                 "time": 0.9,
                 "value": 1,
                 "easing": {
@@ -2269,7 +2269,7 @@
             ],
             "y": [
               {
-                "id": "kf_f21496bd4d",
+                "id": "kf_fd469617fa",
                 "time": 0.5,
                 "value": 390,
                 "easing": {
@@ -2281,7 +2281,7 @@
                 }
               },
               {
-                "id": "kf_945fd0602b",
+                "id": "kf_476941ea66",
                 "time": 1,
                 "value": 330,
                 "easing": {
@@ -2304,7 +2304,7 @@
           }
         },
         {
-          "id": "ly_fd092d1d9c",
+          "id": "ly_3ab0921b19",
           "name": "Card 1 · cor",
           "visible": true,
           "locked": false,
@@ -2322,7 +2322,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_3b35f5e643",
+                "id": "kf_c2984dd246",
                 "time": 0.6,
                 "value": 0,
                 "easing": {
@@ -2334,7 +2334,7 @@
                 }
               },
               {
-                "id": "kf_aa7292b50b",
+                "id": "kf_6283ea861d",
                 "time": 1,
                 "value": 1,
                 "easing": {
@@ -2357,7 +2357,7 @@
           }
         },
         {
-          "id": "ly_79ad28b011",
+          "id": "ly_ad14de1a73",
           "name": "Card 1 · texto",
           "visible": true,
           "locked": false,
@@ -2375,7 +2375,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_aaf094292d",
+                "id": "kf_f1b2844589",
                 "time": 0.65,
                 "value": 0,
                 "easing": {
@@ -2387,7 +2387,7 @@
                 }
               },
               {
-                "id": "kf_9df61dfc49",
+                "id": "kf_c49e008645",
                 "time": 1.05,
                 "value": 1,
                 "easing": {
@@ -2412,7 +2412,7 @@
           }
         },
         {
-          "id": "ly_0e79bd157e",
+          "id": "ly_03c1156f70",
           "name": "Card 2",
           "visible": true,
           "locked": false,
@@ -2430,7 +2430,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_b69ba0551c",
+                "id": "kf_8b3456a298",
                 "time": 0.6799999999999999,
                 "value": 0,
                 "easing": {
@@ -2442,7 +2442,7 @@
                 }
               },
               {
-                "id": "kf_a9852ccf50",
+                "id": "kf_aac51c0805",
                 "time": 1.08,
                 "value": 1,
                 "easing": {
@@ -2452,7 +2452,7 @@
             ],
             "y": [
               {
-                "id": "kf_32c6cbb958",
+                "id": "kf_405e65cc5f",
                 "time": 0.6799999999999999,
                 "value": 580,
                 "easing": {
@@ -2464,7 +2464,7 @@
                 }
               },
               {
-                "id": "kf_4b3803711f",
+                "id": "kf_9835e9e853",
                 "time": 1.18,
                 "value": 520,
                 "easing": {
@@ -2487,7 +2487,7 @@
           }
         },
         {
-          "id": "ly_c6081801b4",
+          "id": "ly_a4af8535bb",
           "name": "Card 2 · cor",
           "visible": true,
           "locked": false,
@@ -2505,7 +2505,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_4c3df8ceb3",
+                "id": "kf_a602f307ca",
                 "time": 0.78,
                 "value": 0,
                 "easing": {
@@ -2517,7 +2517,7 @@
                 }
               },
               {
-                "id": "kf_0b965b5522",
+                "id": "kf_11b89b2864",
                 "time": 1.1800000000000002,
                 "value": 1,
                 "easing": {
@@ -2540,7 +2540,7 @@
           }
         },
         {
-          "id": "ly_0c8b4c4491",
+          "id": "ly_20bb143985",
           "name": "Card 2 · texto",
           "visible": true,
           "locked": false,
@@ -2558,7 +2558,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_d848678628",
+                "id": "kf_bf9a2580f4",
                 "time": 0.8300000000000001,
                 "value": 0,
                 "easing": {
@@ -2570,7 +2570,7 @@
                 }
               },
               {
-                "id": "kf_d2d44b313f",
+                "id": "kf_93b6b8220f",
                 "time": 1.23,
                 "value": 1,
                 "easing": {
@@ -2595,7 +2595,7 @@
           }
         },
         {
-          "id": "ly_1accfcb83e",
+          "id": "ly_86060598de",
           "name": "Card 3",
           "visible": true,
           "locked": false,
@@ -2613,7 +2613,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_3eada289e3",
+                "id": "kf_02efeb503d",
                 "time": 0.86,
                 "value": 0,
                 "easing": {
@@ -2625,7 +2625,7 @@
                 }
               },
               {
-                "id": "kf_a2bbb5577d",
+                "id": "kf_9e88c9db2f",
                 "time": 1.26,
                 "value": 1,
                 "easing": {
@@ -2635,7 +2635,7 @@
             ],
             "y": [
               {
-                "id": "kf_2fd7a63818",
+                "id": "kf_e2901b4444",
                 "time": 0.86,
                 "value": 770,
                 "easing": {
@@ -2647,7 +2647,7 @@
                 }
               },
               {
-                "id": "kf_b590a544db",
+                "id": "kf_a3a93b7cb1",
                 "time": 1.3599999999999999,
                 "value": 710,
                 "easing": {
@@ -2670,7 +2670,7 @@
           }
         },
         {
-          "id": "ly_8504d079f1",
+          "id": "ly_c850f61db5",
           "name": "Card 3 · cor",
           "visible": true,
           "locked": false,
@@ -2688,7 +2688,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_7f0ebde21a",
+                "id": "kf_41620e2966",
                 "time": 0.96,
                 "value": 0,
                 "easing": {
@@ -2700,7 +2700,7 @@
                 }
               },
               {
-                "id": "kf_2a7e430d9b",
+                "id": "kf_6163fdb9da",
                 "time": 1.3599999999999999,
                 "value": 1,
                 "easing": {
@@ -2723,7 +2723,7 @@
           }
         },
         {
-          "id": "ly_b5a72aa555",
+          "id": "ly_52b7742efa",
           "name": "Card 3 · texto",
           "visible": true,
           "locked": false,
@@ -2741,7 +2741,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_12c742337a",
+                "id": "kf_ef4a004b6d",
                 "time": 1.01,
                 "value": 0,
                 "easing": {
@@ -2753,7 +2753,7 @@
                 }
               },
               {
-                "id": "kf_7fc31a52f6",
+                "id": "kf_8011109d53",
                 "time": 1.4100000000000001,
                 "value": 1,
                 "easing": {
@@ -2778,7 +2778,7 @@
           }
         },
         {
-          "id": "ly_8cff66039c",
+          "id": "ly_0c311c3fa5",
           "name": "Gráfico da semana",
           "visible": true,
           "locked": false,
@@ -2825,14 +2825,14 @@
       ]
     },
     {
-      "id": "cp_e10d5c8ec6",
+      "id": "cp_cb42144580",
       "name": "Contador",
       "width": 579,
       "height": 135,
       "duration": 4.8,
       "layers": [
         {
-          "id": "ly_75e8e7f503",
+          "id": "ly_0f8ccfd3bf",
           "name": "passo 0",
           "visible": true,
           "locked": false,
@@ -2864,7 +2864,7 @@
           }
         },
         {
-          "id": "ly_edefe57774",
+          "id": "ly_08cfb9ffbc",
           "name": "passo 1",
           "visible": true,
           "locked": false,
@@ -2896,7 +2896,7 @@
           }
         },
         {
-          "id": "ly_84d9e60328",
+          "id": "ly_ea1d30dd25",
           "name": "passo 2",
           "visible": true,
           "locked": false,
@@ -2928,7 +2928,7 @@
           }
         },
         {
-          "id": "ly_0accadbcab",
+          "id": "ly_dc2c354ef8",
           "name": "passo 3",
           "visible": true,
           "locked": false,
@@ -2960,7 +2960,7 @@
           }
         },
         {
-          "id": "ly_6b72e6dad0",
+          "id": "ly_fbf02cc073",
           "name": "passo 4",
           "visible": true,
           "locked": false,
@@ -2992,7 +2992,7 @@
           }
         },
         {
-          "id": "ly_7c5cc5eb4a",
+          "id": "ly_c8f7022fad",
           "name": "passo 5",
           "visible": true,
           "locked": false,
@@ -3024,7 +3024,7 @@
           }
         },
         {
-          "id": "ly_cf7e8dc323",
+          "id": "ly_f00a3f18b1",
           "name": "passo 6",
           "visible": true,
           "locked": false,
@@ -3056,7 +3056,7 @@
           }
         },
         {
-          "id": "ly_af37032f6a",
+          "id": "ly_ad48f6f1df",
           "name": "passo 7",
           "visible": true,
           "locked": false,
@@ -3088,7 +3088,7 @@
           }
         },
         {
-          "id": "ly_f1c421fc44",
+          "id": "ly_5151420844",
           "name": "passo 8",
           "visible": true,
           "locked": false,
@@ -3120,7 +3120,7 @@
           }
         },
         {
-          "id": "ly_231a00a926",
+          "id": "ly_b916b88a8a",
           "name": "passo 9",
           "visible": true,
           "locked": false,
@@ -3152,7 +3152,7 @@
           }
         },
         {
-          "id": "ly_7a4b97244c",
+          "id": "ly_26d9d277b0",
           "name": "passo 10",
           "visible": true,
           "locked": false,
@@ -3184,7 +3184,7 @@
           }
         },
         {
-          "id": "ly_110ddb8628",
+          "id": "ly_f9a8956bd2",
           "name": "passo 11",
           "visible": true,
           "locked": false,
@@ -3216,7 +3216,7 @@
           }
         },
         {
-          "id": "ly_4ca4ae22c0",
+          "id": "ly_06ace11098",
           "name": "passo 12",
           "visible": true,
           "locked": false,
@@ -3248,7 +3248,7 @@
           }
         },
         {
-          "id": "ly_0fa14a969f",
+          "id": "ly_f0d12d7db2",
           "name": "passo 13",
           "visible": true,
           "locked": false,
@@ -3280,7 +3280,7 @@
           }
         },
         {
-          "id": "ly_6affae3c0d",
+          "id": "ly_9c6ddad8ca",
           "name": "passo 14",
           "visible": true,
           "locked": false,
@@ -3312,7 +3312,7 @@
           }
         },
         {
-          "id": "ly_2d7143a7ef",
+          "id": "ly_acf87931bd",
           "name": "passo 15",
           "visible": true,
           "locked": false,
@@ -3344,7 +3344,7 @@
           }
         },
         {
-          "id": "ly_339fb0124c",
+          "id": "ly_a8ec9bd19b",
           "name": "passo 16",
           "visible": true,
           "locked": false,
@@ -3376,7 +3376,7 @@
           }
         },
         {
-          "id": "ly_e7350c1f5c",
+          "id": "ly_c83141faa3",
           "name": "passo 17",
           "visible": true,
           "locked": false,
@@ -3408,7 +3408,7 @@
           }
         },
         {
-          "id": "ly_c6a5885b06",
+          "id": "ly_6ea25ca0c8",
           "name": "passo 18",
           "visible": true,
           "locked": false,
@@ -3440,7 +3440,7 @@
           }
         },
         {
-          "id": "ly_6592166d86",
+          "id": "ly_fe7b571acf",
           "name": "passo 19",
           "visible": true,
           "locked": false,
@@ -3472,7 +3472,7 @@
           }
         },
         {
-          "id": "ly_82939c3fde",
+          "id": "ly_aa6bc77f7d",
           "name": "passo 20",
           "visible": true,
           "locked": false,
@@ -3504,7 +3504,7 @@
           }
         },
         {
-          "id": "ly_075ba4761f",
+          "id": "ly_257a8cd1fb",
           "name": "passo 21",
           "visible": true,
           "locked": false,
@@ -3536,7 +3536,7 @@
           }
         },
         {
-          "id": "ly_5769741fa7",
+          "id": "ly_43ae3d9594",
           "name": "passo 22",
           "visible": true,
           "locked": false,
@@ -3568,7 +3568,7 @@
           }
         },
         {
-          "id": "ly_9506253436",
+          "id": "ly_64a355bd73",
           "name": "passo 23",
           "visible": true,
           "locked": false,
@@ -3600,7 +3600,7 @@
           }
         },
         {
-          "id": "ly_a213457093",
+          "id": "ly_5101b22c8e",
           "name": "passo 24",
           "visible": true,
           "locked": false,
@@ -3632,7 +3632,7 @@
           }
         },
         {
-          "id": "ly_af2c8f5a05",
+          "id": "ly_7c900f215c",
           "name": "valor final",
           "visible": true,
           "locked": false,
@@ -3666,14 +3666,14 @@
       ]
     },
     {
-      "id": "cp_eb36cf8939",
+      "id": "cp_a2802cc2ad",
       "name": "Contador",
       "width": 961,
       "height": 334,
       "duration": 5.5,
       "layers": [
         {
-          "id": "ly_806017860d",
+          "id": "ly_7e757184c3",
           "name": "passo 0",
           "visible": true,
           "locked": false,
@@ -3705,7 +3705,7 @@
           }
         },
         {
-          "id": "ly_fef0c35b93",
+          "id": "ly_9dec1babda",
           "name": "passo 1",
           "visible": true,
           "locked": false,
@@ -3737,7 +3737,7 @@
           }
         },
         {
-          "id": "ly_a3c140d536",
+          "id": "ly_61ec83c45b",
           "name": "passo 2",
           "visible": true,
           "locked": false,
@@ -3769,7 +3769,7 @@
           }
         },
         {
-          "id": "ly_d2df3637d7",
+          "id": "ly_112fa5f18f",
           "name": "passo 3",
           "visible": true,
           "locked": false,
@@ -3801,7 +3801,7 @@
           }
         },
         {
-          "id": "ly_6bd819615a",
+          "id": "ly_2492add120",
           "name": "passo 4",
           "visible": true,
           "locked": false,
@@ -3833,7 +3833,7 @@
           }
         },
         {
-          "id": "ly_5cf5803a95",
+          "id": "ly_37590bc484",
           "name": "passo 5",
           "visible": true,
           "locked": false,
@@ -3865,7 +3865,7 @@
           }
         },
         {
-          "id": "ly_591e96f1b8",
+          "id": "ly_4832b862e1",
           "name": "passo 6",
           "visible": true,
           "locked": false,
@@ -3897,7 +3897,7 @@
           }
         },
         {
-          "id": "ly_82ef4a9dda",
+          "id": "ly_cbd14f04d1",
           "name": "passo 7",
           "visible": true,
           "locked": false,
@@ -3929,7 +3929,7 @@
           }
         },
         {
-          "id": "ly_57210a1846",
+          "id": "ly_ba20148521",
           "name": "passo 8",
           "visible": true,
           "locked": false,
@@ -3961,7 +3961,7 @@
           }
         },
         {
-          "id": "ly_8235ea0fb1",
+          "id": "ly_4bb30609f5",
           "name": "passo 9",
           "visible": true,
           "locked": false,
@@ -3993,7 +3993,7 @@
           }
         },
         {
-          "id": "ly_bfb34d29d5",
+          "id": "ly_0faf443a27",
           "name": "passo 10",
           "visible": true,
           "locked": false,
@@ -4025,7 +4025,7 @@
           }
         },
         {
-          "id": "ly_a4fc5d17e4",
+          "id": "ly_326cd8e5fe",
           "name": "passo 11",
           "visible": true,
           "locked": false,
@@ -4057,7 +4057,7 @@
           }
         },
         {
-          "id": "ly_6a46be2bfb",
+          "id": "ly_c25cd2c168",
           "name": "passo 12",
           "visible": true,
           "locked": false,
@@ -4089,7 +4089,7 @@
           }
         },
         {
-          "id": "ly_5799270d1d",
+          "id": "ly_f03ec672d6",
           "name": "passo 13",
           "visible": true,
           "locked": false,
@@ -4121,7 +4121,7 @@
           }
         },
         {
-          "id": "ly_7ebf74b594",
+          "id": "ly_d36c0a8237",
           "name": "passo 14",
           "visible": true,
           "locked": false,
@@ -4153,7 +4153,7 @@
           }
         },
         {
-          "id": "ly_dca7868862",
+          "id": "ly_453b1dc13c",
           "name": "passo 15",
           "visible": true,
           "locked": false,
@@ -4185,7 +4185,7 @@
           }
         },
         {
-          "id": "ly_70df595311",
+          "id": "ly_9033582857",
           "name": "passo 16",
           "visible": true,
           "locked": false,
@@ -4217,7 +4217,7 @@
           }
         },
         {
-          "id": "ly_4c19b9caca",
+          "id": "ly_50c69f8c11",
           "name": "passo 17",
           "visible": true,
           "locked": false,
@@ -4249,7 +4249,7 @@
           }
         },
         {
-          "id": "ly_adfa8987d5",
+          "id": "ly_b2a06681e2",
           "name": "passo 18",
           "visible": true,
           "locked": false,
@@ -4281,7 +4281,7 @@
           }
         },
         {
-          "id": "ly_dcfbd90066",
+          "id": "ly_01ae1d4d37",
           "name": "passo 19",
           "visible": true,
           "locked": false,
@@ -4313,7 +4313,7 @@
           }
         },
         {
-          "id": "ly_85e07488b8",
+          "id": "ly_723baf6bba",
           "name": "passo 20",
           "visible": true,
           "locked": false,
@@ -4345,7 +4345,7 @@
           }
         },
         {
-          "id": "ly_0896f15614",
+          "id": "ly_369fc22878",
           "name": "passo 21",
           "visible": true,
           "locked": false,
@@ -4377,7 +4377,7 @@
           }
         },
         {
-          "id": "ly_7eda4bdf41",
+          "id": "ly_f8ff797b27",
           "name": "passo 22",
           "visible": true,
           "locked": false,
@@ -4409,7 +4409,7 @@
           }
         },
         {
-          "id": "ly_9f1f0f47a1",
+          "id": "ly_7d8f43a0d1",
           "name": "valor final",
           "visible": true,
           "locked": false,

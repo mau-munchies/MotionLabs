@@ -13,13 +13,13 @@
   },
   "scenes": [
     {
-      "id": "sc_2cf670a711",
+      "id": "sc_52af5d2559",
       "name": "Neon",
       "start": 0,
       "duration": 3,
       "layers": [
         {
-          "id": "ly_bdd529e937",
+          "id": "ly_d250eb29ec",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -49,7 +49,7 @@
           }
         },
         {
-          "id": "ly_df32784fe8",
+          "id": "ly_12e2d3b47e",
           "name": "Painel",
           "visible": true,
           "locked": false,
@@ -67,7 +67,7 @@
           "keyframes": {
             "effects.neon.intensity": [
               {
-                "id": "kf_61c999f17e",
+                "id": "kf_2af1d1dbc4",
                 "time": 0.2,
                 "value": 0,
                 "easing": {
@@ -79,7 +79,7 @@
                 }
               },
               {
-                "id": "kf_61fb10e493",
+                "id": "kf_255bd6e518",
                 "time": 0.9,
                 "value": 1.2,
                 "easing": {
@@ -89,7 +89,7 @@
             ],
             "scale": [
               {
-                "id": "kf_765d01cc5a",
+                "id": "kf_2c47020999",
                 "time": 0,
                 "value": 0.94,
                 "easing": {
@@ -101,7 +101,7 @@
                 }
               },
               {
-                "id": "kf_b25072076d",
+                "id": "kf_ecffe0d5e9",
                 "time": 0.7,
                 "value": 1,
                 "easing": {
@@ -109,7 +109,7 @@
                 }
               },
               {
-                "id": "kf_a5ca7756fb",
+                "id": "kf_ee499d8609",
                 "time": 3,
                 "value": 1.05,
                 "easing": {
@@ -145,7 +145,7 @@
           }
         },
         {
-          "id": "ly_68e8587686",
+          "id": "ly_10d44b371d",
           "name": "Título",
           "visible": true,
           "locked": false,
@@ -163,7 +163,7 @@
           "keyframes": {
             "effects.brilho.progress": [
               {
-                "id": "kf_abd5508ac6",
+                "id": "kf_bac55f2aa5",
                 "time": 1.3,
                 "value": 0,
                 "easing": {
@@ -171,7 +171,7 @@
                 }
               },
               {
-                "id": "kf_615fc23c88",
+                "id": "kf_daaae3dd4a",
                 "time": 2.2,
                 "value": 1,
                 "easing": {
@@ -181,7 +181,7 @@
             ],
             "scale": [
               {
-                "id": "kf_ac491ca4f4",
+                "id": "kf_fbad45d7bf",
                 "time": 0.7,
                 "value": 1,
                 "easing": {
@@ -189,7 +189,7 @@
                 }
               },
               {
-                "id": "kf_ca965f95e1",
+                "id": "kf_a768cb169d",
                 "time": 3,
                 "value": 1.05,
                 "easing": {
@@ -222,7 +222,7 @@
             "align": "center",
             "color": "#8FA2FF",
             "animator": {
-              "unit": "letter",
+              "unit": "word",
               "order": "forward",
               "seed": 1,
               "clip": true,
@@ -246,17 +246,72 @@
               "out": null
             }
           }
+        },
+        {
+          "id": "ly_f16e2cc2ce",
+          "name": "Apoio",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 3,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 960,
+          "y": 675,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {},
+          "presetIn": null,
+          "presetOut": null,
+          "type": "text",
+          "props": {
+            "content": "bloom · glow · sheen",
+            "fontFamily": "Inter",
+            "fontSize": 84,
+            "fontWeight": 700,
+            "lineHeight": 1.1,
+            "letterSpacing": 0,
+            "align": "center",
+            "color": "#C9D2FF",
+            "animator": {
+              "unit": "word",
+              "order": "forward",
+              "seed": 1,
+              "clip": true,
+              "in": {
+                "delay": 1,
+                "duration": 0.5,
+                "stagger": 0.1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.16,
+                  "y1": 1,
+                  "x2": 0.3,
+                  "y2": 1
+                },
+                "x": 0,
+                "y": 1.15,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "out": null
+            }
+          }
         }
       ]
     },
     {
-      "id": "sc_aca58daf5f",
+      "id": "sc_6b839f3e73",
       "name": "Bloom",
       "start": 3,
       "duration": 3,
       "layers": [
         {
-          "id": "ly_91599c3497",
+          "id": "ly_0b25cb8d39",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -286,7 +341,7 @@
           }
         },
         {
-          "id": "ly_5075bd3650",
+          "id": "ly_558f35acc0",
           "name": "Sol",
           "visible": true,
           "locked": false,
@@ -304,7 +359,7 @@
           "keyframes": {
             "effects.luz.intensity": [
               {
-                "id": "kf_83fd56aca1",
+                "id": "kf_e52df0def2",
                 "time": 0.1,
                 "value": 0,
                 "easing": {
@@ -312,7 +367,7 @@
                 }
               },
               {
-                "id": "kf_16b07b8e69",
+                "id": "kf_9f12c18c23",
                 "time": 1.1,
                 "value": 2.4,
                 "easing": {
@@ -320,7 +375,7 @@
                 }
               },
               {
-                "id": "kf_4447e41ccf",
+                "id": "kf_fc8a40896d",
                 "time": 2,
                 "value": 1.8,
                 "easing": {
@@ -328,7 +383,7 @@
                 }
               },
               {
-                "id": "kf_6cbc64ac78",
+                "id": "kf_69cce38aaa",
                 "time": 2.9,
                 "value": 2.8,
                 "easing": {
@@ -338,7 +393,7 @@
             ],
             "scale": [
               {
-                "id": "kf_60834c1964",
+                "id": "kf_0ecce36d15",
                 "time": 0,
                 "value": 0.9,
                 "easing": {
@@ -346,7 +401,7 @@
                 }
               },
               {
-                "id": "kf_d7835b84ca",
+                "id": "kf_43d0f920bf",
                 "time": 3,
                 "value": 1.12,
                 "easing": {
@@ -379,7 +434,7 @@
           }
         },
         {
-          "id": "ly_1427b159ff",
+          "id": "ly_2d60828d28",
           "name": "Palavra",
           "visible": true,
           "locked": false,
@@ -397,7 +452,7 @@
           "keyframes": {
             "effects.luz.intensity": [
               {
-                "id": "kf_456b7791ca",
+                "id": "kf_493887c5d2",
                 "time": 0.6,
                 "value": 0.6,
                 "easing": {
@@ -405,7 +460,7 @@
                 }
               },
               {
-                "id": "kf_f0477dc4b9",
+                "id": "kf_188e0c2453",
                 "time": 1.6,
                 "value": 1.6,
                 "easing": {
@@ -413,7 +468,7 @@
                 }
               },
               {
-                "id": "kf_e80346a742",
+                "id": "kf_7b52c7a2e5",
                 "time": 2.6,
                 "value": 0.8,
                 "easing": {
@@ -423,7 +478,7 @@
             ],
             "x": [
               {
-                "id": "kf_c1a8f9b476",
+                "id": "kf_b977f637d5",
                 "time": 0,
                 "value": 1300,
                 "easing": {
@@ -435,7 +490,7 @@
                 }
               },
               {
-                "id": "kf_66f090937f",
+                "id": "kf_723d8b59c2",
                 "time": 3,
                 "value": 1220,
                 "easing": {
@@ -473,13 +528,13 @@
       ]
     },
     {
-      "id": "sc_b6a2a062d7",
+      "id": "sc_00610f2f26",
       "name": "Adição",
       "start": 6,
       "duration": 3,
       "layers": [
         {
-          "id": "ly_b5c5daad87",
+          "id": "ly_db9f479d5c",
           "name": "Fundo",
           "visible": true,
           "locked": false,
@@ -509,7 +564,7 @@
           }
         },
         {
-          "id": "ly_d98d3d83e0",
+          "id": "ly_8aa6fc887d",
           "name": "Vermelho",
           "visible": true,
           "locked": false,
@@ -527,7 +582,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_877573b842",
+                "id": "kf_f8b6d14762",
                 "time": 0.1,
                 "value": 0,
                 "easing": {
@@ -539,7 +594,7 @@
                 }
               },
               {
-                "id": "kf_1be3ef0255",
+                "id": "kf_96344378ed",
                 "time": 0.8,
                 "value": 1,
                 "easing": {
@@ -549,7 +604,7 @@
             ],
             "x": [
               {
-                "id": "kf_18cc61bc97",
+                "id": "kf_958da36a76",
                 "time": 0.9,
                 "value": 765,
                 "easing": {
@@ -557,7 +612,7 @@
                 }
               },
               {
-                "id": "kf_f6cea9356d",
+                "id": "kf_cf89114d7e",
                 "time": 2.9,
                 "value": 847.5,
                 "easing": {
@@ -567,7 +622,7 @@
             ],
             "y": [
               {
-                "id": "kf_80c9aa5df8",
+                "id": "kf_a32200d53e",
                 "time": 0.9,
                 "value": 376,
                 "easing": {
@@ -575,7 +630,7 @@
                 }
               },
               {
-                "id": "kf_9d578fe5d3",
+                "id": "kf_79deb4d9be",
                 "time": 2.9,
                 "value": 420,
                 "easing": {
@@ -599,7 +654,7 @@
           }
         },
         {
-          "id": "ly_3768e3bfea",
+          "id": "ly_a211d1de32",
           "name": "Verde",
           "visible": true,
           "locked": false,
@@ -617,7 +672,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_813d4f4f78",
+                "id": "kf_4c93c72cd5",
                 "time": 0.25,
                 "value": 0,
                 "easing": {
@@ -629,7 +684,7 @@
                 }
               },
               {
-                "id": "kf_6bd59fea1d",
+                "id": "kf_51e1cb432d",
                 "time": 0.9500000000000001,
                 "value": 1,
                 "easing": {
@@ -639,7 +694,7 @@
             ],
             "x": [
               {
-                "id": "kf_e09a62f8cb",
+                "id": "kf_a509098343",
                 "time": 0.9,
                 "value": 1155,
                 "easing": {
@@ -647,7 +702,7 @@
                 }
               },
               {
-                "id": "kf_7cb3b0e87b",
+                "id": "kf_116b6d8535",
                 "time": 2.9,
                 "value": 1072.5,
                 "easing": {
@@ -657,7 +712,7 @@
             ],
             "y": [
               {
-                "id": "kf_777853449d",
+                "id": "kf_600e7bd557",
                 "time": 0.9,
                 "value": 376,
                 "easing": {
@@ -665,7 +720,7 @@
                 }
               },
               {
-                "id": "kf_373d1b5ef1",
+                "id": "kf_0767b182a1",
                 "time": 2.9,
                 "value": 420,
                 "easing": {
@@ -689,7 +744,7 @@
           }
         },
         {
-          "id": "ly_2add51f31d",
+          "id": "ly_4bf7d31b26",
           "name": "Azul",
           "visible": true,
           "locked": false,
@@ -707,7 +762,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_59bb659c1a",
+                "id": "kf_eb0dc86ce6",
                 "time": 0.4,
                 "value": 0,
                 "easing": {
@@ -719,7 +774,7 @@
                 }
               },
               {
-                "id": "kf_e0035006d1",
+                "id": "kf_2830e2bdb4",
                 "time": 1.1,
                 "value": 1,
                 "easing": {
@@ -729,7 +784,7 @@
             ],
             "x": [
               {
-                "id": "kf_214c4cf638",
+                "id": "kf_37da1d5146",
                 "time": 0.9,
                 "value": 960,
                 "easing": {
@@ -737,7 +792,7 @@
                 }
               },
               {
-                "id": "kf_7e831af9bf",
+                "id": "kf_327649d69b",
                 "time": 2.9,
                 "value": 960,
                 "easing": {
@@ -747,7 +802,7 @@
             ],
             "y": [
               {
-                "id": "kf_32b3ea6cd7",
+                "id": "kf_631acc50cd",
                 "time": 0.9,
                 "value": 701,
                 "easing": {
@@ -755,7 +810,7 @@
                 }
               },
               {
-                "id": "kf_605baed99c",
+                "id": "kf_cb61e1573b",
                 "time": 2.9,
                 "value": 607.5,
                 "easing": {
@@ -779,7 +834,7 @@
           }
         },
         {
-          "id": "ly_73f8810f82",
+          "id": "ly_01c03efb54",
           "name": "Pílula",
           "visible": true,
           "locked": false,
@@ -797,7 +852,7 @@
           "keyframes": {
             "effects.brilho.progress": [
               {
-                "id": "kf_85c8ff530f",
+                "id": "kf_8d852b0ba7",
                 "time": 1.4,
                 "value": 0,
                 "easing": {
@@ -805,7 +860,7 @@
                 }
               },
               {
-                "id": "kf_69198bffe4",
+                "id": "kf_da5201b5c0",
                 "time": 2.2,
                 "value": 1,
                 "easing": {

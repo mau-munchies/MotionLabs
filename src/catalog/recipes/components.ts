@@ -8,7 +8,7 @@ import type { ParamSpec } from '../../model/schema';
 import { resolveParams } from '../../procedural/runtime';
 import { layer as L } from '../../sdk';
 import { E, move, num, push } from '../helpers';
-import { RecipeRefusal, recipe, type Category, type Energy } from '../types';
+import { RecipeRefusal, recipe, type Category, type Energy, type RecipeContext } from '../types';
 
 /** zod field for a component param spec (same default and range). */
 function fieldOf(s: ParamSpec): z.ZodType {
@@ -60,6 +60,12 @@ function componentRecipe(o: {
   tallSize?: number;
   /** a pointer param ('auto' | 'arrow' | 'touch' …): 'auto' becomes a touch in tall frames (9:16, 4:5), an arrow otherwise */
   pointer?: string;
+  /** params that depend on the frame (an 'auto' value resolved for it), changed in place before the build */
+  adapt?: (params: Record<string, unknown>, ctx: RecipeContext) => void;
+  /** the shortest instance (s) that still reads, for these params: a shorter `length` grows to it (with a note) */
+  minLength?: (params: Record<string, unknown>) => number;
+  /** the component draws its piece on its first frame (no short fade on the instance) */
+  fromFirstFrame?: boolean;
 }) {
   const mod = BUILTIN_COMPONENTS[o.ref];
   if (!mod) throw new Error(`catálogo: componente embutido inexistente ${o.ref}`);
@@ -70,7 +76,7 @@ function componentRecipe(o: {
   shape.posY = num(o.y ?? 0.5, 0, 1, 'posição vertical (fração da altura)');
   const fitDefault = o.size ?? 0.95;
   shape.fit = num(fitDefault, 0.2, 1, `tamanho máximo (fração do quadro)${o.tallSize ? `; no 9:16 o padrão é ${o.tallSize}` : ''}`);
-  shape.length = z.number().min(0.5).max(60).optional().describe(`duração (s; padrão ${mod.duration} s — esticar só alonga o meio)`);
+  shape.length = z.number().min(0.5).max(60).optional().describe(`duração (s; padrão ${mod.duration} s — esticar só alonga o meio${o.minLength ? '; abaixo do mínimo de leitura (~0,6 s por número + 0,5 s da palavra final) sobe para ele' : ''})`);
   if (o.mockup) shape.mockup = z.boolean().default(true).describe('desenhar uma tela de exemplo embaixo (desligue quando houver um print/vídeo da interface)');
   const keys = Object.keys(mod.params);
   return recipe({
@@ -98,6 +104,14 @@ function componentRecipe(o: {
       }
       // mobile frames get a fingertip, not a desktop mouse arrow (unless one is asked for)
       if (o.pointer && params[o.pointer] === 'auto') params[o.pointer] = ctx.height >= ctx.width * 1.2 ? 'touch' : 'arrow';
+      o.adapt?.(params, ctx);
+      // a `length` too short to read (QA round 3: a 3-2-1 in 2.2 s, the "3" barely showed) grows to the minimum
+      const least = o.minLength?.(params);
+      const notes: string[] = [];
+      if (least !== undefined && v.length !== undefined && v.length < least - 1e-6) {
+        notes.push(`length ${v.length} s é curto demais para ler ${o.name.toLowerCase()} com estes parâmetros: usei ${least.toFixed(1)} s (~0,6 s por número + 0,5 s da palavra final); para menos, reduza "from"`);
+        v.length = least;
+      }
       // the canvas may grow with the params (text reflowing taller): keep it inside the frame
       const size = mod.size?.(resolveParams(mod.params, params)) ?? mod;
       k = Math.min(k, (0.95 * ctx.height) / size.height);
@@ -123,8 +137,9 @@ function componentRecipe(o: {
           duration: dur,
           // a short fade covers the frame where the component has not drawn anything yet; a whole-scene card keeps
           // a slow push once its entrance is over (pacing: a settled card is a hold — wave 4)
-          keys: { opacity: move(0, 0.12, 0, 1, E.out), ...(o.category === 'cena' ? { scale: push(mod.protectIn, dur - 0.05, 0.04) } : {}) },
+          keys: { ...(o.fromFirstFrame ? {} : { opacity: move(0, 0.12, 0, 1, E.out) }), ...(o.category === 'cena' ? { scale: push(mod.protectIn, dur - 0.05, 0.04) } : {}) },
         })],
+        ...(notes.length ? { notes: notes.join('; ') } : {}),
       };
     },
     preview: { duration: Math.min(mod.duration + 0.8, 7) },
@@ -159,8 +174,19 @@ export const COMPONENT_RECIPES = [
   componentRecipe({ id: 'ticker-band', ref: 'ticker', name: 'Faixa rolante', category: 'enfase', tags: ['faixa', 'marquee', 'promoção', 'ticker', 'loop'], energy: 'média',
     description: 'Uma faixa inclinada com texto e separadores rolando sem parar — frete grátis, promoção, chamada repetida.', y: 0.82 }),
   componentRecipe({ id: 'countdown-launch', ref: 'countdown', name: 'Contagem regressiva', category: 'dados', tags: ['contagem', 'lançamento', 'tempo', 'evento', 'urgência'], energy: 'intensa',
-    description: 'Números descem dentro de um anel que se esvazia até a palavra final, um por segundo — ou um relógio de lançamento (dias, horas, min, seg) — lançamentos, eventos ao vivo, urgência.', size: 0.7,
-    hold: 'hold' }),
+    description: 'Contagem regressiva: para um LANÇAMENTO, o relógio (dias, horas, min, seg) com a data embaixo (mode: "clock", date: "15 DE NOVEMBRO" — o padrão quando há data ou o rótulo fala em lançamento); para algo que começa agora (ao vivo, evento), números descem num anel que se esvazia até a palavra final, um por segundo.', size: 0.7,
+    hold: 'hold',
+    // the first number is on the layer's first frame (QA round 3: the ring was empty ~0.3 s after the cut)
+    fromFirstFrame: true,
+    // 9:16: the label above the ring (inside it, it sat on the ring's stroke — QA round 3)
+    adapt: (q, ctx) => {
+      // a launch is a date, not a 3-2-1 (QA round 3: "genérica, sem data"): the clock when there is a date or the label
+      // speaks of a launch; numbers otherwise
+      if (q.mode === 'auto') q.mode = String(q.date ?? '').trim() || /lan[cç]|estreia|chega|dispon[ií]v|abre|em breve/i.test(String(q.label ?? '')) ? 'clock' : 'numbers';
+      if (q.labelPos === 'auto') q.labelPos = ctx.height > ctx.width ? 'above' : 'inside';
+    },
+    // ~0.6 s per number (or clock tick) to read it, and half a second for the final word
+    minLength: (q) => Math.round(10 * (0.6 * Math.round(Number(q.from) || 5) + (String(q.go ?? '').trim() ? 0.5 : 0))) / 10 }),
   componentRecipe({ id: 'comparison-columns', ref: 'comparison', name: 'Comparação em colunas', category: 'cena', tags: ['comparação', 'versus', 'antes', 'vantagens', 'lista'], energy: 'média',
     description: 'Duas colunas ("do jeito antigo" × "com o produto") com itens que entram em cascata — vantagens lado a lado.', size: 0.9, reels: { main: 46, secondary: 38, span: 1000, textScale: true } }),
   componentRecipe({ id: 'timeline-steps', ref: 'timeline', name: 'Linha do tempo', category: 'dados', tags: ['etapas', 'processo', 'pedido', 'roadmap', 'linha do tempo'], energy: 'calma',

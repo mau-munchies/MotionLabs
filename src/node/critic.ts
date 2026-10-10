@@ -69,6 +69,13 @@ const DEFECT_RULES: Record<string, [CriterionId, boolean]> = {
   'counter-zero': ['metric', true],
   'frozen-countdown': ['cta', true],
   'overlay-translucent': ['polish', true],
+  // a transition cover born on top of text/cards that stay on screen reads as a hole (v1.1b)
+  'cover-origin': ['transitions', true],
+  // blind round v1.1c: button bursting the frame on overshoot, labels on labels, text-over-text crossfades, bars vs counter
+  'overshoot-frame': ['cta', true],
+  'text-collision': ['polish', true],
+  'text-crossfade': ['transitions', true],
+  'chart-sync': ['metric', true],
   // a ticker bleeding off the edge or a hand coming from below is on purpose: the reviewers never cut for it
   'out-of-frame': ['hero', false],
   'text-in-corner': ['polish', false],

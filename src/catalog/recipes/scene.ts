@@ -18,7 +18,7 @@ const circleTr = recipe({
   id: 'circle-cover', name: 'Transição círculo', category: 'transicao', tags: ['transição', 'círculo', 'cobertura', 'objeto'], energy: 'média',
   description: 'Um círculo nasce de um ponto (de preferência de um objeto da cena) e cobre o quadro na cor da próxima cena. Não o faça nascer dentro de um card ou da tela do celular (lê como um furo); se precisar, dê uma borda (ring).',
   target: 'scene',
-  params: z.object({ color: color(PALETTE.accent, 'cor (= fundo da próxima cena)'), x: point(0.5, 'origem x (fração)'), y: point(0.5, 'origem y (fração)'), length: lengthParam(0.45, 0.3, 0.8),
+  params: z.object({ color: color(PALETTE.accent, 'cor (= fundo da próxima cena)'), x: point(0.5, 'origem x (fração)'), y: point(1, 'origem y (fração; padrão 1 = borda de baixo: nasce de fora do conteúdo, não em cima do título)'), length: lengthParam(0.45, 0.3, 0.8),
     ring: z.string().regex(/^(#[0-9a-fA-F]{3,8})?$/, 'cor hex (#RRGGBB) ou vazio').default('').describe('borda do círculo (cor; vazio = sem borda) — use quando ele nasce dentro de um card') }),
   apply: (p, ctx) => ({
     layers: [transitions.circle({ color: p.color, width: ctx.width, height: ctx.height, cx: p.x * ctx.width, cy: p.y * ctx.height, length: p.length, ...(p.ring ? { ring: p.ring } : {}) })],
@@ -519,9 +519,12 @@ const hook = recipe({
         L.text(t1, { name: 'Linha 1', x: W / 2, y: y1, size: small, fit: { width: Math.round(W * 0.8) }, ...styled(small, 600), color: p.color, animate: textAnim.rise({ delay: 0.1, stagger: 0.02 }) }),
         L.text(t2, { name: 'Linha 2', x: W / 2, y: cy, size: big, fit: { width: strongW }, ...styled(big, 800), color: p.accent, animate: textAnim.rise({ delay: 0.4, stagger: 0.03, duration: 0.6 }),
           keys: { scale: push(1.15, ctx.duration - 0.05, ownPush) }, ...glitchFx }),
-        L.text(t3, { name: 'Linha 3', x: W / 2, y: y3, size: mid, fit: { width: Math.round(W * 0.84) }, ...styled(mid, 600), color: p.color, animate: textAnim.words({ delay: 0.85, stagger: 0.08 }) }),
+        // the third beat lands word by word from 1.2 s to ~2 s: the hook keeps moving through its first two seconds
+        // (lint hook-static, QA round 3: done by 1.5 s, the frame sat still until the cut)
+        L.text(t3, { name: 'Linha 3', x: W / 2, y: y3, size: mid, fit: { width: Math.round(W * 0.84) }, ...styled(mid, 600), color: p.color,
+          animate: textAnim.words({ delay: 1.2, stagger: Math.min(0.16, 0.5 / Math.max(1, t3.trim().split(/\s+/).length - 1)) }) }),
         L.rect({ name: 'Sublinhado', x: W / 2 - underline / 2, y: underY, anchorX: 0, width: underline, height: Math.max(8, big * 0.07), radius: big * 0.035,
-          color: p.accent, keys: { scaleX: move(1.15, 0.55, 0, 1, E.out), opacity: move(1.15, 0.08, 0, 1) } }),
+          color: p.accent, keys: { scaleX: move(0.95, 0.5, 0, 1, E.out), opacity: move(0.95, 0.08, 0, 1) } }),
         ], { x: W / 2, y: cy, from: 1.2, to: ctx.duration - 0.05, amount: groupPush, name: 'Gancho' }),
         ...(p.glitch
           ? [L.procedural('fx.glitch', { name: 'Glitch · artefatos', x: W / 2, y: ctx.height / 2, width: W, height: ctx.height, blend: 'screen',

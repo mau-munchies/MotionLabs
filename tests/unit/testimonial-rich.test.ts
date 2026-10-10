@@ -202,3 +202,55 @@ describe('testimonial-rich', () => {
         }
   });
 });
+
+describe('testimonial-rich assembled (QA blind round 2 / round 3: the card opened empty right after a cover)', () => {
+  const W = 1080;
+  const H = 1920;
+  // what is visible on the first frame: opacity at 0 (keys or rest) and a text with no entrance animator
+  const shownAt0 = (l: Layer) => {
+    const op = l.keyframes.opacity?.[0];
+    const opaque = op ? !(op.time <= 1e-6 && Number(op.value) < 0.5) && op.time <= 1e-6 : true;
+    const sc = l.keyframes.scale?.[0];
+    const sized = sc ? Number(sc.value) > 0.5 : true;
+    const anim = l.type === 'text' && !!l.props.animator;
+    return opaque && sized && !anim;
+  };
+  const withCover = async (assembled?: boolean, at = 0) => {
+    const { transitions, layer } = await import('../../src/sdk');
+    const p = project({ name: 't', aspect: '9:16', scenes: [
+      scene('A', 3, [layer.rect({ x: W / 2, y: H / 2, width: W, height: H, color: '#222222' }), transitions.circle({ color: '#FFF4EA', width: W, height: H })]),
+      scene('Depoimento', 6, [transitions.circleOpen({ color: '#FFF4EA', width: W, height: H })]),
+    ] });
+    applyRecipe(p, 'testimonial-rich', assembled === undefined ? {} : { assembled }, { scene: 1, at });
+    return p.scenes[1].layers;
+  };
+
+  it('after a cover (auto): card, stars, quote and author are on screen on the first frame; the marker and counter still play', async () => {
+    const ls = await withCover();
+    for (const name of ['Card', 'Aspas', 'Estrela 1', 'Estrela 5', 'Frase 1', 'Avatar', 'Autor', 'Cargo', 'Contador'])
+      expect(shownAt0(ls.find((l) => l.name === name)!), name).toBe(true);
+    const band = ls.find((l) => l.name.startsWith('Marca-texto'))!;
+    expect(band.keyframes.scaleX[0].time).toBeGreaterThan(0.1);
+    const counter = ls.find((l) => l.name === 'Contador')!;
+    expect(counter.type === 'procedural' && (counter.props.params as { delay: number }).delay).toBeCloseTo(0.2, 6);
+    // and the cover stays on top
+    expect(ls.at(-1)!.name).toBe('Transição · círculo abre');
+  });
+
+  it('no cover, or placed later in the scene: built as before (words in one by one); assembled overrides both ways', async () => {
+    const quote = (ls: Layer[]) => ls.find((l) => l.name === 'Frase 1')!;
+    expect(quote(make().scenes[0].layers).type === 'text' && !!(quote(make().scenes[0].layers) as Extract<Layer, { type: 'text' }>).props.animator).toBe(true);
+    expect(shownAt0(quote(await withCover(undefined, 0.5)))).toBe(false);
+    expect(shownAt0(quote(await withCover(false)))).toBe(false);
+    expect(shownAt0(quote(make({ assembled: true }).scenes[0].layers))).toBe(true);
+  });
+
+  it('assembled lints clean in every format and keeps the reading-time refusal', () => {
+    for (const aspect of ['9:16', '1:1', '16:9'] as const) {
+      const v = validateProject(JSON.parse(JSON.stringify(make({ assembled: true }, aspect, 5))));
+      expect(v.ok ? [] : v.issues).toEqual([]);
+      if (v.ok) expect(lintProject(v.project).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
+    }
+    expect(() => make({ assembled: true, highlight: '', quote: 'Uma frase bem longa que precisa de muito tempo para ser lida inteira por quem assiste ao vídeo no celular' }, '9:16', 2)).toThrow(/frase longa demais/);
+  });
+});

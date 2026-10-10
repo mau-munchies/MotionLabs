@@ -7,8 +7,8 @@
  */
 export interface HtmlProblem {
   text: string;
-  kind: 'cut' | 'ellipsis' | 'covered';
-  /** cut: which side; covered: what covers it (tag.class) */
+  kind: 'cut' | 'ellipsis' | 'covered' | 'ghost';
+  /** cut: which side; covered: what covers it (tag.class); ghost: the other text fused with it */
   where?: string;
 }
 
@@ -77,6 +77,7 @@ export async function htmlOverflow(root: Element, w: number, h: number, lines?: 
       return !/^(absolute|fixed)$/.test(cs.position) && cs.display !== 'inline' && cs.display !== 'contents';
     };
     const opaques = [...box.querySelectorAll('*')].filter((e) => e.tagName !== 'STYLE' && opaque(e, host) && flow(e));
+    const ghosts: { text: string; rects: DOMRect[] }[] = [];
     const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
       const text = node.data.replace(/\s+/g, ' ').trim();
@@ -91,6 +92,8 @@ export async function htmlOverflow(root: Element, w: number, h: number, lines?: 
       range.selectNodeContents(node);
       const rects = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
       if (!rects.length) continue;
+      // half-faded (a crossfade between two states in place): kept to pair with another one over it
+      if (op >= 0.25 && op <= 0.75) ghosts.push({ text, rects });
       // the visible area: the layer box ∩ every ancestor that clips (per axis)
       const clip = { x0: boxRect.left, y0: boxRect.top, x1: boxRect.right, y1: boxRect.bottom };
       for (let a: Element | null = el; a && a !== host; a = a.parentElement) {
@@ -164,6 +167,21 @@ export async function htmlOverflow(root: Element, w: number, h: number, lines?: 
         seen.add(text);
       }
     }
+    // ghost (blind round 3: "texto-fantasma no crossfade"): two different texts, both half-faded, one over the other —
+    // the two states of a crossfade fused in the same place
+    const area = (r: DOMRect) => r.width * r.height;
+    const inter = (a: DOMRect, b: DOMRect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    const paired = new Set<string>();
+    for (let i = 0; i < ghosts.length; i++)
+      for (let j = i + 1; j < ghosts.length; j++) {
+        const a = ghosts[i];
+        const b = ghosts[j];
+        if (a.text === b.text || paired.has(a.text) || paired.has(b.text)) continue;
+        if (!a.rects.some((p) => b.rects.some((q) => inter(p, q) >= 0.25 * Math.min(area(p), area(q))))) continue;
+        out.push({ text: a.text, kind: 'ghost', where: b.text });
+        paired.add(a.text);
+        paired.add(b.text);
+      }
     return out;
   } finally {
     host.remove();

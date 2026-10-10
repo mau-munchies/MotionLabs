@@ -3,10 +3,11 @@
  * ("Rota", a group-running app). Copy the structure — not the copy, not the look (create your own identity):
  *   - ready-made style (tech-ousado) for fonts, palette and finish; settings.hook filled from the brief;
  *   - hook readable by 0.8 s, with live text (word swap) and a slow push-in;
- *   - hero: phone in hand ≥ 45% of the width with the app screen in HTML (a comp on screenComp);
+ *   - hero: the phone itself (phone-frame — an illustrated hand read as clip-art) ≥ 45% of the width, with the app
+ *     screen in HTML (a comp on screenComp);
  *   - metric: bars with a reference ("sozinho") and a closing label (endLabel + trend);
- *   - one transition family, never the same twice: each one born from an element (the word, the phone screen, the
- *     highlighted bar), a whoosh on every cut;
+ *   - one transition family, never the same twice: each one born from a free point or an element that leaves (the
+ *     space under the words, the phone screen, the highlighted bar) — never over text that stays; a whoosh per cut;
  *   - CTA alive to the last frame; synthesized music + sfx (never silent).
  *
  *   node bin/motionlabs.mjs run examples/lancamento-app-v11.ts [out-dir]
@@ -27,7 +28,8 @@ const s = style('tech-ousado');
 const BG = '#0B0F1A', INK = '#F4F6FB', LIME = '#B6FF3B', VIOLET = '#7C5CFF', NEUTRAL = '#2A3142';
 
 // ---------- 1. Hook: "Correr sozinho?" → "junto." on the signature color ----------
-// each word needs its reading time (0.4 s + 0.05 s × letters) before it swaps: one swap fits a 3 s hook
+// each word needs its reading time (0.4 s + 0.05 s × letters) before it swaps: one swap fits a 3 s hook;
+// between the word's entrance and the swap, a "12 correndo agora" pill pops in at 1 s: no still stretch (hook-static)
 const hook = scene('Gancho', 3.0, [
   layer.rect({ name: 'Fundo lima', x: W / 2, y: H / 2, width: W, height: H, color: LIME }),
   s.label('ROTA · CORRIDA EM GRUPO', { name: 'Rótulo', x: W / 2, y: 610, color: BG }),
@@ -37,7 +39,13 @@ const hook = scene('Gancho', 3.0, [
   layer.text('sozinho?', { name: 'Palavra que troca', x: W / 2, y: 1070, size: 150, weight: 900, font: 'Unbounded', color: VIOLET,
     animate: textAnim.rise({ duration: 0.35, stagger: 0.02, swap: { to: 'junto.', at: 1.35 } }),
     keys: { scale: [kf(0, 1, ease.linear), kf(3, 1.06)] } }),
-  transitions.circle({ color: BG, width: W, height: H, cx: W / 2, cy: 1070 }),
+  // live proof that you are not alone, popping in on the beat
+  layer.rect({ name: 'Pílula ao vivo', x: W / 2, y: 1330, width: 780, height: 150, radius: 75, color: BG, start: 1,
+    keys: { scale: [kf(0, 0, ease.backOut), kf(0.45, 1)] } }),
+  layer.text('● 12 CORRENDO AGORA', { name: 'Ao vivo', x: W / 2, y: 1330, size: 46, weight: 700, font: 'JetBrains Mono', color: LIME,
+    start: 1, keys: { scale: [kf(0, 0, ease.backOut), kf(0.45, 1)] } }),
+  // the cover is born from a free point under the pill (over something that stays it reads as a hole)
+  transitions.circle({ color: BG, width: W, height: H, cx: W / 2, cy: 1640 }),
 ]);
 
 // ---------- 2. The app on the phone (HTML screen inside a comp on screenComp) ----------
@@ -70,24 +78,24 @@ const tela = comp('Tela Rota', { width: 564, height: 1204, duration: 6 }, [
   layer.html(screenHtml, { name: 'App Rota', x: 282, y: 602, width: 564, height: 1204, css: screenCss, vars: { rota: 0, km: 0 },
     keys: { 'props.vars.rota': [kf(0.5, 0, ease.inOut), kf(3.2, 100)], 'props.vars.km': [kf(0, 0.2, ease.inOut), kf(3.2, 8.4)] } }), // already running: never a "0 km" on screen
 ]);
-const app = scene('App', 4.0, [
+const app = scene('App', 3.6, [
   layer.rect({ name: 'Fundo', x: W / 2, y: H / 2, width: W, height: H, color: BG }),
   layer.procedural('grid.dots', { name: 'Grade', x: W / 2, y: H / 2, width: W, height: H, opacity: 0.15 }),
   s.label('SEU GRUPO NO MAPA', { name: 'Rótulo app', x: W / 2, y: 120, color: LIME }),
   s.title('Todo mundo\nno mesmo mapa', { name: 'Título app', x: W / 2, y: 262, size: 96, fit: true, color: INK, animate: textAnim.words({ duration: 0.4, stagger: 0.06 }) }),
-  layer.component('phone-hand', { name: 'Celular', x: W / 2, y: H / 2 + 60, width: W, height: H, start: 0,
-    params: { screenComp: tela.id, tilt: -5, exit: false, skin: '#C98E6A', sleeve: VIOLET } }),
+  layer.component('phone-frame', { name: 'Celular', x: W / 2, y: H / 2 + 60, width: W, height: H, start: 0,
+    params: { screenComp: tela.id, tilt: -5, exit: false, frame: '#C9CCD3' } }), // a light frame: a dark one vanishes on the night background
 ]);
 
 // ---------- 3. Result: km per week, with the "alone" reference and a closing label ----------
-const result = scene('Resultado', 3.8, [
+const result = scene('Resultado', 4.2, [
   layer.rect({ name: 'Fundo', x: W / 2, y: H / 2, width: W, height: H, color: BG }),
-  s.label('RESULTADO MÉDIO · 6 SEMANAS', { name: 'Rótulo resultado', x: W / 2, y: 420, color: LIME, animate: textAnim.words({ delay: 0.35 }) }),
-  s.title('Mais km\npor semana', { name: 'Título resultado', x: W / 2, y: 610, size: 104, color: INK, animate: textAnim.words({ delay: 0.45 }) }),
+  s.label('RESULTADO MÉDIO · 6 SEMANAS', { name: 'Rótulo resultado', x: W / 2, y: 420, color: LIME, animate: textAnim.words({ delay: 0.6 }) }),
+  s.title('Mais km\npor semana', { name: 'Título resultado', x: W / 2, y: 610, size: 104, color: INK, animate: textAnim.words({ delay: 0.7 }) }),
   // big enough to read "before → after" without the caption: values and labels ≥ ~40 px on screen
   layer.procedural('chart.bars', { name: 'Gráfico', x: W / 2, y: 1250, width: 980, height: 840, params: {
     values: [12, 14, 13, 22, 26, 31], labels: 'S1|S2|S3|S4|S5|S6', color: NEUTRAL, highlight: 5, highlightColor: LIME,
-    showValues: true, suffix: ' km', textColor: INK, font: 'Inter', fontSize: 40, labelSize: 40, delay: 0.8, stagger: 0.09,
+    showValues: true, suffix: ' km', textColor: INK, font: 'Inter', fontSize: 40, labelSize: 40, delay: 0.8, stagger: 0.07, grow: 0.55,
     baseline: 13, baselineLabel: 'sozinho', baselineColor: '#8A93A8', trend: true, trendColor: VIOLET, endLabel: '+138%',
   } }),
 ]);
@@ -108,7 +116,7 @@ const p = project({
   scenes: [hook, app, result, cta],
 });
 // transitions, one family (shapes born from an element), never the same twice in a row:
-// hook → app: the circle grows from the swapped word (above); app → result: the camera dives into the phone screen;
+// hook → app: the circle grows from the free space under the words (above); app → result: the camera dives into the phone screen;
 // result → CTA: an iris closes on the highlighted bar and opens on the brand
 const celular = p.scenes[1].layers.find((l) => l.name === 'Celular');
 // the screen carried into the result scene hands over to the chart: it stays 0.8 s and fades under the title (handoff)

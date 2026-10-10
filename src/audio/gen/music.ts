@@ -359,7 +359,48 @@ const PROG: Record<MusicStyle, number[]> = {
   cinematic: [0, 5, 3, 4], // i – VI – iv – v → I (picardy)
 };
 
-export function generateMusic(o: MusicOptions): MusicResult {
+export interface MusicPlan {
+  style: MusicStyle;
+  bpm: number;
+  /** seconds per beat (60 / bpm) */
+  beat: number;
+  /** seconds per bar (4 beats) */
+  barSec: number;
+  /** first downbeat: beats fall on offset + k·beat (settings.beat.offset) */
+  offset: number;
+  key: string;
+  seed: number;
+  duration: number;
+  /** where the full groove starts */
+  drop: number;
+  /** the final hit on the tonic */
+  resolveAt: number;
+  sections: MusicSection[];
+}
+
+/**
+ * The soundtrack's timing WITHOUT generating or writing anything: the tempo, beat/bar length, grid offset, drop, final
+ * hit and sections that generateMusic / musicAsset produce with the same options (they use this very function). Size
+ * the scenes with it before the project exists: musicPlan → build → writeProject → musicAsset (same options).
+ */
+export function musicPlan(o: MusicOptions): MusicPlan {
+  const t = timing(o);
+  return {
+    style: o.style, bpm: t.bpm, beat: t.beat, barSec: t.bar, offset: round(t.off, 6), key: t.key.name, seed: t.seed, duration: t.D,
+    drop: round(t.drop), resolveAt: round(t.resolveAt), sections: sectionsOf(t.drop, t.resolveAt, t.D),
+  };
+}
+
+function sectionsOf(drop: number, resolveAt: number, D: number): MusicSection[] {
+  return [
+    ...(drop > 0 ? [{ name: 'intro' as const, start: 0, end: round(drop) }] : []),
+    { name: 'drop', start: round(drop), end: round(resolveAt) },
+    { name: 'final', start: round(resolveAt), end: round(D) },
+  ];
+}
+
+/** validated options → tempo, grid and structure (shared by musicPlan and generateMusic) */
+function timing(o: MusicOptions) {
   const style = o.style;
   const info = STYLE_INFO[style];
   if (!info) throw new Error(`estilo de trilha desconhecido: ${style} (use: ${MUSIC_STYLES.join(', ')})`);
@@ -393,6 +434,11 @@ export function generateMusic(o: MusicOptions): MusicResult {
   let drop = T ?? off + introBars * bar;
   if (T === undefined && drop < beat) drop = 0;
   if (T !== undefined && resolveAt - T < 2 * beat - 1e-6) throw new Error(`dropAt ${T} s fica a menos de 2 batidas do final (${round(resolveAt, 2)} s): aproxime o drop do início ou passe resolveAt`);
+  return { style, bpm, beat, bar, off, resolveAt, drop, key, seed, D };
+}
+
+export function generateMusic(o: MusicOptions): MusicResult {
+  const { style, bpm, beat, bar, off, resolveAt, drop, key, seed, D } = timing(o);
   const n = Math.round(D * SR);
   const ctx: Ctx = {
     seed, bpm, beat, bar, D, drop, resolveAt, off, root: key.root, minor: key.minor, scale: key.minor ? MINOR : MAJOR,
@@ -439,11 +485,7 @@ export function generateMusic(o: MusicOptions): MusicResult {
     mix.r[n - 1 - k] *= g;
   }
   const rep = master(mix, o.lufs ?? -14, -1);
-  const sections: MusicSection[] = [
-    ...(drop > 0 ? [{ name: 'intro' as const, start: 0, end: round(drop) }] : []),
-    { name: 'drop', start: round(drop), end: round(resolveAt) },
-    { name: 'final', start: round(resolveAt), end: round(D) },
-  ];
+  const sections = sectionsOf(drop, resolveAt, D);
   return {
     style, left: mix.l, right: mix.r, sampleRate: SR, duration: n / SR, bpm, beatsPerBar: 4, offset: round(off, 6), key: key.name, seed,
     sections, drop: round(drop), resolveAt: round(resolveAt),

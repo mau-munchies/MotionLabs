@@ -13,13 +13,13 @@
   },
   "scenes": [
     {
-      "id": "sc_10f348cd9f",
+      "id": "sc_f690ad9018",
       "name": "Oferta",
       "start": 0,
       "duration": 4.4,
       "layers": [
         {
-          "id": "ly_f2f0402276",
+          "id": "ly_b0a8a6d86a",
           "name": "Fundo gradiente",
           "visible": true,
           "locked": false,
@@ -116,7 +116,7 @@
           }
         },
         {
-          "id": "ly_e91bd1af64",
+          "id": "ly_82a3144556",
           "name": "OFERTA",
           "visible": true,
           "locked": false,
@@ -176,7 +176,7 @@
           }
         },
         {
-          "id": "ly_f1f5990c83",
+          "id": "ly_a8f04d489c",
           "name": "Preço com desconto",
           "visible": true,
           "locked": false,
@@ -194,7 +194,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_d6831cbb28",
+                "id": "kf_2ae9943a87",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -206,7 +206,7 @@
                 }
               },
               {
-                "id": "kf_f9a9387dad",
+                "id": "kf_d6d39b64cd",
                 "time": 0.12,
                 "value": 1,
                 "easing": {
@@ -234,7 +234,7 @@
           }
         },
         {
-          "id": "ly_896ce391a7",
+          "id": "ly_0a509a5856",
           "name": "Câmera · aproximação",
           "visible": true,
           "locked": false,
@@ -252,7 +252,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_4b4c9a8e6b",
+                "id": "kf_2f969dcfb6",
                 "time": 0,
                 "value": 1,
                 "easing": {
@@ -264,7 +264,7 @@
                 }
               },
               {
-                "id": "kf_c18eb846db",
+                "id": "kf_d412842795",
                 "time": 4.4,
                 "value": 1.08,
                 "easing": {
@@ -274,7 +274,7 @@
             ],
             "x": [
               {
-                "id": "kf_e76f08ac04",
+                "id": "kf_5a50e9bd0b",
                 "time": 0,
                 "value": 540,
                 "easing": {
@@ -286,7 +286,7 @@
                 }
               },
               {
-                "id": "kf_f0e0b3ee5b",
+                "id": "kf_b985ce141b",
                 "time": 4.4,
                 "value": 540,
                 "easing": {
@@ -296,7 +296,7 @@
             ],
             "y": [
               {
-                "id": "kf_5709e31bfa",
+                "id": "kf_ecc864398c",
                 "time": 0,
                 "value": 960,
                 "easing": {
@@ -308,7 +308,7 @@
                 }
               },
               {
-                "id": "kf_9aa4e32fea",
+                "id": "kf_a7b8d5045e",
                 "time": 4.4,
                 "value": 960,
                 "easing": {
@@ -331,7 +331,7 @@
           }
         },
         {
-          "id": "ly_fe36865e62",
+          "id": "ly_0ac6ede045",
           "name": "Transição · faixa 1",
           "visible": true,
           "locked": false,
@@ -349,7 +349,7 @@
           "keyframes": {
             "y": [
               {
-                "id": "kf_244d49dcc5",
+                "id": "kf_7d3278b4ea",
                 "time": 0,
                 "value": 3823.779321106988,
                 "easing": {
@@ -361,7 +361,7 @@
                 }
               },
               {
-                "id": "kf_b0deff1663",
+                "id": "kf_f2c8dbcd3a",
                 "time": 0.43333333333333335,
                 "value": 960,
                 "easing": {
@@ -384,7 +384,7 @@
           }
         },
         {
-          "id": "ly_eae9ab7872",
+          "id": "ly_d3cc38016a",
           "name": "Transição · faixa 2",
           "visible": true,
           "locked": false,
@@ -402,7 +402,7 @@
           "keyframes": {
             "y": [
               {
-                "id": "kf_0987d5d5fb",
+                "id": "kf_9b00b39ff7",
                 "time": 0,
                 "value": 3823.779321106988,
                 "easing": {
@@ -414,7 +414,7 @@
                 }
               },
               {
-                "id": "kf_36b5373c21",
+                "id": "kf_93a89fe78e",
                 "time": 0.36333333333333334,
                 "value": 960,
                 "easing": {
@@ -437,7 +437,7 @@
           }
         },
         {
-          "id": "ly_4bcd12ec2d",
+          "id": "ly_7587de342e",
           "name": "Transição · faixa 3",
           "visible": true,
           "locked": false,
@@ -455,7 +455,7 @@
           "keyframes": {
             "y": [
               {
-                "id": "kf_28844550d0",
+                "id": "kf_070d918c0b",
                 "time": 0,
                 "value": 3823.779321106988,
                 "easing": {
@@ -467,7 +467,7 @@
                 }
               },
               {
-                "id": "kf_9590f1820c",
+                "id": "kf_4632be97c9",
                 "time": 0.29333333333333333,
                 "value": 960,
                 "easing": {
@@ -492,13 +492,13 @@
       ]
     },
     {
-      "id": "sc_0c6f696335",
+      "id": "sc_98c29c78fe",
       "name": "Contagem",
       "start": 4.4,
       "duration": 5,
       "layers": [
         {
-          "id": "ly_3d531a428d",
+          "id": "ly_6672f6221c",
           "name": "Contagem regressiva",
           "visible": true,
           "locked": false,
@@ -513,30 +513,7 @@
           "scaleY": 1,
           "rotation": 0,
           "opacity": 1,
-          "keyframes": {
-            "opacity": [
-              {
-                "id": "kf_5e3649687c",
-                "time": 0,
-                "value": 0,
-                "easing": {
-                  "type": "cubicBezier",
-                  "x1": 0.16,
-                  "y1": 1,
-                  "x2": 0.3,
-                  "y2": 1
-                }
-              },
-              {
-                "id": "kf_acbd2fc5f0",
-                "time": 0.12,
-                "value": 1,
-                "easing": {
-                  "type": "linear"
-                }
-              }
-            ]
-          },
+          "keyframes": {},
           "presetIn": null,
           "presetOut": null,
           "type": "component",
@@ -549,6 +526,7 @@
               "units": "DIAS|HORAS|MIN|SEG",
               "go": "AGORA",
               "label": "ACABA EM",
+              "labelPos": "above",
               "ring": true,
               "color": "#FF5A36",
               "goColor": "",
@@ -563,7 +541,7 @@
           }
         },
         {
-          "id": "ly_f468bf95be",
+          "id": "ly_acb96cbfff",
           "name": "Risco 1",
           "visible": true,
           "locked": false,
@@ -581,7 +559,7 @@
           "keyframes": {
             "x": [
               {
-                "id": "kf_9b3f4a51d8",
+                "id": "kf_cd2afac4fd",
                 "time": 0,
                 "value": -756,
                 "easing": {
@@ -593,7 +571,7 @@
                 }
               },
               {
-                "id": "kf_65a979e02e",
+                "id": "kf_1df61bc43d",
                 "time": 0.26666666666666666,
                 "value": 1836,
                 "easing": {
@@ -617,7 +595,7 @@
           }
         },
         {
-          "id": "ly_056bec365a",
+          "id": "ly_7d5efbb51e",
           "name": "Risco 2",
           "visible": true,
           "locked": false,
@@ -635,7 +613,7 @@
           "keyframes": {
             "x": [
               {
-                "id": "kf_94001e2fb6",
+                "id": "kf_87225d5b5b",
                 "time": 0,
                 "value": -756,
                 "easing": {
@@ -647,7 +625,7 @@
                 }
               },
               {
-                "id": "kf_96a04c9d5a",
+                "id": "kf_03be95a02a",
                 "time": 0.21666666666666667,
                 "value": 1836,
                 "easing": {
@@ -671,7 +649,7 @@
           }
         },
         {
-          "id": "ly_8d562e5c73",
+          "id": "ly_ed6bee142e",
           "name": "Painel",
           "visible": true,
           "locked": false,
@@ -689,7 +667,7 @@
           "keyframes": {
             "x": [
               {
-                "id": "kf_22ac72148e",
+                "id": "kf_57b7f05111",
                 "time": 0,
                 "value": -864,
                 "easing": {
@@ -701,7 +679,7 @@
                 }
               },
               {
-                "id": "kf_f0682f6228",
+                "id": "kf_fa49f0ab6d",
                 "time": 0.16666666666666666,
                 "value": 540,
                 "easing": {
@@ -727,13 +705,13 @@
       ]
     },
     {
-      "id": "sc_ad44bcb51b",
+      "id": "sc_1cc62d5f8c",
       "name": "Chamada",
       "start": 9.4,
       "duration": 4.4,
       "layers": [
         {
-          "id": "ly_279d905f96",
+          "id": "ly_f8cff383fa",
           "name": "Fundo gradiente",
           "visible": true,
           "locked": false,
@@ -830,7 +808,7 @@
           }
         },
         {
-          "id": "ly_e105506fdb",
+          "id": "ly_e03056d09b",
           "name": "Título · Só hoje",
           "visible": true,
           "locked": false,
@@ -888,7 +866,7 @@
           }
         },
         {
-          "id": "ly_080a507552",
+          "id": "ly_92b9e77951",
           "name": "Botão de compra clicado",
           "visible": true,
           "locked": false,
@@ -906,7 +884,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_c4ac572572",
+                "id": "kf_98cd6b00a1",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -918,7 +896,7 @@
                 }
               },
               {
-                "id": "kf_e0ae8e21ca",
+                "id": "kf_1ceb2b0efe",
                 "time": 0.12,
                 "value": 1,
                 "easing": {
@@ -948,7 +926,7 @@
           }
         },
         {
-          "id": "ly_254b61b9ee",
+          "id": "ly_f91321c295",
           "name": "Câmera · aproximação",
           "visible": true,
           "locked": false,
@@ -966,7 +944,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_e1caa38b63",
+                "id": "kf_96aa2492e3",
                 "time": 0,
                 "value": 1,
                 "easing": {
@@ -978,7 +956,7 @@
                 }
               },
               {
-                "id": "kf_f221205a9c",
+                "id": "kf_5cbad5774e",
                 "time": 4.4,
                 "value": 1.06,
                 "easing": {
@@ -988,7 +966,7 @@
             ],
             "x": [
               {
-                "id": "kf_47680a42d0",
+                "id": "kf_ba2e8703b2",
                 "time": 0,
                 "value": 540,
                 "easing": {
@@ -1000,7 +978,7 @@
                 }
               },
               {
-                "id": "kf_964c00cc1c",
+                "id": "kf_364a5d8dcf",
                 "time": 4.4,
                 "value": 540,
                 "easing": {
@@ -1010,7 +988,7 @@
             ],
             "y": [
               {
-                "id": "kf_1a77f80bd5",
+                "id": "kf_3f6465b099",
                 "time": 0,
                 "value": 960,
                 "easing": {
@@ -1022,7 +1000,7 @@
                 }
               },
               {
-                "id": "kf_3af14a08b6",
+                "id": "kf_62529c57de",
                 "time": 4.4,
                 "value": 960,
                 "easing": {

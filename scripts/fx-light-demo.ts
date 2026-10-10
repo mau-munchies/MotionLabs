@@ -29,6 +29,10 @@ const neon = scene('Neon', 3, [
     effects: [fx.sheen({ name: 'brilho', at: 1.3, duration: 0.9, width: 160, intensity: 1.4 })],
     keys: { scale: [kf(0.7, 1, ease.inOut), kf(3, 1.05)] },
   }),
+  // the title settles at ~1 s: the line under it arrives right after, so the opening never sits still (hook-static)
+  layer.text('bloom · glow · sheen', {
+    name: 'Apoio', x: W / 2, y: H / 2 + 135, size: 84, weight: 700, color: '#C9D2FF', animate: textAnim.words({ delay: 1.0, stagger: 0.1 }),
+  }),
 ]);
 
 // 2 — bloom: a sun and a word bright enough to bleed light, the bloom rising

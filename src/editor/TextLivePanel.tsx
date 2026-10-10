@@ -10,6 +10,7 @@ import { swapEvery, swapTargets, typingRate } from '../model/textAnimatorLive';
 import { useEditor } from '../state/store';
 import { ColorField, NumberField, Section } from './ui';
 import { effectOf, highlightWord, setEffect, setSpans, type Effect } from './textLive';
+import { CONTENT } from './contentDefaults';
 
 type Typing = NonNullable<TextAnimator['typing']>;
 type Scramble = NonNullable<TextAnimator['scramble']>;
@@ -111,7 +112,7 @@ export function TextLiveSection({ layer }: { layer: Layer }) {
             <span>Todas juntas</span>
           </label>
           <label className="field checkbox">
-            <input type="checkbox" checked={!!anim.scramble.color} onChange={(e) => scramble('color+', (s) => void (s.color = e.target.checked ? '#FBC751' : undefined))} />
+            <input type="checkbox" checked={!!anim.scramble.color} onChange={(e) => scramble('color+', (s) => void (s.color = e.target.checked ? CONTENT.highlight : undefined))} />
             <span>Cor enquanto embaralha</span>
           </label>
           {anim.scramble.color && <ColorField label="Cor" value={anim.scramble.color} onChange={(c) => scramble('color', (s) => void (s.color = c))} />}
@@ -136,7 +137,7 @@ export function TextLiveSection({ layer }: { layer: Layer }) {
               tooltip="Tempo entre uma letra e a próxima" onChange={(v) => swap('stagger', (s) => void (s.stagger = v))} />
           </div>
           <label className="field checkbox">
-            <input type="checkbox" checked={!!anim.swap.color} onChange={(e) => swap('color+', (s) => void (s.color = e.target.checked ? '#FBC751' : undefined))} />
+            <input type="checkbox" checked={!!anim.swap.color} onChange={(e) => swap('color+', (s) => void (s.color = e.target.checked ? CONTENT.highlight : undefined))} />
             <span>Cor própria nas palavras novas</span>
           </label>
           {anim.swap.color && <ColorField label="Cor" value={anim.swap.color} onChange={(c) => swap('color', (s) => void (s.color = c))} />}
@@ -148,7 +149,7 @@ export function TextLiveSection({ layer }: { layer: Layer }) {
         <input data-testid="live-highlight-word" placeholder="palavra a destacar" value={word} onChange={(e) => setWord(e.target.value)} />
         <button className="small" data-testid="live-highlight-apply" disabled={!word || !layer.props.content.includes(word)}
           title="Divide o texto em trechos e pinta esta palavra"
-          onClick={() => useEditor.getState().commit(onText(id, (l) => setSpans(l, highlightWord(l.props.content, word, '#FBC751'))))}>
+          onClick={() => useEditor.getState().commit(onText(id, (l) => setSpans(l, highlightWord(l.props.content, word, CONTENT.highlight))))}>
           Destacar palavra
         </button>
       </div>
@@ -163,7 +164,7 @@ export function TextLiveSection({ layer }: { layer: Layer }) {
               <input data-testid={`live-span-text-${i}`} style={{ flex: '1 1 160px', minWidth: 0 }} value={s.text} onChange={(e) => span(i, 'text', (x) => void (x.text = e.target.value))} />
               <label className="field checkbox" title="Cor própria neste trecho">
                 <input type="checkbox" data-testid={`live-span-colored-${i}`} checked={!!s.color}
-                  onChange={(e) => span(i, 'color+', (x) => void (x.color = e.target.checked ? '#FBC751' : undefined))} />
+                  onChange={(e) => span(i, 'color+', (x) => void (x.color = e.target.checked ? CONTENT.highlight : undefined))} />
                 <span>Cor</span>
               </label>
               {s.color && <ColorField label="" value={s.color} onChange={(c) => span(i, 'color', (x) => void (x.color = c))} />}

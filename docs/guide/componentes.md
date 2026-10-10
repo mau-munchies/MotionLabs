@@ -29,8 +29,9 @@ pelo `screen`.
 `phone-hand` é o mesmo aparelho (mesma tela e `screenComp`) segurado por uma mão: `side` `right`/`left`, `skin`, `sleeve`.
 **Mergulho na tela** (`*zoom-through-screen`, layer = id da instância, até o fim da cena): o aparelho e a mão saem do
 quadro com motion blur, o conteúdo da tela segue nítido e a cena seguinte começa com a mesma comp enchendo o quadro
-por `handoff` s (padrão 0,8) e saindo em fade, segurando o último quadro da comp (não volta ao começo); `handoff` ≥ a
-duração da cena = a tela fica a cena inteira.
+por `handoff` s (padrão 0,35; fade nos últimos 60%), segurando o último quadro da comp (não volta ao começo), **por
+baixo** das camadas da cena seguinte — comece as entradas dela no fim do handoff; `handoff` ≥ a duração da cena = a
+tela fica a cena inteira.
 **Tempo da tela:** a `screenComp` roda no tempo da camada (`screenTime: "layer"`, padrão) — o segundo 0 da comp é o
 início da instância, então com a instância começando junto da cena **a tela segue o tempo da cena** (o que a comp faz
 em 2 s aparece 2 s depois do início da cena), sem esticar, qualquer que seja a duração da instância. No mergulho ela

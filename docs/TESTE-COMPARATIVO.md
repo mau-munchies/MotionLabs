@@ -277,3 +277,23 @@ cobertura. No saas: gancho quase parado depois de 0,5 s, palavras pela metade na
 **O crítico deu 8,7/8,6 nesses vídeos**: ele só vê o que o lint vê e superestimou ~1 ponto; a autoavaliação dos criadores
 (7,5/7,5) foi mais certeira. Ações: corrigir as receitas/componentes acima, regras de lint para gancho parado e efeito de
 digitação longo, e o crítico deixa de prometer acima de 8 sem conferência visual.
+
+## Rodada cega 3 da v1.1 (v1.1c, 09/10 ~23h40) — motor 385a81b (correções da rodada 2)
+Mesmo protocolo; critério de parada novo (crítico `ready` + conferência visual). Material: `D:\Motionlabs-bench\results-v11c\`.
+| | Motionlabs | Remotion | HyperFrames |
+|---|---|---|---|
+| saas — avaliador 1 | 7,2 (3º) | **7,9** | 7,6 |
+| saas — avaliador 2 | 7,5 (2º) | 7,0 | **8,0** |
+| app — avaliador 1 | **7,7 (1º)** | 7,3 | 6,9 |
+| app — avaliador 2 | **7,8 (1º)** | 7,4 | 7,0 |
+| **média das 4** | **7,55** | 7,40 | 7,38 |
+| rodada 2 | 7,50 | 7,48 | 7,20 |
+
+**Leitura honesta.** Média praticamente igual à rodada 2, 1º lugar na média, mas longe da meta. As correções funcionaram
+onde miravam: o app saiu de 7,0/7,0 para 7,7/7,8 (1º nos dois) — nenhum dos defeitos da rodada 2 voltou. O saas caiu de
+8,0/8,0 para 7,2/7,5: outro agente, outras escolhas, e defeitos NOVOS que nenhuma regra pega ainda (rótulo do gráfico
+colidindo, botão estourando o quadro no overshoot, toque caindo fora do botão, quadro vazio depois do mergulho com handoff
+curto, texto-fantasma em crossfade, mão "clip-art"). A variação entre execuções do agente (±0,5) ainda é maior que o
+ganho de cada rodada de correções. Para 9: fechar as classes de defeito de forma sistemática (regras por pixels), direção
+criativa no guia (o que os avaliadores elogiaram: corte que liga gancho e produto, pergunta → resposta, payoff) e trocar a
+mão ilustrada pelo celular 3D como padrão do herói.

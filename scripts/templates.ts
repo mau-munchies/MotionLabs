@@ -143,6 +143,8 @@ const TEMPLATES: Template[] = [
     make: (aspect) =>
       build('Depoimentos e prova social', aspect, [['Nota', 3.8], ['Depoimento', 4.4], ['Avaliação', 4.6], ['Assinatura', 3.6]], [
         [0, 'social-proof', { rating: '4,9', line: 'mais de 10 mil clientes satisfeitos', background: INK, color: PAPER, star: AMBER }],
+        // the rating lands at ~1.1 s: a new review arrives right after, so the hook never sits still (hook-static)
+        [0, 'toast', { title: 'Nova avaliação', body: '"Recomendo!"', icon: AMBER, card: PAPER, ink: INK, y: 0.12, hold: 1.7 }, 1.1],
         [0, 'circle-cover', { color: NAVY }],
         [1, 'testimonial-quote', { quote: 'Mudou a forma como eu trabalho', author: 'Nome do Cliente, Cargo', background: NAVY, color: PAPER, accent: AMBER }],
         [1, 'bar-cover', { color: '#1D2A4A' }],

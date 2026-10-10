@@ -38,7 +38,7 @@ import { readGuide } from '../cli/paths';
 import { STYLE_IDS } from '../src/styles';
 import { formatStyle, formatStyleList, requireStyle, writeStyleSheet } from '../src/node/styles';
 import { formatReframe, reframeDir } from '../src/node/reframe';
-import { beatCuts, musicAsset, sfxAsset, sfxForTransitions } from '../src/node/audioGen';
+import { beatCuts, musicAsset, musicPlan, sfxAsset, sfxForTransitions } from '../src/node/audioGen';
 import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
@@ -457,16 +457,19 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         '(substitui a trilha gerada antes), grava settings.beat (grade exata), liga settings.loudness −14 e marca "drop"/"final"; ' +
         'dropAt (segundos ou "scene:<id>") põe o drop (crash + groove) na revelação do produto e resolveAt o acorde final no início do CTA ' +
         '(a grade se desloca e o BPM se ajusta dentro da faixa do estilo). ' +
+        'kind "plan": só o plano da trilha, sem gravar nada (dir não é lido; duration obrigatório): bpm, beat, barSec, offset, drop, resolveAt, sections — ' +
+        'os mesmos que o kind "music" vai usar com as mesmas opções; dimensione as cenas com ele antes de gravar o projeto. ' +
         'kind "sfx": efeito (sfx whoosh|swoosh|pop|click|riser|impact|ding; duration, brightness 0–1, pitch em semitons, seed); ' +
         'com at, entra como clipe sfx com alignPeak (o pico cai em at: riser termina em at, impact/pop/ding atacam em at). ' +
         'kind "sfx-auto": som que acompanha a imagem — whoosh/swoosh em cada transição com cobertura e clique em cada clique de cursor ' +
         '(também dentro de componentes), volume baixo, sem duplicar (rodar de novo não acrescenta); dryRun só planeja; cuts também em cortes secos; ' +
         'reveal (segundos ou "scene:<id>") põe um impacto suave na revelação (revealStyle "riser-hit": subida → impacto). ' +
         'kind "beat-cuts": propõe levar os cortes de cena para settings.beat (every beat|half|bar), mantendo a duração; apply grava; ' +
-        'keep protege cenas de leitura (ids ou números 1-based: a duração delas não muda); a resposta traz scenes = início/duração novos de cada cena.',
+        'nunca encurta uma cena abaixo do tempo de leitura do texto dela (o corte vai para a outra batida vizinha; readingTime false desliga); ' +
+        'keep protege cenas inteiras (ids ou números 1-based: a duração delas não muda); a resposta traz scenes = início/duração novos de cada cena.',
       inputSchema: {
         dir: z.string(),
-        kind: z.enum(['music', 'sfx', 'sfx-auto', 'beat-cuts']),
+        kind: z.enum(['music', 'plan', 'sfx', 'sfx-auto', 'beat-cuts']),
         style: z.enum(['lofi', 'tech', 'corporate', 'trap', 'cinematic']).optional(),
         sfx: z.enum(['whoosh', 'swoosh', 'pop', 'click', 'riser', 'impact', 'ding']).optional(),
         bpm: z.number().optional(),
@@ -487,6 +490,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         reveal: z.union([z.number().min(0), z.string()]).optional().describe('sfx-auto: segundo ou "scene:<id>" da revelação (impacto suave)'),
         revealStyle: z.enum(['hit', 'riser-hit']).default('hit').describe('sfx-auto: só impacto, ou subida → impacto'),
         keep: z.array(z.union([z.string(), z.number().int()])).optional().describe('beat-cuts: cenas que não mudam de duração (id ou número 1-based)'),
+        readingTime: z.boolean().default(true).describe('beat-cuts: nunca encurtar uma cena abaixo do tempo de leitura do texto dela (padrão true)'),
       },
     },
     async (a) =>
@@ -495,8 +499,16 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
           const r = musicAsset(a.dir, { style: a.style ?? 'tech', bpm: a.bpm, key: a.key, seed: a.seed, duration: a.duration, volume: a.volume, add: a.add, dropAt: a.dropAt, resolveAt: a.resolveAt });
           return text(JSON.stringify(r, null, 2));
         }
+        if (a.kind === 'plan') {
+          if (a.duration === undefined) throw new Error('kind "plan" precisa de duration (a duração do vídeo, em segundos)');
+          const num = (v: number | string | undefined, what: string) => {
+            if (v === undefined || typeof v === 'number') return v;
+            throw new Error(`${what}: em segundos no plan ("scene:<id>" só no kind "music", com o projeto gravado)`);
+          };
+          return text(JSON.stringify(musicPlan({ style: a.style ?? 'tech', duration: a.duration, bpm: a.bpm, key: a.key, seed: a.seed, dropAt: num(a.dropAt, 'dropAt'), resolveAt: num(a.resolveAt, 'resolveAt') }), null, 2));
+        }
         if (a.kind === 'sfx-auto') return text(JSON.stringify(sfxForTransitions(a.dir, { dryRun: a.dryRun, cuts: a.cuts, reveal: a.reveal, revealStyle: a.revealStyle }), null, 2));
-        if (a.kind === 'beat-cuts') return text(JSON.stringify(beatCuts(a.dir, { apply: a.apply, every: a.every, keep: a.keep }), null, 2));
+        if (a.kind === 'beat-cuts') return text(JSON.stringify(beatCuts(a.dir, { apply: a.apply, every: a.every, keep: a.keep, readingTime: a.readingTime }), null, 2));
         if (!a.sfx) throw new Error('kind "sfx" precisa de sfx (whoosh, swoosh, pop, click, riser, impact ou ding)');
         const r = sfxAsset(a.dir, a.sfx, { at: a.at, duration: a.duration, brightness: a.brightness, pitch: a.pitch, seed: a.seed, volume: a.volume });
         return text(JSON.stringify(r, null, 2));

@@ -1,11 +1,50 @@
 # Changelog
 
-## 1.1.0 — rascunho (não lançado; a versão do pacote continua 1.0.0)
+## 1.1.1 — em andamento
+
+Correções da rodada cega 3 e atritos dos agentes criadores (nada muda em projetos 1.1.0 além do que está listado).
+
+### Melhorado
+- **Áudio:** `musicPlan({ style, duration, bpm?, key?, seed?, dropAt?, resolveAt? })` (CLI `audio plan`, MCP
+  `audio_generate { kind: "plan" }`) devolve `bpm`, `beat`, `barSec`, `drop`… **sem gravar nada** — os mesmos valores
+  que o `musicAsset` vai usar com as mesmas opções —, para dimensionar as cenas no ritmo antes do `writeProject`.
+  `beat-cuts` nunca encurta uma cena abaixo do tempo de leitura do maior texto dela (a conta do lint): o corte vai
+  para a batida vizinha ou fica; `--ignore-reading` / `readingTime: false` desliga e o `keep` vira exceção.
+- **Transições:** `transitions.circle` e `circleOpen` nascem por padrão no meio da borda de baixo (uma cúpula subindo
+  de fora do conteúdo) em vez do centro, em cima do título; `cx`/`cy` explícitos continuam valendo (receita
+  `circle-cover`: `y` padrão 1).
+- **Texto:** `textAnim.rise` revela por palavra quando o texto tem mais de 8 caracteres (letra a letra deixava
+  palavras pela metade na tela); um `unit` explícito continua valendo.
+- **Receitas:** `zoom-through-screen` com `handoff` padrão 0,35 s (fade nos últimos 60%; a tela fica por baixo da cena
+  seguinte); `hook-kinetic` encadeia a última linha palavra a palavra até ~2 s (o gancho não para);
+  `testimonial-rich` com `assembled` (card já montado no 1º quadro quando a cena abre com uma transição — só o
+  marca-texto e o contador animam); `countdown-launch` com o 1º número já no quadro 0, números que se cruzam sem anel
+  vazio, rótulo acima do anel no 9:16 e duração mínima de leitura.
+- **Lint:** `cover-origin` (a cobertura de transição nasce como um disco de outra cor em cima de texto/card que
+  continua na tela — lê como furo); `hook-static` mede o trecho parado sem a folga da janela (voltou a pegar o caso que
+  a motivou). Refinamentos: `html-overflow` vale também na tela do celular (texto sob o canto, a câmera ou o polegar;
+  sobreposição de propósito: `data-ml-overlap` / `ml-allow-overlap`); `contrast` mede o texto de componentes;
+  `tiny-text` é mais brando com texto de apoio (~40 px no 9:16 ao lado de um título); `final-hold` aceita o pulso
+  pequeno de um CTA vivo; `out-of-frame` ignora o braço do `phone-hand`.
+- **Templates** regenerados sem `hook-static`/`cover-origin`: `depoimentos` (uma avaliação nova chega logo depois da
+  nota), `lancamento-produto`, `app-saas`, `promo-contagem`; `fx-light-demo` com uma linha de apoio que encadeia o
+  gancho.
+
+### Para agentes
+- Núcleo do guia: **o que os avaliadores premiaram** (direção criativa), a cobertura nasce de um elemento que sai ou de
+  um ponto livre, parenting não passa opacidade, a regra dos tempos das receitas (`at` desloca a receita; parâmetros
+  contam a partir dele), o toque mira o centro do botão, `musicPlan` antes de montar e conferência em resolução cheia
+  (`stills --width 1080`). Referência `procedurais`: quando a referência, a tendência e o selo do `chart.bars`
+  aparecem.
+
+## 1.1.0 — 2026-10-10
 
 Qualidade de motion: fluidez de verdade entre keyframes, luz, texto vivo numa camada só, planos 3D com câmera 3D,
-camada HTML para telas de interface e um lint que pega os erros que custaram nota ao agente. Na revalidação às cegas
-(mesmos briefings, agente novo, só a documentação, 2 avaliadores), o Motionlabs ficou em 1º nos 4 rankings, com média
-7,98 (Remotion 7,45, HyperFrames 7,38; na v1.0 eram 7,55 / 7,2 / 7,2).
+camada HTML para telas de interface, modelos 3D, trilha e efeitos sonoros sintetizados e um lint/crítico que pega os
+erros que custaram nota ao agente. Em três rodadas às cegas (mesmos briefings, agente novo, só a documentação, 2
+avaliadores por briefing, mesmos vídeos dos concorrentes) o Motionlabs ficou em 1º na média nas três: 7,98, 7,50 e 7,55
+(Remotion 7,45 / 7,48 / 7,40; HyperFrames 7,38 / 7,20 / 7,38; na v1.0: 7,55 / 7,2 / 7,2). Detalhes e defeitos citados
+em docs/TESTE-COMPARATIVO.md.
 
 ### Novo
 - **Planos 3D:** `rotationX`, `rotationY` e `z` em qualquer camada ou null, todos animáveis; com um deles ≠ 0 a camada

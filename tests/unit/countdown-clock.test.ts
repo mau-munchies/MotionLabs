@@ -153,3 +153,84 @@ describe('countdown (wave-4 notes)', () => {
   });
 });
 
+
+describe('countdown-launch in 9:16 (QA round 3: label on the ring, empty ring before the first number and between numbers, a 3 that barely shows)', () => {
+  const d = Object.fromEntries(Object.entries(countdown.params).map(([k, s]) => [k, (s as { default: unknown }).default]));
+  type K = { time: number; value: number };
+  const opAt = (l: L & { keyframes?: Record<string, K[]> }, c: number) => {
+    const ks = (l.keyframes?.opacity ?? []).map((k) => ({ ...k, time: k.time + (l.start ?? 0) }));
+    if (c < (l.start ?? 0) - 1e-9 || c >= (l.start ?? 0) + (l.duration ?? 6) - 1e-9) return 0;
+    if (!ks.length) return 1;
+    const after = ks.findIndex((k) => k.time > c);
+    if (after < 0) return ks[ks.length - 1].value;
+    if (after === 0) return ks[0].value;
+    const a = ks[after - 1], b = ks[after];
+    return a.value + ((b.value - a.value) * (c - a.time)) / (b.time - a.time);
+  };
+
+  it('the first number is on screen from the first frame, and some number is always visible until the go word', () => {
+    for (const L of [6, 2.3, 10]) {
+      const ls = countdown.build({ ...d, from: 3, hold: L > 4 }, { duration: L }) as (L & { keyframes?: Record<string, K[]> })[];
+      const nums = ls.filter((l) => /^n\d$/.test(l.name!));
+      expect(opAt(nums[0], 0)).toBe(1);
+      const go = ls.find((l) => l.name === 'já')!;
+      // (the last number gives way to the go word, which grows from 0: checked up to just before it)
+      for (let c = 0; c < (go.start ?? 6) - 0.07; c += 0.01) expect(Math.max(...nums.map((l) => opAt(l, c))), `${L} s at comp ${c.toFixed(2)}`).toBeGreaterThan(0.4);
+    }
+  });
+
+  it('the recipe puts the label above the ring in 9:16 (inside elsewhere); above, the label clears the ring stroke', () => {
+    const lay = (aspect: '9:16' | '16:9') => {
+      const p = project({ name: 'c', aspect, scenes: [scene('s', 5, [])] });
+      applyRecipe(p, 'countdown-launch', { from: 3 }, { scene: 0 });
+      const inst = p.scenes[0].layers.find((l) => l.type === 'component')!;
+      return inst.type === 'component' ? inst.props.params : {};
+    };
+    expect(lay('9:16').labelPos).toBe('above');
+    expect(lay('16:9').labelPos).toBe('inside');
+    const ls = countdown.build({ ...d, labelPos: 'above' }) as (L & { y?: number; props?: { size?: number } })[];
+    const label = ls.find((l) => l.name === 'rótulo')!;
+    const ring = ls.find((l) => l.name === 'anel')!;
+    // the ring's top edge (radius 300 + half the 26 px stroke) sits below the label's bottom (44 px text)
+    expect((ring.y ?? 0) - 300 - 13).toBeGreaterThan((label.y ?? 0) + 22);
+    // and the instance has no fade: the first number shows on the scene's first frame
+    const p = project({ name: 'c', aspect: '9:16', scenes: [scene('s', 5, [])] });
+    applyRecipe(p, 'countdown-launch', { from: 3 }, { scene: 0 });
+    expect(p.scenes[0].layers.find((l) => l.type === 'component')!.keyframes.opacity).toBeUndefined();
+  });
+
+  it('a length too short to read grows to ~0.6 s per number + 0.5 s for the go word, with a note', () => {
+    const p = project({ name: 'c', aspect: '9:16', scenes: [scene('s', 4, [])] });
+    const r = applyRecipe(p, 'countdown-launch', { from: 3, length: 2.2 }, { scene: 0 });
+    expect(p.scenes[0].layers.find((l) => l.type === 'component')!.duration).toBeCloseTo(2.3, 6);
+    expect(r.notes.join(' ')).toMatch(/usei 2\.3 s/);
+    const ok = project({ name: 'c', aspect: '9:16', scenes: [scene('s', 4, [])] });
+    expect(applyRecipe(ok, 'countdown-launch', { from: 3, length: 3 }, { scene: 0 }).notes.join(' ')).not.toMatch(/curto demais/);
+  });
+});
+
+describe('countdown-launch picks the launch clock for a launch (QA round 3: a generic 3-2-1 with no date)', () => {
+  const mode = (params: Record<string, unknown>) => {
+    const p = project({ name: 'c', aspect: '9:16', scenes: [scene('s', 5, [])] });
+    applyRecipe(p, 'countdown-launch', params, { scene: 0 });
+    const inst = p.scenes[0].layers.find((l) => l.type === 'component')!;
+    return inst.type === 'component' ? inst.props.params : {};
+  };
+  it('a date or a launch label → clock; otherwise numbers; an explicit mode wins', () => {
+    expect(mode({}).mode).toBe('numbers');
+    expect(mode({ date: '15 DE NOVEMBRO' }).mode).toBe('clock');
+    expect(mode({ label: 'LANÇA EM' }).mode).toBe('clock');
+    expect(mode({ label: 'LANÇAMENTO EM' }).mode).toBe('clock');
+    expect(mode({ label: 'AO VIVO EM' }).mode).toBe('numbers');
+    expect(mode({ label: 'LANÇA EM', mode: 'numbers' }).mode).toBe('numbers');
+  });
+  it('the date is drawn under the clock (and under the ring), inside the canvas', () => {
+    const d = Object.fromEntries(Object.entries(countdown.params).map(([k, s]) => [k, (s as { default: unknown }).default]));
+    for (const m of ['clock', 'numbers']) {
+      const date = (countdown.build({ ...d, mode: m, date: '15 DE NOVEMBRO' }) as (L & { y?: number })[]).find((l) => l.name === 'data')!;
+      expect(date.props!.content).toBe('15 DE NOVEMBRO');
+      expect((date.y ?? 0) + 20).toBeLessThanOrEqual(countdown.height);
+    }
+    expect((countdown.build(d) as L[]).some((l) => l.name === 'data')).toBe(false);
+  });
+});

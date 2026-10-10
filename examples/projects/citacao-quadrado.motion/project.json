@@ -13,13 +13,13 @@
   },
   "scenes": [
     {
-      "id": "sc_378ea4071b",
+      "id": "sc_3a1f549d4c",
       "name": "Citação",
       "start": 0,
       "duration": 7,
       "layers": [
         {
-          "id": "ly_4f69bf0865",
+          "id": "ly_812c00b677",
           "name": "Gradiente líquido",
           "visible": true,
           "locked": false,
@@ -59,7 +59,7 @@
           }
         },
         {
-          "id": "ly_9ba3e060ba",
+          "id": "ly_8e4b036c43",
           "name": "Feito é melhor",
           "visible": true,
           "locked": false,
@@ -118,7 +118,7 @@
           }
         },
         {
-          "id": "ly_814171ff83",
+          "id": "ly_70cf240627",
           "name": "Título · — Seu Nome",
           "visible": true,
           "locked": false,
@@ -150,7 +150,7 @@
             "align": "center",
             "color": "#F5F1E8",
             "animator": {
-              "unit": "letter",
+              "unit": "word",
               "order": "forward",
               "seed": 1,
               "clip": true,
@@ -176,7 +176,7 @@
           }
         },
         {
-          "id": "ly_610675ef1e",
+          "id": "ly_598626e0ed",
           "name": "Câmera · aproximação",
           "visible": true,
           "locked": false,
@@ -194,7 +194,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_7c04bb9645",
+                "id": "kf_b059349b8d",
                 "time": 0,
                 "value": 1,
                 "easing": {
@@ -206,7 +206,7 @@
                 }
               },
               {
-                "id": "kf_dc4dff2d76",
+                "id": "kf_a87ce5df68",
                 "time": 7,
                 "value": 1.12,
                 "easing": {
@@ -216,7 +216,7 @@
             ],
             "x": [
               {
-                "id": "kf_1e2e6ff0ce",
+                "id": "kf_66b53e570e",
                 "time": 0,
                 "value": 540,
                 "easing": {
@@ -228,7 +228,7 @@
                 }
               },
               {
-                "id": "kf_a4846afd9b",
+                "id": "kf_ad844ce857",
                 "time": 7,
                 "value": 540,
                 "easing": {
@@ -238,7 +238,7 @@
             ],
             "y": [
               {
-                "id": "kf_78971a947d",
+                "id": "kf_1d58f8f3e0",
                 "time": 0,
                 "value": 540,
                 "easing": {
@@ -250,7 +250,7 @@
                 }
               },
               {
-                "id": "kf_09092bd455",
+                "id": "kf_a06287bcdb",
                 "time": 7,
                 "value": 540,
                 "easing": {
@@ -263,6 +263,11 @@
           "presetOut": null,
           "type": "camera",
           "props": {
+            "mode": "2d",
+            "fov": 40,
+            "orbitX": 0,
+            "orbitY": 0,
+            "dolly": 0,
             "centerX": 540,
             "centerY": 540
           }

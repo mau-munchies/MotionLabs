@@ -202,6 +202,22 @@ export interface BeatCutOptions {
   maxShift?: number;
   /** scenes whose length must not change (reading time): scene ids (or names), or 1-based numbers as the CLI shows them */
   keep?: (string | number)[];
+  /**
+   * never shorten a scene below the reading time of its longest text (the lint's reading-time: 0.4 s + 0.05 s per
+   * letter); the cut goes to the other neighbouring beat instead. Default true — `keep` is for the exceptions
+   */
+  readingTime?: boolean;
+}
+
+/** seconds to read a scene: 0.4 + 0.05 × letters of its longest visible text (the lint's reading-time thresholds) */
+export function sceneReadTime(scene: Scene): number {
+  let chars = 0;
+  for (const l of scene.layers) {
+    // hidden or ghost text (opacity < 0.35, as the lint) is not meant to be read
+    if (l.type !== 'text' || !l.visible || l.opacity < 0.35) continue;
+    chars = Math.max(chars, l.props.content.replace(/\s+/g, '').length);
+  }
+  return chars ? 0.4 + 0.05 * chars : 0;
 }
 
 /** `keep` → 0-based scene indexes; unknown ids/numbers are an error (a typo must not silently protect nothing) */
@@ -236,22 +252,46 @@ export function planBeatCuts(project: Project, o: BeatCutOptions = {}): BeatCutP
   const absorbName = a === scenes.length - 1 ? 'a última cena' : `a cena ${a + 1}`;
   if (a < 0) notes.push('todas as cenas estão protegidas (keep): nenhum corte pode mudar');
   let shift = 0; // how much earlier cuts already moved everything after them
+  // reading time of each scene: a cut never shortens one below it (a scene already under it is never shortened)
+  const read = scenes.map((sc) => (o.readingTime === false ? 0 : sceneReadTime(sc)));
+  const tooShort = (dur: number, change: number, k: number) => change < -1e-9 && dur + change < read[k] - 1e-9;
   for (let i = 1; i <= a; i++) {
     const from = scenes[i].start + shift;
-    const to = off + Math.round((from - off) / step) * step;
-    const delta = to - from;
-    if (Math.abs(delta) < 1e-3) continue;
-    // an earlier cut moves this scene's start, not its length: the scene that ends here only changes by `delta`
-    const prevDur = scenes[i - 1].duration;
-    const restAbsorb = scenes[a].duration - (shift + delta);
-    if (kept.has(i - 1)) notes.push(`corte ${i} → ${i + 1} em ${fmt(from)} s: a cena ${i} está protegida (keep), ficou`);
-    else if (Math.abs(delta) > max + 1e-9) notes.push(`corte ${i} → ${i + 1} em ${fmt(from)} s: a batida mais perto está a ${fmt(Math.abs(delta))} s (limite ${fmt(max)} s), ficou`);
-    else if (prevDur + delta < 0.5) notes.push(`corte ${i} → ${i + 1}: a cena ${i} ficaria com menos de 0,5 s, ficou`);
-    else if (restAbsorb < 0.5) notes.push(`corte ${i} → ${i + 1}: ${absorbName} ficaria curta demais para compensar, ficou`);
-    else {
+    const near = off + Math.round((from - off) / step) * step;
+    if (Math.abs(near - from) < 1e-3) continue;
+    if (kept.has(i - 1)) {
+      notes.push(`corte ${i} → ${i + 1} em ${fmt(from)} s: a cena ${i} está protegida (keep), ficou`);
+      continue;
+    }
+    if (Math.abs(near - from) > max + 1e-9) {
+      notes.push(`corte ${i} → ${i + 1} em ${fmt(from)} s: a batida mais perto está a ${fmt(Math.abs(near - from))} s (limite ${fmt(max)} s), ficou`);
+      continue;
+    }
+    // the nearest beat first; if it would cut a scene's reading time, the beat on the other side
+    const other = near > from ? near - step : near + step;
+    let why = '';
+    let done = false;
+    for (const [k, to] of [near, other].entries()) {
+      const delta = to - from;
+      // an earlier cut moves this scene's start, not its length: the scene that ends here only changes by `delta`
+      const prevDur = scenes[i - 1].duration;
+      const restAbsorb = scenes[a].duration - (shift + delta);
+      const r = prevDur + delta < 0.5 ? `a cena ${i} ficaria com menos de 0,5 s`
+        : restAbsorb < 0.5 ? `${absorbName} ficaria curta demais para compensar`
+        : tooShort(prevDur, delta, i - 1) ? `a cena ${i} ficaria com ${fmt(prevDur + delta)} s, abaixo do tempo de leitura (~${fmt(read[i - 1])} s)`
+        : tooShort(scenes[a].duration - shift, -delta, a) ? `${absorbName} ficaria com ${fmt(restAbsorb)} s, abaixo do tempo de leitura (~${fmt(read[a])} s)`
+        : '';
+      if (r) {
+        why ||= r;
+        continue;
+      }
       cuts.push({ scene: i, from: round(from), to: round(to), delta: round(delta) });
       shift += delta;
+      if (k === 1) notes.push(`corte ${i} → ${i + 1} foi para a batida ${to > from ? 'seguinte' : 'anterior'} (${fmt(to)} s): na mais perto, ${why}`);
+      done = true;
+      break;
     }
+    if (!done) notes.push(`corte ${i} → ${i + 1} em ${fmt(from)} s: ${why}, ficou`);
   }
   if (cuts.length && Math.abs(shift) >= 1e-3)
     notes.push(`${absorbName} ${shift > 0 ? 'encurta' : 'cresce'} ${fmt(Math.abs(shift))} s para o vídeo continuar com ${fmt(total)} s (a trilha foi feita para essa duração)${a < scenes.length - 1 ? '; as cenas protegidas depois dela mantêm início e duração' : ''}`);

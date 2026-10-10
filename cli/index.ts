@@ -48,8 +48,11 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   audio sfx-auto <pasta>         som que acompanha a imagem: whoosh em cada transição com cobertura, clique em cada
                                  clique de cursor (sfx com alignPeak; não duplica) · --dry-run · --cuts (também cortes secos)
                                  · --reveal scene:<id>|s (impacto suave na revelação) --reveal-style hit|riser-hit
+  audio plan --style tech --duration 15   BPM, batida, compasso, drop e final da trilha ANTES do projeto (nada gravado;
+                                 mesmas opções do audio music: --bpm --key --seed --drop-at s --resolve-at s)
   audio beat-cuts <pasta>        propõe levar os cortes de cena para a batida (settings.beat); --apply grava · --every beat|half|bar
                                  · --keep cta,3 (ids ou números: cenas que não mudam de duração); mostra a tabela de tempos novos
+                                 · nunca encurta uma cena abaixo do tempo de leitura do texto dela (--ignore-reading desliga)
   procedural list [--dir <pasta>] [--all]      procedurais disponíveis (embutidos + do projeto) e parâmetros
   procedural test <arquivo.js|nome> [--params JSON] [--seed n] [--stills saida.png] [--dir <pasta>]
                                  compila, testa determinismo e (com --stills) renderiza uma folha de frames
@@ -132,6 +135,7 @@ async function main() {
       apply: { type: 'boolean', default: false },
       cuts: { type: 'boolean', default: false },
       keep: { type: 'string' },
+      'ignore-reading': { type: 'boolean', default: false },
       'drop-at': { type: 'string' },
       'resolve-at': { type: 'string' },
       reveal: { type: 'string' },
@@ -587,7 +591,7 @@ async function main() {
         const every = (o.every ?? 'beat') as 'beat' | 'half' | 'bar';
         if (!['beat', 'half', 'bar'].includes(every)) throw new UsageError(`--every: use beat, half ou bar (veio "${o.every}")`);
         const keep = o.keep ? String(o.keep).split(',').map((k) => k.trim()).filter(Boolean) : undefined;
-        const r = gen.beatCuts(dir, { apply: !!o.apply, every, keep });
+        const r = gen.beatCuts(dir, { apply: !!o.apply, every, keep, readingTime: !o['ignore-reading'] });
         const fmtS = (v: number) => v.toFixed(2);
         const lines = [
           `Grade: ${r.grid.bpm} BPM, 1º tempo ${r.grid.offset}s, passo ${r.grid.step}s (${every})`,
@@ -598,6 +602,23 @@ async function main() {
           ...(r.cuts.length ? ['  cena  id                início   duração', ...r.scenes.map((c) => `  ${String(c.scene).padStart(4)}  ${c.id.slice(0, 16).padEnd(16)}  ${fmtS(c.start).padStart(6)}s  ${fmtS(c.duration).padStart(6)}s${c.kept ? '  (protegida)' : c.changed ? '  *' : ''}`)] : []),
         ].filter(Boolean);
         out(json, lines.join('\n'), r);
+        return;
+      }
+      if (args[0] === 'plan') {
+        const gen = await import('../src/node/audioGen');
+        const style = (o.style ?? 'tech') as (typeof gen.MUSIC_STYLES)[number];
+        if (!gen.MUSIC_STYLES.includes(style)) throw new UsageError(`--style: use ${gen.MUSIC_STYLES.join(', ')} (veio "${o.style}")`);
+        const duration = num(o.duration);
+        if (duration === undefined) throw new UsageError('audio plan precisa de --duration <s> (a duração do vídeo)');
+        const sec = (v: string | undefined, what: string) => (v === undefined ? undefined : Number.isFinite(Number(v)) ? Number(v) : (() => { throw new UsageError(`${what}: em segundos no plan (scene:<id> só no audio music, com o projeto gravado)`); })());
+        const m = gen.musicPlan({ style, duration, bpm: num(o.bpm), key: o.key, seed: num(o.seed), dropAt: sec(o['drop-at'], '--drop-at'), resolveAt: sec(o['resolve-at'], '--resolve-at') });
+        const r3 = (v: number) => Math.round(v * 1000) / 1000;
+        const lines = [
+          `Plano da trilha ${m.style} (nada gravado) · ${Number.isInteger(m.bpm) ? m.bpm : m.bpm.toFixed(2)} BPM · ${m.key} · ${m.duration} s`,
+          `  batida ${r3(m.beat)} s · compasso ${r3(m.barSec)} s · 1º tempo ${m.offset} s${m.drop > 0 ? ` · drop em ${m.drop} s` : ''} · final em ${m.resolveAt} s`,
+          `  cortes na batida: ${m.offset} + k × ${r3(m.beat)} s. Depois de gravar o projeto, rode audio music com as MESMAS opções.`,
+        ];
+        out(json, lines.join('\n'), m);
         return;
       }
       if (args[0] === 'styles' || args[0] === 'music' || args[0] === 'sfx') {

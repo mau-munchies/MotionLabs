@@ -10,7 +10,7 @@ import { assetFile } from './assetPath';
 import { evaluatedLayer, hexToRgb, lerpColor, numAt, valueAt } from '../model/interpolate';
 import { BUILTIN_PROCEDURALS } from '../procedural/library';
 import { PROCEDURAL_PHASES } from '../procedural/library/settle';
-import { resolveParams } from '../procedural/runtime';
+import { makeApi, resolveParams } from '../procedural/runtime';
 import { componentTime, expandComponent, resolveComponent } from '../components/runtime';
 import { clipVolumeAt } from '../audio/envelope';
 import { type Style } from '../styles';
@@ -18,7 +18,7 @@ import { projectBrand, projectStyle } from '../styles/brand';
 import { canonicalPath } from '../model/props';
 import type { Easing, Keyframe, Layer, Project, Scene, TextAnimator, VectorItem } from '../model/schema';
 import { rankCount, splitUnits, unitRanks } from '../model/textAnimator';
-import { apply, layerPose, type Mat } from '../render/geometry';
+import { apply, layerPose, RIPPLE_DURATION, type Mat } from '../render/geometry';
 import { apply4, project3, projectPose, usesPerspective, type ProjectionSettings } from '../render/space3d';
 import { vectorBounds } from '../render/vector';
 import { bundledFamily, textWidthEm } from '../render/textMetrics';
@@ -75,6 +75,11 @@ export const LINT_RULES = [
   'counter-zero',
   'frozen-countdown',
   'overlay-translucent',
+  'cover-origin',
+  'overshoot-frame',
+  'text-collision',
+  'text-crossfade',
+  'chart-sync',
   'text-effect-long',
   'small-product',
   'name-mismatch',
@@ -2362,6 +2367,11 @@ export function lintProject(project: Project, opts: LintOptions = {}): LintIssue
   ruleCounterZero(ctx);
   ruleFrozenCountdown(ctx);
   ruleOverlayTranslucent(ctx);
+  ruleCoverOrigin(ctx);
+  ruleOvershootFrame(ctx);
+  ruleTextCollision(ctx);
+  ruleTextCrossfade(ctx);
+  ruleChartSync(ctx);
   ruleTextEffect(ctx);
   ruleSmallProduct(ctx);
   ruleNames(ctx);
@@ -2975,8 +2985,14 @@ function ruleHookStatic({ project, th, issues }: Ctx) {
   };
   let from: number | null = null;
   let worst: [number, number] | null = null;
+  // alive(t) looks ±HALF around t, so every event bleeds HALF into the stillness on each side: give it back (QA R-37:
+  // a 1.08 s still hook measured 0.58 s) — within the window, which is all that is judged
   const close = (t: number) => {
-    if (from !== null && t - from >= HOOK.still && (!worst || t - from > worst[1] - worst[0])) worst = [from, t];
+    if (from !== null) {
+      const a = from > HOOK.from + 1e-6 ? Math.max(HOOK.from, from - HALF) : from;
+      const b = t < to - 1e-6 ? Math.min(to, t + HALF) : t;
+      if (b - a >= HOOK.still - 1e-6 && (!worst || b - a > worst[1] - worst[0])) worst = [a, b];
+    }
     from = null;
   };
   for (let t = HOOK.from; t <= to + 1e-9; t += 1 / 30) {
@@ -3341,6 +3357,18 @@ function ruleTaps({ project, th, issues }: Ctx) {
           const cy = Math.round((h.rect.y0 + h.rect.y1) / 2);
           report(`scenes[${si}].layers[${li}].props.clicks`, l.name, sc.start + l.start + c.time, h,
             `Mire o centro: no clique (${r2(c.time)} s do cursor) a ponta em (${cx}, ${cy}) na tela — ±${Math.round(TAP_OFF * 100)}% do meio-tamanho de "${h.target.name}".`);
+          // the click ring is drawn where the cursor IS while it plays (0.5 s): a finger leaving right after the tap drags
+          // the ring off the button (blind round 3: "o ripple caiu abaixo do botão")
+          for (let dt = 1 / project.settings.fps; dt <= RIPPLE_DURATION * 0.66 && c.time + dt < windowEnd(l, sc); dt += 1 / project.settings.fps) {
+            const [x, y] = pointToFrame(l, c.time + dt, sc)(0, 0);
+            if (x >= h.rect.x0 && x <= h.rect.x1 && y >= h.rect.y0 && y <= h.rect.y1) continue;
+            issues.push({
+              rule: 'tap-off-center', severity: 'warn', path: `scenes[${si}].layers[${li}].props.points`, layer: l.name, time: r2(sc.start + l.start + c.time + dt),
+              message: `o anel do toque sai de "${h.target.name}" ${r2(dt)} s depois do clique: o cursor se move enquanto o anel ainda aparece e o arrasta para fora do botão`,
+              fix: `Segure o cursor no ponto do clique até ~${r2(RIPPLE_DURATION)} s depois dele (um ponto de cursor em ${r2(c.time + RIPPLE_DURATION)} s no mesmo lugar) antes de sair.`,
+            });
+            break;
+          }
         }
         return;
       }
@@ -3451,7 +3479,7 @@ function ruleFrozenCountdown({ project, issues }: Ctx) {
   });
 }
 
-/** the shapes a component draws at layer time `lt`, in frame px, with how opaque each one is (fill alpha × opacity) */
+/** the shapes (and content pieces: screen precomps, html, pictures) a component draws at layer time `lt`, in frame px, with how opaque each one is */
 function componentShapes(project: Project, layer: Extract<Layer, { type: 'component' }>, lt: number, sc: Scene, charWidth: number): { name: string; rect: Rect; alpha: number }[] {
   const mod = resolveComponent(project, layer.props.ref);
   if (!mod) return [];
@@ -3472,13 +3500,14 @@ function componentShapes(project: Project, layer: Extract<Layer, { type: 'compon
   const out: { name: string; rect: Rect; alpha: number }[] = [];
   for (const l of comp.layers) {
     const t = c - l.start;
-    if (l.type !== 'shape' || !isShown(l) || t < 0 || t >= windowEnd(l, inner)) continue;
+    // shapes, and the content pieces (a screen precomp, an html panel, a picture) — those opaque as drawn
+    if (!['shape', 'comp', 'html', 'image', 'video'].includes(l.type) || !isShown(l) || t < 0 || t >= windowEnd(l, inner)) continue;
     const r = worldRect(l, t, inner, charWidth).rect;
     const pts = [toFrame(r.x0, r.y0), toFrame(r.x1, r.y0), toFrame(r.x1, r.y1), toFrame(r.x0, r.y1)];
     out.push({
       name: `${layer.name} · ${l.name}`,
       rect: { x0: Math.min(...pts.map((q) => q[0])), y0: Math.min(...pts.map((q) => q[1])), x1: Math.max(...pts.map((q) => q[0])), y1: Math.max(...pts.map((q) => q[1])) },
-      alpha: outer * numAt(l, 'opacity', t, { scene: inner }) * colorAlpha(l, t, inner),
+      alpha: outer * numAt(l, 'opacity', t, { scene: inner }) * (l.type === 'shape' ? colorAlpha(l, t, inner) : 1),
     });
   }
   return out;
@@ -3538,5 +3567,369 @@ function ruleOverlayTranslucent({ project, th, issues }: Ctx) {
         }
       });
     }
+  });
+}
+
+/** a growing cover reads as a spot while its disc is this small (diagonal / the frame's short side) */
+const COVER_SPOT = { min: 0.02, max: 0.4, frames: 2 };
+
+/**
+ * cover-origin (blind round 2, QA R-28: "disco creme furando o card do saldo", "bolinha roxa no A de CAOS"): a
+ * transition cover (a shape that grows to cover the frame) born as a small disc ON content still on screen — a text,
+ * a card, a precomp/screen — in another color than what it sits on. While small it reads as a hole or a stain; born
+ * from the background, or from an element of its own color (a circle growing out of the button), it reads as the move.
+ */
+function ruleCoverOrigin({ project, th, issues }: Ctx) {
+  const frame = project.settings;
+  const short = Math.min(frame.width, frame.height);
+  const F = frame.width * frame.height;
+  const step = 1 / frame.fps;
+  /** layer-local time it first covers the frame (a transition cover), else -1 */
+  const coverAt = (c: Layer, sc: Scene) => {
+    for (let lt = 0; lt < windowEnd(c, sc); lt += step) if (isTransientCover(c, sc, c.start + lt, frame, th.charWidth)) return lt;
+    return -1;
+  };
+  project.scenes.forEach((sc, si) => {
+    // the pieces of transitions (a ring then a disc): one growing over another is the transition itself
+    const covers = new Set(sc.layers.filter((l) => isShown(l) && coverAt(l, sc) >= 0));
+    sc.layers.forEach((c, ci) => {
+      if (c.type !== 'shape' || !covers.has(c)) return;
+      // the moment it covers the frame: it must get there growing from small
+      const full = coverAt(c, sc);
+      if (full <= 0) return;
+      let hits = 0;
+      let first: { t: number; under: string; color: string } | null = null;
+      for (let lt = 0; lt < full; lt += step) {
+        if (numAt(c, 'opacity', lt, { scene: sc }) < 0.5) continue;
+        const color = valueAt(c, 'color', lt, { scene: sc });
+        if (typeof color !== 'string' || !color.startsWith('#') || hexToRgb(color)[3] < 0.5) continue;
+        const r = worldRect(c, lt, sc, th.charWidth).rect;
+        const d = Math.hypot(r.x1 - r.x0, r.y1 - r.y0);
+        if (d < COVER_SPOT.min * short || d > COVER_SPOT.max * short) continue;
+        const cx = (r.x0 + r.x1) / 2;
+        const cy = (r.y0 + r.y1) / 2;
+        const t = c.start + lt;
+        const inside = (q: Rect) => cx >= q.x0 && cx <= q.x1 && cy >= q.y0 && cy <= q.y1;
+        let under: string | null = null;
+        // the topmost piece under the disc's centre (drawn last before the cover)
+        for (let ui = ci - 1; ui >= 0 && !under; ui--) {
+          const u = sc.layers[ui];
+          const ut = t - u.start;
+          if (!isShown(u) || covers.has(u) || ut < 0 || ut >= windowEnd(u, sc) || u.type === 'null' || u.type === 'camera' || u.type === 'cursor') continue;
+          if (numAt(u, 'opacity', ut, { scene: sc }) < 0.5) continue;
+          if (u.type === 'component') {
+            const part = componentShapes(project, u, ut, sc, th.charWidth).reverse().find((s) => s.alpha >= 0.5 && inside(s.rect) && rectArea(clipRect(s.rect, frame)) < 0.9 * F);
+            if (part) under = part.name;
+            continue;
+          }
+          const q = worldRect(u, ut, sc, th.charWidth).rect;
+          if (!inside(q) || rectArea(clipRect(q, frame)) >= 0.9 * F) continue;
+          if (u.type === 'text') {
+            const tc = valueAt(u, 'color', ut, { scene: sc });
+            if ((u.props.content.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < 2) continue;
+            if (typeof tc === 'string' && tc.startsWith('#') && contrastRatio(tc, color) < 1.25) continue;
+            under = u.name;
+          } else if (u.type === 'shape') {
+            const uc = valueAt(u, 'color', ut, { scene: sc });
+            if (typeof uc !== 'string' || !uc.startsWith('#') || hexToRgb(uc)[3] < 0.5) continue;
+            // born from an element of its own color: the circle growing out of the button
+            if (contrastRatio(uc, color) < 1.25) break;
+            under = u.name;
+          } else if (u.type === 'html' || u.type === 'comp' || u.type === 'image' || u.type === 'video') under = u.name;
+        }
+        if (!under) continue;
+        hits++;
+        first ??= { t, under, color };
+      }
+      if (hits < COVER_SPOT.frames || !first) return;
+      issues.push({
+        rule: 'cover-origin', severity: 'warn', path: `scenes[${si}].layers[${ci}]`, layer: c.name, time: r2(sc.start + first.t),
+        message: `a transição "${c.name}" nasce como um disco ${first.color} sobre "${first.under}" (${fmt(sc.start + first.t)}, ${hits} quadros): um ponto de outra cor por cima do conteúdo lê como furo ou defeito`,
+        fix: 'Faça a cobertura nascer de uma área vazia do fundo, ou do próprio elemento com a mesma cor (o círculo saindo do botão), ou tire o conteúdo de baixo antes de ela começar.',
+      });
+    });
+  });
+}
+
+/**
+ * overshoot-frame (blind round 3: the CTA button wider than the frame at 12.5 s): a layer that fits the frame at rest
+ * but, while its scale animates (a back/elastic/spring overshoot, a punch), grows past its rest size and crosses the
+ * frame edge for 2 frames or more. An entrance sliding in from off-frame is not this (its centre travels).
+ */
+function ruleOvershootFrame({ project, th, issues }: Ctx) {
+  const { width: W, height: H, fps } = project.settings;
+  const rectOf = (l: Layer, lt: number, sc: Scene) => (l.type === 'component' ? coverRect(project, l, lt, sc, th.charWidth) : worldRect(l, lt, sc, th.charWidth).rect);
+  each(project, (l, sc, _si, _li, at) => {
+    if (!isShown(l) || l.type === 'null' || l.type === 'camera' || l.type === 'cursor' || l.type === 'procedural') return;
+    const kfs = Object.entries(l.keyframes).filter(([k]) => /^scale(X|Y)?$/.test(canonicalPath(k))).flatMap(([, v]) => v);
+    if (kfs.length < 2) return;
+    const end = windowEnd(l, sc);
+    const t0 = Math.max(0, Math.min(...kfs.map((k) => k.time)));
+    const t1 = Math.min(end - 1e-3, Math.max(...kfs.map((k) => k.time)));
+    const rest = rectOf(l, t1, sc);
+    const restArea = rectArea(rest);
+    // touching the edge counts (a button edge to edge reads as bursting the screen): within 1% of it
+    const mx = 0.01 * W;
+    const my = 0.01 * H;
+    const edge = (r: Rect) => r.x0 < mx || r.y0 < my || r.x1 > W - mx || r.y1 > H - my;
+    if (restArea <= 0 || edge(rest)) return; // at the edge at rest: out-of-frame / safe-area's
+    const rc = [(rest.x0 + rest.x1) / 2, (rest.y0 + rest.y1) / 2];
+    let run = 0;
+    let best = 0;
+    let worst: { t: number; r: Rect } | null = null;
+    // an overshoot comes from smaller than the rest size (a slam-in shrinking from huge to its place is not one)
+    let below = false;
+    for (let f = Math.ceil(t0 * fps); f / fps <= t1; f++) {
+      const t = f / fps;
+      const r = rectOf(l, t, sc);
+      if (rectArea(r) < 0.98 * restArea) below = true;
+      if (!below) continue;
+      const out = edge(r);
+      const grown = rectArea(r) > 1.02 * restArea;
+      const still = Math.hypot((r.x0 + r.x1) / 2 - rc[0], (r.y0 + r.y1) / 2 - rc[1]) < 0.03 * Math.max(W, H);
+      if (out && grown && still && numAt(l, 'opacity', t, { scene: sc }) >= 0.5) {
+        run++;
+        if (run > best) best = run;
+        if (!worst || r.x1 - r.x0 > worst.r.x1 - worst.r.x0) worst = { t, r };
+      } else run = 0;
+    }
+    if (best < 2 || !worst) return;
+    const r = worst.r;
+    const side = r.x0 < mx && r.x1 > W - mx ? 'nas duas laterais' : r.x0 < mx ? 'à esquerda' : r.x1 > W - mx ? 'à direita' : r.y0 < my ? 'no topo' : 'na base';
+    issues.push({
+      rule: 'overshoot-frame', severity: 'warn', path: `${at}.keyframes["scale"]`, layer: l.name, time: r2(sc.start + l.start + worst.t),
+      message: `"${l.name}" encosta ou passa da borda do quadro ${side} por ${best} quadros no pico da escala (${Math.round(r.x1 - r.x0)}×${Math.round(r.y1 - r.y0)} px num quadro ${W}×${H}; em repouso ${Math.round(rest.x1 - rest.x0)} px): o elemento estoura a tela`,
+      fix: `Reduza o overshoot (back/spring mais contido) ou o tamanho em repouso para o pico caber: hoje o pico chega a ${Math.round(((r.x1 - r.x0) / (rest.x1 - rest.x0)) * 100)}% do repouso — deixe repouso × pico ≤ 92% do quadro.`,
+    });
+  });
+}
+
+/**
+ * The texts a built-in procedural draws at its local time `t`, in its own box (px): a recording 2D context that keeps
+ * the transform, font size, alignment and alpha, and measures a line as chars × charWidth × size (the lint's estimate).
+ */
+function proceduralTexts(l: Extract<Layer, { type: 'procedural' }>, t: number, fps: number, charWidth: number): { text: string; rect: Rect }[] {
+  const mod = BUILTIN_PROCEDURALS[l.props.fn];
+  if (!mod?.draw) return [];
+  const out: { text: string; rect: Rect }[] = [];
+  type St = { m: Mat; size: number; align: string; base: string; alpha: number; fill: number };
+  let st: St = { m: [1, 0, 0, 1, 0, 0], size: 10, align: 'start', base: 'alphabetic', alpha: 1, fill: 1 };
+  const stack: St[] = [];
+  const mul = (m: Mat, n: Mat): Mat => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  const alphaOf = (c: unknown) => {
+    if (typeof c !== 'string') return 1;
+    if (/^#[0-9a-f]{8}$/i.test(c)) return parseInt(c.slice(7), 16) / 255;
+    const m = c.match(/rgba\([^)]*,\s*([\d.]+)\s*\)$/);
+    return m ? Number(m[1]) : 1;
+  };
+  const methods: Record<string, (...a: never[]) => unknown> = {
+    save: () => stack.push({ ...st }),
+    restore: () => {
+      st = stack.pop() ?? st;
+    },
+    translate: (x: number, y: number) => (st.m = mul(st.m, [1, 0, 0, 1, x, y])),
+    scale: (x: number, y: number) => (st.m = mul(st.m, [x, 0, 0, y, 0, 0])),
+    rotate: (a: number) => (st.m = mul(st.m, [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0])),
+    transform: (a: number, b: number, c: number, d: number, e: number, f: number) => (st.m = mul(st.m, [a, b, c, d, e, f])),
+    setTransform: (a: number, b: number, c: number, d: number, e: number, f: number) => (st.m = [a, b, c, d, e, f]),
+    resetTransform: () => (st.m = [1, 0, 0, 1, 0, 0]),
+    measureText: (s: string) => ({ width: [...String(s)].length * charWidth * st.size, actualBoundingBoxAscent: 0.75 * st.size, actualBoundingBoxDescent: 0.2 * st.size }),
+    fillText: (s: string, x: number, y: number) => {
+      const text = String(s).trim();
+      if (!text || st.alpha * st.fill < 0.5) return;
+      const w = [...text].length * charWidth * st.size;
+      const x0 = st.align === 'center' ? x - w / 2 : st.align === 'right' || st.align === 'end' ? x - w : x;
+      const cap = 0.75 * st.size;
+      const y0 = st.base === 'top' || st.base === 'hanging' ? y : st.base === 'middle' ? y - cap / 2 : y - cap;
+      const pts = [apply(st.m, x0, y0), apply(st.m, x0 + w, y0), apply(st.m, x0 + w, y0 + cap), apply(st.m, x0, y0 + cap)];
+      out.push({ text, rect: { x0: Math.min(...pts.map((q) => q[0])), y0: Math.min(...pts.map((q) => q[1])), x1: Math.max(...pts.map((q) => q[0])), y1: Math.max(...pts.map((q) => q[1])) } });
+    },
+  };
+  const props: Record<string, unknown> = {};
+  const proxy = new Proxy(props, {
+    get: (o, k) => {
+      if (typeof k !== 'string') return undefined;
+      if (k in methods) return methods[k];
+      if (k in o) return o[k];
+      // any other drawing call (paths, fills, gradients) does nothing; gradients/patterns return a dummy
+      return (..._a: unknown[]) => ({ addColorStop: () => undefined });
+    },
+    set: (o, k, v) => {
+      if (k === 'font') st.size = Number(String(v).match(/([\d.]+)px/)?.[1] ?? st.size);
+      else if (k === 'textAlign') st.align = String(v);
+      else if (k === 'textBaseline') st.base = String(v);
+      else if (k === 'globalAlpha') st.alpha = Number(v);
+      else if (k === 'fillStyle') st.fill = alphaOf(v);
+      o[k as string] = v;
+      return true;
+    },
+  });
+  try {
+    const api = makeApi({ t, duration: l.duration, fps, w: l.props.width, h: l.props.height, seed: l.props.seed ?? 1, params: resolveParams(mod.params, (l.props.params ?? {}) as Record<string, unknown>) });
+    mod.draw(proxy as never, api);
+  } catch {
+    return [];
+  }
+  return out;
+}
+
+/**
+ * text-collision (blind round 3: "sem Pauta" over "5h" in the chart): two different texts, both shown (≥ 50%), whose
+ * boxes overlap by a quarter of the smaller one or more, for 0.5 s or more — text layers, and the labels a built-in
+ * procedural draws (charts). The same word stacked on itself (an outline, an echo) is a style, not a collision.
+ */
+function ruleTextCollision({ project, th, issues }: Ctx) {
+  const { fps } = project.settings;
+  project.scenes.forEach((sc, si) => {
+    const hits = new Map<string, { n: number; best: number; issue: LintIssue }>();
+    for (let t = 0; t < sc.duration; t += 0.25) {
+      const texts: { text: string; rect: Rect; who: string; path: string }[] = [];
+      sc.layers.forEach((l, li) => {
+        const lt = t - l.start;
+        if (!isShown(l) || lt < 0 || lt >= windowEnd(l, sc) || numAt(l, 'opacity', lt, { scene: sc }) < 0.5) return;
+        if (l.type === 'text') {
+          const c = valueAt(l, 'color', lt, { scene: sc });
+          if (typeof c === 'string' && c.startsWith('#') && hexToRgb(c)[3] < 0.5) return;
+          if (!/[\p{L}\p{N}]/u.test(l.props.content)) return;
+          // an entrance in progress (letters still rising) is not at rest
+          if (lt < textEntryEnd(l)) return;
+          // the ink, not the line box: each line's cap band (0.75 em) — stacked lines with a tight leading do not touch
+          const { rect: r, matrix } = worldRect(l, lt, sc, th.charWidth);
+          const em = l.props.fontSize * Math.hypot(matrix[2], matrix[3]);
+          const lines = Math.max(1, l.props.content.split('\n').length);
+          const pitch = (r.y1 - r.y0) / lines;
+          const pad = Math.max(0, (pitch - 0.75 * em) / 2);
+          for (let k = 0; k < lines; k++)
+            texts.push({ text: l.props.content.replace(/\s+/g, ' ').trim(), rect: { x0: r.x0, x1: r.x1, y0: r.y0 + k * pitch + pad, y1: r.y0 + (k + 1) * pitch - pad }, who: l.name, path: `scenes[${si}].layers[${li}]` });
+        } else if (l.type === 'procedural' && BUILTIN_PROCEDURALS[l.props.fn]?.draw) {
+          const { matrix } = worldRect(l, lt, sc, th.charWidth);
+          const w = l.props.width;
+          const h = l.props.height;
+          const toFrame = (x: number, y: number) => apply(matrix, -l.anchorX * w + x, -l.anchorY * h + y);
+          for (const p of proceduralTexts(l, lt * (l.props.speed ?? 1), fps, th.charWidth)) {
+            const pts = [toFrame(p.rect.x0, p.rect.y0), toFrame(p.rect.x1, p.rect.y0), toFrame(p.rect.x1, p.rect.y1), toFrame(p.rect.x0, p.rect.y1)];
+            texts.push({ text: p.text, rect: { x0: Math.min(...pts.map((q) => q[0])), y0: Math.min(...pts.map((q) => q[1])), x1: Math.max(...pts.map((q) => q[0])), y1: Math.max(...pts.map((q) => q[1])) }, who: `${l.name} (${l.props.fn})`, path: `scenes[${si}].layers[${li}]` });
+          }
+        }
+      });
+      const now = new Set<string>();
+      for (let i = 0; i < texts.length; i++)
+        for (let j = i + 1; j < texts.length; j++) {
+          const a = texts[i];
+          const b = texts[j];
+          if (a.text === b.text || a.path === b.path && !a.who.includes('(')) continue;
+          const small = Math.min(rectArea(a.rect), rectArea(b.rect));
+          if (small <= 0 || overlap(a.rect, b.rect) < 0.25 * small) continue;
+          const key = [a.text, b.text].sort().join('|');
+          if (now.has(key)) continue;
+          now.add(key);
+          const hit = hits.get(key);
+          if (hit) {
+            hit.n++;
+            hit.best = Math.max(hit.best, hit.n);
+          } else
+            hits.set(key, { n: 1, best: 1, issue: {
+              rule: 'text-collision', severity: 'warn', path: b.path, layer: b.who, time: r2(sc.start + t),
+              message: `"${a.text.slice(0, 30)}" (${a.who}) e "${b.text.slice(0, 30)}" (${b.who}) se sobrepõem a partir de ${fmt(sc.start + t)}: texto sobre texto`,
+              fix: 'Afaste os dois (posição, tamanho ou quebra de linha); num gráfico, mude o rótulo da linha de base ou desligue o valor das barras que coincidem com ela.',
+            } });
+        }
+      // a collision must persist (2 samples in a row, ~0.5 s): a run breaks when the pair stops overlapping
+      for (const [k, h] of hits) if (!now.has(k)) h.n = 0;
+    }
+    for (const h of hits.values()) if (h.best >= 2) issues.push(h.issue);
+  });
+}
+
+/**
+ * text-crossfade (blind round 3: "texto-fantasma em crossfade", 3.75 s): two different text layers in the same place,
+ * both half-faded (opacity × color alpha 0.3–0.7) for 3 frames or more — the two states of a crossfade fused into a
+ * ghost. Inside an html layer, `review` measures the same thing on the page.
+ */
+function ruleTextCrossfade({ project, th, issues }: Ctx) {
+  const { fps } = project.settings;
+  project.scenes.forEach((sc, si) => {
+    const texts = sc.layers.map((l, li) => ({ l, li })).filter(({ l }) => l.type === 'text' && isShown(l) && /[\p{L}\p{N}]/u.test(l.props.content));
+    if (texts.length < 2) return;
+    const run = new Map<string, { n: number; t: number }>();
+    const done = new Set<string>();
+    for (let f = 0; f / fps < sc.duration; f++) {
+      const t = f / fps;
+      const half = texts
+        .map(({ l, li }) => {
+          const lt = t - l.start;
+          if (lt < 0 || lt >= windowEnd(l, sc)) return null;
+          const c = valueAt(l, 'color', lt, { scene: sc });
+          const a = numAt(l, 'opacity', lt, { scene: sc }) * (typeof c === 'string' && c.startsWith('#') ? hexToRgb(c)[3] : 1);
+          return a >= 0.3 && a <= 0.7 ? { l, li, rect: worldRect(l, lt, sc, th.charWidth).rect } : null;
+        })
+        .filter((x): x is { l: Layer; li: number; rect: Rect } => !!x);
+      const now = new Set<string>();
+      for (let i = 0; i < half.length; i++)
+        for (let j = i + 1; j < half.length; j++) {
+          const a = half[i];
+          const b = half[j];
+          if (a.l.type !== 'text' || b.l.type !== 'text' || a.l.props.content.trim() === b.l.props.content.trim()) continue;
+          const small = Math.min(rectArea(a.rect), rectArea(b.rect));
+          if (small <= 0 || overlap(a.rect, b.rect) < 0.25 * small) continue;
+          const key = `${a.li}|${b.li}`;
+          now.add(key);
+          const r = run.get(key) ?? { n: 0, t };
+          r.n++;
+          run.set(key, r);
+          if (r.n >= 3 && !done.has(key)) {
+            done.add(key);
+            issues.push({
+              rule: 'text-crossfade', severity: 'warn', path: `scenes[${si}].layers[${b.li}]`, layer: b.l.name, time: r2(sc.start + r.t),
+              message: `"${a.l.name}" e "${b.l.name}" ficam um sobre o outro, os dois meio transparentes, a partir de ${fmt(sc.start + r.t)}: o crossfade lê como texto fantasma`,
+              fix: 'Troque o crossfade no lugar por uma troca rápida (≤ 0,15 s), por swap (textAnim.swap) ou por um movimento (um sai, o outro entra deslizando), sem fundir os dois textos.',
+            });
+          }
+        }
+      for (const k of [...run.keys()]) if (!now.has(k)) run.delete(k);
+    }
+  });
+}
+
+/** a counter's digits stop changing at ~85% of its duration (expoOut: a 4-digit total is within 1 unit there) */
+const COUNTER_ARRIVES = 0.85;
+
+/**
+ * chart-sync (blind round 3, app 4.2–6.5 s: the bars full while the total still read R$ 754): a chart.counter and a
+ * chart.bars in the same scene, shown together, whose ends are 0.6 s or more apart — the total arriving after the bars
+ * stopped (or before they grew) reads as wrong data. Bars end at delay + (n − 1) × stagger + grow.
+ */
+function ruleChartSync({ project, issues }: Ctx) {
+  const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  project.scenes.forEach((sc, si) => {
+    const procs = sc.layers.map((l, li) => ({ l, li })).filter(({ l }) => l.type === 'procedural' && isShown(l));
+    const ends = (fn: string) =>
+      procs
+        .filter(({ l }) => l.type === 'procedural' && l.props.fn === fn)
+        .map(({ l, li }) => {
+          const pl = l as Extract<Layer, { type: 'procedural' }>;
+          const p = resolveParams(BUILTIN_PROCEDURALS[fn]?.params, (pl.props.params ?? {}) as Record<string, unknown>);
+          const speed = pl.props.speed ?? 1;
+          const local =
+            fn === 'chart.bars'
+              ? num(p.delay, 0) + Math.max(0, (Array.isArray(p.values) ? p.values.length : 0) - 1) * num(p.stagger, 0.12) + num(p.grow, 0.7)
+              : num(p.delay, 0.1) + num(p.duration, 1.6) * COUNTER_ARRIVES;
+          return { l: pl, li, end: pl.start + local / Math.max(1e-6, speed) };
+        });
+    for (const b of ends('chart.bars'))
+      for (const c of ends('chart.counter')) {
+        // both on screen when the later one ends
+        const t = Math.max(b.end, c.end);
+        if (t >= b.l.start + windowEnd(b.l, sc) || t >= c.l.start + windowEnd(c.l, sc)) continue;
+        const gap = c.end - b.end;
+        if (Math.abs(gap) < 0.6) continue;
+        issues.push({
+          rule: 'chart-sync', severity: 'warn', path: `scenes[${si}].layers[${c.li}].props.params`, layer: c.l.name, time: r2(sc.start + Math.min(b.end, c.end)),
+          message: gap > 0
+            ? `o contador "${c.l.name}" chega ao valor final ${r2(gap)} s depois de as barras de "${b.l.name}" pararem: barras cheias com o total ainda contando lê como dado errado`
+            : `o contador "${c.l.name}" chega ao valor final ${r2(-gap)} s antes de as barras de "${b.l.name}" terminarem: o total pronto com as barras ainda crescendo lê como dado errado`,
+          fix: `Termine os dois juntos: no contador, delay = start + delay do gráfico e duration ≈ (n − 1) × stagger + grow das barras (as barras assentam em ${fmt(sc.start + b.end)}).`,
+        });
+      }
   });
 }

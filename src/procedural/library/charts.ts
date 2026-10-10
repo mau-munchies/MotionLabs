@@ -130,10 +130,10 @@ export const bars: ProceduralModule = {
     radius: { type: 'number', default: 14, min: 0, label: 'Arredondamento' },
     stagger: { type: 'number', default: 0.08, min: 0, label: 'Atraso entre barras (s)' },
     grow: { type: 'number', default: 0.7, min: 0.05, label: 'Duração do crescimento (s)' },
-    delay: { type: 'number', default: 0, min: 0, max: 30, label: 'Atraso antes da 1ª barra (s)' },
+    delay: { type: 'number', default: 0, min: 0, max: 30, label: 'Atraso antes da 1ª barra (s). As barras terminam em delay + (n − 1) × stagger + grow: um chart.counter com o total deve terminar aí também' },
     labels: { type: 'string', default: '', label: 'Rótulos embaixo das barras (separe com |, ex.: Jan|Fev|Mar)' },
     labelLines: { type: 'number', default: 2, min: 1, max: 2, step: 1, label: 'Linhas por rótulo (rótulo longo quebra; o que não cabe ganha "…")' },
-    showValues: { type: 'boolean', default: false, label: 'Mostrar o valor de cada barra (conta junto com o crescimento)' },
+    showValues: { type: 'boolean', default: false, label: 'Mostrar o valor de cada barra (entra já com o número final quando a barra assenta — nunca um valor de passagem)' },
     prefix: { type: 'string', default: '', label: 'Antes do valor (ex.: R$ )' },
     suffix: { type: 'string', default: '', label: 'Depois do valor (ex.: %)' },
     decimals: { type: 'number', default: -1, min: -1, max: 4, step: 1, label: 'Casas decimais (-1 = automático: inteiros sem casas, senão até 2)' },
@@ -151,6 +151,7 @@ export const bars: ProceduralModule = {
     endLabel: { type: 'string', default: '', label: 'Selo no fim acima da barra em destaque (ou da última), ex.: "+6h livres"' },
     endColor: { type: 'color', default: '#FFFFFF', label: 'Cor do selo' },
     endTextColor: { type: 'color', default: '#14213D', label: 'Cor do texto do selo' },
+    closeAt: { type: 'number', default: 0, min: 0, max: 60, label: 'Até quando (s, tempo da camada) a referência, a tendência e o selo já entraram (0 = automático: 80% da duração da camada). Eles vêm depois das barras; com delay alto ou camada curta, adiantam-se (e encurtam) para o selo nunca ficar de fora' },
   },
   generate(a) {
     const p = a.params;
@@ -233,9 +234,13 @@ function drawBarTexts(ctx: Ctx2D, a: BarApi, L: BarLayout) {
         const lines = fitLabel(ctx, L.labels[i], L.slot * 0.96, Math.round(p.labelLines));
         lines.forEach((line, j) => ctx.fillText(line, x, L.base + L.fs * 0.45 + j * labelFs * 1.15));
       }
-      if (p.showValues) {
+      // the value: its final number, fading in as the bar reaches its height — a count running with the growth showed
+      // passing values ("4h", "3h", "0h" on bars of 5, 5, 6) that read as wrong data (QA round 3)
+      const settle = Math.min(1, Math.max(0, (k - 0.85) / 0.15));
+      if (p.showValues && settle > 0) {
         const len = L.extent(v) * k;
-        const text = `${p.prefix}${formatValue(v * Math.min(1, Math.max(0, k)), decimalsFor(v, p.decimals), p.separator, p.decimalMark)}${p.suffix}`;
+        const text = finalText(v);
+        ctx.globalAlpha = shown * settle;
         ctx.font = `800 ${valueFs}px "${p.font}"`;
         if (v >= 0) {
           ctx.textBaseline = 'bottom';
@@ -346,15 +351,32 @@ function baselineSpot(a: BarApi, L: BarLayout, measure: Measure, text: string) {
   // never inside the label rows under the bars (always taken by a bar's label) nor the legend row
   const floor = L.hasLabels ? L.base : a.h - L.legend;
   const inBox = spots.filter((b) => b.y >= 0 && b.y + lfs <= floor);
-  // a little air around every bar/value: "antes" must not touch the "40" next to it
-  const m = L.fs * 0.2;
-  const cover = (b: { x: number; y: number }, o: { x: number; y: number; w: number; h: number }) =>
-    Math.max(0, Math.min(b.x + tw, o.x + o.w + m) - Math.max(b.x, o.x - m)) * Math.max(0, Math.min(b.y + lfs, o.y + o.h + m) - Math.max(b.y, o.y - m));
+  // a little air around every bar, more around a value text: "antes" must not touch the "40" next to it (QA round 3:
+  // "sem Pauta" sat right on the "5h" of the bar the line runs through)
+  const cover = (b: { x: number; y: number }, o: { x: number; y: number; w: number; h: number; value?: boolean }) => {
+    const m = L.fs * (o.value ? 0.5 : 0.2);
+    return Math.max(0, Math.min(b.x + tw, o.x + o.w + m) - Math.max(b.x, o.x - m)) * Math.max(0, Math.min(b.y + lfs, o.y + o.h + m) - Math.max(b.y, o.y - m));
+  };
   // covering a value text is much worse than crossing a bar
   const overlap = (b: { x: number; y: number }) => busy.reduce((s, o) => s + cover(b, o) * (o.value ? 4 : 1), 0);
   const free = inBox.find((b) => overlap(b) === 0);
   const spot = free ?? (inBox.length ? inBox : spots).reduce((x, b) => (overlap(b) < overlap(x) ? b : x));
   return { spot, free: !!free, tw, lfs };
+}
+
+/**
+ * When the extras start (after the bars) and how fast they run (f = 1: their own lengths). They must be in by
+ * `closeAt` (auto: 80% of the layer's duration): a chart with a long delay ended its scene before the pill showed
+ * (QA round 3) — then they start earlier, over the last bars, and, with no room at all, run faster.
+ */
+export function extrasTiming(a: BarApi, L: BarLayout): { t0: number; f: number; end: number } {
+  const p = a.params;
+  const total = (p.baseline ? 0.3 : 0) + (p.trend && L.vals.length > 1 ? 0.7 : 0) + (String(p.endLabel ?? '').trim() ? 0.4 : p.baseline ? 0.2 : 0);
+  const cap = p.closeAt > 0 ? p.closeAt : a.duration * 0.8;
+  if (!total || L.barsEnd + total <= cap) return { t0: L.barsEnd, f: 1, end: L.barsEnd + total };
+  if (cap >= total) return { t0: cap - total, f: 1, end: cap };
+  const f = Math.max(0.2, cap / total);
+  return { t0: 0, f, end: total * f };
 }
 
 /**
@@ -365,10 +387,11 @@ function drawBarExtras(ctx: Ctx2D, a: BarApi, L: BarLayout, part: 'lines' | 'pil
   const p = a.params;
   const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
   const xOf = (i: number) => L.slot * i + L.slot / 2;
-  let t0 = L.barsEnd;
+  const { t0: start, f } = extrasTiming(a, L);
+  let t0 = start;
   const lines = part === 'lines';
   if (p.baseline && lines) {
-    const u = a.ease.inOut(clamp01((a.t - t0) / 0.5));
+    const u = a.ease.inOut(clamp01((a.t - t0) / (0.5 * f)));
     if (u > 0) {
       const y = L.zeroY - L.extent(p.baseline);
       ctx.strokeStyle = p.baselineColor;
@@ -429,12 +452,12 @@ function drawBarExtras(ctx: Ctx2D, a: BarApi, L: BarLayout, part: 'lines' | 'pil
     }
   }
   // the same timeline in both passes: baseline (0.3 s head start for the trend), trend (0.7 s), then the pill
-  if (p.baseline) t0 += 0.3;
+  if (p.baseline) t0 += 0.3 * f;
   if (p.trend && L.vals.length > 1 && lines) {
     const pts = L.vals.map((v, i) => [xOf(i), L.zeroY - L.extent(v)] as [number, number]);
     const segs = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]));
     const total = segs.reduce((s, x) => s + x, 0);
-    const u = a.ease.inOut(clamp01((a.t - t0) / 0.7));
+    const u = a.ease.inOut(clamp01((a.t - t0) / (0.7 * f)));
     if (u > 0) {
       let left = total * u;
       ctx.strokeStyle = p.trendColor;
@@ -457,9 +480,9 @@ function drawBarExtras(ctx: Ctx2D, a: BarApi, L: BarLayout, part: 'lines' | 'pil
       ctx.fill();
     }
   }
-  if (p.trend && L.vals.length > 1) t0 += 0.7;
+  if (p.trend && L.vals.length > 1) t0 += 0.7 * f;
   if (String(p.endLabel).trim() && !lines) {
-    const k = clamp01((a.t - (t0 + 0.05)) / 0.35);
+    const k = clamp01((a.t - (t0 + 0.05 * f)) / (0.35 * f));
     if (k > 0) {
       const s = a.ease.outBack(k);
       const { label, cx, cy, w, h } = endPill(measureWith(ctx, p.font), a, L)!; // leaves ctx.font = the pill's
@@ -589,7 +612,7 @@ export const counter: ProceduralModule = {
   params: {
     from: { type: 'number', default: 0, label: 'De' },
     to: { type: 'number', default: 1280, label: 'Até' },
-    duration: { type: 'number', default: 1.6, min: 0.05, max: 60, label: 'Duração (s)' },
+    duration: { type: 'number', default: 1.6, min: 0.05, max: 60, label: 'Duração (s). Junto de um chart.bars: termine junto com as barras — início = start + delay do gráfico, duração = (n − 1) × stagger + grow (o total chegando depois de as barras pararem lê como dado errado)' },
     delay: { type: 'number', default: 0.1, min: 0, max: 60, label: 'Atraso (s)' },
     decimals: { type: 'number', default: 0, min: 0, max: 4, step: 1, label: 'Casas decimais' },
     prefix: { type: 'string', default: '', label: 'Prefixo (ex.: R$ )' },

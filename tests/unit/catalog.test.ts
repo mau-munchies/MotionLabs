@@ -298,7 +298,9 @@ describe('v1.1 recipes: 3D, light, easings and live text, lint-clean in 9:16, 16
 
     expect(make('title-sheen').find((l) => l.name === 'Título')!.effects![0].type).toBe('sheen');
     const cta = make('cta-bounce').find((l) => l.name === 'Botão')!;
-    expect(cta.keyframes.scale[0].easing).toEqual({ type: 'back', overshoot: 3.5 });
+    // back easing; its strength is capped so the landing peak stays inside the safe area (QA round 3)
+    expect(cta.keyframes.scale[0].easing).toMatchObject({ type: 'back' });
+    expect((cta.keyframes.scale[0].easing as { overshoot: number }).overshoot).toBeGreaterThan(1);
     expect(cta.effects![0].type).toBe('bloom');
 
     const swap = make('word-swap').filter((l) => l.type === 'text' && l.name.startsWith('Palavra')) as Extract<Layer, { type: 'text' }>[];

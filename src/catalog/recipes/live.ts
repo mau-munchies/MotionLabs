@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { uid } from '../../model/project';
 import { ease, fx, kf, layer as L, textAnim, type LayerSpec } from '../../sdk';
 import { contrast } from '../../styles/color';
+import { backOut } from '../../model/easing';
+import { RIPPLE_DURATION } from '../../render/geometry';
 import { E, blockWidth, color, fitHeadline, fitSize, minText, move, num, push, pushGroup, text, textSize, titleMin, type TextFont } from '../helpers';
 import { RecipeRefusal, recipe } from '../types';
 
@@ -103,13 +105,26 @@ const ctaBounce = recipe({
     const by = H * p.posY;
     // the tap: near the middle of the button (a tap on its edge reads as a miss), arriving just before the press
     const touch = H >= W * 1.2;
-    const tip: [number, number] = [bx + bw * 0.06, by + bh * 0.1];
+    // the tap lands on the button's center and stays there while its ripple plays (the ripple follows the cursor:
+    // leaving right after the click dragged it below the button — QA round 3), then the finger goes away (a fingertip
+    // resting on the label hid it until the end)
+    const tip: [number, number] = [bx, by];
+    const f0 = Math.max(0, c - 0.75);
     const finger = p.tap
-      ? [L.cursor({ name: 'Toque', size: Math.round(Math.min(W, H) * (touch ? 0.09 : 0.07)), color: '#FFFFFF', start: Math.max(0, c - 0.75), ...(touch ? { style: 'touch' as const } : {}), smoothing: false,
-        points: [{ time: 0, x: tip[0] + W * 0.25, y: tip[1] + H * 0.18 }, { time: c - 0.15 - Math.max(0, c - 0.75), x: tip[0], y: tip[1] }, { time: c + 0.1 - Math.max(0, c - 0.75), x: tip[0], y: tip[1] },
-          // and it goes away after the tap: a fingertip resting on the label hid it until the end
-          { time: c + 0.5 - Math.max(0, c - 0.75), x: tip[0] + W * 0.3, y: tip[1] + H * 0.3 }], clicks: [c - Math.max(0, c - 0.75)], duration: Math.min(D, c + 0.55) - Math.max(0, c - 0.75) })]
+      ? [L.cursor({ name: 'Toque', size: Math.round(Math.min(W, H) * (touch ? 0.09 : 0.07)), color: '#FFFFFF', start: f0, ...(touch ? { style: 'touch' as const } : {}), smoothing: false,
+        points: [{ time: 0, x: tip[0] + W * 0.25, y: tip[1] + H * 0.18 }, { time: c - 0.15 - f0, x: tip[0], y: tip[1] }, { time: c + RIPPLE_DURATION - f0, x: tip[0], y: tip[1] },
+          { time: c + RIPPLE_DURATION + 0.35 - f0, x: tip[0] + W * 0.3, y: tip[1] + H * 0.3 }], clicks: [c - f0], duration: Math.min(D, c + RIPPLE_DURATION + 0.4) - f0 })]
       : [];
+    // the landing overshoot peaks inside the safe area (QA round 3: a wide button burst past the frame's sides): the
+    // back strength is the biggest (up to 3.5) whose peak keeps the button within 90% of the width
+    const room = (0.9 * W) / bw;
+    const peak = (s: number) => { const f = backOut(s); let m = 0; for (let k = 0; k <= 60; k++) m = Math.max(m, f(k / 60)); return 0.18 + 0.82 * m; };
+    let back = 3.5;
+    if (peak(back) > room) {
+      let lo = 0;
+      for (let k = 0; k < 24; k++) { const mid = (lo + back) / 2; if (peak(mid) > room) back = mid; else lo = mid; }
+      back = lo;
+    }
     return {
       layers: [
         L.rect({ id, name: 'Botão', x: bx, y: by, width: bw, height: bh, radius: bh / 2, color: p.color,
@@ -117,7 +132,7 @@ const ctaBounce = recipe({
           keys: {
             // on screen from frame 0 (a pop from 18%), lands well past full size and comes back (back 3.5:
             // ≈ 30% over), then the press sinks and springs back past 1 again
-            scale: [kf(0, 0.18, ease.back(3.5)), kf(0.55, 1, E.hold), kf(c, 1, E.out), kf(c + 0.1, 0.88, ease.back(3)), kf(c + 0.45, 1, E.inOut),
+            scale: [kf(0, 0.18, ease.back(back)), kf(0.55, 1, E.hold), kf(c, 1, E.out), kf(c + 0.1, 0.88, ease.back(3)), kf(c + 0.45, 1, E.inOut),
               ...(beats ? pulse : [kf(D - 0.05, 1.04)])],
             'effects.luz.intensity': [kf(c, 0, E.out), kf(c + 0.15, 2.6, E.inOut), kf(c + 0.9, 1, E.inOut), ...glowPulse],
           } }),

@@ -84,12 +84,14 @@ export const countdown: ComponentModule = {
   protectIn: 0.3,
   protectOut: 0.7,
   params: {
-    mode: { type: 'enum', default: 'numbers', options: ['numbers', 'clock'], label: 'Modo: números grandes no anel, ou relógio de lançamento (dias, horas, min, seg)' },
+    mode: { type: 'enum', default: 'auto', options: ['auto', 'numbers', 'clock'], label: 'Modo: números grandes no anel (3-2-1: algo que começa AGORA), ou relógio de lançamento (dias, horas, min, seg + a data: um lançamento). auto = números; a receita escolhe o relógio quando há data ou o rótulo fala em lançamento' },
+    date: { type: 'string', default: '', label: 'Data embaixo (ex.: "15 DE NOVEMBRO"; vazio = sem) — num lançamento, dá ao relógio o "quando"' },
     from: { type: 'number', default: 5, min: 1, max: 60, step: 1, label: 'Começa em (no relógio: quantos segundos correm)' },
     clock: { type: 'string', default: '02:14:30:05', label: 'Relógio: tempo inicial DD:HH:MM:SS (ou HH:MM:SS)' },
     units: { type: 'string', default: 'DIAS|HORAS|MIN|SEG', label: 'Relógio: nomes embaixo (separe com |, vazio = sem)' },
     go: { type: 'string', default: 'JÁ!', label: 'Palavra final (vazio = sem)' },
     label: { type: 'string', default: 'COMEÇA EM', label: 'Rótulo em cima (vazio = sem)' },
+    labelPos: { type: 'enum', default: 'auto', options: ['auto', 'inside', 'above'], label: 'Modo números: rótulo dentro do anel (no alto) ou acima dele (o anel fica um pouco menor); auto = dentro, e a receita põe acima no 9:16' },
     ring: { type: 'boolean', default: true, label: 'Mostrar o anel (modo números)' },
     color: { type: 'color', default: C.orange, label: 'Cor do anel / destaque' },
     goColor: { type: 'string', default: '', label: 'Cor da palavra final (vazio = cor do anel)' },
@@ -120,26 +122,40 @@ export const countdown: ComponentModule = {
     const clock = p.mode === 'clock';
     // exit off (or hold): what is on screen at the end stays (the go word; with no go word, the last number or the clock)
     const stay = p.exit === false || T.hold;
+    // numbers mode, label above the ring: a slightly smaller ring, lower, leaves the top of the canvas to the label
+    const above = !clock && !!p.label && p.labelPos === 'above';
+    const R = above ? 300 : 330;
+    const cy = above ? 440 : 400;
     if (clock) out.push(...clockLayers(p, n, T));
     else {
       const ringEnds: ReturnType<typeof kf>[] = [];
       for (let i = 0; i < n; i++) {
-        const s = t0 + i * slot;
-        ringEnds.push(kf(at(s), 100, ease.linear), kf(at(s + slot * 0.999), 0, ease.hold));
+        // the first number is there from the layer's first frame (QA round 3: the ring spun empty ~0.3 s before it)
+        const s = i === 0 ? 0 : t0 + i * slot;
+        const span = t0 + (i + 1) * slot - s;
+        const r0 = t0 + i * slot; // the ring drains over the number's own slot (full while the first one waits for it)
+        ringEnds.push(kf(at(r0), 100, ease.linear), kf(at(r0 + slot * 0.999), 0, ease.hold));
         const last = stay && !p.go && i === n - 1;
+        // the number leaves while the next one pops in (a short crossfade): the ring is never empty between two
+        const tail = last || i === n - 1 ? 0 : Math.min(0.1, slot * 0.2);
         out.push(
           layer.text(String(n - i), {
-            name: `n${n - i}`, x: 400, y: 410, size: 300, weight: 900, color: p.text, start: at(s), duration: last ? 6 - at(s) : local(s, slot),
-            keys: { scale: [kf(0, 1.6, ease.expoOut), kf(local(s, Math.min(0.35, slot * 0.6)), 1)], opacity: [kf(0, 0, ease.out), kf(local(s, Math.min(0.12, slot * 0.3)), 1), ...(last ? [] : [kf(local(s, slot * 0.8), 1, ease.in), kf(local(s, slot), 0)])] },
+            name: `n${n - i}`, x: 400, y: cy + 10, size: 300, weight: 900, color: p.text, start: at(s), duration: last ? 6 - at(s) : local(s, span + tail),
+            keys: {
+              scale: i === 0 ? [kf(0, 1.25, ease.expoOut), kf(local(s, Math.min(0.35, slot * 0.6)), 1)] : [kf(0, 1.6, ease.expoOut), kf(local(s, Math.min(0.35, slot * 0.6)), 1)],
+              opacity: [...(i === 0 ? [kf(0, 1)] : [kf(0, 0, ease.out), kf(local(s, Math.min(0.12, slot * 0.3)), 1)]),
+                // full until the next one starts, then out while it pops in (the two cross at about half each)
+                ...(last ? [] : [kf(local(s, tail ? span : span - Math.min(0.06, slot * 0.1)), 1, ease.in), kf(local(s, span + tail), 0)])],
+            },
           }),
         );
       }
       ringEnds.push(kf(at(t1), 0));
       if (p.ring !== false)
         out.unshift(
-          layer.vector([v.circle(330, { name: 'anel' }), v.stroke(p.track, 26, { name: 'trilho' })], { name: 'trilho', x: 400, y: 400, keys: { opacity: [kf(0, 0, ease.out), kf(0.3, 1), ...(stay ? [] : [kf(5.6, 1, ease.in), kf(6, 0)])] } }),
-          layer.vector([v.circle(330, { name: 'anel' }), v.trim({ name: 'resto', end: 100 }), v.stroke(p.color, 26, { name: 'traço', cap: 'round' })], {
-            name: 'anel', x: 400, y: 400, keys: { 'props.items.resto.end': ringEnds, opacity: [kf(0, 0, ease.out), kf(0.3, 1), kf(at(t1), 1, ease.in), kf(at(t1 + 0.2), 0)] },
+          layer.vector([v.circle(R, { name: 'anel' }), v.stroke(p.track, 26, { name: 'trilho' })], { name: 'trilho', x: 400, y: cy, keys: { opacity: [kf(0, 1), ...(stay ? [] : [kf(5.6, 1, ease.in), kf(6, 0)])] } }),
+          layer.vector([v.circle(R, { name: 'anel' }), v.trim({ name: 'resto', end: 100 }), v.stroke(p.color, 26, { name: 'traço', cap: 'round' })], {
+            name: 'anel', x: 400, y: cy, keys: { 'props.items.resto.end': ringEnds, opacity: [kf(0, 1), kf(at(t1), 1, ease.in), kf(at(t1 + 0.2), 0)] },
           }),
         );
     }
@@ -147,13 +163,17 @@ export const countdown: ComponentModule = {
       // over the clock, like its unit names: in the cards' color when they are opaque (it stands out where they do)
       const own = clock && solid(p.track);
       const lo = own ? 1 : 0.8;
-      out.push(layer.text(p.label, { name: 'rótulo', x: 400, y: clock ? 220 : 160, size: 44, weight: 700, color: own ? String(p.track).slice(0, 7) : p.text, letterSpacing: 4, opacity: lo,
+      out.push(layer.text(p.label, { name: 'rótulo', x: 400, y: clock ? 220 : above ? 62 : 160, size: 44, weight: 700, color: own ? String(p.track).slice(0, 7) : p.text, letterSpacing: 4, opacity: lo,
         keys: { opacity: [kf(0, 0, ease.out), kf(0.3, lo), ...(stay && !p.go ? [] : [kf(at(t1), lo, ease.in), kf(at(t1 + 0.2), 0)])] } }));
     }
+    // the date under it all (QA round 3: a 3-2-1 with no date read as generic for a launch)
+    if (String(p.date ?? '').trim())
+      out.push(layer.text(String(p.date).trim(), { name: 'data', x: 400, y: clock ? 640 : 772, size: 40, weight: 800, color: clock && solid(p.track) ? String(p.track).slice(0, 7) : p.text, letterSpacing: 3,
+        keys: { opacity: [kf(0.2, 0, ease.out), kf(0.5, 1), ...(stay ? [] : [kf(5.6, 1, ease.in), kf(6, 0)])] } }));
     if (p.go)
       out.push(
         layer.text(p.go, {
-          name: 'já', x: 400, y: 410, size: 220, weight: 900, color: colorOr(p.goColor, p.color), start: at(t1), duration: 6 - at(t1),
+          name: 'já', x: 400, y: cy + 10, size: 220, weight: 900, color: colorOr(p.goColor, p.color), start: at(t1), duration: 6 - at(t1),
           keys: { scale: [kf(0, 0, ease.backOut), kf(local(t1, 0.35), 1)], ...(stay ? {} : { opacity: [kf(0.45, 1, ease.in), kf(0.7, 0)] }) },
         }),
       );

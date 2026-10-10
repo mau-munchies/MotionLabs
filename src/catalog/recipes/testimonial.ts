@@ -10,7 +10,7 @@
  */
 import { z } from 'zod';
 import { uid } from '../../model/project';
-import { expr, kf, layer as L, mask, textAnim, v, type LayerSpec } from '../../sdk';
+import { expr, kf, layer as L, mask, textAnim, v, type KeyMap, type LayerSpec } from '../../sdk';
 import { E, color, fitSize, fitText, minText, move, num, push, text, textSize, type TextFont } from '../helpers';
 import { RecipeRefusal, recipe } from '../types';
 
@@ -140,6 +140,7 @@ const testimonialRich = recipe({
     markFont: z.string().max(40).default('Playfair Display').describe('fonte das aspas grandes'),
     background: color('#FFF4EA', 'fundo'), card: color('#FFFFFF', 'card'), color: color('#1B1A33', 'texto'),
     accent: color('#D9356F', 'estrelas, aspas e avatar'), marker: color('#FFE066', 'marca-texto'),
+    assembled: z.boolean().optional().describe('card já montado no 1º quadro (frase, estrelas e autor na tela; só o marca-texto se desenha e o contador corre). Padrão: sim quando a cena abre com uma transição e a receita entra no corte (montar do zero logo depois do corte deixa o card vazio), não nos outros casos'),
   }),
   apply: (p, ctx) => {
     const W = ctx.width;
@@ -163,13 +164,16 @@ const testimonialRich = recipe({
     // (characters counted without spaces, like the lint's reading-time rule)
     const nStars = Math.round(p.rating);
     const read = 0.4 + 0.05 * p.quote.replace(/\s+/g, '').length;
+    // assembled: everything on screen from the first frame (QA blind round 2 / round 3: built from nothing right after
+    // a cover, the card read as empty for ~0.3 s); the marker and the counter still play
+    const built = p.assembled ?? (!!ctx.opensWithCover && (ctx.at ?? 0) < 0.1);
     const pace = (start: number) => Math.min(0.07, (D - 0.3 - read - start - 0.5) / Math.max(1, words.length - 1));
     // the quote starts with the card, while the stars still pop (waiting for them left the card ~0.4 s without its
     // message — agent round 2); the stars are a quick accent above it
-    const d0 = 0.3;
-    const st = pace(d0);
-    const room = D - 0.3 - read - d0 - 0.5;
-    if (room < 0 || st < 0.015)
+    const d0 = built ? 0 : 0.3;
+    const st = built ? 0 : pace(d0);
+    const room = built ? D - 0.3 - read : D - 0.3 - read - d0 - 0.5;
+    if (room < 0 || (!built && st < 0.015))
       throw new RecipeRefusal(`frase longa demais para um depoimento de ${D.toFixed(1)} s: com tempo de leitura ela pede ~${Math.ceil(d0 + 0.5 + 0.015 * (words.length - 1) + read + 0.3)} s; encurte a frase ou aumente a duração da cena`);
     const n = Math.round(p.rating);
     const role = p.role.trim();
@@ -267,11 +271,11 @@ const testimonialRich = recipe({
     const layers: LayerSpec[] = [
       L.rect({ name: 'Fundo', x: W / 2, y: H / 2, width: W, height: H, color: p.background }),
       L.rect({ id: cardId, name: 'Card', x: cx, y: cardY, width: cardW, height: cardH, radius: Q * 0.55, color: p.card,
-        keys: { scale: [...move(0.05, 0.55, 0.94, 1, E.out), ...push(0.65, D - 0.05, 0.03).slice(1)], opacity: move(0.05, 0.3, 0, 1) } }),
+        keys: built ? { scale: push(0, D - 0.05, 0.03) } : { scale: [...move(0.05, 0.55, 0.94, 1, E.out), ...push(0.65, D - 0.05, 0.03).slice(1)], opacity: move(0.05, 0.3, 0, 1) } }),
       // 16:9: a vertical hairline between the columns
       ...(wide
         ? [L.rect({ name: 'Divisória', parent: cardId, x: innerLeft + leftW + gapCol / 2, y: 0, width: Math.max(2, Q * 0.03), height: cardH - 2 * pad, color: p.color, opacity: 0.12,
-          keys: { scaleY: move(0.4, 0.6, 0, 1, E.out) } })]
+          ...(built ? {} : { keys: { scaleY: move(0.4, 0.6, 0, 1, E.out) } }) })]
         : []),
     ];
 
@@ -282,20 +286,20 @@ const testimonialRich = recipe({
     const rowShift = Math.max(0, quoteRight + S * 0.35 - (leftCx - ((n - 1) / 2) * starGap - S / 2));
     const starY = top + S / 2;
     layers.push(L.text('“', { name: 'Aspas', parent: cardId, x: quoteX, y: starY + Q * 0.25, size: Math.round(Q * 2.2), font: p.markFont, weight: 700, color: p.accent, opacity: 0.9,
-      keys: { opacity: move(0.1, 0.4, 0, 0.9, E.out), y: move(0.1, 0.5, starY + Q * 0.65, starY + Q * 0.25, E.out) } }));
+      ...(built ? {} : { keys: { opacity: move(0.1, 0.4, 0, 0.9, E.out), y: move(0.1, 0.5, starY + Q * 0.65, starY + Q * 0.25, E.out) } }) }));
     for (let i = 0; i < n; i++) {
       // the card is never empty: the stars start right after it (0.15 s), one every 0.1 s
       const t = 0.15 + i * 0.1;
       layers.push(L.vector([v.star(5, S / 2, S * 0.23, { outerRoundness: 14 }), v.fill(p.accent)], {
         name: `Estrela ${i + 1}`, parent: cardId, x: leftCx + (i - (n - 1) / 2) * starGap + rowShift, y: starY,
-        keys: { scale: [kf(t, 0, E.out), kf(t + 0.24, 1.08, E.inOut), kf(t + 0.46, 1)], rotation: move(t, 0.46, -24, 0, E.out) },
+        ...(built ? {} : { keys: { scale: [kf(t, 0, E.out), kf(t + 0.24, 1.08, E.inOut), kf(t + 0.46, 1)], rotation: move(t, 0.46, -24, 0, E.out) } }),
       }));
     }
 
     // quote lines (left-aligned at their centered start), word by word; marker bands behind the phrase, line by line
     const q0 = top + S + gapStars;
     // the author enters right after the last word
-    const tA = d0 + words.length * st + 0.25;
+    const tA = built ? 0 : d0 + words.length * st + 0.25;
     let bandEnd = 0;
     lines.forEach((line, li) => {
       const content = line.map((k) => words[k]).join(' ');
@@ -307,18 +311,19 @@ const testimonialRich = recipe({
         const px = span.lead ? width(span.lead, Q, QUOTE) : 0;
         const pw = width(span.marked, Q, QUOTE);
         // after its words are in, and after the previous line's band: one stroke that continues on the next line
-        let t = Math.max(d0 + (span.lastGroup + 1) * st + 0.3, bandEnd);
+        // (assembled: the band draws right after the cut — the one move inside the card, with the counter)
+        let t = Math.max(built ? 0.25 : d0 + (span.lastGroup + 1) * st + 0.3, bandEnd);
         // never on the avatar's frame (two things starting together read as one jolt): just after it, before the name
-        if (Math.abs(t - tA) < 1 / ctx.fps) t = tA + 0.04;
+        if (!built && Math.abs(t - tA) < 1 / ctx.fps) t = tA + 0.04;
         const dur = 0.25 + 0.3 * Math.min(1, pw / leftW);
         bandEnd = t + dur;
         layers.push(L.rect({ name: `Marca-texto ${li + 1}`, parent: cardId, x: x0 + px - Q * 0.12, y: y + Q * 0.04, anchorX: 0, width: pw + Q * 0.24, height: Q * 1.02,
           radius: Q * 0.16, color: p.marker, rotation: -1, keys: { scaleX: move(t, dur, 0, 1, E.inOut), opacity: move(t, 0.06, 0, 1) } }));
       }
       layers.push(L.text(content, { name: `Frase ${li + 1}`, parent: cardId, x: x0, y, size: Q, font: p.font, weight: QUOTE.weight, color: p.color, align: 'left', anchorX: 0,
-        lineHeight: 1.1, animate: textAnim.words({ delay: start, stagger: st }),
+        lineHeight: 1.1,
         // hidden until its first word starts: the word clip can leak a pixel of a waiting glyph
-        keys: { opacity: [kf(Math.max(0, start - 0.02), 0, E.hold), kf(start, 1)] } }));
+        ...(built ? {} : { animate: textAnim.words({ delay: start, stagger: st }), keys: { opacity: [kf(Math.max(0, start - 0.02), 0, E.hold), kf(start, 1)] } }) }));
     });
 
     // author: avatar + name/role as one centered row under the quote — or, in 16:9, stacked in the right column
@@ -328,7 +333,7 @@ const testimonialRich = recipe({
     const ax = wide ? rightCx : -rowW / 2 + A / 2;
     const tx = wide ? rightCx : -rowW / 2 + A * 1.3;
     const side = wide ? {} : { align: 'left' as const, anchorX: 0 };
-    const enter = (t: number, y: number) => ({ opacity: move(t, 0.4, 0, 1, E.out), y: move(t, 0.5, y + qa * 0.4, y, E.out) });
+    const enter = (t: number, y: number): KeyMap => (built ? {} : { opacity: move(t, 0.4, 0, 1, E.out), y: move(t, 0.5, y + qa * 0.4, y, E.out) });
     if (p.avatar)
       layers.push(L.image(p.avatar, { name: 'Avatar', parent: cardId, x: ax, y: ay, width: A, height: A, masks: [mask.ellipse({ name: 'círculo', width: A, height: A })], keys: enter(tA, ay) }));
     else {
@@ -337,7 +342,7 @@ const testimonialRich = recipe({
         L.ellipse({ id: aid, name: 'Avatar', parent: cardId, x: ax, y: ay, width: A, height: A, color: p.accent, keys: enter(tA, ay) }),
         // opacity is not inherited from the parent: the initial fades in with its circle
         L.text(p.author.trim().charAt(0).toUpperCase() || '?', { name: 'Avatar · inicial', parent: aid, x: 0, y: 0, size: Math.max(Math.round(A * 0.46), Math.min(min, Math.round(A * 0.66))), weight: 800, color: p.card,
-          keys: { opacity: move(tA, 0.4, 0, 1, E.out) } }),
+          ...(built ? {} : { keys: { opacity: move(tA, 0.4, 0, 1, E.out) } }) }),
       );
     }
     // name over role, as one block centered on the avatar (16:9: under it)
@@ -347,12 +352,13 @@ const testimonialRich = recipe({
     if (au.role) {
       const roleY = blockTop + au.nameH + au.roleH / 2;
       layers.push(L.text(au.role.text, { name: 'Cargo', parent: cardId, x: tx, y: roleY, size: au.role.size, weight: 500, color: p.color, opacity: 0.7, lineHeight: 1.15, ...side,
-        keys: { ...enter(tA + 0.16, roleY), opacity: move(tA + 0.16, 0.4, 0, 0.7, E.out) } }));
+        ...(built ? {} : { keys: { ...enter(tA + 0.16, roleY), opacity: move(tA + 0.16, 0.4, 0, 0.7, E.out) } }) }));
     }
 
     // footer: a hairline, then the live counter (the number counts up and slows down; a dot keeps pulsing)
     if (hasCounter) {
-      const tC = tA + 0.35;
+      // assembled: the counter is there from the first frame and starts counting right after the cut
+      const tC = built ? 0.2 : tA + 0.35;
       const lineY = ay + authorH / 2 + qa * 0.45;
       const colW = wide ? rightW : cardW - 2 * pad;
       const ccx = wide ? rightCx : 0;
@@ -368,23 +374,23 @@ const testimonialRich = recipe({
       const dot = numSize * 0.3;
       const shift = dot * 1.7; // the dot + its gap sit left of the number: the pair stays centered
       const counter = cnt
-        ? L.procedural('chart.counter', { name: 'Contador', parent: cardId, x: ccx + shift, y: cy, width: colW - shift * 2, height: numSize * 1.6, keys: { opacity: move(tC - 0.05, 0.3, 0, 1, E.out) },
+        ? L.procedural('chart.counter', { name: 'Contador', parent: cardId, x: ccx + shift, y: cy, width: colW - shift * 2, height: numSize * 1.6, ...(built ? {} : { keys: { opacity: move(tC - 0.05, 0.3, 0, 1, E.out) } }),
           // it starts from a plausible ~70% of the final value: "+0 na lista de espera" on screen reads as an empty list (QA R-31)
           params: { from: counterFrom(cnt.value, cnt.decimals), to: cnt.value, decimals: cnt.decimals, prefix: cnt.prefix, suffix: split ? '' : cnt.suffix, separator: '.', decimalMark: ',', size: numSize, weight: 800, font: 'Inter',
             color: p.color, duration: Math.min(1.8, Math.max(0.6, D - tC - 0.6)), delay: tC, pop: false, fit: true } })
         : L.text(numText, { name: 'Contador', parent: cardId, x: ccx + shift, y: cy, size: Math.min(C, fitSize(numText, C, colW - shift * 2, undefined, NAME_FONT)), weight: 800, color: p.color,
-          keys: { opacity: move(tC, 0.4, 0, 1, E.out) } });
+          ...(built ? {} : { keys: { opacity: move(tC, 0.4, 0, 1, E.out) } }) });
       layers.push(
         ...(wide
           ? []
           : [L.rect({ name: 'Rodapé · linha', parent: cardId, x: 0, y: lineY, width: cardW - 2 * pad, height: Math.max(2, Q * 0.03), color: p.color, opacity: 0.12,
-            keys: { scaleX: move(tC - 0.2, 0.5, 0, 1, E.out) } })]),
+            ...(built ? {} : { keys: { scaleX: move(tC - 0.2, 0.5, 0, 1, E.out) } }) })]),
         counter,
         L.ellipse({ name: 'Ao vivo', parent: cardId, x: ccx + shift - Math.min(cw, colW - shift * 2) / 2 - dot * 2.2, y: cy, width: dot, height: dot, color: p.accent,
-          keys: { opacity: move(tC, 0.3, 0, 1, E.out) }, expressions: { scale: expr.oscillate(1.2, 0.22) } }),
+          ...(built ? {} : { keys: { opacity: move(tC, 0.3, 0, 1, E.out) } }), expressions: { scale: expr.oscillate(1.2, 0.22) } }),
         ...(split
           ? [L.text(suffix, { name: 'Contador · texto', parent: cardId, x: ccx, y: cy + numSize * 0.75 + sufSize * 0.8, size: sufSize, weight: 600, color: p.color, opacity: 0.75,
-            keys: { opacity: move(tC + 0.1, 0.4, 0, 0.75, E.out) } })]
+            ...(built ? {} : { keys: { opacity: move(tC + 0.1, 0.4, 0, 0.75, E.out) } }) })]
           : []),
       );
     }

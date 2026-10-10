@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Componentes e marca — Motionlabs Studio</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { overflow: auto; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 16px 20px; }
+  .top h1 { margin: 0; font: 700 var(--fs-18)/1.2 var(--font); letter-spacing: -.02em; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); }
+  .col { background: var(--shell); color: var(--text); padding: 4px 20px 32px; }
+  .col > h2 { position: sticky; top: 0; z-index: 5; margin: 0 -20px 8px; padding: 12px 20px; font: 600 var(--fs-11)/1 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--shell); }
+  .blk { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); padding: 16px; margin-bottom: 10px; }
+  .blk > h3 { margin: 0 0 12px; font: 600 var(--fs-13)/1.2 var(--font); }
+  .blk > h3 small { margin-left: 6px; font-weight: 450; color: var(--muted); font-size: var(--fs-11); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .row + .row { margin-top: 10px; }
+  .cap { width: 82px; font-size: var(--fs-11); color: var(--muted); }
+  .marks { display: flex; align-items: flex-end; gap: 18px; }
+  .marks figure { margin: 0; display: grid; justify-items: center; gap: 6px; font-size: var(--fs-10); color: var(--muted); }
+  .mono-mark { --brand-violet: var(--text); --brand-ink: var(--surface); }
+  .browser-tab { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; max-width: 320px; background: var(--inset); border-radius: var(--r-lg) var(--r-lg) 0 0; font-size: var(--fs-12); }
+  .browser-tab svg { width: 16px; height: 16px; }
+  .browser-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .demo-box { position: relative; padding: 10px; border: 1px dashed var(--border-strong); border-radius: var(--r-md); }
+  .w200 { width: 200px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .card-mini { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+  .pop-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 10px 0; }
+  .pop-swatches span { aspect-ratio: 1; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+  .pop-swatches span.on { outline: 2px solid var(--ring); outline-offset: 2px; }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } .grid3 { grid-template-columns: 1fr; } .col { padding-inline: 16px; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <svg width="28" height="28" aria-hidden="true"><use href="#mark"/></svg>
+  <h1>Componentes e marca <span class="muted" style="font-weight: 450">· Studio fase 1</span></h1>
+  <div style="flex: 1"></div>
+  <a class="btn" href="studio-fase1.html"><i data-i="chevron" data-s="sm"></i>Ver o workspace</a>
+</div>
+<div class="cols">
+  <section class="col scheme-light" aria-label="Tema claro"><h2>Claro</h2></section>
+  <section class="col scheme-dark" aria-label="Tema escuro"><h2>Escuro</h2></section>
+</div>
+
+<template id="sheet">
+  <div class="blk">
+    <h3>Marca <small>M cujo vale vira um keyframe · favicon simplificado em 16 px</small></h3>
+    <div class="marks">
+      <figure><svg width="64" height="64"><use href="#mark"/></svg>64</figure>
+      <figure><svg width="32" height="32"><use href="#mark"/></svg>32</figure>
+      <figure><svg width="24" height="24"><use href="#mark"/></svg>24</figure>
+      <figure><svg width="16" height="16"><use href="#mark-sm"/></svg>16</figure>
+      <figure class="mono-mark"><svg width="32" height="32"><use href="#mark"/></svg>mono</figure>
+      <div style="flex: 1"></div>
+      <span class="wordmark" style="font-size: 22px">motionlabs<span class="tag">Studio</span></span>
+    </div>
+    <div class="row" style="margin-top: 14px">
+      <span class="browser-tab"><svg><use href="#mark-sm"/></svg><span>• Lançamento do app — Motionlabs Studio</span></span>
+      <span class="browser-tab"><svg><use href="#mark-sm"/></svg><span>Sem título — Motionlabs Studio</span></span>
+    </div>
+  </div>
+
+  <div class="blk">
+    <h3>Botão <small>primário · secundário · fantasma · perigo × sm 24 / md 28 / lg 32</small></h3>
+    <div class="row"><span class="cap">normal</span><button class="btn primary"><i data-i="download"></i>Exportar</button><button class="btn">Salvar</button><button class="btn ghost">Cancelar</button><button class="btn danger">Excluir</button></div>
+    <div class="row"><span class="cap">hover</span><button class="btn primary is-hover">Exportar</button><button class="btn is-hover">Salvar</button><button class="btn ghost is-hover">Cancelar</button></div>
+    <div class="row"><span class="cap">foco</span><button class="btn primary is-focus">Exportar</button><button class="btn is-focus">Salvar</button></div>
+    <div class="row"><span class="cap">desativado</span><button class="btn primary" disabled>Exportar</button><button class="btn" disabled>Salvar</button></div>
+    <div class="row"><span class="cap">tamanhos</span><button class="btn sm">Pequeno</button><button class="btn">Médio</button><button class="btn lg primary">Grande</button><button class="btn"><i data-i="capture"></i>Capturar quadro<span class="kbd">Shift+S</span></button></div>
+  </div>
+
+  <div class="blk">
+    <h3>Botão-ícone e tooltip <small>sempre com rótulo; tooltip em 400 ms, mostra o atalho</small></h3>
+    <div class="row">
+      <button class="ibtn" aria-label="Desfazer"><i data-i="undo"></i></button>
+      <button class="ibtn is-hover" aria-label="Refazer"><i data-i="redo"></i></button>
+      <button class="ibtn on" aria-label="Repetir"><i data-i="loop"></i></button>
+      <button class="ibtn is-focus" aria-label="Ajuda"><i data-i="help"></i></button>
+      <button class="ibtn" disabled aria-label="Excluir"><i data-i="trash"></i></button>
+      <span class="vr"></span>
+      <span class="tip static">Repetir a cena <span class="kbd">L</span></span>
+      <span class="tip static">Sem nada para refazer</span>
+    </div>
+    <div class="row">
+      <span class="cap">no lugar de</span>
+      <span class="muted">◇ → </span><button class="kfbtn" aria-label="keyframe"><svg viewBox="0 0 24 24" class="i"><use href="#i-diamond"/></svg></button>
+      <span class="muted">◆ → </span><button class="kfbtn on" aria-label="keyframe"><svg viewBox="0 0 24 24"><use href="#i-diamond"/></svg></button>
+      <span class="muted">✕ → </span><button class="ibtn sm" aria-label="Fechar"><i data-i="close" data-s="sm"></i></button>
+      <span class="muted">▸ ▾ → </span><i data-i="chevron" data-s="sm"></i><i data-i="down" data-s="sm"></i>
+      <span class="muted">♪ → </span><i data-i="music" data-s="sm"></i>
+      <span class="muted">⚠ → </span><i data-i="alert" data-s="sm"></i>
+      <span class="muted">● → </span><span class="badge accent">ativo</span>
+    </div>
+  </div>
+
+  <div class="blk">
+    <h3>Abas, toggle e segmentado</h3>
+    <div class="row">
+      <div class="tabs" role="tablist" style="padding: 0"><button class="tab" role="tab" aria-selected="true">Design</button><button class="tab" role="tab" aria-selected="false">Animação</button><button class="tab" role="tab" aria-selected="false">Expressões</button></div>
+      <span class="vr"></span>
+      <button class="switch" role="switch" aria-checked="true" aria-label="Ligado"></button>
+      <button class="switch" role="switch" aria-checked="false" aria-label="Desligado"></button>
+      <span class="vr"></span>
+      <div class="seg" role="group"><button aria-pressed="false">Brilho</button><button aria-pressed="false">Fosco</button><button aria-pressed="true">Metal</button></div>
+    </div>
+  </div>
+
+  <div class="blk">
+    <h3>Campo numérico <small>arraste o rótulo · Shift ×10 · Alt ×0,1 · ↑/↓ · confirma no Enter ou ao sair</small></h3>
+    <div class="grid3">
+      <div><label class="nf" data-step="1"><span class="lbl">X</span><input value="540"><span class="unit">px</span></label><div class="help" style="margin-top: 4px">normal</div></div>
+      <div><label class="nf is-focus" data-step="1"><span class="lbl">Y</span><input value="754"><span class="unit">px</span></label><div class="help" style="margin-top: 4px">foco</div></div>
+      <div><label class="nf is-scrub" data-step="1"><span class="lbl">Giro</span><input value="27"><span class="unit">°</span></label><div class="help" style="margin-top: 4px">arrastando</div></div>
+      <div><label class="nf animated" data-step="1"><span class="lbl">Giro</span><input value="12,4"><span class="unit">°</span></label><div class="help" style="margin-top: 4px">com keyframes (âmbar)</div></div>
+      <div><label class="nf invalid"><span class="lbl">%</span><input value="1o0"></label><div class="help err" style="margin-top: 4px">Use um número (ex.: 100)</div></div>
+      <div><span class="field"><span class="swatch" style="background:#7055E8"></span><span class="grow mono">#7055E8</span></span><div class="help" style="margin-top: 4px">cor</div></div>
+    </div>
+  </div>
+
+  <div class="blk">
+    <h3>Menu e popover <small>setas · Home/End · Esc · clique fora fecha · foco volta ao gatilho</small></h3>
+    <div class="grid2">
+      <div class="menu static" role="menu" style="animation: none">
+        <div class="mhead">Camada</div>
+        <button class="mi" role="menuitem"><i data-i="copy"></i>Duplicar<span class="sc">Ctrl+D</span></button>
+        <button class="mi is-hover" role="menuitem"><i data-i="layers"></i>Precompor…</button>
+        <button class="mi" role="menuitem"><i data-i="component"></i>Criar componente…</button>
+        <div class="msep"></div>
+        <button class="mi danger" role="menuitem"><i data-i="trash"></i>Excluir<span class="sc">Del</span></button>
+      </div>
+      <div class="popover" style="animation: none">
+        <b>Cor do corpo</b>
+        <div class="pop-swatches">
+          <span style="background:#2B2F38" class="on"></span><span style="background:#F4F5F8"></span><span style="background:#C9CCD3"></span><span style="background:#7055E8"></span>
+          <span style="background:#3EC5FF"></span><span style="background:#0A8266"></span><span style="background:#FF5A36"></span><span style="background:#E8BF6A"></span>
+        </div>
+        <span class="field"><span class="swatch" style="background:#2B2F38"></span><span class="grow mono">#2B2F38</span><span class="muted">100%</span></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="blk">
+    <h3>Toast <small>no lugar de alert(); some em 5 s, erro fica até fechar</small></h3>
+    <div style="display: grid; gap: 8px">
+      <div class="toast ok static"><span class="ti"><i data-i="check"></i></span><span class="tx"><b>Quadro salvo</b><span>exports/lancamento-quadro-0138.png</span></span><button class="btn sm">Mostrar</button><button class="ibtn sm" aria-label="Fechar"><i data-i="close" data-s="sm"></i></button></div>
+      <div class="toast info static"><span class="ti"><i data-i="info"></i></span><span class="tx"><b>3 camadas excluídas</b></span><button class="btn sm">Desfazer</button><button class="ibtn sm" aria-label="Fechar"><i data-i="close" data-s="sm"></i></button></div>
+      <div class="toast err static"><span class="ti"><i data-i="alert"></i></span><span class="tx"><b>Não deu para salvar</b><span>EPERM: a pasta está aberta em outro programa</span></span><button class="btn sm">Tentar de novo</button><button class="ibtn sm" aria-label="Fechar"><i data-i="close" data-s="sm"></i></button></div>
+    </div>
+  </div>
+
+  <div class="blk">
+    <h3>Diálogo <small>no lugar de prompt()/confirm(); foco no campo, Enter confirma, Esc cancela</small></h3>
+    <div class="dialog static" role="dialog" aria-label="Novo componente" style="box-shadow: var(--shadow-pop)">
+      <h2>Criar componente</h2>
+      <p>As 4 camadas selecionadas viram um componente reutilizável.</p>
+      <label class="field invalid" style="margin-bottom: 4px"><span class="grow mono">meu componente</span></label>
+      <div class="help err" style="margin-bottom: 16px">Só letras, números, ponto ou hífen (ex.: meu-componente)</div>
+      <div class="acts"><button class="btn ghost">Cancelar</button><button class="btn primary" disabled>Criar</button></div>
+    </div>
+  </div>
+
+  <div class="blk">
+    <h3>Estados vazios <small>ícone · uma frase · uma ação</small></h3>
+    <div class="grid3">
+      <div class="card-mini empty"><span class="tile"><i data-i="layers" data-s="lg"></i></span><b>Nenhuma camada</b><span>Escolha uma ferramenta ou arraste um arquivo para o palco.</span><button class="btn sm"><i data-i="plus" data-s="sm"></i>Texto</button></div>
+      <div class="card-mini empty"><span class="tile"><i data-i="cursor" data-s="lg"></i></span><b>Nada selecionado</b><span>Clique numa camada no palco ou na lista. Shift soma à seleção.</span></div>
+      <div class="card-mini empty"><span class="tile"><i data-i="film" data-s="lg"></i></span><b>Sem projetos salvos</b><span>Comece de um modelo pronto ou do zero.</span><button class="btn sm primary">Novo projeto</button></div>
+    </div>
+  </div>
+
+  <div class="blk" style="padding: 0; overflow: hidden">
+    <div class="sec" data-open="true"><div class="sec-h"><button class="sec-t" aria-expanded="true"><i data-i="down" data-s="sm" class="chev"></i>Transformação</button></div>
+      <div class="sec-b"><div class="pair"><label class="nf"><span class="lbl">X</span><input value="540"><span class="unit">px</span></label><label class="nf"><span class="lbl">Y</span><input value="960"><span class="unit">px</span></label></div></div></div>
+    <div class="sec" data-open="false"><div class="sec-h"><button class="sec-t" aria-expanded="false"><i data-i="down" data-s="sm" class="chev"></i>Efeitos</button><span class="badge">2</span><button class="ibtn sm" aria-label="Adicionar efeito"><i data-i="plus" data-s="sm"></i></button></div><div class="sec-b"></div></div>
+    <div class="sec" data-open="false" style="border: 0"><div class="sec-h"><button class="sec-t" aria-expanded="false"><i data-i="down" data-s="sm" class="chev"></i>Expressões</button></div><div class="sec-b"></div></div>
+  </div>
+</template>
+<script>
+  // o mesmo conteúdo nas duas colunas (cada uma presa a um color-scheme); antes do mock.js, que troca os <i data-i>
+  for (const col of document.querySelectorAll('.col')) col.append(document.getElementById('sheet').content.cloneNode(true));
+</script>
+<script src="mock.js"></script>
+</body>
+</html>

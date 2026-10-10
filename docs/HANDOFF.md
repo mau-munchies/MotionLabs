@@ -1,4 +1,14 @@
-# Handoff — Motionlabs v1.1 (gerente: sessão PrincipalDev; continuação possível no Codex/Astra)
+# Handoff — Motionlabs
+
+> **Astra: comece por `docs/HANDOFF-V1.2.md`** (estado em 10/10/2026, v1.1.0 lançada, o que é a v1.2 e como continuar).
+> Abaixo, o histórico.
+
+## v1.1.0 LANÇADA localmente (10/10, ~00h) — decisão do Mau
+Release `75f830e` (branch `release/v1.1.0`, criado no worktree D:\Motionlabs-v11c a partir do 385a81b) + tag anotada
+`v1.1.0`. Rodada cega 3: Motionlabs 7,55 · Remotion 7,40 · HyperFrames 7,38 (results-v11c/AVALIACAO.md). Push NÃO
+feito — esperando o ok do Mau (`main` no GitHub está em a7e6156 = 1.0.0; avança por fast-forward). Pendente: mesclar
+`release/v1.1.0` de volta no branch `v1.1` quando o trabalho em curso (→ 1.1.1) virar commit (conflito esperado só no
+CHANGELOG: o que veio depois do 385a81b vira a seção 1.1.1). Studio fase 1 (e2) liberado.
 
 ## Time (09/10, ~22h) — as sessões foram RENOMEADAS; f1, c1 e de saíram
 Gerente: motionlabs-64 (era cf). a0 = guia/exemplo/CHANGELOG (era 5f) · 33 = lint/review, dono único do lint.ts (era 44)

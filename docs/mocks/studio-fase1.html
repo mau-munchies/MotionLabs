@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>• Lançamento do app — Motionlabs Studio</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+  /* casca: cabeçalho de uma linha, três cartões e a linha do tempo, separados por um vão (não por linhas) */
+  .app { display: grid; grid-template-rows: 48px minmax(0, 1fr) 232px; height: 100vh; min-height: 640px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; }
+  .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; }
+  .brand svg { width: 26px; height: 26px; }
+  .project { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .pname { display: inline-flex; align-items: center; gap: 4px; height: var(--ctl); padding: 0 6px 0 8px; font: 600 var(--fs-13)/1 var(--font); color: var(--text); background: transparent; border: 0; border-radius: var(--r-md); cursor: pointer; }
+  .pname:hover, .pname[aria-expanded="true"] { background: var(--hover); }
+  .pname .i { color: var(--muted); }
+  .save { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-11); color: var(--muted); }
+  .save .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .spacer { flex: 1; }
+  .hgroup { display: flex; align-items: center; gap: 2px; }
+
+  .main { display: grid; grid-template-columns: 248px minmax(0, 1fr) 300px; gap: var(--gap); padding: 0 var(--gap); min-height: 0; }
+  .card { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .card-h { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px 0 4px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .card-h .tabs { padding: 0; }
+  .card-b { overflow: auto; min-height: 0; flex: 1; }
+
+  /* estrutura */
+  .group-h { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 6px; font: 600 var(--fs-11)/1 var(--font); color: var(--muted); }
+  .rows { list-style: none; margin: 0; padding: 0 6px; }
+  .rows li { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; border-radius: var(--r-md); cursor: pointer; color: var(--text-2); }
+  .rows li:hover { background: var(--hover); }
+  .rows li .i { color: var(--muted); }
+  .rows li .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rows li .meta { font-size: var(--fs-10); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .rows li .act { display: none; }
+  .rows li:hover .act { display: inline-grid; }
+  .rows li:hover .meta { display: none; }
+  .rows li.sel { background: var(--accent-soft); color: var(--text); font-weight: 550; }
+  .rows li.sel .i { color: var(--accent-ink); }
+  .rows li.child { padding-left: 26px; }
+  .thumb { width: 30px; height: 20px; border-radius: var(--r-sm); background: var(--stage); flex-shrink: 0; display: grid; place-items: center; font: 600 9px/1 var(--font); color: var(--muted); }
+
+  /* palco */
+  .stage-bar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); }
+  .crumb { display: flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+  .crumb .muted { font-weight: 450; }
+  .tools { display: flex; align-items: center; gap: 1px; margin: 0 auto; padding: 2px; background: var(--inset); border-radius: var(--r-md); }
+  .tools .ibtn { width: 30px; height: 26px; }
+  .stage { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--stage); position: relative;
+    background-image: radial-gradient(circle, color-mix(in oklab, var(--text) 9%, transparent) 1px, transparent 1.2px); background-size: 16px 16px; }
+  .frame { position: absolute; top: 20px; bottom: 20px; left: 50%; transform: translateX(-50%); aspect-ratio: 9 / 16; border-radius: 3px; box-shadow: 0 10px 40px rgb(0 0 0 / .25); }
+  .frame img { width: 100%; height: 100%; display: block; border-radius: 3px; object-fit: cover; }
+  .selbox { position: absolute; left: 24.5%; top: 9%; width: 51%; height: 63%; border: 1.5px solid var(--selection); border-radius: 2px; }
+  .selbox i { position: absolute; width: 8px; height: 8px; background: var(--surface); border: 1.5px solid var(--selection); border-radius: 2px; }
+  .selbox i:nth-child(1) { left: -5px; top: -5px; } .selbox i:nth-child(2) { right: -5px; top: -5px; } .selbox i:nth-child(3) { left: -5px; bottom: -5px; } .selbox i:nth-child(4) { right: -5px; bottom: -5px; }
+  .selbox .tagname { position: absolute; left: -1.5px; top: -24px; padding: 3px 6px; font: 600 var(--fs-10)/1.2 var(--font); color: var(--on-accent); background: var(--selection); border-radius: var(--r-sm) var(--r-sm) var(--r-sm) 0; white-space: nowrap; }
+  .zoom { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 2px; padding: 2px; background: var(--raised); border-radius: var(--r-md); box-shadow: var(--shadow-pop); }
+  .play-bar { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 10px; border-top: 1px solid var(--border); }
+  .play-bar .big { width: 32px; height: 32px; color: var(--text); background: var(--inset); }
+  .time { margin: 0 8px; font: 500 var(--fs-13)/1 var(--mono); font-variant-numeric: tabular-nums; }
+  .time small { color: var(--muted); font-size: var(--fs-11); }
+
+  /* inspector */
+  .ins-id { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px; border-bottom: 1px solid var(--border); }
+  .ins-id .tile { width: 30px; height: 30px; display: grid; place-items: center; color: var(--accent-ink); background: var(--accent-soft); border-radius: var(--r-md); }
+  .ins-id b { display: block; font: 600 var(--fs-13)/1.2 var(--font); }
+  .ins-id span { font-size: var(--fs-11); color: var(--muted); }
+
+  /* linha do tempo */
+  .tl { margin: var(--gap); margin-top: var(--gap); }
+  .tl-h { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); }
+  .tl-h b { font-weight: 600; }
+  .slider { width: 110px; height: 4px; border-radius: 99px; background: var(--border-strong); position: relative; }
+  .slider::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: inherit; background: var(--accent); }
+  .slider::after { content: ''; position: absolute; left: 38%; top: 50%; width: 12px; height: 12px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1.5px var(--accent), 0 1px 3px rgb(0 0 0 / .2); }
+  .tl-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; position: relative; }
+  .tl-names { border-right: 1px solid var(--border); }
+  .tl-names div, .tl-lanes .lane { height: 30px; display: flex; align-items: center; }
+  .tl-names div { gap: 8px; padding: 0 12px; color: var(--text-2); }
+  .tl-names div .i { color: var(--muted); }
+  .tl-names div.sel { color: var(--text); font-weight: 550; background: var(--accent-soft); }
+  .tl-names .ruler-pad, .tl-lanes .ruler { height: 26px; border-bottom: 1px solid var(--border); }
+  .ruler { display: flex; font: 500 var(--fs-10)/26px var(--mono); color: var(--muted); }
+  .ruler span { flex: 1; padding-left: 6px; border-left: 1px solid var(--border); }
+  .tl-lanes { position: relative; }
+  .lane { position: relative; border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
+  .lane.sel { background: color-mix(in oklab, var(--accent) 5%, transparent); }
+  .clip { position: absolute; top: 5px; height: 20px; border-radius: var(--r-md); background: color-mix(in oklab, var(--text) 10%, transparent); border: 1px solid color-mix(in oklab, var(--text) 18%, transparent); font: 550 var(--fs-10)/18px var(--font); color: var(--text-2); padding: 0 7px; white-space: nowrap; overflow: hidden; }
+  .clip.sel { background: color-mix(in oklab, var(--accent) 20%, transparent); border-color: var(--selection); color: var(--text); }
+  .kf { position: absolute; top: 50%; width: 9px; height: 9px; background: var(--kf); transform: translate(-50%, -50%) rotate(45deg); border-radius: 1.5px; box-shadow: 0 0 0 1.5px var(--surface); }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--playhead); left: 44%; pointer-events: none; }
+  .playhead::before { content: ''; position: absolute; top: 4px; left: 50%; width: 11px; height: 14px; transform: translateX(-50%); background: var(--playhead); clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%); border-radius: 2px; }
+
+  @media (max-width: 1100px) { .main { grid-template-columns: 210px minmax(0, 1fr) 270px; } .tools .ibtn:nth-child(n+7) { display: none; } }
+  @media (max-width: 820px) { .main { grid-template-columns: minmax(0, 1fr); } .main > .card:not(.center) { display: none; } .tl-grid { grid-template-columns: 120px 1fr; } .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a class="brand" href="#" aria-label="Motionlabs Studio — início">
+      <svg aria-hidden="true"><use href="#mark"/></svg>
+      <span class="wordmark hide-sm">motionlabs<span class="tag">Studio</span></span>
+    </a>
+    <span class="vr"></span>
+    <div class="project">
+      <button class="pname" data-menu="m-projeto" aria-haspopup="menu" aria-expanded="false">Lançamento do app <i data-i="down" data-s="sm"></i></button>
+      <span class="save hide-sm" title="Salvo em projects/lancamento.motion"><span class="dot"></span>Salvo há 2 min</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="hgroup">
+      <button class="ibtn" aria-label="Desfazer" data-tip="Desfazer  Ctrl+Z"><i data-i="undo"></i></button>
+      <button class="ibtn" aria-label="Refazer" data-tip="Refazer  Ctrl+Shift+Z" disabled><i data-i="redo"></i></button>
+      <button class="ibtn" aria-label="Salvar" data-tip="Salvar  Ctrl+S"><i data-i="save"></i></button>
+      <span class="vr" style="margin: 0 6px"></span>
+      <button class="ibtn" aria-label="Configurações do projeto" data-tip="Configurações do projeto"><i data-i="settings"></i></button>
+      <button class="ibtn" aria-label="Atalhos e ajuda" data-tip="Atalhos  ?"><i data-i="help"></i></button>
+      <button class="ibtn" data-action="theme" aria-label="Tema escuro" data-tip="Tema escuro"><i data-i="moon"></i></button>
+    </div>
+    <button class="btn" data-toast="Quadro salvo|exports/lancamento-quadro-0072.png" data-kind="ok" data-action="Mostrar"><i data-i="capture"></i><span class="hide-sm">Capturar quadro</span></button>
+    <button class="btn primary"><i data-i="download"></i>Exportar</button>
+  </header>
+
+  <div class="main">
+    <!-- estrutura -->
+    <section class="card" aria-label="Estrutura">
+      <div class="card-h">
+        <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Estrutura</button><button class="tab" role="tab" aria-selected="false">Arquivos</button></div>
+        <div class="spacer"></div>
+        <button class="ibtn sm" aria-label="Buscar camada" data-tip="Buscar  Ctrl+F"><i data-i="search" data-s="sm"></i></button>
+      </div>
+      <div class="card-b">
+        <div class="group-h">Cenas <button class="ibtn sm" aria-label="Nova cena" data-tip="Nova cena"><i data-i="plus" data-s="sm"></i></button></div>
+        <ul class="rows">
+          <li><span class="thumb">01</span><span class="nm">Gancho</span><span class="meta">2,0 s</span></li>
+          <li class="sel"><span class="thumb">02</span><span class="nm">Produto</span><span class="meta">5,0 s</span></li>
+          <li><span class="thumb">03</span><span class="nm">Chamada</span><span class="meta">3,0 s</span></li>
+        </ul>
+        <div class="group-h">Camadas · Produto <span class="badge">7</span></div>
+        <ul class="rows">
+          <li><i data-i="text" data-s="sm"></i><span class="nm">Apoio</span><button class="ibtn sm act" aria-label="Ocultar"><i data-i="eye" data-s="sm"></i></button></li>
+          <li><i data-i="text" data-s="sm"></i><span class="nm">Nome</span><button class="ibtn sm act" aria-label="Ocultar"><i data-i="eye" data-s="sm"></i></button></li>
+          <li><i data-i="camera" data-s="sm"></i><span class="nm">Câmera 3D</span><button class="ibtn sm act" aria-label="Ocultar"><i data-i="eye" data-s="sm"></i></button></li>
+          <li class="sel"><i data-i="phone" data-s="sm"></i><span class="nm">Celular</span><span class="meta">tela viva</span></li>
+          <li class="child"><i data-i="film" data-s="sm"></i><span class="nm">Tela do app</span><span class="meta">comp</span></li>
+          <li><i data-i="circle" data-s="sm"></i><span class="nm">Brilho do chão</span><button class="ibtn sm act" aria-label="Ocultar"><i data-i="eye" data-s="sm"></i></button></li>
+          <li><i data-i="circle" data-s="sm"></i><span class="nm">Halo</span><button class="ibtn sm act" aria-label="Ocultar"><i data-i="eye" data-s="sm"></i></button></li>
+          <li><i data-i="rect" data-s="sm"></i><span class="nm">Fundo</span><span class="meta"><svg class="i sm"><use href="#i-lock"/></svg></span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- palco -->
+    <section class="card center" aria-label="Palco">
+      <div class="stage-bar">
+        <span class="crumb">Produto <span class="muted mono hide-sm">1080×1920 · 30 fps</span></span>
+        <div class="tools" role="toolbar" aria-label="Criar">
+          <button class="ibtn on" aria-label="Selecionar" data-tip="Selecionar  V"><i data-i="cursor"></i></button>
+          <button class="ibtn" aria-label="Texto" data-tip="Texto  T"><i data-i="text"></i></button>
+          <button class="ibtn" aria-label="Retângulo" data-tip="Retângulo  R"><i data-i="rect"></i></button>
+          <button class="ibtn" aria-label="Elipse" data-tip="Elipse  E"><i data-i="circle"></i></button>
+          <button class="ibtn" aria-label="Caneta" data-tip="Caneta  P"><i data-i="edit"></i></button>
+          <button class="ibtn" aria-label="Vetor" data-tip="Vetor"><i data-i="vector"></i></button>
+          <button class="ibtn" aria-label="Procedural" data-tip="Procedural"><i data-i="sparkle"></i></button>
+          <button class="ibtn" aria-label="Componente" data-tip="Componente"><i data-i="component"></i></button>
+          <button class="ibtn" aria-label="Modelo 3D" data-tip="Modelo 3D"><i data-i="cube"></i></button>
+          <button class="ibtn" aria-label="Câmera" data-tip="Câmera"><i data-i="camera"></i></button>
+          <button class="ibtn" aria-label="Null" data-tip="Null (controle)"><i data-i="null"></i></button>
+          <button class="ibtn" aria-label="Importar" data-tip="Importar  Ctrl+I"><i data-i="upload"></i></button>
+        </div>
+        <button class="ibtn" aria-label="Mais ferramentas" data-menu="m-mais" data-align="end"><i data-i="more"></i></button>
+      </div>
+      <div class="stage">
+        <div class="frame">
+          <img src="quadro-celular.jpg" alt="Quadro da cena: celular 3D com a tela do app, título Seu app">
+          <div class="selbox"><i></i><i></i><i></i><i></i><span class="tagname">Celular · Modelo 3D</span></div>
+        </div>
+        <div class="zoom"><button class="btn sm ghost">Ajustar</button><button class="btn sm ghost num">38%</button></div>
+      </div>
+      <div class="play-bar">
+        <button class="ibtn" aria-label="Início" data-tip="Início  Home"><i data-i="previous"></i></button>
+        <button class="ibtn big" aria-label="Reproduzir" data-tip="Reproduzir  Espaço"><i data-i="play"></i></button>
+        <button class="ibtn" aria-label="Fim" data-tip="Fim  End"><i data-i="next"></i></button>
+        <span class="time">00:04.18 <small>/ 00:10.00</small></span>
+        <span class="muted hide-sm num">quadro 138</span>
+        <div class="spacer"></div>
+        <button class="ibtn on" aria-label="Repetir" data-tip="Repetir"><i data-i="loop"></i></button>
+        <div class="seg hide-sm" role="group" aria-label="Qualidade da prévia"><button aria-pressed="true">Auto</button><button aria-pressed="false">Cheia</button><button aria-pressed="false">½</button></div>
+      </div>
+    </section>
+
+    <!-- inspector -->
+    <section class="card" aria-label="Inspector">
+      <div class="card-h">
+        <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Design</button><button class="tab" role="tab" aria-selected="false">Animação</button></div>
+        <div class="spacer"></div>
+        <button class="ibtn sm" aria-label="Mais opções da camada" data-menu="m-camada" data-align="end"><i data-i="more" data-s="sm"></i></button>
+      </div>
+      <div class="ins-id"><span class="tile"><i data-i="phone"></i></span><div><b>Celular</b><span>Modelo 3D · forma pronta</span></div></div>
+      <div class="card-b">
+        <div class="sec" data-key="transform" data-open="true">
+          <div class="sec-h"><button class="sec-t" aria-expanded="true"><i data-i="down" data-s="sm" class="chev"></i>Transformação</button></div>
+          <div class="sec-b">
+            <div class="pair"><label class="nf" data-step="1"><span class="lbl">X</span><input value="540"><span class="unit">px</span></label><label class="nf" data-step="1"><span class="lbl">Y</span><input value="754"><span class="unit">px</span></label></div>
+            <div class="pair"><label class="nf animated" data-step="1"><span class="lbl">Giro Y</span><input value="12,4"><span class="unit">°</span></label><label class="nf" data-step="1"><span class="lbl">Incl.</span><input value="6"><span class="unit">°</span></label></div>
+            <div class="prow"><label>Escala</label><label class="nf" data-step="0.01"><span class="lbl">%</span><input value="101,5"></label><button class="kfbtn on" aria-label="Escala tem keyframes" data-tip="Keyframe em 4,18 s"><svg viewBox="0 0 24 24"><use href="#i-diamond"/></svg></button></div>
+            <div class="prow"><label>Opacidade</label><label class="nf" data-step="1"><span class="lbl">%</span><input value="100"></label><button class="kfbtn" aria-label="Criar keyframe de opacidade"><svg viewBox="0 0 24 24" class="i"><use href="#i-diamond"/></svg></button></div>
+          </div>
+        </div>
+        <div class="sec" data-key="model" data-open="true">
+          <div class="sec-h"><button class="sec-t" aria-expanded="true"><i data-i="down" data-s="sm" class="chev"></i>Modelo 3D</button></div>
+          <div class="sec-b">
+            <div class="prow"><label>Forma</label><span class="field"><span class="grow">Celular</span><i data-i="down" data-s="sm"></i></span><span></span></div>
+            <div class="prow"><label>Tela viva</label><span class="field"><i data-i="film" data-s="sm"></i><span class="grow">Tela do app</span><i data-i="down" data-s="sm"></i></span><span></span></div>
+            <div class="prow"><label>Corpo</label><span class="field"><span class="swatch" style="background:#2B2F38"></span><span class="grow mono">#2B2F38</span></span><span></span></div>
+            <div class="prow"><label>Acabamento</label><div class="seg"><button aria-pressed="false">Brilho</button><button aria-pressed="false">Fosco</button><button aria-pressed="true">Metal</button></div><span></span></div>
+            <div class="prow"><label>Sombra</label><button class="switch" role="switch" aria-checked="true" aria-label="Sombra de contato"></button><span></span></div>
+          </div>
+        </div>
+        <div class="sec" data-key="lights" data-open="false">
+          <div class="sec-h"><button class="sec-t" aria-expanded="false"><i data-i="down" data-s="sm" class="chev"></i>Luzes</button><span class="badge">3</span></div>
+          <div class="sec-b"><div class="prow"><label>Principal</label><label class="nf"><span class="lbl">Az</span><input value="-58"><span class="unit">°</span></label><button class="kfbtn on"><svg viewBox="0 0 24 24"><use href="#i-diamond"/></svg></button></div></div>
+        </div>
+        <div class="sec" data-key="effects" data-open="false">
+          <div class="sec-h"><button class="sec-t" aria-expanded="false"><i data-i="down" data-s="sm" class="chev"></i>Efeitos</button><span class="badge">0</span><button class="ibtn sm" aria-label="Adicionar efeito" data-tip="Adicionar efeito"><i data-i="plus" data-s="sm"></i></button></div>
+          <div class="sec-b"><div class="empty"><b>Nenhum efeito</b><span>Desfoque, brilho, sombra e mais — aplicados por cima da camada.</span></div></div>
+        </div>
+        <div class="sec" data-key="mask" data-open="false">
+          <div class="sec-h"><button class="sec-t" aria-expanded="false"><i data-i="down" data-s="sm" class="chev"></i>Máscaras e matte</button></div>
+          <div class="sec-b"><span class="muted">Nenhuma máscara.</span></div>
+        </div>
+        <div class="sec" data-key="expr" data-open="false">
+          <div class="sec-h"><button class="sec-t" aria-expanded="false"><i data-i="down" data-s="sm" class="chev"></i>Expressões</button></div>
+          <div class="sec-b"><span class="muted">Nenhuma expressão.</span></div>
+        </div>
+        <div class="empty" style="padding-top: 18px"><span class="muted" style="font-size: var(--fs-11)">Alt+clique num título abre ou fecha todas as seções.</span></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- linha do tempo -->
+  <section class="card tl" aria-label="Linha do tempo">
+    <div class="tl-h">
+      <b>Linha do tempo</b><span class="badge num">10,0 s</span>
+      <div class="spacer"></div>
+      <span class="muted hide-sm">Zoom</span><span class="slider hide-sm" aria-hidden="true"></span>
+      <button class="btn sm" data-tip="Encaixar  Shift+Z"><i data-i="fit" data-s="sm"></i>Encaixar</button>
+    </div>
+    <div class="tl-grid">
+      <div class="tl-names">
+        <div class="ruler-pad"></div>
+        <div><i data-i="text" data-s="sm"></i>Nome</div>
+        <div><i data-i="camera" data-s="sm"></i>Câmera 3D</div>
+        <div class="sel"><i data-i="phone" data-s="sm"></i>Celular</div>
+        <div><i data-i="circle" data-s="sm"></i>Brilho do chão</div>
+        <div><i data-i="music" data-s="sm"></i>Trilha · pop-claro</div>
+      </div>
+      <div class="tl-lanes">
+        <div class="ruler"><span>0s</span><span>1s</span><span>2s</span><span>3s</span><span>4s</span><span>5s</span><span>6s</span><span>7s</span><span>8s</span><span>9s</span></div>
+        <div class="lane"><div class="clip" style="left:20.6%; width:29.4%">Nome · subir</div><span class="kf" style="left:27%"></span></div>
+        <div class="lane"><div class="clip" style="left:20%; width:30%">Câmera 3D</div><span class="kf" style="left:20%"></span><span class="kf" style="left:32%"></span><span class="kf" style="left:49.8%"></span></div>
+        <div class="lane sel"><div class="clip sel" style="left:20%; width:30%">Celular · tela viva</div><span class="kf" style="left:20%"></span><span class="kf" style="left:32%"></span><span class="kf" style="left:44%"></span><span class="kf" style="left:49.8%"></span></div>
+        <div class="lane"><div class="clip" style="left:22%; width:28%">Brilho do chão</div></div>
+        <div class="lane"><div class="clip" style="left:0; width:100%">pop-claro · 104 bpm</div></div>
+        <div class="playhead" aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- menus -->
+<div class="menu floating" id="m-projeto" role="menu" hidden>
+  <button class="mi" role="menuitem"><i data-i="settings"></i>Configurações do projeto</button>
+  <button class="mi" role="menuitem"><i data-i="copy"></i>Salvar como…<span class="sc">Ctrl+Shift+S</span></button>
+  <button class="mi" role="menuitem"><i data-i="download"></i>Baixar projeto .zip</button>
+  <div class="msep"></div>
+  <button class="mi" role="menuitem" data-dialog="d-novo"><i data-i="plus"></i>Novo projeto<span class="sc">Ctrl+N</span></button>
+  <button class="mi" role="menuitem"><i data-i="folder"></i>Abrir…<span class="sc">Ctrl+O</span></button>
+</div>
+<div class="menu floating" id="m-camada" role="menu" hidden>
+  <button class="mi" role="menuitem"><i data-i="copy"></i>Duplicar<span class="sc">Ctrl+D</span></button>
+  <button class="mi" role="menuitem"><i data-i="layers"></i>Precompor…</button>
+  <button class="mi" role="menuitem"><i data-i="component"></i>Criar componente…</button>
+  <div class="msep"></div>
+  <button class="mi danger" role="menuitem" data-toast="Camada excluída|Celular" data-kind="info" data-action="Desfazer"><i data-i="trash"></i>Excluir<span class="sc">Del</span></button>
+</div>
+<div class="menu floating" id="m-mais" role="menu" hidden>
+  <div class="mhead">Mais camadas</div>
+  <button class="mi" role="menuitem"><i data-i="cursor"></i>Cursor animado</button>
+  <button class="mi" role="menuitem"><i data-i="image"></i>Imagem ou vídeo…</button>
+  <button class="mi" role="menuitem"><i data-i="music"></i>Trilha sintetizada…</button>
+</div>
+
+<!-- diálogo no lugar de confirm() -->
+<div class="scrim" id="d-novo" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="d-novo-t" aria-describedby="d-novo-d">
+    <h2 id="d-novo-t">Descartar as alterações?</h2>
+    <p id="d-novo-d">“Lançamento do app” tem alterações não salvas. Um projeto novo começa do zero.</p>
+    <div class="acts">
+      <button class="btn left" data-close="Projeto salvo|e um novo foi criado">Salvar e continuar</button>
+      <button class="btn ghost" data-close>Cancelar</button>
+      <button class="btn danger" data-close="Projeto novo criado|Sem título · 16:9">Descartar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" role="status" aria-live="polite">
+  <div class="toast ok static"><span class="ti"><svg class="i"><use href="#i-check"/></svg></span><span class="tx"><b>Quadro salvo</b><span>exports/lancamento-quadro-0138.png</span></span><button class="btn sm">Mostrar</button><button class="ibtn sm" aria-label="Fechar" onclick="this.closest('.toast').remove()"><svg class="i sm"><use href="#i-close"/></svg></button></div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

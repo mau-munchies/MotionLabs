@@ -7,6 +7,7 @@ import { composePlane, contentPlane, projectedLines } from './planeInteraction';
 import { evaluatedLayer, type EvalContext } from '../model/interpolate';
 import { useEditor } from '../state/store';
 import { editablePaths, findItem, itemMatrix, mutateEditable, newPenPath, removeVertex, toggleSmooth } from './pathEditing';
+import { CONTENT } from './contentDefaults';
 
 type Active = { layer: Layer; localT: number }[];
 type Drag =
@@ -104,7 +105,7 @@ export function usePathTools(opts: { k: number; scene: Scene; ectx: EvalContext;
               type: 'vector',
               props: { items: [
                 { type: 'path', name: 'caminho1', paths: [newPenPath(wx, wy)] },
-                { type: 'stroke', name: 'traço', color: '#FFFFFF', opacity: 1, width: 8, cap: 'round', join: 'round', miterLimit: 4, dash: [], dashOffset: 0 },
+                { type: 'stroke', name: 'traço', color: CONTENT.white, opacity: 1, width: 8, cap: 'round', join: 'round', miterLimit: 4, dash: [], dashOffset: 0 },
               ] },
             };
             const local = contentPlane(layer, layerLocalTime(sc, layer, s.time), sc, p.settings).unproject(wx, wy);

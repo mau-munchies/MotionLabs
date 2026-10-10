@@ -10,7 +10,7 @@ import { valueAt } from '../model/interpolate';
 import { textWidthEm } from '../render/textMetrics';
 import { layerPose } from '../render/geometry';
 import type { Expression, Keyframe, Layer, Project, Scene } from '../model/schema';
-import { coversOnTop, mergeKeys, type LayerSpec } from '../sdk';
+import { coversOnTop, isCover, mergeKeys, type LayerSpec } from '../sdk';
 import { LAYER_RECIPES } from './recipes/layer';
 import { LAYER2_RECIPES } from './recipes/layer2';
 import { TEXT2_RECIPES } from './recipes/text2';
@@ -300,6 +300,7 @@ export function applyRecipe(project: Project, id: string, rawParams: unknown = {
     hasAsset: (assetId) => project.assets.some((a) => a.id === assetId),
     assetType: (assetId) => project.assets.find((a) => a.id === assetId)?.type,
     titleFont: style ? { ...style.fonts.display } : undefined,
+    opensWithCover: scene.layers.some((l) => l.start < 1e-6 && isCover(l, scene)) || !!project.scenes[si - 1]?.layers.some((l) => l.start > 1e-6 && isCover(l, project.scenes[si - 1])),
   };
   let res: RecipeResult;
   try {

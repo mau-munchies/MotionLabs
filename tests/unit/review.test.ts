@@ -72,7 +72,7 @@ describe('review: one iteration step (validate + lint + sheet)', () => {
     const s = htmlSamples(p);
     expect(s.filter((x) => x.path === 'scenes[0].layers[0]')).toHaveLength(1); // static props: measured once
     const inComp = s.filter((x) => x.path === 'comps[0].layers[0]');
-    expect(inComp).toHaveLength(3);
+    expect(inComp).toHaveLength(4); // 3 moments + the middle of its var change (a crossfade is half-way there)
     expect(inComp[0].time).toBeGreaterThanOrEqual(2); // the comp first shows up in scene "b"
     const issues = htmlOverflowIssues(s, [{ key: inComp[2].key, problems: [{ text: 'sem o app', kind: 'covered', where: 'div.bar' }, { text: 'sem o app', kind: 'covered', where: 'div.bar' }] }]);
     expect(issues).toEqual([expect.objectContaining({ rule: 'html-overflow', severity: 'warn', path: 'comps[0].layers[0]', layer: 'UI', message: expect.stringMatching(/"sem o app" coberto por outro elemento \(div\.bar\)/) })]);

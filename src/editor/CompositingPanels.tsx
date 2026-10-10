@@ -11,6 +11,7 @@ import { ComponentDefDialog } from './ComponentDefDialog';
 import { expandComponent, resolveComponent, type ComponentModule } from '../components/runtime';
 import { useEditor } from '../state/store';
 import { ColorField, NumberField, Section } from './ui';
+import { CONTENT } from './contentDefaults';
 
 function change(key: string, fn: (p: Project) => void) {
   const s = useEditor.getState();
@@ -73,16 +74,16 @@ const FX_LABEL: Record<Effect['type'], string> = {
 };
 const NEW_FX: Record<Effect['type'], (name: string) => Effect> = {
   blur: (name) => ({ type: 'blur', name, radius: 12 }),
-  dropShadow: (name) => ({ type: 'dropShadow', name, color: '#000000', opacity: 0.5, angle: 135, distance: 16, softness: 24 }),
+  dropShadow: (name) => ({ type: 'dropShadow', name, color: CONTENT.black, opacity: 0.5, angle: 135, distance: 16, softness: 24 }),
   glow: (name) => ({ type: 'glow', name, radius: 24, intensity: 1, color: null }),
   colorAdjust: (name) => ({ type: 'colorAdjust', name, brightness: 1, contrast: 1, saturation: 1, hue: 0 }),
-  tint: (name) => ({ type: 'tint', name, color: '#FFFFFF', amount: 1 }),
+  tint: (name) => ({ type: 'tint', name, color: CONTENT.white, amount: 1 }),
   echo: (name) => ({ type: 'echo', name, count: 5, delay: 0.05, decay: 0.6 }),
   glitch: (name) => ({ type: 'glitch', name, amount: 0.08, rgbSplit: 14, slices: 7, times: [], every: 1, start: 0.3, duration: 0.22, seed: 1 }),
   lut: (name) => ({ type: 'lut', name, assetId: '', amount: 1 }),
   bloom: (name) => ({ type: 'bloom', name, threshold: 0.6, intensity: 1, radius: 40, scales: 4, color: null }),
-  edgeGlow: (name) => ({ type: 'edgeGlow', name, width: 12, color: '#7CF7FF', color2: null, angle: 0, intensity: 1, inner: 0.35, outer: 1 }),
-  sheen: (name) => ({ type: 'sheen', name, angle: 20, width: 80, color: '#FFFFFF', intensity: 0.8, progress: 0.5 }),
+  edgeGlow: (name) => ({ type: 'edgeGlow', name, width: 12, color: CONTENT.glow, color2: null, angle: 0, intensity: 1, inner: 0.35, outer: 1 }),
+  sheen: (name) => ({ type: 'sheen', name, angle: 20, width: 80, color: CONTENT.white, intensity: 0.8, progress: 0.5 }),
 };
 const FX_BASE: Record<Effect['type'], string> = { blur: 'desfoque', dropShadow: 'sombra', glow: 'brilho', colorAdjust: 'ajuste', tint: 'tinta', echo: 'eco', glitch: 'glitch', lut: 'lut', bloom: 'bloom', edgeGlow: 'neon', sheen: 'sheen' };
 
@@ -127,7 +128,7 @@ export function EffectsSection({ layer, localT }: { layer: Layer; localT: number
                 <>
                   <AnimField layer={layer} localT={localT} path={`${p}.radius`} label="Raio" min={0} />
                   <AnimField layer={layer} localT={localT} path={`${p}.intensity`} label="Intensidade" step={0.05} min={0} />
-                  <label className="field checkbox"><input type="checkbox" checked={!!fx.color} onChange={(ev) => edit(fx.name, (e) => { if (e.type === 'glow') e.color = ev.target.checked ? '#FFFFFF' : null; })} /><span>Cor própria do brilho</span></label>
+                  <label className="field checkbox"><input type="checkbox" checked={!!fx.color} onChange={(ev) => edit(fx.name, (e) => { if (e.type === 'glow') e.color = ev.target.checked ? CONTENT.white : null; })} /><span>Cor própria do brilho</span></label>
                   {fx.color && <AnimColorField layer={layer} localT={localT} path={`${p}.color`} label="Cor" />}
                 </>
               )}
@@ -137,14 +138,14 @@ export function EffectsSection({ layer, localT }: { layer: Layer; localT: number
                   <AnimField layer={layer} localT={localT} path={`${p}.intensity`} label="Intensidade" step={0.05} min={0} />
                   <AnimField layer={layer} localT={localT} path={`${p}.radius`} label="Raio" min={0} />
                   <NumberField label="Escalas" value={fx.scales} min={2} max={5} onChange={(v) => edit(fx.name, (e) => { if (e.type === 'bloom') e.scales = Math.max(2, Math.min(5, Math.round(v))); })} />
-                  <label className="field checkbox"><input type="checkbox" checked={!!fx.color} onChange={(ev) => edit(fx.name, (e) => { if (e.type === 'bloom') e.color = ev.target.checked ? '#FFFFFF' : null; })} /><span>Tingir o bloom</span></label>
+                  <label className="field checkbox"><input type="checkbox" checked={!!fx.color} onChange={(ev) => edit(fx.name, (e) => { if (e.type === 'bloom') e.color = ev.target.checked ? CONTENT.white : null; })} /><span>Tingir o bloom</span></label>
                   {fx.color && <AnimColorField layer={layer} localT={localT} path={`${p}.color`} label="Cor" />}
                 </>
               )}
               {fx.type === 'edgeGlow' && (
                 <>
                   <AnimColorField layer={layer} localT={localT} path={`${p}.color`} label="Cor" />
-                  <label className="field checkbox"><input type="checkbox" checked={!!fx.color2} onChange={(ev) => edit(fx.name, (e) => { if (e.type === 'edgeGlow') e.color2 = ev.target.checked ? '#B06CFF' : null; })} /><span>Degradê (2ª cor)</span></label>
+                  <label className="field checkbox"><input type="checkbox" checked={!!fx.color2} onChange={(ev) => edit(fx.name, (e) => { if (e.type === 'edgeGlow') e.color2 = ev.target.checked ? CONTENT.glow2 : null; })} /><span>Degradê (2ª cor)</span></label>
                   {fx.color2 && <AnimColorField layer={layer} localT={localT} path={`${p}.color2`} label="Cor 2" />}
                   {fx.color2 && <AnimField layer={layer} localT={localT} path={`${p}.angle`} label="Direção" suffix="°" tip="0° = da esquerda para a direita" />}
                   <AnimField layer={layer} localT={localT} path={`${p}.width`} label="Alcance" min={0} />

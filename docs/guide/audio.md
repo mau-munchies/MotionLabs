@@ -39,28 +39,43 @@ Sem arquivo de música? O motor **sintetiza** trilha e efeitos: sem download, se
   impacto; se a trilha já tem o drop ali, prefira só `hit`). Rode **depois** de montar as cenas e as transições.
 - **Cortes na batida:** `motionlabs audio beat-cuts <pasta>` propõe mover cada corte de cena para a batida mais perto
   de `settings.beat` (`--every beat|half|bar`); `--apply` grava. **Ele muda a duração das cenas** (o total do vídeo não
-  muda): a cobertura e as saídas acompanham o corte e os sfx voltam para os seus momentos, mas o tempo de leitura de uma
-  cena pode encurtar. Proteja as cenas de leitura com `--keep cta,3` (ids, nomes ou números a partir de 1): elas não
-  mudam de duração, e quem compensa é a última cena não protegida. A saída (e o retorno `scenes`) traz a **tabela de
+  muda): a cobertura e as saídas acompanham o corte e os sfx voltam para os seus momentos. Ele **nunca encurta uma cena
+  abaixo do tempo de leitura** do maior texto dela (a conta do lint: 0,4 s + 0,05 s por letra) — nem a cena que compensa:
+  o corte vai para a outra batida vizinha, ou fica (`--ignore-reading` desliga). `--keep cta,3` (ids, nomes ou números a
+  partir de 1) é para a exceção — uma cena que não pode mudar nada: ela não muda de duração, e quem compensa é a última
+  cena não protegida. A saída (e o retorno `scenes`) traz a **tabela de
   início/duração novos** de cada cena — use esses tempos, não precisa reler o projeto. Cortes que já caem na grade
-  (os do `--drop-at`/`--resolve-at`) ficam onde estão. **Rode beat-cuts ANTES do review final.** Ordem boa:
-  montar cenas → `audio music --drop-at … --resolve-at …` → `audio beat-cuts --apply --keep cta` → `audio sfx-auto` → review.
+  (os do `--drop-at`/`--resolve-at`) ficam onde estão. **Rode beat-cuts ANTES do review final.**
+- **O BPM antes do projeto:** `musicPlan({ style, duration, bpm?, key?, seed?, dropAt?, resolveAt? })` (Node; CLI
+  `motionlabs audio plan --style tech --duration 15`; MCP `{ kind: "plan", duration }`) não gera nem grava nada e devolve
+  `{ bpm, beat, barSec, offset, drop, resolveAt, sections }` — **os mesmos** que o `musicAsset` vai usar com as mesmas
+  opções. Dimensione as cenas em batidas/compassos com ele (nada de `60/124` à mão). Com `dropAt`/`resolveAt`, passe ao
+  plano os segundos que as cenas terão (o `'scene:<id>'` do musicAsset resolve para esses mesmos segundos).
+- **Ordem boa:** `musicPlan` → montar as cenas com `beat`/`barSec` → `writeProject` → `musicAsset` (mesmas opções) →
+  `beatCuts({ apply: true })` → `sfxForTransitions` → review. Na CLI: `audio plan` → montar → `audio music` (mesmas
+  opções) → `audio beat-cuts --apply` → `audio sfx-auto` → review.
 - **Node:** `musicAsset(pasta, { style, bpm, key, seed, dropAt, resolveAt })` → `{ asset, clip, music: { bpm, offset, drop,
   resolveAt, sections, lufs } }` (`dropAt`/`resolveAt`: segundos ou `'scene:<id>'`); `sfxAsset(pasta, 'whoosh', { at: 4 })`;
   `sfxForTransitions(pasta, { reveal: 'scene:produto', revealStyle: 'hit' })`; `beatCuts(pasta, { apply: true, keep: ['cta'] })`
   → `{ cuts, durations, scenes: [{ scene, id, name, start, duration, changed, kept }], notes }`;
-  puros (só amostras/planos): `generateMusic(…)`, `generateSfx(…)`, `planTransitionSfx(project)`, `planBeatCuts(project)`.
+  puros (só amostras/planos): `musicPlan(…)`, `generateMusic(…)`, `generateSfx(…)`, `planTransitionSfx(project)`, `planBeatCuts(project)`.
   **MCP:** `audio_generate { dir, kind: "music", style, dropAt: "scene:produto", resolveAt: "scene:cta" }`,
   `{ dir, kind: "sfx", sfx: "riser", at: 3.2 }`, `{ dir, kind: "sfx-auto", reveal: "scene:produto" }` ou
   `{ dir, kind: "beat-cuts", apply: true, keep: ["cta"] }`.
 
 ```ts
-import { beatCuts, musicAsset, sfxAsset, sfxForTransitions } from 'motionlabs/node';
-// drop na revelação, acorde final no CTA (o BPM se ajusta à distância entre as duas cenas)
-const { music } = musicAsset(dir, { style: 'tech', dropAt: 'scene:produto', resolveAt: 'scene:cta' });
-const { scenes } = beatCuts(dir, { apply: true, keep: ['cta'] });          // tempos novos de cada cena, CTA intacto
-sfxForTransitions(dir, { reveal: 'scene:produto' });                       // whooshes + impacto suave na revelação
-sfxAsset(dir, 'ding', { at: scenes[3].start + 1.2 });                      // um som num tempo da tabela nova
+import { beatCuts, musicAsset, musicPlan, sfxAsset, sfxForTransitions, writeProject } from 'motionlabs/node';
+import { project, scene } from 'motionlabs/sdk';
+const music = { style: 'tech', dropAt: 2 * 1.935, resolveAt: 6 * 1.935 } as const;  // revelação e CTA nos compassos 2 e 6
+const plan = musicPlan({ ...music, duration: 15 });                         // bpm ≈ 124, beat ≈ 0,484 s, barSec ≈ 1,935 s
+const bar = plan.barSec;
+writeProject(dir, project({ name: 'pauta', aspect: '9:16', scenes: [
+  scene('Gancho', 2 * bar, [/* … */]), scene('Produto', 4 * bar, [/* … */]), scene('CTA', 15 - 6 * bar, [/* … */]),
+] }));
+musicAsset(dir, music);                                                     // a mesma grade do plano; drop e final nos cortes
+const { scenes } = beatCuts(dir, { apply: true });                          // tempos novos de cada cena (respeita a leitura)
+sfxForTransitions(dir, { reveal: plan.drop });                              // whooshes + impacto suave na revelação
+sfxAsset(dir, 'ding', { at: scenes[2].start + 1.2 });                       // um som num tempo da tabela nova
 ```
 
 ## Áudio e batida (trilha sonora, grade de BPM)

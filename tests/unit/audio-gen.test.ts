@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeSamples, encodeWavStereo } from '../../src/audio/analyze';
 import { SR, stereo } from '../../src/audio/gen/dsp';
 import { integratedLoudness, truePeak } from '../../src/audio/gen/loudness';
-import { generateMusic, MUSIC_STYLES, parseKey, STYLE_INFO } from '../../src/audio/gen/music';
+import { generateMusic, musicPlan, MUSIC_STYLES, parseKey, STYLE_INFO } from '../../src/audio/gen/music';
 import { generateSfx, SFX_KINDS } from '../../src/audio/gen/sfx';
 import { beatCuts, musicAsset, sfxAsset } from '../../src/node/audioGen';
 import { createProject, readProject, writeProject } from '../../src/node';
@@ -217,6 +217,42 @@ describe('moment sync (dropAt / resolveAt)', () => {
       // the cuts already sit on the grid: beat-cuts leaves them alone
       expect(beatCuts(proj).cuts).toEqual([]);
       expect(() => musicAsset(proj, { dropAt: 'scene:nada' })).toThrow(/dropAt: cena "nada" não existe/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+describe('musicPlan (timing before the project exists)', () => {
+  it('gives exactly the tempo, grid, drop, final and sections that generateMusic uses with the same options', () => {
+    const cases = [
+      { style: 'tech', duration: 15 },
+      { style: 'lofi', duration: 9, bpm: 76, key: 'Am', seed: 4 },
+      { style: 'corporate', duration: 12, dropAt: 2.6, resolveAt: 8.6 },
+      { style: 'trap', duration: 10, resolveAt: 7.4 },
+    ] as const;
+    for (const c of cases) {
+      const plan = musicPlan({ ...c });
+      const m = generateMusic({ ...c });
+      expect(plan).toEqual({
+        style: m.style, bpm: m.bpm, beat: 60 / m.bpm, barSec: 240 / m.bpm, offset: m.offset, key: m.key, seed: m.seed, duration: c.duration,
+        drop: m.drop, resolveAt: m.resolveAt, sections: m.sections,
+      });
+    }
+    expect(musicPlan({ style: 'tech', duration: 15 })).toMatchObject({ bpm: 124, offset: 0, drop: 1.935, resolveAt: 13.548 });
+    expect(() => musicPlan({ style: 'tech', duration: 1 })).toThrow(/duração da trilha/);
+  }, 120_000);
+
+  it('musicAsset with the same options writes the planned grid and markers', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-audiogen-'));
+    try {
+      const proj = path.join(dir, 'p.motion');
+      createProject(proj, { aspect: '9:16', duration: 12 });
+      const plan = musicPlan({ style: 'corporate', duration: 12, dropAt: 2.6, resolveAt: 8.6 });
+      musicAsset(proj, { style: 'corporate', dropAt: 2.6, resolveAt: 8.6 });
+      const p = readProject(proj);
+      expect(p.settings.beat).toEqual({ bpm: plan.bpm, offset: plan.offset, beatsPerBar: 4 });
+      expect(p.markers.filter((m) => m.label === 'drop' || m.label === 'final').map((m) => m.time)).toEqual([plan.drop, plan.resolveAt]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
