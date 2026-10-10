@@ -79,17 +79,30 @@ function upsertMcpJson(file: string, dry: boolean): SetupChange {
   return { file, action: exists ? 'updated' : 'created', note: 'servidor MCP "motionlabs"' };
 }
 
-function copySkill(root: string, dry: boolean): SetupChange {
-  const src = path.join(PACKAGE_ROOT, 'skills', 'motionlabs-video', 'SKILL.md');
-  const dst = path.join(root, '.claude', 'skills', 'motionlabs-video', 'SKILL.md');
+/** copies one packaged file into the project (only when the content differs) */
+function copyPackaged(src: string, dst: string, note: string, dry: boolean): SetupChange {
   const content = fs.readFileSync(src, 'utf8');
   const exists = fs.existsSync(dst);
-  if (exists && fs.readFileSync(dst, 'utf8') === content) return { file: dst, action: 'unchanged', note: 'skill já instalada' };
+  if (exists && fs.readFileSync(dst, 'utf8') === content) return { file: dst, action: 'unchanged', note: `${note} já instalado` };
   if (!dry) {
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.writeFileSync(dst, content);
   }
-  return { file: dst, action: exists ? 'updated' : 'created', note: 'skill motionlabs-video (Claude Code)' };
+  return { file: dst, action: exists ? 'updated' : 'created', note };
+}
+
+function copySkill(root: string, dry: boolean): SetupChange {
+  const src = path.join(PACKAGE_ROOT, 'skills', 'motionlabs-video', 'SKILL.md');
+  return copyPackaged(src, path.join(root, '.claude', 'skills', 'motionlabs-video', 'SKILL.md'), 'skill motionlabs-video (Claude Code)', dry);
+}
+
+/** the specialist subagents the skill orchestrates: director → builder → visual critic (agents/*.md in the package) */
+export const AGENT_FILES = ['motionlabs-diretor.md', 'motionlabs-montador.md', 'motionlabs-critico.md'];
+
+function copyAgents(root: string, dry: boolean): SetupChange[] {
+  return AGENT_FILES.map((f) =>
+    copyPackaged(path.join(PACKAGE_ROOT, 'agents', f), path.join(root, '.claude', 'agents', f), `subagente ${f.replace(/\.md$/, '')} (Claude Code)`, dry),
+  );
 }
 
 function ensureVideosDir(root: string, videosDir: string, dry: boolean): SetupChange[] {
@@ -118,6 +131,7 @@ export function setup(opts: SetupOptions): SetupChange[] {
   if (targets.has('claude')) {
     changes.push(upsertMcpJson(path.join(root, '.mcp.json'), dry));
     changes.push(copySkill(root, dry));
+    changes.push(...copyAgents(root, dry));
     const claudeMd = path.join(root, 'CLAUDE.md');
     if (fs.existsSync(claudeMd)) changes.push(upsertSection(claudeMd, agentsSection(videosDir), dry));
   }

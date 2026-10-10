@@ -1,42 +1,64 @@
 ---
 name: motionlabs-video
-description: Create motion design videos (launch videos, teasers, product demos, Reels/Stories, kinetic typography, animated brand pieces) as MP4 with the Motionlabs engine. Use whenever the user asks to make, animate, edit or render a video or motion graphic, or mentions Motionlabs or a .motion project folder.
+description: Create motion design videos (launch videos, ads, teasers, product demos, Reels/Stories, kinetic typography, animated brand pieces) as MP4 with the Motionlabs engine, using a director → builder → visual-critic loop. Use whenever the user asks to make, animate, edit or render a video or motion graphic, or mentions Motionlabs or a .motion project folder.
 ---
 
 # Motionlabs video
 
-Motionlabs renders a `project.json` (scenes → layers → keyframes) to MP4. You write the project, look at rendered
-frames, fix, then export. The same folder opens in the visual editor for humans.
+Motionlabs renders a `project.json` (scenes → layers → keyframes) to MP4, deterministically. The same folder opens in
+the visual editor for humans (`npx motionlabs studio`).
 
 ## Tools
 
-- **MCP available** (tools named `motionlabs` / `project_create`, `render_stills`…): use them.
-- **Otherwise use the CLI**: `npx motionlabs <command>` (`init`, `assets`, `validate`, `info`, `stills`, `render`, `schema`, `guide`).
-  If `npx motionlabs` is not found, the package is not installed in this project — tell the user to run
+- **MCP available** (server `motionlabs`: `motion_guide`, `project_review`, `render_stills`, `render_video`,
+  `audio_generate`…): use them. **Otherwise the CLI**: `npx motionlabs <command>` (`help` lists them).
+  If `npx motionlabs` is not found, the package is not installed here — tell the user to run
   `npm i -D <path-or-git-url-of-motionlabs>` and `npx motionlabs setup`.
+- **Guide**: the core (`motion_guide` / `npx motionlabs guide`) is read in full before the first video of a session;
+  per-topic references by name (`motion_guide { "ref": "<name>" }` / `npx motionlabs guide <name>`).
 
-**Before your first video in a session, read the guide's core in full**: MCP `motion_guide` or `npx motionlabs guide`.
-It has the mandatory workflow, the quality rules, the essential format, recipes by scene type and the QA checklist,
-plus an index of per-topic references (text, effects/light, 3D, HTML, vector, audio, catalog, every lint rule…):
-open one by name with `motion_guide { "ref": "<name>" }` or `npx motionlabs guide <name>` when the task needs it.
+## The loop (new videos)
 
-## Workflow
+Quality comes from three different jobs. Blind reviews showed the engine guarantees the floor, but the score
+(7 vs 8.5+) is decided by direction and by looking at real frames — so each job has its own specialist subagent,
+installed by `npx motionlabs setup` in `.claude/agents/`:
 
-1. Gather brand inputs: colors (hex), fonts (files), logo/product images, format (9:16, 16:9, 1:1, 4:5), duration, exact copy.
-   If the user has a Figma/brand file, extract colors, fonts and assets from it first.
-2. Write a short storyboard (scenes, seconds, exact text, motion per scene) and share it in one message before building.
-3. Create the project inside the user's repo (default `videos/<slug>.motion`) and import assets. Keep the returned asset ids.
-4. Build the whole project (TypeScript SDK `motionlabs/sdk` if you can run code, otherwise JSON) and write it.
-   Validation errors come back with exact paths — fix those paths only.
-5. **QA**: render stills every 0.25–0.5 s and LOOK at the image. Check the guide's checklist (legibility, contrast,
-   nothing cut, letters upright, transitions with matching colors, enough reading time). Fix and repeat.
-6. Render the MP4. Report: file path, storyboard summary, substitutions (e.g. fallback fonts), and anything to validate.
+| step | subagent | output |
+|---|---|---|
+| 1. Concept | `motionlabs-diretor` | `CONCEITO.md` — 3 ideas → 1, hook, key cut, scene table with exact copy, palette, type, product, music, CTA, risks |
+| 2. Build | `motionlabs-montador` | the project (SDK script), lint `ready`, a stills sheet |
+| 3. Critique | `motionlabs-critico` | `CRITICA.md` — blind-review rubric scores with timestamps, verdict APROVADO/CORRIGIR |
+| 4. Fix | `motionlabs-montador` (with CRITICA.md) | fixes every "bloqueia" item, lint `ready` again |
+| 5. Render | `motionlabs-montador` | the MP4 |
+
+How to run it:
+
+1. **Briefing**: collect format (9:16, 16:9, 1:1, 4:5), duration, exact copy, brand inputs (hex colors, font files,
+   logo/product images, a brand kit or Figma). Ask only what is missing and blocking; otherwise decide sensibly.
+2. Call **`motionlabs-diretor`** with the full briefing and the project folder (default `videos/<slug>.motion`).
+   Show the user the 5-line summary it returns; if the user wants changes, send them back to the director.
+3. Call **`motionlabs-montador`** with the folder ("build from CONCEITO.md").
+4. Call **`motionlabs-critico`** with the folder and the briefing.
+5. If the verdict is **CORRIGIR**, call the builder again ("fix CRITICA.md round N"), then the critic again.
+   **At most 3 critique rounds**; if still not approved, render anyway and tell the user the open items.
+6. When **APROVADO** (or after round 3), have the builder render the MP4. Report to the user: file path, the concept in
+   one line, the critic's final score and verdict, open items, substitutions (fallback fonts, etc.).
+
+Small edits to an existing video (change a text, a color, a duration) don't need the loop: edit, `review` until
+`ready`, look at the frames around the change, render.
+
+**No subagents available** (other hosts, or not installed)? Do the three jobs yourself in this order, and keep them
+separate: write CONCEITO.md first; build; then, looking only at rendered frames, write CRITICA.md with the rubric from
+`.claude/agents/motionlabs-critico.md` (or the guide's "O que derrubou a nota" table) and be as harsh as a paying client.
 
 ## Rules that prevent most mistakes
 
 - Keyframe `time` is relative to the **layer** start; layer `start` is relative to the **scene** start.
 - Layers are back-to-front: the first one is behind. Scene background = full-frame rect as the first layer.
-- Transitions = a cover layer at the end of scene A + scene B starting with the same background color.
-- Text animator offsets (`x`, `y`) are in **line heights**, not pixels.
-- Imported fonts: use the `fontFamily` + `fontWeight` returned by the import.
-- Never invent asset ids; never reference files outside the project's `assets/`.
+- Transition covers stay on top (`coversOnTop`), are born from an element that leaves or a free spot — never on top of
+  text that stays — and use the palette's colors.
+- Text animator offsets (`x`, `y`) are in **line heights**, not pixels. Titles over 8 characters reveal by word.
+- Parenting does not pass opacity to children (fade the children or use a comp).
+- Imported fonts: use the `fontFamily` + `fontWeight` returned by the import. Never invent asset ids; never reference
+  files outside the project's `assets/`.
+- The automatic critic's number stops at 8.0 by design: `ready` (0 warnings, no strong signal) is the gate, not the score.

@@ -12,6 +12,12 @@ npm i -D "file:D:/Motionlabs"   # no projeto que vai produzir vídeos
 npx motionlabs setup            # .mcp.json, skill do Claude Code, Cursor, AGENTS.md, pasta videos/
 ```
 
+**Agente especialista (Claude Code):** o `setup` instala a skill `motionlabs-video` e três subagentes em
+`.claude/agents/` — **`motionlabs-diretor`** (conceito: ideia, gancho, roteiro, paleta, trilha → `CONCEITO.md`),
+**`motionlabs-montador`** (monta pelo SDK até o lint ficar `ready`) e **`motionlabs-critico`** (olha os quadros com a
+rubrica dos avaliadores às cegas → `CRITICA.md`). A skill roda o loop diretor → montador → crítico → correção (até 3
+rodadas) → MP4. Basta pedir "faça um vídeo de …" no Claude Code depois do setup (reabra a sessão para carregar os agentes).
+
 - **Guia para agentes**: [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md) — o núcleo (fluxo, qualidade para Reels, direção
   de arte, formato do projeto, receitas, lint), para ler inteiro. **Comece por ele.** Referências por tema em
   [`docs/guide/`](docs/guide/) (texto, composição e luz, 3D, HTML, vetor, áudio, catálogo, todas as regras do lint…).

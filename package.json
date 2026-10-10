@@ -77,6 +77,7 @@
     "src",
     "docs",
     "skills",
+    "agents",
     "index.html",
     "render.html",
     "vite.config.ts",
