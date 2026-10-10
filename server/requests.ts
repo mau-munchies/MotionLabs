@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { addRequests, MAX_REQUESTS, readRequests, requestImagePath, writeSelection, type NewRequest } from '../src/node/requests';
 import { captureFrame, type CaptureOverlay } from './capture';
-import { HttpError } from './files';
+import { HttpError, isReadOnlyTemplate } from './files';
 
 type Handler = (req: Request, res: Response) => unknown | Promise<unknown>;
 const h = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => {
@@ -31,6 +31,8 @@ export function registerRequestRoutes(app: Express, opts: { baseUrl: () => strin
 
   app.post('/api/requests/send', h(async (req, res) => {
     const dir = projectDir(req.body?.dir);
+    // ready-made templates are read-only (they live in the package/repo): the requests go with a saved copy
+    if (isReadOnlyTemplate(dir)) throw new HttpError(400, 'Modelos prontos são somente leitura: salve uma cópia (Salvar como) antes de enviar pedidos ao agente');
     const items = req.body?.items as NewRequest[] | undefined;
     if (!Array.isArray(items) || !items.length) throw new HttpError(400, 'Nenhum pedido para enviar');
     if (items.length > MAX_REQUESTS) throw new HttpError(400, `No máximo ${MAX_REQUESTS} pedidos por envio`);
@@ -52,6 +54,8 @@ export function registerRequestRoutes(app: Express, opts: { baseUrl: () => strin
 
   app.post('/api/selection', h((req, res) => {
     const dir = projectDir(req.body?.dir);
+    // a template stays untouched: no selection file inside it
+    if (isReadOnlyTemplate(dir)) return void res.json({ skipped: true });
     const s = req.body?.selection ?? {};
     const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 200) : []);
     res.json(writeSelection(dir, {

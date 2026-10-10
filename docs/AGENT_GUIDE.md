@@ -42,7 +42,7 @@ grade dão erro dizendo como criá-la (`motionlabs audio analyze --set-beat`). N
 2. **Storyboard antes do JSON**: liste cenas com tempo, texto exato e o movimento de cada uma. Mantenha **4–8 cenas em 15 s**.
    Anote do briefing **o que ele pede no gancho** (ex.: "mão segurando o celular", o nome do app) e **os números** — um
    valor por coisa, igual em todas as cenas.
-   Se o humano usa o Studio, leia `editor_requests` antes de mexer (pedidos apontados por ele) e marque como feito ao terminar (referência `studio-agente`).
+   Se o humano usa o Studio, leia `editor_requests` antes de mexer (pedidos apontados por ele) e marque como feito ao terminar; enquanto ele trabalha, fique de plantão com `motionlabs requests <pasta> --wait` em segundo plano (referência `studio-agente`).
 3. **Crie o projeto** (`project_create` / `motionlabs init`) e **importe assets** (`asset_import` / `motionlabs assets`). Guarde os ids retornados.
 4. **Monte o projeto inteiro** e grave (`project_write` / `writeProject`). Erros voltam com o caminho exato (`scenes[2].layers[0].props.fontSize`). Cada gravação cria um ponto de restauração (`project_history`) e o Studio aberto recarrega.
    **Preencha `settings.hook`** com os nomes das camadas que mostram o que o briefing pede no gancho:

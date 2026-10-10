@@ -41,6 +41,10 @@ O humano aponta no Studio o que mudar e envia; você lê, atende e marca como fe
   (PNG do quadro **com a anotação desenhada**: abra-o), `status` (`pendente`/`feito`), `createdAt`, `note`.
 - **Marcar como feito:** `editor_requests { dir, action: "done", ids: [...], note: "o que fez" }` · `motionlabs requests <pasta> --done id1,id2 --note "texto"`.
   O Studio mostra `feito` + a nota sozinho (relê a cada ~3 s). Faça `project_write`, confira com `render_stills` e só então marque.
+- **De plantão (o Studio não tem IA dentro — sem um agente lendo, o pedido fica "pendente"):** quando o humano for
+  trabalhar no Studio, rode em segundo plano `motionlabs requests <pasta> --wait` (sai assim que chegar um pedido; `--timeout s`
+  limita) ou chame `editor_requests { dir, wait_seconds: 300 }`; atenda, marque como feito e volte a esperar. Modelos prontos
+  (`examples/projects`) são só leitura: o Studio pede "Salvar uma cópia" antes de enviar.
 - **"Esta camada", "aqui":** `editor_selection { dir }` · `motionlabs selection <pasta>` devolvem cena, tempo e camadas (ids e nomes) que ele tem selecionados agora.
 - Até 10 pedidos por envio. SDK: `readRequests`, `markRequestsDone`, `readSelection` em `motionlabs/node`.
 

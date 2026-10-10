@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../state/store';
 import type { AgentRequest } from '../node/requests';
-import { copyForAgent, finishAnnotation, formatTime, goToRequest, MAX_DRAFTS, removeDraft, sendRequests, updateDraft, useAgentSync, useRequests, VISIBLE_WINDOW, type AnnotateMode, type Draft } from './agentRequests';
+import { copyForAgent, copyText, finishAnnotation, formatTime, goToRequest, MAX_DRAFTS, removeDraft, sendRequests, updateDraft, useAgentSync, useRequests, VISIBLE_WINDOW, type AnnotateMode, type Draft } from './agentRequests';
 import { Icon, type IconName } from './Icon';
 import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
@@ -138,6 +138,12 @@ function RequestsPanel() {
         <Button size="sm" variant="primary" icon="send" disabled={sending || !drafts.length} data-testid="requests-send" onClick={() => void sendRequests()}>{sending ? 'Enviando…' : 'Enviar ao agente'}</Button>
       </div>
       {!savedDir && drafts.length > 0 && <p className="req-help">O projeto ainda não foi salvo: vou pedir para salvar ao enviar.</p>}
+      {pending.length > 0 && savedDir && (
+        <div className="req-waiting" data-testid="requests-waiting">
+          <p><b>Aguardando o agente.</b> O Studio não tem IA dentro: peça ao seu agente (Claude Code, Cursor…) “leia os pedidos do Studio e corrija” — ou deixe um de plantão com <code>motionlabs requests --wait</code>.</p>
+          <Button size="sm" icon="copy" data-testid="requests-copy-instruction" onClick={() => void copyText(`Leia os pedidos do Studio em ${savedDir} (MCP editor_requests, ou: npx motionlabs requests "${savedDir}"), abra o PNG de cada um, corrija o projeto e marque como feitos.`, 'Instrução copiada: cole no seu agente')}>Copiar instrução</Button>
+        </div>
+      )}
       {recent.length > 0 && <>
         <h4>Enviados</h4>
         <ul className="req-list sent" data-testid="requests-sent">

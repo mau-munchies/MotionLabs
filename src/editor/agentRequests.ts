@@ -126,7 +126,10 @@ export async function sendRequests(): Promise<AgentRequest[] | null> {
     toast(`${items.length === 1 ? '1 pedido enviado' : `${items.length} pedidos enviados`} ao agente`, 'ok');
     return res.requests.filter((r) => res.sent.includes(r.id));
   } catch (e) {
-    toast(`Não foi possível enviar: ${(e as Error).message}`, 'error', { label: 'Tentar de novo', run: () => { void sendRequests(); } });
+    const msg = (e as Error).message;
+    // a ready-made template: save a copy, then the drafts (still here) go with it
+    if (/somente leitura/.test(msg)) toast(msg, 'error', { label: 'Salvar uma cópia', run: () => { void saveProject(true).then((ok) => (ok ? sendRequests() : null)); } });
+    else toast(`Não foi possível enviar: ${msg}`, 'error', { label: 'Tentar de novo', run: () => { void sendRequests(); } });
     return null;
   } finally {
     useRequests.setState({ sending: false });
@@ -142,6 +145,16 @@ export function requestsText(list: AgentRequest[], dir: string): string {
     return `${i + 1}. [${where}${pos}] ${r.text}${r.image ? `\n   quadro: ${dir}${sep}${r.image.split('/').join(sep)}` : ''}`;
   });
   return `Pedidos para o projeto em ${dir} (${list.length}):\n\n${lines.join('\n')}\n\nAbra os PNGs para ver o que foi apontado. Quando terminar, marque como feito: motionlabs requests "${dir}" --done ${list.map((r) => r.id).join(',')}`;
+}
+
+/** Copia um texto pronto (ex.: a instrução para o agente) e confirma num toast. */
+export async function copyText(text: string, done: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(done, 'ok');
+  } catch {
+    toast('Não foi possível copiar (o navegador bloqueou a área de transferência).', 'error');
+  }
 }
 
 export async function copyForAgent() {

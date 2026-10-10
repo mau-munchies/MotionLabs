@@ -37,6 +37,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
       --off regra1,regra2   --only regra1,regra2   --all (lista também as infos)
   history <pasta>                pontos de restauração (um por gravação de agente, últimos 20) · --restore <id> volta a um deles
   requests <pasta>               pedidos que o humano apontou no Studio (pendentes; --all também os feitos), com o PNG de cada um
+      --wait [--timeout s]          espera chegar um pedido pendente (um agente de plantão roda isto em segundo plano)
       --done id1,id2 [--note texto]   marca como feito (o Studio mostra a nota)
   selection <pasta>              o que o humano tem selecionado agora no Studio (cena, tempo, camadas)
   info <pasta>                   resumo: cenas, duração, assets (ids)
@@ -129,6 +130,8 @@ async function main() {
     options: {
       help: { type: 'boolean', short: 'h', default: false },
       json: { type: 'boolean', default: false },
+      wait: { type: 'boolean', default: false },
+      timeout: { type: 'string' },
       http: { type: 'boolean', default: false },
       host: { type: 'string' },
       token: { type: 'string' },
@@ -421,6 +424,20 @@ async function main() {
 Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
         if (r.missing.length) process.exitCode = 1;
         return;
+      }
+      // --wait: a session on duty — blocks until the human sends something (or --timeout s passes), then lists it
+      if (o.wait) {
+        const limit = o.timeout ? Number(o.timeout) * 1000 : Infinity;
+        if (!(limit > 0)) throw new UsageError('--timeout precisa de segundos (> 0)');
+        const t0 = Date.now();
+        while (!readRequests(dir, { status: 'pendente' }).length) {
+          if (Date.now() - t0 >= limit) {
+            out(json, 'Nenhum pedido chegou no tempo de espera.', []);
+            process.exitCode = 2;
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 1000));
+        }
       }
       const list = readRequests(dir, o.all ? {} : { status: 'pendente' });
       out(json, formatRequests(resolveProjectDir(dir), list), list);

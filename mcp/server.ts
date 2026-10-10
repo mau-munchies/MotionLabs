@@ -1030,17 +1030,27 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         ids: z.array(z.string()).optional().describe('ids dos pedidos (action done)'),
         note: z.string().max(300).optional().describe('o que foi feito (action done)'),
         all: z.boolean().optional().describe('list: inclui os já feitos'),
+        wait_seconds: z.number().min(0).max(600).optional().describe('list: espera até N s chegar um pedido pendente (agente de plantão)'),
       },
     },
-    async ({ dir, action, ids, note, all }) =>
-      guard(() => {
+    async ({ dir, action, ids, note, all, wait_seconds }) => {
+      // on duty: wait (polling the file the Studio writes) until the human sends something
+      if (action === 'list' && wait_seconds) {
+        const until = Date.now() + wait_seconds * 1000;
+        while (Date.now() < until) {
+          try { if (readRequests(dir, { status: 'pendente' }).length) break; } catch { break; }
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
+      return guard(() => {
         if (action === 'done') {
           if (!ids?.length) return fail('Informe os ids dos pedidos (veja action "list").');
           const r = markRequestsDone(dir, ids, note);
           return text(`${r.done.length} pedido(s) marcado(s) como feito(s).${r.missing.length ? ` Não encontrados: ${r.missing.join(', ')}.` : ''}`);
         }
         return text(formatRequests(dir, readRequests(dir, all ? {} : { status: 'pendente' })));
-      }),
+      });
+    },
   );
 
   server.registerTool(

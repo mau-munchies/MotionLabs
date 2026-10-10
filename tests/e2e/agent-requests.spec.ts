@@ -73,6 +73,8 @@ test('apontar o que mudar: camada, traço, retângulo e pino viram pedidos que o
   await page.getByLabel('Texto do pedido 1').fill('Deixe a caixa bem maior');
   await page.getByTestId('requests-send').click();
   await expect(page.getByTestId('request-sent')).toHaveCount(3);
+  // the Studio has no AI inside: while requests are pending, the panel says who must act and offers the instruction
+  await expect(page.getByTestId('requests-waiting')).toContainText('Aguardando o agente');
 
   const file = path.join(dir, '.motionlabs', 'requests.json');
   const { requests } = JSON.parse(fs.readFileSync(file, 'utf8')) as { requests: Array<Record<string, any>> };
@@ -109,4 +111,11 @@ test('apontar o que mudar: camada, traço, retângulo e pino viram pedidos que o
   expect(fs.readFileSync(path.join(dir, 'project.json'), 'utf8')).not.toContain('Alinhar com o título');
   const zip = await request.get(`/api/project/zip?dir=${encodeURIComponent(dir)}`);
   expect((await zip.body()).includes(Buffer.from('.motionlabs'))).toBe(false);
+
+  // a ready-made template is read-only: requests (and the selection) never land inside it
+  const tpl = path.resolve('examples/projects/app-saas.motion');
+  const refused = await request.post('/api/requests/send', { data: { dir: tpl, project: {}, items: [{ kind: 'point', text: 'x', time: 0, points: [[0.5, 0.5]] }] } });
+  expect(refused.status()).toBe(400);
+  expect(await refused.text()).toContain('somente leitura');
+  expect(fs.existsSync(path.join(tpl, '.motionlabs', 'requests.json'))).toBe(false);
 });
