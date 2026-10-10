@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 // Inspector section for vector layers: the AE-style contents stack.
 import { useState } from 'react';
 import { findLayer, isAnimated, keyframeAtTime, setAnimatedValue, toggleKeyframe } from '../model/project';
@@ -91,7 +92,7 @@ function KfButton({ layer, path, localT }: { layer: Layer; path: string; localT:
     <button className={`kf-toggle ${here ? 'here' : animated ? 'animated' : ''}`} data-testid={`kf-toggle-${path}`}
       title={here ? 'Remover o keyframe neste instante' : 'Criar keyframe neste instante'}
       onClick={() => useEditor.getState().commit(onLayer(layer.id, (l) => toggleKeyframe(l, path, localT, fps)))}>
-      {here ? '◆' : '◇'}
+      <Icon name="diamond" size={13} filled={here} />
     </button>
   );
 }
@@ -108,13 +109,13 @@ function ItemCard({ layer, item, groupPath, localT, index, count }: { layer: Lay
   return (
     <div className={`vector-item ${item.hidden ? 'is-hidden' : ''}`} data-testid={`vector-item-${item.name}`}>
       <div className="vector-item-head">
-        <button className="icon tiny" onClick={() => setOpen(!open)} title={open ? 'Recolher' : 'Expandir'}>{open ? '▾' : '▸'}</button>
+        <button className="icon tiny" onClick={() => setOpen(!open)} title={open ? 'Recolher' : 'Expandir'}><Icon name={open ? 'down' : 'chevron'} size={13} /></button>
         <span className={`vector-kind kind-${item.type}`}>{ITEM_LABEL[item.type]}</span>
         <span className="grow ellipsis muted">{item.name}</span>
-        <button className="icon tiny" title="Subir (processado antes)" disabled={index === 0} onClick={() => commit((list) => { const i = list.findIndex((x) => x.name === item.name); [list[i - 1], list[i]] = [list[i], list[i - 1]]; })}>↑</button>
-        <button className="icon tiny" title="Descer (processado depois)" disabled={index === count - 1} onClick={() => commit((list) => { const i = list.findIndex((x) => x.name === item.name); [list[i + 1], list[i]] = [list[i], list[i + 1]]; })}>↓</button>
-        <button className="icon tiny" title={item.hidden ? 'Mostrar' : 'Ocultar'} onClick={() => commit((list) => { const it = list.find((x) => x.name === item.name); if (it) it.hidden = !it.hidden; })}>{item.hidden ? '◌' : '●'}</button>
-        <button className="icon tiny" title="Remover" onClick={() => commit((list) => { const i = list.findIndex((x) => x.name === item.name); if (i >= 0) list.splice(i, 1); })}>✕</button>
+        <button className="icon tiny" title="Subir (processado antes)" disabled={index === 0} onClick={() => commit((list) => { const i = list.findIndex((x) => x.name === item.name); [list[i - 1], list[i]] = [list[i], list[i - 1]]; })} aria-label="Subir"><Icon name="up" size={14} /></button>
+        <button className="icon tiny" title="Descer (processado depois)" disabled={index === count - 1} onClick={() => commit((list) => { const i = list.findIndex((x) => x.name === item.name); [list[i + 1], list[i]] = [list[i], list[i + 1]]; })} aria-label="Descer"><Icon name="moveDown" size={14} /></button>
+        <button className="icon tiny" title={item.hidden ? 'Mostrar' : 'Ocultar'} onClick={() => commit((list) => { const it = list.find((x) => x.name === item.name); if (it) it.hidden = !it.hidden; })}><Icon name="circle" size={10} filled={!item.hidden} /></button>
+        <button className="icon tiny" title="Remover" onClick={() => commit((list) => { const i = list.findIndex((x) => x.name === item.name); if (i >= 0) list.splice(i, 1); })} aria-label="Remover"><Icon name="close" size={14} /></button>
       </div>
       {open && (
         <div className="vector-item-body">

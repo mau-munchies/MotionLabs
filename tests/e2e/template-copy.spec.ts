@@ -1,3 +1,4 @@
+import { projectMenu } from './studioNavigation';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +19,7 @@ const templateFiles = () => {
 test('a project opened from a template works on a copy: importing before "Salvar como" never writes into the template', async ({ page }) => {
   const before = templateFiles();
   await page.goto('/');
-  await page.getByTestId('new-project-button').click();
+  await projectMenu(page, 'Novo projeto');
   await page.getByTestId('new-start-template').click();
   await page.getByTestId('new-template-0').click();
   await page.getByTestId('new-create').click();

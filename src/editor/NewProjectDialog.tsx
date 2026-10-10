@@ -1,8 +1,7 @@
 // "Novo projeto": name + format + where to start (blank, a catalog scene with its animated preview, or a ready-made
 // project). Builds through newProjectSpec.ts (the same catalog the agents use).
 import { useEffect, useMemo, useState } from 'react';
-import { useEditor } from '../state/store';
-import { openTemplate, startNewProject } from './actions';
+import { confirmDiscardChanges, openTemplate, startNewProject } from './actions';
 import { api } from './api';
 import { buildNewProject, formatSize, NEW_FORMATS, sceneRecipes, type FormatOption } from './newProjectSpec';
 import { Modal } from './ui';
@@ -34,7 +33,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const ready = start === 'blank' || (start === 'scene' && recipe) || (start === 'template' && template);
 
   const create = async () => {
-    if (useEditor.getState().dirty && !confirm('Há alterações não salvas. Descartar e criar um projeto novo?')) return;
+    if (!(await confirmDiscardChanges())) return;
     try {
       if (start === 'template' && template) await openTemplate(template.dir, name);
       else {

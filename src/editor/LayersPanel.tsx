@@ -113,7 +113,7 @@ export function LayersPanel() {
                   {l.name}
                   {missing && <span className="badge-missing"> ausente</span>}
                   {layerErrors.has(l.id) && (
-                    <span className="badge-missing" data-testid={`layer-error-${l.id}`} title={`Esta camada não pôde ser desenhada: ${layerErrors.get(l.id)}`}> ⚠ erro</span>
+                    <span className="badge-missing" data-testid={`layer-error-${l.id}`} title={`Esta camada não pôde ser desenhada: ${layerErrors.get(l.id)}`}><Icon name="alert" size={12} /> erro</span>
                   )}
                 </span>
               )}

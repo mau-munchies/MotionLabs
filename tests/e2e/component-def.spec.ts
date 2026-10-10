@@ -1,3 +1,4 @@
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
 type State = {
@@ -11,7 +12,7 @@ const state = (page: Page) =>
 
 test('edit a project component definition: rename a param → template + instance, one undo', async ({ page }) => {
   test.setTimeout(180_000);
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('cartao') : d.accept()));
+  await answerDialogs(page, { prompt: 'cartao' });
   await page.goto('/');
   // "Criar componente" is offered for a multi-selection (properties panel)
   await page.getByRole('button', { name: '+ Retângulo', exact: true }).click();

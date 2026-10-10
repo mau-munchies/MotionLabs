@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 // Inspector sections for the foundation features: hierarchy & blend, motion path, expressions.
 import { convertToMotionPath, findLayer, snapToFrame, uid } from '../model/project';
 import { animatablePaths, propKind } from '../model/props';
@@ -97,7 +98,7 @@ export function MotionPathSection({ layer, localT }: { layer: Layer; localT: num
               <NumberField label="y" value={q.y} precision={0} onBegin={begin} onEnd={end}
                 onChange={(v) => set(`y${q.id}`, (l) => { const p = l.motionPath?.points.find((x) => x.id === q.id); if (p) p.y = v; })} />
               <button className="icon" title="Remover ponto" disabled={mp.points.length <= 1}
-                onClick={() => commit((l) => { if (l.motionPath) l.motionPath.points = l.motionPath.points.filter((x) => x.id !== q.id); })}>✕</button>
+                onClick={() => commit((l) => { if (l.motionPath) l.motionPath.points = l.motionPath.points.filter((x) => x.id !== q.id); })} aria-label="Remover ponto"><Icon name="close" size={14} /></button>
             </div>
           ))}
           <button className="small" title="Adiciona um ponto no instante atual, deslocado da posição atual"
@@ -175,7 +176,7 @@ export function ExpressionsSection({ layer, scene }: { layer: Layer; scene: Scen
         <div key={`${path}-${i}`} className="expression-card" data-testid={`expr-${path}-${ex.type}`}>
           <div className="row">
             <strong className="grow">{propLabel(path)} · {EXPR_LABEL[ex.type]}</strong>
-            <button className="icon" title="Remover expressão" onClick={() => remove(path, i)}>✕</button>
+            <button className="icon" title="Remover expressão" onClick={() => remove(path, i)} aria-label="Remover expressão"><Icon name="close" size={14} /></button>
           </div>
           <div className="grid2">
             {ex.type === 'wiggle' && (

@@ -1,3 +1,5 @@
+import { projectMenu } from './studioNavigation';
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
 type L = { id: string; type: string; keyframes: Record<string, unknown[]>; props: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -15,7 +17,7 @@ test('text on a path: pick a curve, keyframe the offset, back to straight; save 
   const NAME = `tp-${Date.now()}`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(NAME) : d.accept()));
+  await answerDialogs(page, { prompt: NAME });
   await page.goto('/');
   await page.getByRole('button', { name: '+ Texto', exact: true }).click();
   await page.waitForTimeout(150);
@@ -51,7 +53,7 @@ test('text on a path: pick a curve, keyframe the offset, back to straight; save 
   await expect.poll(async () => (await st(page)).dirty).toBe(false);
   const saved = (await st(page)).project;
   await page.reload();
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await projectMenu(page, 'Abrir');
   await page.getByRole('button', { name: new RegExp(NAME) }).click();
   await expect(page.getByTestId('layers').locator('li')).toHaveCount(1);
   expect((await st(page)).project.scenes).toEqual(saved.scenes);

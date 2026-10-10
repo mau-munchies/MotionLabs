@@ -1,3 +1,5 @@
+import { projectMenu } from './studioNavigation';
+import { answerDialogs } from './answerDialogs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -20,7 +22,7 @@ const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTML
 
 test('edit → keyframes → undo/redo → save → reload → open', async ({ page }, testInfo) => {
   const NAME = `e2e-${Date.now()}`;
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(NAME) : d.accept()));
+  await answerDialogs(page, { prompt: NAME });
   await page.goto('/');
 
   // import a fixture image → becomes a selected layer
@@ -90,7 +92,7 @@ test('edit → keyframes → undo/redo → save → reload → open', async ({ p
   // reload the app → empty project, then open the saved one
   await page.reload();
   await expect(page.getByTestId('layers').locator('li')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await projectMenu(page, 'Abrir');
   await page.getByRole('button', { name: new RegExp(NAME) }).click();
   await expect(page.getByTestId('layers').locator('li')).toHaveCount(1);
 

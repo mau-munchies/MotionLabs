@@ -1,3 +1,4 @@
+import { captureFrame } from './capture';
 import fs from 'node:fs';
 import type { Server } from 'node:http';
 import path from 'node:path';
@@ -190,6 +191,19 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
     const file = lottieFiles.get(String(req.params.id));
     if (!file || !fs.existsSync(file)) throw new HttpError(404, 'Lottie não encontrado (exporte de novo)');
     res.download(file);
+  }));
+
+  // Single frames use the same loaded export page; no preview overlays or draft scaling.
+  const captures = new Map<string, string>();
+  app.post('/api/capture', h(async (req, res) => {
+    const result = await captureFrame(opts.baseUrl(), req.body.project, str(req.body.dir, 'dir'), req.body.time);
+    captures.set(result.id, result.outPath);
+    res.json(result);
+  }));
+  app.get('/api/captures/:id', h((req, res) => {
+    const file = captures.get(String(req.params.id));
+    if (!file || !fs.existsSync(file)) throw new HttpError(404, 'Captura não encontrada');
+    res.type('png').sendFile(file);
   }));
 
   // ---------- export ----------

@@ -1,3 +1,5 @@
+import { projectMenu } from './studioNavigation';
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
 type L = { id: string; type: string; name: string; effects?: { type: string; name: string }[]; masks?: { name: string }[]; matte?: { layer: string } | null; motionBlur?: boolean; keyframes: Record<string, unknown[]>; props: Record<string, unknown> };
@@ -13,7 +15,7 @@ const hash = (page: Page) =>
 
 test('effects, masks, matte, motion blur and precompose through the UI; save → reopen', async ({ page }) => {
   const NAME = `comp-${Date.now()}`;
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(NAME) : d.accept()));
+  await answerDialogs(page, { prompt: NAME });
   await page.goto('/');
   await page.getByRole('button', { name: '+ Retângulo', exact: true }).click();
 
@@ -63,7 +65,7 @@ test('effects, masks, matte, motion blur and precompose through the UI; save →
   await expect.poll(async () => (await st(page)).dirty).toBe(false);
   const saved = (await st(page)).project;
   await page.reload();
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await projectMenu(page, 'Abrir');
   await page.getByRole('button', { name: new RegExp(NAME) }).click();
   await expect(page.getByTestId('layers').locator('li')).toHaveCount(1);
   const reopened = (await st(page)).project;

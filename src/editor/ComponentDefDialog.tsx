@@ -1,3 +1,4 @@
+import { dialog } from './ui/Dialog';
 // Editor for a PROJECT component definition (project.components): name, timing with protected in/out, size, params
 // and a live preview of an instance with the defaults. Saving is one commit (one undo); renaming a param rewrites the
 // template and every instance (src/components/defEdit.ts).
@@ -165,9 +166,10 @@ export function ComponentDefDialog({ name, onClose }: { name: string; onClose: (
     useEditor.getState().setStatus(`Componente ${draft.name} salvo${instances ? ` · ${instances} instância(s) atualizada(s)` : ''}`);
     onClose();
   };
-  const remove = () => {
-    if (instances && !confirm(`${instances} camada(s) usam "${name}". Converter cada uma numa composição (mesma aparência e tempo) e excluir a definição?`)) return;
-    if (!instances && !confirm(`Excluir a definição "${name}"?`)) return;
+  const remove = async () => {
+    if (!(await dialog.confirm({ title: 'Excluir definição?', message: instances
+      ? `${instances} camada(s) usam "${name}". Cada uma será convertida numa composição, mantendo aparência e tempo.`
+      : `Excluir a definição "${name}"?`, confirmLabel: 'Excluir', destructive: true }))) return;
     useEditor.getState().commit((p) => void deleteDefinition(p, name, instances ? 'precomp' : 'refuse'));
     useEditor.getState().setStatus(instances ? `"${name}" excluído · ${instances} instância(s) viraram composições` : `"${name}" excluído`);
     onClose();

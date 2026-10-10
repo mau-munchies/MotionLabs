@@ -1,3 +1,4 @@
+import { stageTool } from './studioNavigation';
 import { expect, test, type Page } from '@playwright/test';
 
 type P = { vertices: [number, number][]; inTangents: [number, number][]; outTangents: [number, number][]; closed: boolean };
@@ -39,7 +40,7 @@ test('pen draws a closed path with a curve; path editing moves, smooths and dele
 
   // back to select; add a default vector (circle) and convert it to an editable path
   await page.keyboard.press('v');
-  await page.getByTestId('add-vector').click();
+  await stageTool(page, 'add-vector');
   await page.getByTestId('bake-círculo').click();
   await expect(page.getByTestId('path-edit-overlay')).toBeVisible();
   v = await vectors(page);

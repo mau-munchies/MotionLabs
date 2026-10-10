@@ -1,3 +1,5 @@
+import { projectMenu } from './studioNavigation';
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 import { kf, layer, project, scene } from '../../src/sdk';
 import type { Project } from '../../src/model/schema';
@@ -40,9 +42,9 @@ test('lag control persists and a tilted delayed child follows dragging with one 
   expect(Math.abs((end[0] - q[0]) * k - 45)).toBeLessThan(1.5); expect(Math.abs((end[1] - q[1]) * k - 22)).toBeLessThan(1.5);
   expect(after.past).toBe(before.past + 1); await page.keyboard.press('Control+z'); expect((await state(page)).project.scenes).toEqual(before.project.scenes);
   const input = page.getByTestId('parent-lag'); await input.fill('0.25'); await input.press('Enter'); expect((await state(page)).project.scenes[0].layers[1].lag).toBe(0.25);
-  const name = 'lag-ui-' + Date.now(); page.on('dialog', d => d.type() === 'prompt' ? d.accept(name) : d.accept());
+  const name = 'lag-ui-' + Date.now(); await answerDialogs(page, { prompt: name });
   await page.getByTestId('save').click(); await expect.poll(async () => (await state(page)).dirty).toBe(false);
   await page.screenshot({ path: 'exports/qa-parent-lag.png' });
-  await page.reload(); await page.getByRole('button', { name: 'Abrir', exact: true }).click(); await page.getByRole('button', { name: new RegExp(name) }).click();
-  await expect.poll(async () => (await state(page)).project.scenes[0].layers[1].lag).toBe(0.25);
+  await page.reload(); await projectMenu(page, 'Abrir'); await page.getByRole('button', { name: new RegExp(name) }).click();
+  await expect.poll(async () => (await state(page)).project.scenes[0].layers[1]?.lag).toBe(0.25);
 });

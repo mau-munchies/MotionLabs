@@ -1,3 +1,5 @@
+import { projectMenu, stageTool } from './studioNavigation';
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
 const state = (page: Page) =>
@@ -12,9 +14,9 @@ const canvasHash = (page: Page) =>
 
 test('vector layer: line-draw with trim keyframes, add operator, save → reopen', async ({ page }) => {
   const NAME = `vec-${Date.now()}`;
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(NAME) : d.accept()));
+  await answerDialogs(page, { prompt: NAME });
   await page.goto('/');
-  await page.getByTestId('add-vector').click();
+  await stageTool(page, 'add-vector');
   await expect(page.getByTestId('vector-item-desenho')).toBeVisible();
 
   // keyframe trim end = 0 at t=0, then 100 at t=1s
@@ -45,7 +47,7 @@ test('vector layer: line-draw with trim keyframes, add operator, save → reopen
   await expect.poll(async () => (await state(page)).dirty).toBe(false);
   const saved = (await state(page)).project;
   await page.reload();
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await projectMenu(page, 'Abrir');
   await page.getByRole('button', { name: new RegExp(NAME) }).click();
   await expect(page.getByTestId('layers').locator('li')).toHaveCount(1);
   expect((await state(page)).project.scenes).toEqual(saved.scenes);

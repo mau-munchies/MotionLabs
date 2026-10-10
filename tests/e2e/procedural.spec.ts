@@ -1,3 +1,5 @@
+import { projectMenu, stageTool } from './studioNavigation';
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
 type L = { id: string; type: string; name: string; keyframes: Record<string, unknown[]>; props: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -17,9 +19,9 @@ test('procedural layer: add, switch function, reseed, keyframe a param; save →
   const NAME = `proc-${Date.now()}`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(NAME) : d.accept()));
+  await answerDialogs(page, { prompt: NAME });
   await page.goto('/');
-  await page.getByTestId('add-procedural').click();
+  await stageTool(page, 'add-procedural');
   let layer = (await st(page)).project.scenes[0].layers[0];
   expect(layer.type).toBe('procedural');
   expect(layer.props.fn).toBe('particles.burst');
@@ -53,7 +55,7 @@ test('procedural layer: add, switch function, reseed, keyframe a param; save →
   await expect.poll(async () => (await st(page)).dirty).toBe(false);
   const saved = (await st(page)).project;
   await page.reload();
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await projectMenu(page, 'Abrir');
   await page.getByRole('button', { name: new RegExp(NAME) }).click();
   await expect(page.getByTestId('layers').locator('li')).toHaveCount(1);
   expect((await st(page)).project.scenes).toEqual(saved.scenes);
@@ -62,7 +64,7 @@ test('procedural layer: add, switch function, reseed, keyframe a param; save →
 
 test('a procedural that fails at some time shows the ⚠ badge in the Layers panel, and it clears when it draws again', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('add-procedural').click();
+  await stageTool(page, 'add-procedural');
   const id = (await st(page)).project.scenes[0].layers[0].id;
   // a project procedural that throws after 1 s
   await page.evaluate((id) => {

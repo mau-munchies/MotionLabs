@@ -10,7 +10,7 @@ const css = fs.readFileSync(path.join(DIR, 'styles.css'), 'utf8');
 const split = css.indexOf('\n* {');
 const block = css.slice(0, split);
 const rules = css.slice(split);
-const sources = fs.readdirSync(DIR).filter((f) => /\.(ts|tsx)$/.test(f) && f !== 'contentDefaults.ts');
+const sources = fs.readdirSync(DIR, { recursive: true }).map(String).filter((f) => /\.(ts|tsx)$/.test(f) && f !== 'contentDefaults.ts');
 const COLOR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(\s*\d/g;
 /** custom properties the TSX sets at runtime (style objects), not in the token block */
 const RUNTIME = ['--tl-h', '--second-width', '--names-w'];

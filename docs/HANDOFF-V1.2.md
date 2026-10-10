@@ -4,6 +4,58 @@ Escrito em 10/10/2026 pela sessão Claude que gerenciava o time (motionlabs-64, 
 conduz a v1.2. O dono do produto é o **Mau** (fala pt-BR; respostas curtas, honestas, com números). Este arquivo é o
 ponto de entrada; o resto está linkado. O histórico completo está em `docs/HANDOFF.md` (não precisa ler inteiro).
 
+## ▶ RETOMADA — 10/10/2026 tarde (Claude, sessão nova, modo econômico) — LEIA ISTO PRIMEIRO
+
+O Mau voltou a usar o Claude para terminar a v1.2 e pediu para **economizar a cota semanal** (≈33 % usados no fim da
+manhã de 10/10). Esta seção manda sobre o resto do arquivo quando houver conflito.
+
+**Estado do git (10/10 ~13h):**
+- **`main` no GitHub = `6116004` = v1.1.1** (tag `v1.1.1`, Release publicada para os amigos do Mau:
+  https://github.com/mau-munchies/MotionLabs/releases/tag/v1.1.1). Contém tudo até `166216b` + a release 1.1.0 mesclada.
+  Feita no worktree `D:\Motionlabs-rel111` (branch `release/v1.1.1`). Testada lá: tsc limpo, vitest 1337/1337, e2e 83/83,
+  regressão 349/349 iguais (os 156 quadros "ausentes" são de projetos locais fora do git: misscoco-* e examples/out).
+- **Branch `v1.1` (pasta `D:\Motionlabs`) = `166216b`** + o trabalho do Astra **sem commit** (Studio etapas 2 e 3:
+  ~55 arquivos em `src/editor`, `server/app.ts`, `server/capture.ts`, `src/editor/ui/`, `StageToolbar.tsx`, testes e2e
+  novos). Falta mesclar `release/v1.1.1` no `v1.1` — faça DEPOIS de comitar o trabalho do Astra (conflito esperado só em
+  CHANGELOG.md/package.json: a release manda nas seções 1.1.0/1.1.1 e na versão 1.1.1).
+- Push só com ok explícito do Mau. `HyperFrames-x86_64.AppImage` na raiz não é do projeto (não comitar).
+
+**Agente especialista (novo, já na v1.1.1):** `agents/motionlabs-{diretor,montador,critico}.md` + skill
+`skills/motionlabs-video/SKILL.md`, instalados pelo `motionlabs setup`. Rodada cega 4 com ele: **7,90** (saas 8,7/8,5;
+app 7,2/7,2) × Remotion 7,40 × HyperFrames 7,58 — ver `docs/TESTE-COMPARATIVO.md`. Custa ~1,3 M tokens e ~1 h por vídeo.
+
+**O que falta da v1.2 (Studio fase 1, plano em `docs/STUDIO-FASE1-PROPOSTA.md` §5) e QUEM faz (modelo):**
+
+| # | Tarefa | Modelo | Tokens estim. |
+|---|---|---|---|
+| 1 | **Fechar a etapa 3 do Astra**: o e2e dele deu 93 ok / **2 falhas** — `camera.spec.ts:8` (zoom 2× + arrastar sob a câmera) e `camera3d.spec.ts:42` (picking 3D + save/reopen); ver `exports/studio-phase3-e2e.log` e `test-results/`. Decidir se é regressão da barra do palco/cabeçalho ou intermitência; corrigir; rodar tsc + vitest + e2e + regressão; conferir capturas claro/escuro (`scripts/qa/studio-shots.mjs`); **comitar as etapas 2–3** | Sonnet (QA/correção) · Opus só revisa o resumo | 250–400 mil |
+| 2 | Mesclar `release/v1.1.1` no `v1.1` | Opus (rápido) | ~20 mil |
+| 3 | **Etapa 4 — Inspector com abas Design · Animação**, seções recolhíveis e lembradas (o `PropertiesPanel.tsx` é enorme: ler por trechos com grep, nunca inteiro) | Sonnet implementa pela proposta · Opus revisa o diff | 500–700 mil |
+| 4 | **Etapa 5** — estados vazios num padrão só, favicon SVG, `<title>`, BrandMark novo (M violeta com losango), remover os aliases de tokens, CHANGELOG 1.2.0 | Sonnet | 200–300 mil |
+| 5 | QA final (suíte inteira uma vez, capturas claro/escuro 1440/1100) + release 1.2.0 (mesmo roteiro da 1.1.1: worktree limpo, testes, tag, push com ok do Mau, Release com notas) | Haiku/Sonnet no QA · Opus no release | 150–250 mil |
+
+**Total estimado: ~1,1–1,6 M tokens, só ~15 % em Opus; 3–5 h.**
+
+**Regras de economia (combinadas com o Mau):**
+- **Um orquestrador** (esta sessão, Opus) + **subagentes** pelo Agent tool com `model: "sonnet"` (implementação e QA) ou
+  `model: "haiku"` (rodar testes, resumir logs, regenerar docs). Prompts curtos e precisos, com caminhos de arquivo e
+  critério de pronto; o subagente devolve resumo, não despejo de arquivo. Nada de time de 6 sessões trocando mensagens.
+- Ler arquivos grandes por trechos (Grep + Read com offset/limit). Capturas de tela com `scale: 0.5`.
+- Testes **focados** a cada passo (`npx vitest run <arquivo>`, `npx playwright test <spec>`); suíte inteira só no fim de
+  cada etapa. Sob carga: `--testTimeout 60000`; o parent-lag "lag control persists" é intermitente.
+- **Nenhuma rodada cega na v1.2** (é interface, não qualidade de vídeo) — a rodada é o item mais caro (~3 M tokens).
+- **Calibrar a cota:** o Mau anota a % semanal antes e depois da tarefa 1; o orquestrador reporta os tokens gastos
+  (some o `subagent_tokens` de cada agente) para converter tokens → % e prever o resto.
+
+## Checkpoint Astra — 10/10/2026
+
+**Studio fase 1, etapa 2 concluída e validada:** componentes/diálogos/toasts/ícones, 1335 unitários, 91 e2e,
+505 quadros sem diferenças. Capturas claro/escuro e logs em `exports/studio-phase2*`. Detalhe no topo de
+`docs/HANDOFF.md`. Etapa 3 implementada e em validação: typecheck e 1335 unitários aprovados; 95 e2e em execução, regressão pendente.
+Leia o topo do HANDOFF.md e os logs exports/studio-phase3* antes de repetir verificações. Conta em 99% semanal.
+Próxima implementação depois de fechar a etapa 3: Inspector (etapa 4).
+Sem commit/push/rebaseline; preservar a árvore local. A automação foi atualizada para este handoff.
+
 ## 1. Onde estamos
 
 - **v1.1.0 lançada e publicada**: tag `v1.1.0` = commit `75f830e` (branch `release/v1.1.0`), já no GitHub
@@ -35,7 +87,7 @@ ponto de entrada; o resto está linkado. O histórico completo está em `docs/HA
 
 | Frente | Feito | Pela metade / próximo |
 |---|---|---|
-| **Studio fase 1** | Etapa 1 ✅ tokens: `src/editor/styles.css` com `light-dark()` + aliases dos nomes antigos, 45 hex → tokens, `src/editor/contentDefaults.ts`, `tests/unit/editor-tokens.test.ts` (anti-hex + contraste AA), `scripts/qa/studio-shots.mjs` (capturas claro/escuro). Layout igual (regressão 505/0). | Etapas 2→5 da proposta §5: (2) `src/editor/ui/` (Button, IconButton, Tooltip, Menu, Popover, Tabs, Toggle, NumberField, Toast, Dialog-Promise + useDismiss/useRovingFocus/useFocusTrap, #overlay-root) e troca dos 11 `prompt/confirm/alert` (actions.ts 311/344/352/364, CompositingPanels 338/577/581, OpenDialog 18, NewProjectDialog 37, ComponentDefDialog 169/170) + 13 ícones e fim dos glifos Unicode; (3) cabeçalho 48 px, ferramentas na barra do palco, cartões, "Capturar quadro"; (4) Inspector com abas; (5) estados vazios, favicon, título, BrandMark, remover aliases, CHANGELOG 1.2.0. |
+| **Studio fase 1** | Etapa 1 ✅ tokens: `src/editor/styles.css` com `light-dark()` + aliases dos nomes antigos, 45 hex → tokens, `src/editor/contentDefaults.ts`, `tests/unit/editor-tokens.test.ts` (anti-hex + contraste AA), `scripts/qa/studio-shots.mjs` (capturas claro/escuro). Layout igual (regressão 505/0). | Etapa 2 concluída (checkpoint acima). Restam 3→5. Escopo de referência: (2) `src/editor/ui/` (Button, IconButton, Tooltip, Menu, Popover, Tabs, Toggle, NumberField, Toast, Dialog-Promise + useDismiss/useRovingFocus/useFocusTrap, #overlay-root) e troca dos 11 `prompt/confirm/alert` (actions.ts 311/344/352/364, CompositingPanels 338/577/581, OpenDialog 18, NewProjectDialog 37, ComponentDefDialog 169/170) + 13 ícones e fim dos glifos Unicode; (3) cabeçalho 48 px, ferramentas na barra do palco, cartões, "Capturar quadro"; (4) Inspector com abas; (5) estados vazios, favicon, título, BrandMark, remover aliases, CHANGELOG 1.2.0. |
 | **Lint / review** (`src/node/lint.ts`, `review.ts`, `src/render/htmlCheck.ts`) | Rodada 2: `hook-static` (≥ 1 s parado em 0,5–2,2 s, vídeo ≥ 5 s; R-37 corrigido), `counter-zero`, `frozen-countdown`, `overlay-translucent`, `cover-origin`, `text-effect-long` (warn no scramble; info na revelação dura). Rodada 3: `overshoot-frame`, `text-collision` (tinta sobreposta ≥ 25% por ≥ 0,5 s), `text-crossfade` (dois textos no mesmo lugar a 0,3–0,7 de opacidade; no review também dentro do html), `chart-sync` (contador × barras ≥ 0,6 s fora), `tap-off-center` (anel saindo do alvo). Atritos: pulso de CTA = segurar, `data-ml-overlap`, tiny-text de apoio, braço do phone-hand, contraste de componente. Testes: `lint-blind-v11.test.ts`, `review.test.ts`, e2e html-overflow. | R-42/R-45 "quadro pobre/escurecido depois do mergulho": não é vazio ≥ 0,3 s; proposta: medir conteúdo efetivo dentro da comp ampliada + escurecimento (< ~10% por ≥ 0,3 s após corte), calibrar nos 32 projetos. `text-collision` com folga mínima (rótulo grudado) só com métricas reais de fonte no review. O ripple do clique deveria usar a pose do cursor NO clique (`renderFrame.ts` ~421). |
 | **Crítico** (`src/node/critic.ts`) | Teto `LINT_CEILING = 8` (não enxerga pixels; na rodada 2 deu 8,7 a vídeos que valeram 7–8), `ready` = 0 avisos + 0 sinal forte, bônus verificáveis, regras novas mapeadas em `DEFECT_RULES`. | Ligar cada regra nova em `DEFECT_RULES` (critério, forte/fraco) quando ela nascer. |
 | **Receitas / componentes** | Rodada 2 toda corrigida (íris de verdade no `circleOpen`, contagem correndo, notificação opaca, polegar, "+0", `coversOnTop`). 1.1.1: origem padrão do `circle`/`circleOpen` na borda de baixo; `testimonial-rich` `assembled` (auto quando a cena abre com cobertura; `RecipeContext.opensWithCover`); countdown com 1º número no quadro 0, `labelPos` auto, `length` mínimo com nota, `date` + `mode:'auto'`; `hook-kinetic` sem gancho parado; zoom-through-screen com `handoff` 0,35 s **e mergulho no celular 3D** (`phone-3d-hero`); cta-bounce com toque no centro e pico ≤ 90% da largura; chart.bars sem valores "de passagem", folga do rótulo da referência e `closeAt`. Stills em `exports/73-receitas/`. | `settle.ts` (PROCEDURAL_PHASES do chart.bars) ainda supõe extras depois das barras → usar `extrasTiming`. Mergulho 2D chega à tela cheia só no corte (último quadro ~70%) → usar o "último quadro" do 3D. Guia citar o mergulho no celular 3D e trocar o modelo para phone-3d-hero. |

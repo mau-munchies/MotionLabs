@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 /**
  * Inspector for v1.1 "texto vivo": the text effect (typing with a caret, scramble, word swap) and rich-text runs
  * (`props.spans`: color/weight/italic per run, kept in sync with `content`). Everything edits the project in the store,
@@ -177,7 +178,7 @@ export function TextLiveSection({ layer }: { layer: Layer }) {
                 <input type="checkbox" checked={!!s.italic} onChange={(e) => span(i, 'italic', (x) => void (x.italic = e.target.checked || undefined))} />
                 <span>Itálico</span>
               </label>
-              <button className="small" title="Remover este trecho" onClick={() => useEditor.getState().commit(onText(id, (l) => setSpans(l, (l.props.spans ?? []).filter((_, j) => j !== i))))}>×</button>
+              <button className="small" title="Remover este trecho" onClick={() => useEditor.getState().commit(onText(id, (l) => setSpans(l, (l.props.spans ?? []).filter((_, j) => j !== i))))} aria-label="Remover este trecho"><Icon name="close" size={14} /></button>
             </div>
           ))}
           <div className="chips">

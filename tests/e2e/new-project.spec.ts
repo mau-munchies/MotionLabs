@@ -1,3 +1,4 @@
+import { projectMenu } from './studioNavigation';
 // "Novo projeto" dialog (format + blank / catalog scene / ready-made project) and the shortcuts panel.
 import { expect, test, type Page } from '@playwright/test';
 import { SHORTCUTS } from '../../src/editor/shortcuts';
@@ -7,13 +8,13 @@ const st = (page: Page) => page.evaluate(() => JSON.parse(JSON.stringify((window
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('new-project-button')).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId('project-menu')).toBeVisible({ timeout: 120_000 });
 });
 
 test('Novo projeto: blank 1:1, then a catalog scene in 9:16 (with its preview), then a ready-made project', async ({ page }) => {
   test.setTimeout(240_000);
   // blank, square, 8 s
-  await page.getByTestId('new-project-button').click();
+  await projectMenu(page, 'Novo projeto');
   await page.getByTestId('new-name').fill('Campanha quadrada');
   await page.getByTestId('new-format-1:1').click();
   await page.getByTestId('new-duration').fill('8');
@@ -23,7 +24,7 @@ test('Novo projeto: blank 1:1, then a catalog scene in 9:16 (with its preview), 
   expect(s.project.scenes[0].layers).toEqual([]);
 
   // a catalog scene, vertical: its animated preview is served by the studio
-  await page.getByTestId('new-project-button').click();
+  await projectMenu(page, 'Novo projeto');
   await page.getByTestId('new-format-9:16').click();
   await page.getByTestId('new-start-scene').click();
   const card = page.locator('[data-testid^="new-recipe-"]').first();
@@ -38,7 +39,7 @@ test('Novo projeto: blank 1:1, then a catalog scene in 9:16 (with its preview), 
   expect(s.savedDir).toBeNull();
 
   // a ready-made project: opened as an unsaved copy (its folder serves the assets; Save asks for a new name)
-  await page.getByTestId('new-project-button').click();
+  await projectMenu(page, 'Novo projeto');
   await page.getByTestId('new-start-template').click();
   const first = page.getByTestId('new-template-0');
   await expect(first).toBeVisible({ timeout: 20_000 });

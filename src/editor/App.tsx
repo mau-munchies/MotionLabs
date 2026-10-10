@@ -1,8 +1,10 @@
+import { overlays } from './ui/overlay';
 import { PanelBoundary } from './ui';
 import { useEffect, useState } from 'react';
 import { useEditor } from '../state/store';
 import { assets } from '../render/assets';
-import { copyKeyframes, deleteSelection, duplicateSelection, importFiles, pasteKeyframes, saveProject, splitAtPlayhead } from './actions';
+import { addLayer, copyKeyframes, deleteSelection, duplicateSelection, importFiles, pasteKeyframes, saveProject, splitAtPlayhead } from './actions';
+import { StageToolbar } from './StageToolbar';
 import { TopBar } from './TopBar';
 import { ScenesPanel } from './ScenesPanel';
 import { LayersPanel } from './LayersPanel';
@@ -91,7 +93,7 @@ export function App() {
       const s = useEditor.getState();
       const mod = e.ctrlKey || e.metaKey;
       // dialogs block the editor's shortcuts, except the graph editor: undo/redo/save must work while editing curves
-      const dialog = document.querySelector('[role="dialog"]');
+      const dialog = overlays.at(-1);
       if (dialog) {
         if (!dialog.querySelector('[data-testid="graph-editor"]') || !mod) return;
         const k = e.key.toLowerCase();
@@ -121,6 +123,12 @@ export function App() {
         case 'save-as':
           e.preventDefault();
           void saveProject(sc.id === 'save-as');
+          break;
+        case 'add-text':
+        case 'add-rect':
+        case 'add-ellipse':
+          e.preventDefault();
+          addLayer(sc.id === 'add-text' ? 'text' : sc.id === 'add-rect' ? 'rect' : 'ellipse');
           break;
         case 'pen':
           s.setTool(s.tool === 'pen' ? 'select' : 'pen');
@@ -219,6 +227,7 @@ export function App() {
           <PanelBoundary name="Recursos"><AssetsPanel /></PanelBoundary>
         </aside>
         <section className="center" aria-label="Canvas e reprodução">
+          <StageToolbar />
           <CompBreadcrumb />
           <div className="canvas-heading"><span><Icon name="film" size={15} />{scene.name}</span><span>{project.settings.width} × {project.settings.height}<i />{project.settings.fps} fps</span></div>
           <PanelBoundary name="Prévia"><Preview /></PanelBoundary>

@@ -1,7 +1,41 @@
 # Handoff — Motionlabs
 
-> **Astra: comece por `docs/HANDOFF-V1.2.md`** (estado em 10/10/2026, v1.1.0 lançada, o que é a v1.2 e como continuar).
+> **Quem continuar (Claude ou Astra): comece por `docs/HANDOFF-V1.2.md`, seção "▶ RETOMADA"** (estado em 10/10/2026, v1.1.0 lançada, o que é a v1.2 e como continuar).
 > Abaixo, o histórico.
+
+## Retomada Astra — 10/10/2026: etapa 3 em validação
+
+- Implementação inicial: cabeçalho de 48 px, menu do projeto, barra de ferramentas no palco, cartões e captura PNG pelo render de exportação.
+- Captura usa projeto em memória e quadro atual, com resolução integral; arquivo em exports do diretório de trabalho.
+- Typecheck e 1335/1335 unitários aprovados. QA visual claro/escuro revisada; cabeçalho cabe de 360 a 1440 px.
+- Captura comparada pixel a pixel com render/export: igualdade integral, mídia importada e alterações não salvas preservadas.
+- Testes novos: cabeçalho/foco, atalhos T/R/E, PNG e troca rápida de tema. Corrigida corrida de cliques no tema.
+- Bateria completa de 95 e2e em andamento: exports/studio-phase3-e2e.log. Faltam encerramento e regressão 505.
+- Conta consultada: 99% semanal, 71% janela curta; uso ainda permitido. Fechar etapa 3 e retomar Inspector (4) quando houver capacidade.
+- QA em 5196 com HMR desativado registrou aviso Vite WebSocket; repetir capturas em 5194 (HMR normal) antes de fechar. Logs/capturas em exports/studio-phase3*.
+- Não considerar esta etapa validada ainda. Etapas 4/5 e correções rumo à nota 9 continuam pendentes.
+
+## Retomada Astra — 10/10/2026: Studio fase 1, etapa 2
+
+- Entrada atual: `docs/HANDOFF-V1.2.md`; checkpoint herdado `12f5a82`, branch local `v1.1`.
+- Implementados componentes em `src/editor/ui/`, portal `#overlay-root`, diálogos Promise, toasts e galeria
+  **só em desenvolvimento** `/?ui=kit`. `ui.tsx` reexporta as primitivas para os painéis existentes.
+- Diálogos de salvar/abrir/novo/componente migrados; descarte oferece Salvar e continuar, Cancelar e Descartar.
+  Falha ao salvar mantém o projeto e oferece nova tentativa. Avisos de dependências selecionam as camadas conectadas.
+- Ícones SVG substituem os glifos dos controles. Campos numéricos validam entrada, aceitam vírgula, arrasto com
+  Shift/Alt e Escape sem confirmar; valor animado usa a cor de keyframe.
+- QA focada: galeria 6/6 e fluxos reais 4/4; encontrados e corrigidos foco inicial de popover, foco após clique fora,
+  texto numérico concatenado ao recuperar foco e inicialização precoce do helper de testes. Cobertura adicional
+  de dependências/exclusão e modais sobrepostos entrou para a bateria completa.
+- **Etapa 2 VALIDADA:** typecheck limpo, 1335/1335 unitários, 91/91 e2e e regressão 505/0/0.
+  Logs `exports/studio-phase2-*.log`; códigos de saída em `studio-phase2-final-status.json`.
+  Capturas before/after e kit em `exports/studio-phase2/` (claro/escuro, 1440/1100 px), sem erros e
+  revisadas visualmente. Capturas da galeria repetidas com animações desativadas para registrar o estado final.
+  O cabeçalho antigo ainda transborda em 1100 px; a etapa 3 substitui esse layout.
+- Sem mudanças no motor/schema, pacotes, baseline, commit ou push. O merge de `release/v1.1.0` permanece pendente.
+- A automação `retomar-motionlabs` foi atualizada para ler o handoff v1.2; não deve voltar às tarefas antigas de
+  câmera/lag/clones. Próximo após validar esta etapa: cabeçalho/barra do palco (etapa 3); depois Inspector e marca.
+  As correções rumo à nota 9 continuam na fila do handoff v1.2; fases 2–6 do Studio dependem da decisão do Mau.
 
 ## v1.1.0 LANÇADA localmente (10/10, ~00h) — decisão do Mau
 Release `75f830e` (branch `release/v1.1.0`, criado no worktree D:\Motionlabs-v11c a partir do 385a81b) + tag anotada

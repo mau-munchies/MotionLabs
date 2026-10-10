@@ -1,3 +1,5 @@
+import { projectMenu } from './studioNavigation';
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 import type { Project } from '../../src/model/schema';
 const state = (page: Page) => page.evaluate(() => {
@@ -8,7 +10,7 @@ async function field(page: Page, id: string, v: string) { const f=page.getByTest
 
 test('3D controls: initial edit, undo, keyframes, perspective and save/reopen', async ({ page }) => {
   const name = 'space3d-ui-' + Date.now();
-  page.on('dialog', d => d.type() === 'prompt' ? d.accept(name) : d.accept());
+  await answerDialogs(page, { prompt: name });
   await page.goto('/');
   await page.getByRole('button', { name: '+ Retângulo', exact: true }).click();
   await field(page, 'prop-rotationX', '20');
@@ -32,7 +34,7 @@ test('3D controls: initial edit, undo, keyframes, perspective and save/reopen', 
   await expect.poll(async () => (await state(page)).dirty).toBe(false);
   const saved = (await state(page)).project;
   await page.reload();
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await projectMenu(page, 'Abrir');
   await page.getByRole('button', { name: new RegExp(name) }).click();
   await expect.poll(async () => (await state(page)).project.settings.perspective).toBe(900);
   const reopened = (await state(page)).project;

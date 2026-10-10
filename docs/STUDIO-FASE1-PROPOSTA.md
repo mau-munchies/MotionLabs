@@ -19,7 +19,10 @@ v1.1**). Proposta, mocks e o andamento da implementação (status logo abaixo).
 - QA visual: `node scripts/qa/studio-shots.mjs <saída> <rótulo> [projeto.motion]` (Studio rodando) captura o editor
   vazio, com projeto e camada selecionada, e com o modal de exportar, em claro e escuro, a 1440 e 1100 px. Rode antes e
   depois de cada etapa.
-- **Etapas 2–5: a fazer**, na ordem da seção 5.
+- **Etapa 2 — FEITA (Astra, 10/10).** Primitivas em `src/editor/ui/`, diálogos Promise, avisos, ícones,
+  galeria de desenvolvimento `/?ui=kit`, teclado/foco e helper e2e. Typecheck, 1335 unitários, 91 e2e e
+  regressão 505/0/0 aprovados; capturas em `exports/studio-phase2/`. Sem pacotes novos.
+- **Etapas 3–5: a fazer**, na ordem da seção 5.
 
 **Abrir os mocks** (HTML estático, sem servidor — clique duas vezes):
 - [docs/mocks/studio-fase1.html](mocks/studio-fase1.html) — o workspace com um celular 3D selecionado. Funciona: tema

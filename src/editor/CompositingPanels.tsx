@@ -1,6 +1,8 @@
+import { Icon } from './Icon';
+import { dialog } from './ui/Dialog';
 // Inspector sections for Phase 2: effects, masks, track matte, motion blur and precomps.
 import { useMemo, useState } from 'react';
-import { findLayer, isAnimated, keyframeAtTime, precomposePlan, setAnimatedValue, toggleKeyframe, translateLayer, uid } from '../model/project';
+import { findLayer, layerDependencies, isAnimated, keyframeAtTime, precomposePlan, setAnimatedValue, toggleKeyframe, translateLayer, uid } from '../model/project';
 import { layerCorners } from '../render/geometry';
 import { valueAt } from '../model/interpolate';
 import type { Effect, Layer, Mask, ParamSpec, Project, Scene } from '../model/schema';
@@ -33,7 +35,7 @@ function Kf({ layer, path, localT }: { layer: Layer; path: string; localT: numbe
     <button className={`kf-toggle ${here ? 'here' : isAnimated(layer, path) ? 'animated' : ''}`} data-testid={`kf-toggle-${path}`}
       title={here ? 'Remover o keyframe neste instante' : 'Criar keyframe neste instante'}
       onClick={() => commitLayer(layer.id, (l) => toggleKeyframe(l, path, localT, fps))}>
-      {here ? '◆' : '◇'}
+      <Icon name="diamond" size={13} filled={here} />
     </button>
   );
 }
@@ -105,13 +107,13 @@ export function EffectsSection({ layer, localT }: { layer: Layer; localT: number
             <div className="vector-item-head">
               <span className="vector-kind">{FX_LABEL[fx.type]}</span>
               <span className="grow ellipsis muted">{fx.name}</span>
-              <button className="icon tiny" title="Subir" disabled={i === 0} onClick={() => commitLayer(layer.id, (l) => { const a = l.effects!; [a[i - 1], a[i]] = [a[i], a[i - 1]]; })}>↑</button>
-              <button className="icon tiny" title="Descer" disabled={i === list.length - 1} onClick={() => commitLayer(layer.id, (l) => { const a = l.effects!; [a[i + 1], a[i]] = [a[i], a[i + 1]]; })}>↓</button>
-              <button className="icon tiny" title={fx.hidden ? 'Ativar' : 'Desativar'} onClick={() => edit(fx.name, (e) => void (e.hidden = !e.hidden))}>{fx.hidden ? '◌' : '●'}</button>
+              <button className="icon tiny" title="Subir" disabled={i === 0} onClick={() => commitLayer(layer.id, (l) => { const a = l.effects!; [a[i - 1], a[i]] = [a[i], a[i - 1]]; })} aria-label="Subir"><Icon name="up" size={14} /></button>
+              <button className="icon tiny" title="Descer" disabled={i === list.length - 1} onClick={() => commitLayer(layer.id, (l) => { const a = l.effects!; [a[i + 1], a[i]] = [a[i], a[i + 1]]; })} aria-label="Descer"><Icon name="moveDown" size={14} /></button>
+              <button className="icon tiny" title={fx.hidden ? 'Ativar' : 'Desativar'} onClick={() => edit(fx.name, (e) => void (e.hidden = !e.hidden))}><Icon name="circle" size={10} filled={!fx.hidden} /></button>
               <button className="icon tiny" title="Remover" onClick={() => commitLayer(layer.id, (l) => {
                 l.effects = (l.effects ?? []).filter((x) => x.name !== fx.name);
                 for (const k of Object.keys(l.keyframes)) if (k.startsWith(`${p}.`)) delete l.keyframes[k];
-              })}>✕</button>
+              })} aria-label="Remover"><Icon name="close" size={14} /></button>
             </div>
             <div className="vector-item-body">
               {fx.type === 'blur' && <AnimField layer={layer} localT={localT} path={`${p}.radius`} label="Raio" min={0} />}
@@ -242,11 +244,11 @@ export function MasksSection({ layer, scene, localT }: { layer: Layer; scene: Sc
             <div className="vector-item-head">
               <span className="vector-kind">Máscara</span>
               <span className="grow ellipsis muted">{m.name}</span>
-              <button className="icon tiny" title={m.hidden ? 'Ativar' : 'Desativar'} onClick={() => edit(m.name, (x) => void (x.hidden = !x.hidden))}>{m.hidden ? '◌' : '●'}</button>
+              <button className="icon tiny" title={m.hidden ? 'Ativar' : 'Desativar'} onClick={() => edit(m.name, (x) => void (x.hidden = !x.hidden))}><Icon name="circle" size={10} filled={!m.hidden} /></button>
               <button className="icon tiny" title="Remover" onClick={() => commitLayer(layer.id, (l) => {
                 l.masks = (l.masks ?? []).filter((x) => x.name !== m.name);
                 for (const k of Object.keys(l.keyframes)) if (k.startsWith(`${p}.`)) delete l.keyframes[k];
-              })}>✕</button>
+              })} aria-label="Remover"><Icon name="close" size={14} /></button>
             </div>
             <div className="vector-item-body">
               <div className="grid2">
@@ -326,8 +328,24 @@ export function CompSection({ layer, localT }: { layer: Layer; localT: number })
   );
 }
 
+/** Include only connected dependencies, leaving unrelated layers unselected. */
+async function selectionWarning(title: string, problems: string[], scene: Scene, selected: string[]) {
+  const ok = await dialog.confirm({ title, message: <><ul>{problems.map(p => <li key={p}>{p}</li>)}</ul><p>Inclua essas camadas na seleção ou remova a ligação.</p></>, confirmLabel: 'Selecionar as camadas que faltam' });
+  if (!ok) return;
+  const ids = new Set(selected);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const l of scene.layers) for (const dep of layerDependencies(l)) {
+      if (!scene.layers.some(x => x.id === dep) || ids.has(l.id) === ids.has(dep)) continue;
+      ids.add(l.id); ids.add(dep); changed = true;
+    }
+  }
+  useEditor.getState().selectLayers([...ids]);
+}
+
 /** Moves the selected layers of the current scene into a new composition and replaces them with one comp layer. */
-export function precomposeSelection() {
+export async function precomposeSelection() {
   const s = useEditor.getState();
   const selected = s.selectedLayerIds;
   if (!selected.length) return;
@@ -336,7 +354,7 @@ export function precomposeSelection() {
   // parents come along; anything else crossing the boundary (links, mattes, outside children) blocks it
   const plan = precomposePlan(current, selected);
   if (plan.problems.length) {
-    alert(`Não dá para precompor esta seleção:\n• ${plan.problems.join('\n• ')}\n\nInclua essas camadas na seleção ou remova a ligação.`);
+    await selectionWarning('Não dá para precompor esta seleção', plan.problems, current, selected);
     return;
   }
   const ids = plan.ids;
@@ -567,7 +585,7 @@ export function ComponentSection({ layer, localT }: { layer: Layer; localT: numb
  * Turns the selection into a project component: texts and static colors become typed params (`texto1`, `cor1`…),
  * the layers become its template and one instance replaces them (same frame size, so nothing moves).
  */
-export function componentFromSelection() {
+export async function componentFromSelection() {
   const s = useEditor.getState();
   const selected = s.selectedLayerIds;
   if (!selected.length) return;
@@ -575,14 +593,13 @@ export function componentFromSelection() {
   if (!current) return;
   const plan = precomposePlan(current, selected);
   if (plan.problems.length) {
-    alert(`Não dá para criar um componente com esta seleção:\n• ${plan.problems.join('\n• ')}\n\nInclua essas camadas na seleção ou remova a ligação.`);
+    await selectionWarning('Não dá para criar um componente com esta seleção', plan.problems, current, selected);
     return;
   }
   const taken = new Set([...Object.keys(BUILTIN_COMPONENTS), ...(s.project.components ?? []).map((c) => c.name)]);
-  const asked = prompt('Nome do componente (letras, números, ponto ou hífen):', 'meu-componente');
+  const asked = await dialog.prompt({ title: 'Nome do componente', initialValue: 'meu-componente', message: 'Comece com uma letra; use letras, números, ponto ou hífen.', validate: value => !/^[a-zA-Z][a-zA-Z0-9.-]*$/.test(value) ? 'Use letras, números, ponto ou hífen, começando com uma letra.' : taken.has(value) ? 'Este nome já está em uso.' : undefined });
   if (asked === null) return;
-  let name = asked.trim().replace(/[^\w.-]+/g, '-').replace(/^[^a-zA-Z]+/, '') || 'componente';
-  for (let n = 2; taken.has(name); n++) name = `${name.replace(/-\d+$/, '')}-${n}`;
+  const name = asked;
   const ids = plan.ids;
   let newId = '';
   s.commit((p) => {

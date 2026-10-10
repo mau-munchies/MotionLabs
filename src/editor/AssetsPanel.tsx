@@ -29,7 +29,7 @@ export function AssetsPanel() {
               {a.type === 'font' ? (
                 <span className="thumb font" style={{ fontFamily: `"${a.fontFamily}"` }}>Aa</span>
               ) : a.type === 'audio' ? (
-                <span className="thumb font" data-testid="audio-thumb">♪</span>
+                <span className="thumb font" data-testid="audio-thumb"><Icon name="music" size={18} /></span>
               ) : a.type === 'video' && workDir ? (
                 <img className="thumb" src={videoFrameUrl(workDir, a, 0)} alt="" data-testid="video-thumb" />
               ) : missing || !workDir ? (

@@ -28,7 +28,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
           );
         })}
       </div>
-      <p className="muted">Clique em ◇ ao lado de uma propriedade para criar keyframes; avance no tempo e mude o valor.</p>
+      <p className="muted">Clique no losango ao lado de uma propriedade para criar keyframes; avance no tempo e mude o valor.</p>
     </Modal>
   );
 }

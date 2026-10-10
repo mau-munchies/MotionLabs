@@ -1,3 +1,5 @@
+import { projectMenu } from './studioNavigation';
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 import { kf, layer, project, scene } from '../../src/sdk';
 import type { Project } from '../../src/model/schema';
@@ -48,8 +50,8 @@ test('3D camera picking and dragging use the same projection; controls keyframe 
   await field(page,'prop-props.orbitX','18');await field(page,'prop-props.dolly','150');await field(page,'prop-props.fov','50');await field(page,'prop-z','20');
   await page.getByTestId('kf-toggle-props.orbitY').click();await page.evaluate(()=>(window as unknown as {__editor:{getState:()=>EditorState}}).__editor.getState().setTime(1));await field(page,'prop-props.orbitY','-25');
   expect((await state(page)).project.scenes[0].layers[3].keyframes['props.orbitY'].map(k=>k.value)).toEqual([35,-25]);
-  const name='camera3d-ui-'+Date.now();page.on('dialog',d=>d.type()==='prompt'?d.accept(name):d.accept());await page.getByTestId('save').click();await expect.poll(async()=>(await state(page)).dirty).toBe(false);const saved=(await state(page)).project;
-  await page.screenshot({path:'exports/qa-camera3d.png'});await page.reload();await page.getByRole('button',{name:'Abrir',exact:true}).click();await page.getByRole('button',{name:new RegExp(name)}).click();await expect.poll(async()=>(await state(page)).project.name).toBe(saved.name);expect((await state(page)).project.scenes).toEqual(saved.scenes);
+  const name='camera3d-ui-'+Date.now();await answerDialogs(page, { prompt: name });await page.getByTestId('save').click();await expect.poll(async()=>(await state(page)).dirty).toBe(false);const saved=(await state(page)).project;
+  await page.screenshot({path:'exports/qa-camera3d.png'});await page.reload();await projectMenu(page,'Abrir');await page.getByRole('button',{name:new RegExp(name)}).click();await expect.poll(async()=>(await state(page)).project.name).toBe(saved.name);expect((await state(page)).project.scenes).toEqual(saved.scenes);
 });
 
 test('a new pen drawing starts under the mouse through an animated 3D camera',async({page})=>{

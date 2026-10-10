@@ -490,7 +490,7 @@ export function Timeline() {
                       }}
                       title={isOpen ? 'Recolher propriedades' : 'Mostrar propriedades animadas'}
                     >
-                      {isOpen ? '▾' : '▸'}
+                      <Icon name={isOpen ? 'down' : 'chevron'} size={13} />
                     </button>
                     <span className="ellipsis">{l.name}</span>
                   </div>

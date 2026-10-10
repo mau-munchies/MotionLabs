@@ -71,7 +71,7 @@ function KfToggle({ layer, prop, localT }: { layer: Layer; prop: string; localT:
       }
       onClick={() => useEditor.getState().commit(onLayer(layer.id, (l) => toggleKeyframe(l, prop, localT, fps)))}
     >
-      {here ? '◆' : '◇'}
+      <Icon name="diamond" size={13} filled={here} />
     </button>
   );
 }
@@ -92,6 +92,7 @@ function AnimNumber(props: { layer: Layer; prop: string; localT: number; label: 
         tooltip={props.tooltip}
         suffix={props.suffix}
         testId={`prop-${prop}`}
+        animated={isAnimated(layer, prop)}
         onBegin={begin}
         onEnd={end}
         onChange={(nv) => change(`${layer.id}:${prop}`, onLayer(layer.id, (l) => setAnimatedValue(l, prop, nv, localT, fps)))}
@@ -463,7 +464,7 @@ function MultiKeyframeSection() {
       }
     });
   return (
-    <Section title={`${refs.length} keyframes`} right={<button className="small" onClick={() => useEditor.getState().selectKeyframe(null)}>✕</button>}>
+    <Section title={`${refs.length} keyframes`} right={<button className="small" onClick={() => useEditor.getState().selectKeyframe(null)} aria-label="Fechar"><Icon name="close" size={14} /></button>}>
       <p className="muted small-text">Arraste qualquer um na linha do tempo para mover o grupo. Ctrl+C / Ctrl+V copia e cola no tempo atual (na camada selecionada). Delete apaga todos.</p>
       <EasingEditor value={first.easing} onBegin={begin} onEnd={end} onChange={(e) => setAll((k) => void (k.easing = JSON.parse(JSON.stringify(e))))} />
     </Section>
@@ -494,7 +495,7 @@ function KeyframeSection() {
         {typeof kf.value === 'number' && list.length >= 2 && (
           <button className="small" data-testid="open-graph" title="Editor de gráfico: curva do valor e alças de velocidade (como no After Effects)" onClick={() => setGraph(true)}>Gráfico</button>
         )}
-        <button className="small" onClick={() => useEditor.getState().selectKeyframe(null)}>✕</button>
+        <button className="small" onClick={() => useEditor.getState().selectKeyframe(null)} aria-label="Fechar"><Icon name="close" size={14} /></button>
       </>
     }>
       {graph && <GraphEditor layerId={ref.layerId} prop={ref.prop} onClose={() => setGraph(false)} />}
@@ -554,7 +555,7 @@ export function PropertiesPanel() {
           <div className="composition-summary"><div className="format-preview"><span style={{ aspectRatio: `${project.settings.width}/${project.settings.height}` }} /></div><strong>{project.settings.aspect === 'custom' ? 'Personalizado' : project.settings.aspect}</strong><span>{project.settings.width} × {project.settings.height} px</span><div className="composition-stats"><span><b>{project.settings.fps}</b> fps</span><span><b>{project.settings.durationSec.toFixed(1)}</b> segundos</span></div></div>
         </Section>
         <div className="inspector-empty"><span className="empty-icon"><Icon name="cursor" size={22} /></span><h3>Cada detalhe, do seu jeito.</h3><p>Selecione uma camada para ajustar o visual e criar suas animações.</p></div>
-        <div className="motion-tip"><Icon name="diamond" size={17} /><div><strong>Seu primeiro keyframe</strong><p>Clique em ◇ ao lado de uma propriedade. Avance no tempo e mude o valor para criar movimento.</p></div></div>
+        <div className="motion-tip"><Icon name="diamond" size={17} /><div><strong>Seu primeiro keyframe</strong><p>Clique no losango ao lado de uma propriedade. Avance no tempo e mude o valor para criar movimento.</p></div></div>
       </div>
     );
   }
@@ -682,7 +683,7 @@ export function PropertiesPanel() {
             <span className="field-label">Fonte</span>
             <select value={layer.props.fontFamily} onChange={(e) => set('font', (l) => void (l.type === 'text' && (l.props.fontFamily = e.target.value)))}>
               {(families.includes(layer.props.fontFamily) ? families : [layer.props.fontFamily, ...families]).map((f) => (
-                <option key={f} value={f} title={bundledFont(f)?.use}>{bundledFont(f) ? `${f} ★` : f}</option>
+                <option key={f} value={f} title={bundledFont(f)?.use}>{bundledFont(f) ? `${f} (incluída)` : f}</option>
               ))}
             </select>
           </label>
@@ -699,7 +700,7 @@ export function PropertiesPanel() {
               {(['left', 'center', 'right'] as const).map((a) => (
                 <button key={a} className={layer.props.align === a ? 'on' : ''} title={{ left: 'Esquerda', center: 'Centro', right: 'Direita' }[a]}
                   onClick={() => set('align', (l) => void (l.type === 'text' && (l.props.align = a)))}>
-                  {{ left: '⇤', center: '↔', right: '⇥' }[a]}
+                  <Icon name={a === 'left' ? 'alignLeft' : a === 'right' ? 'alignRight' : 'alignCenter'} size={16} />
                 </button>
               ))}
             </div>
@@ -910,7 +911,7 @@ export function PropertiesPanel() {
                 onChange={(v) => set(`pt${q.id}t`, (l) => { if (l.type === 'cursor') { const p = l.props.points.find((x) => x.id === q.id); if (p) p.time = snapToFrame(v, fps); } })} />
               <NumberField label="x" value={q.x} precision={0} onBegin={begin} onEnd={end} onChange={(v) => set(`pt${q.id}x`, (l) => { if (l.type === 'cursor') { const p = l.props.points.find((x) => x.id === q.id); if (p) p.x = v; } })} />
               <NumberField label="y" value={q.y} precision={0} onBegin={begin} onEnd={end} onChange={(v) => set(`pt${q.id}y`, (l) => { if (l.type === 'cursor') { const p = l.props.points.find((x) => x.id === q.id); if (p) p.y = v; } })} />
-              <button className="icon" title="Remover ponto" onClick={() => useEditor.getState().commit(onLayer(layer.id, (l) => { if (l.type === 'cursor') l.props.points = l.props.points.filter((x) => x.id !== q.id); }))}>✕</button>
+              <button className="icon" title="Remover ponto" onClick={() => useEditor.getState().commit(onLayer(layer.id, (l) => { if (l.type === 'cursor') l.props.points = l.props.points.filter((x) => x.id !== q.id); }))} aria-label="Remover ponto"><Icon name="close" size={14} /></button>
             </div>
           ))}
           <button className="small" title="Cria um ponto no instante atual, na posição atual do cursor; depois arraste-o no preview"
@@ -930,7 +931,7 @@ export function PropertiesPanel() {
             <div key={c.id} className="point-row">
               <NumberField label="t" suffix="s" value={c.time} min={0} step={1 / fps} precision={2} onBegin={begin} onEnd={end} tooltip="Momento do clique (relativo ao início da camada)"
                 onChange={(v) => set(`ck${c.id}`, (l) => { if (l.type === 'cursor') { const x = l.props.clicks.find((k) => k.id === c.id); if (x) x.time = snapToFrame(v, fps); } })} />
-              <button className="icon" title="Remover clique" onClick={() => useEditor.getState().commit(onLayer(layer.id, (l) => { if (l.type === 'cursor') l.props.clicks = l.props.clicks.filter((x) => x.id !== c.id); }))}>✕</button>
+              <button className="icon" title="Remover clique" onClick={() => useEditor.getState().commit(onLayer(layer.id, (l) => { if (l.type === 'cursor') l.props.clicks = l.props.clicks.filter((x) => x.id !== c.id); }))} aria-label="Remover clique"><Icon name="close" size={14} /></button>
             </div>
           ))}
           <button className="small" title="Adiciona um clique (com onda) no instante atual"

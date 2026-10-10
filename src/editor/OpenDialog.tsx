@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useEditor } from '../state/store';
-import { openProjectDir, pickFiles } from './actions';
+import { confirmDiscardChanges, openProjectDir, pickFiles } from './actions';
 import { api } from './api';
 import { Modal } from './ui';
 
@@ -15,10 +15,9 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
     api.config().then((c) => setProjectsDir(c.projectsDir), () => undefined);
   }, []);
 
-  const confirmDiscard = () => !useEditor.getState().dirty || confirm('Há alterações não salvas. Descartar?');
 
   const open = async (dir: string) => {
-    if (!confirmDiscard()) return;
+    if (!(await confirmDiscardChanges())) return;
     try {
       await openProjectDir(dir);
       onClose();
@@ -29,7 +28,7 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
 
   const importZip = async () => {
     const [file] = await pickFiles('.zip', false);
-    if (!file || !confirmDiscard()) return;
+    if (!file || !(await confirmDiscardChanges())) return;
     try {
       const res = await api.importZip(file);
       useEditor.getState().loadProject(res.project, res.dir, res.dir);

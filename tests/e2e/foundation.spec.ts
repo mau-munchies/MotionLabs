@@ -1,3 +1,5 @@
+import { projectMenu, stageTool } from './studioNavigation';
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
 type L = { id: string; name: string; type: string; parent?: string | null; motionPath?: { points: unknown[] } | null; expressions?: Record<string, unknown>; keyframes: Record<string, unknown[]> };
@@ -6,11 +8,11 @@ const layers = (page: Page) =>
 
 test('null + parent, expression, motion path and animated prop survive save → reopen', async ({ page }) => {
   const NAME = `fund-${Date.now()}`;
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(NAME) : d.accept()));
+  await answerDialogs(page, { prompt: NAME });
   await page.goto('/');
 
   // a null and a rectangle parented to it
-  await page.getByTestId('add-null').click();
+  await stageTool(page, 'add-null');
   await page.getByRole('button', { name: '+ Retângulo', exact: true }).click();
   const nullId = (await layers(page)).find((l) => l.type === 'null')!.id;
   await page.getByTestId('parent-select').selectOption(nullId);
@@ -37,7 +39,7 @@ test('null + parent, expression, motion path and animated prop survive save → 
   await page.getByTestId('save').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __editor: { getState: () => { dirty: boolean } } }).__editor.getState().dirty)).toBe(false);
   await page.reload();
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await projectMenu(page, 'Abrir');
   await page.getByRole('button', { name: new RegExp(NAME) }).click();
   await expect(page.getByTestId('layers').locator('li')).toHaveCount(2);
   const after = (await layers(page)).find((l) => l.type === 'shape')!;

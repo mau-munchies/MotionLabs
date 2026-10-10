@@ -18,7 +18,11 @@ export default defineConfig({
     channel: process.env.PW_CHANNEL ?? 'chrome',
     viewport: { width: 1600, height: 950 },
   },
-  webServer: {
+  projects: [
+    { name: 'editor', testIgnore: '**/ui-kit.spec.ts' },
+    { name: 'ui-kit', testMatch: '**/ui-kit.spec.ts', use: { baseURL: `http://127.0.0.1:${PORT + 1}` } },
+  ],
+  webServer: [{
     command: 'npx tsx server/index.ts',
     url: `http://127.0.0.1:${PORT}/api/config`,
     reuseExistingServer: false,
@@ -32,5 +36,10 @@ export default defineConfig({
       MOTION_PROJECTS_DIR: E2E_PROJECTS_DIR,
       MOTION_EXPORTS_DIR: path.join(os.tmpdir(), 'motionlabs-e2e-exports'),
     },
-  },
+  }, {
+    command: 'npx tsx server/index.ts',
+    url: `http://127.0.0.1:${PORT + 1}/api/config`,
+    reuseExistingServer: false, timeout: 180_000,
+    env: { PORT: String(PORT + 1), MOTION_NO_HMR: '1', MOTION_PREBUILT: '', MOTION_PROJECTS_DIR: E2E_PROJECTS_DIR },
+  }],
 });

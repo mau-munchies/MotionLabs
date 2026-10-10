@@ -72,6 +72,8 @@ export const api = {
       body: file,
     }),
   zipUrl: (dir: string) => `/api/project/zip?dir=${encodeURIComponent(dir)}`,
+  captureFrame: (project: Project, dir: string, time: number) => req<{ id: string; outPath: string; width: number; height: number; time: number; frame: number }>('/api/capture', json({ project, dir, time })),
+  captureUrl: (id: string) => `/api/captures/${id}`,
   startExport: (project: Project, dir: string, outPath?: string, o: { format?: ExportFormatId; transparent?: boolean } = {}) =>
     req<JobInfo>('/api/export', json({ project, dir, outPath, ...o })),
   job: (id: string) => req<JobInfo>(`/api/jobs/${id}`),

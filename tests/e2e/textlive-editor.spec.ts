@@ -1,3 +1,4 @@
+import { answerDialogs } from './answerDialogs';
 // v1.1 R-3 (dev2): the Inspector's "Texto vivo" — pick the text effect (typing with a caret, scramble, word swap
 // through a list), highlight a word as rich-text runs, and see it in the preview right away.
 import { expect, test, type Page } from '@playwright/test';
@@ -21,7 +22,7 @@ const at = async (page: Page, t: number) => {
 test('texto vivo no editor: digitação com cursor, palavra destacada e troca por uma lista de palavras', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('dialog', (d) => d.accept());
+  await answerDialogs(page);
   await page.goto('/');
   await page.getByRole('button', { name: '+ Texto', exact: true }).click();
   await page.getByTestId('text-content').fill('Made for the way you think');

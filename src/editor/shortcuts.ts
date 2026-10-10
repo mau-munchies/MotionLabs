@@ -44,6 +44,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'delete', keys: 'Delete  ·  Backspace', label: 'Excluir seleção (camadas ou keyframes)', group: 'Edição', match: (e) => !mod(e) && (e.key === 'Delete' || e.key === 'Backspace') },
   { id: 'escape', keys: 'Esc', label: 'Sair da caneta / da edição de caminho; senão, desmarcar', group: 'Edição', match: (e) => e.key === 'Escape' },
   // ---- tools
+  ...(['text', 'rect', 'ellipse'] as const).map((kind, i) => ({ id: 'add-' + kind, keys: ['T', 'R', 'E'][i], label: ['Adicionar texto', 'Adicionar retângulo', 'Adicionar elipse'][i], group: 'Ferramentas' as const, match: (e: KeyLike) => !mod(e) && !e.altKey && !e.shiftKey && key(e, ['t', 'r', 'e'][i]) })),
   { id: 'pen', keys: 'P', label: 'Caneta (liga/desliga)', group: 'Ferramentas', match: (e) => !mod(e) && !e.altKey && key(e, 'p') },
   { id: 'select', keys: 'V', label: 'Seleção', group: 'Ferramentas', match: (e) => !mod(e) && !e.altKey && key(e, 'v') },
   { id: 'help', keys: '?', label: 'Esta lista de atalhos', group: 'Ferramentas', match: (e) => !mod(e) && e.key === '?' },

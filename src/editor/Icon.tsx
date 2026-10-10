@@ -1,6 +1,22 @@
 import type { CSSProperties } from 'react';
 
 const paths = {
+  capture: 'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M8 8h8v8H8Z',
+  more: 'M4 12h.01M12 12h.01M20 12h.01',
+  search: 'M10 17a7 7 0 1 1 0-14 7 7 0 0 1 0 14m5-2 6 6',
+  alert: 'M12 3 2 21h20ZM12 9v5m0 3v.01',
+  info: 'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20M12 11v6m0-10v.01',
+  music: 'M9 18V5l11-2v13M9 8l11-2M9 18a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3',
+  phone: 'M7 2h10v20H7ZM10 5h4m-3 14h2',
+  vector: 'M3 3h4v4H3Zm14 14h4v4h-4ZM5 7c0 9 14 1 14 10M3 19h4m-2-2v4M17 5h4m-2-2v4',
+  component: 'm12 2 4 4-4 4-4-4ZM6 8l4 4-4 4-4-4Zm12 0 4 4-4 4-4-4Zm-6 6 4 4-4 4-4-4Z',
+  fit: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M8 8h8v8H8Z',
+  null: 'M4 4h16v16H4ZM8 12h8m-4-4v8',
+  light: 'M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0l-1 2H9Z',
+  wand: 'm3 21 13-13 3 3L6 24ZM4 4h4m-2-2v4m12-4v4m-2-2h4',
+  alignLeft: 'M4 4v16M8 6h12M8 12h8M8 18h12',
+  alignCenter: 'M12 3v18M4 6h16M7 12h10M4 18h16',
+  alignRight: 'M20 4v16M4 6h12M8 12h8M4 18h12',
   arrow: 'M7 17 17 7M7 7h10v10',
   chevron: 'm9 5 7 7-7 7',
   down: 'm6 9 6 6 6-6',
@@ -45,10 +61,9 @@ const paths = {
 } as const;
 
 export type IconName = keyof typeof paths;
-export function Icon({ name, size = 18, style }: { name: IconName; size?: number; style?: CSSProperties }) {
-  return <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={style}><path d={paths[name]} /></svg>;
+export function Icon({ name, size = 18, style, filled = false }: { name: IconName; size?: number; style?: CSSProperties; filled?: boolean }) {
+  return <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={style}><path d={paths[name]} /></svg>;
 }
 export function BrandMark() {
-  return <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor" /><path d="M7 21V11l6 7 6-7v10m0-10 6 7v-7" stroke="var(--panel)" strokeWidth="2.5" strokeLinejoin="round" /></svg>;
+  return <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--brand-violet)" /><path d="M8.6 22.4V10.2l7.4 7.4 7.4-7.4v12.2" fill="none" stroke="var(--over-light)" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" /><path d="m16 18.9 2.5 2.5-2.5 2.5-2.5-2.5Z" fill="var(--over-light)" /></svg>;
 }
-

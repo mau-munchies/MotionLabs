@@ -1,3 +1,4 @@
+import { stageTool } from './studioNavigation';
 import { expect, test, type Page } from '@playwright/test';
 
 type L = { id: string; type: string; x: number; y: number; scale: number; props: Record<string, unknown> };
@@ -9,7 +10,7 @@ test('camera: zoom changes the picture, and dragging a layer under a 2× camera 
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await page.getByRole('button', { name: '+ Retângulo', exact: true }).click();
-  await page.getByTestId('add-camera').click();
+  await stageTool(page, 'add-camera');
   let s = await st(page);
   const rect = s.project.scenes[0].layers.find((l) => l.type === 'shape')!;
   const cam = s.project.scenes[0].layers.find((l) => l.type === 'camera')!;
@@ -36,7 +37,8 @@ test('camera: zoom changes the picture, and dragging a layer under a 2× camera 
   s = await st(page);
   const moved = s.project.scenes[0].layers.find((l) => l.id === rect.id)!;
   // 100 screen px = 100/k frame px = 50/k world px under a 2× zoom
-  expect(moved.x - rect.x).toBeCloseTo(100 / k / 2, 0);
+  // positions are rounded to whole px by the editor, so allow 1px of rounding (the stage size varies with the layout)
+  expect(Math.abs(moved.x - rect.x - 100 / k / 2)).toBeLessThanOrEqual(1);
   expect(moved.y).toBeCloseTo(rect.y, 0);
   expect(errors).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
 type L = { id: string; type: string; name: string; x: number; props: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -11,7 +12,7 @@ test('open a precomp, edit inside, save from inside, go back as one undo step', 
   const NAME = `ce-${Date.now()}`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(NAME) : d.accept()));
+  await answerDialogs(page, { prompt: NAME });
   await page.goto('/');
   await page.getByRole('button', { name: '+ Retângulo', exact: true }).click();
   await page.getByRole('button', { name: '+ Elipse', exact: true }).click();

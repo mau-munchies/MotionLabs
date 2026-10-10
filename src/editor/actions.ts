@@ -1,3 +1,5 @@
+import { dialog } from './ui/Dialog';
+import { toast } from './ui/Toast';
 import { api } from './api';
 import { mtlTextureNames, objMaterialLibs } from '../render/model3d/obj';
 import { resolveModelRef } from '../render/modelAssets';
@@ -307,8 +309,18 @@ export function duplicateSelection() {
 }
 
 // ---------- Project files ----------
+/** Shared by New/Open: only continue after a successful save, an explicit discard, or a clean project. */
+export async function confirmDiscardChanges(): Promise<boolean> {
+  if (!S().dirty) return true;
+  const answer = await dialog.choose({ title: 'Descartar as alterações?', message: 'Este projeto tem alterações não salvas.', destructive: true }, [
+    { value: 'save', label: 'Salvar e continuar' }, { value: 'discard', label: 'Descartar', danger: true },
+  ]);
+  if (answer === 'save') return saveProject();
+  return answer === 'discard';
+}
+
 export async function newProjectAction() {
-  if (S().dirty && !confirm('Há alterações não salvas. Descartar e criar um projeto novo?')) return;
+  if (!(await confirmDiscardChanges())) return;
   S().loadProject(newProject(), null, null);
 }
 
@@ -341,7 +353,7 @@ export async function saveProject(forceAs = false): Promise<boolean> {
       await api.save(savedDir, project);
       S().markSaved(savedDir, savedDir);
     } else {
-      const name = prompt('Nome do projeto:', project.name === 'Sem título' ? '' : project.name);
+      const name = await dialog.prompt({ title: 'Nome do projeto', initialValue: project.name === 'Sem título' ? '' : project.name, confirmLabel: 'Salvar', validate: value => value ? undefined : 'Digite o nome do projeto.' });
       if (!name) return false;
       const named: Project = { ...project, name };
       let res: { dir: string };
@@ -349,7 +361,7 @@ export async function saveProject(forceAs = false): Promise<boolean> {
         res = await api.saveAs(name, workDir, named);
       } catch (e) {
         if (!String((e as Error).message).includes('Já existe')) throw e;
-        if (!confirm(`${(e as Error).message}\nSobrescrever?`)) return false;
+        if (!(await dialog.confirm({ title: 'Já existe um projeto com esse nome', message: (e as Error).message, confirmLabel: 'Sobrescrever', destructive: true }))) return false;
         res = await api.saveAs(name, workDir, named, true);
       }
       S().commit((p) => {
@@ -361,7 +373,7 @@ export async function saveProject(forceAs = false): Promise<boolean> {
     return true;
   } catch (e) {
     S().setStatus(`Erro ao salvar: ${(e as Error).message}`);
-    alert(`Erro ao salvar: ${(e as Error).message}`);
+    toast(`Erro ao salvar: ${(e as Error).message}`, 'error', { label: 'Tentar de novo', run: () => { void saveProject(forceAs); } });
     return false;
   }
 }
