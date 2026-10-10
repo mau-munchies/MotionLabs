@@ -15,6 +15,10 @@ test('Novo projeto: blank 1:1, then a catalog scene in 9:16 (with its preview), 
   test.setTimeout(240_000);
   // blank, square, 8 s
   await projectMenu(page, 'Novo projeto');
+  // the dialog fits: nothing overflows sideways (1.2.0 QA: the content was 640 px inside a 560 px modal)
+  const fit = await page.getByRole('dialog').evaluate((d) => ({ sw: d.scrollWidth, cw: d.clientWidth, sl: d.scrollLeft }));
+  expect(fit.sw).toBeLessThanOrEqual(fit.cw);
+  expect(fit.sl).toBe(0);
   await page.getByTestId('new-name').fill('Campanha quadrada');
   await page.getByTestId('new-format-1:1').click();
   await page.getByTestId('new-duration').fill('8');

@@ -499,7 +499,8 @@ code { user-select: text; overflow-wrap: anywhere; }
 .graph-key { fill: var(--accent); stroke: var(--surface); stroke-width: 2; cursor: grab; }
 
 /* "Novo projeto" */
-.new-project { display: grid; gap: 14px; min-width: min(640px, 90vw); }
+.new-project { display: grid; gap: 14px; min-width: 0; }
+.modal:has(.new-project) { width: min(700px, 100%); }
 .new-formats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .new-format { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 11px; }
 .new-format.on { border-color: var(--accent); background: var(--accent-soft); }
