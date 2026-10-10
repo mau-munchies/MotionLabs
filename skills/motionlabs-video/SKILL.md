@@ -25,11 +25,14 @@ installed by `npx motionlabs setup` in `.claude/agents/`:
 
 | step | subagent | output |
 |---|---|---|
-| 1. Concept | `motionlabs-diretor` | `CONCEITO.md` — 3 ideas → 1, hook, key cut, scene table with exact copy, palette, type, product, music, CTA, risks |
+| 1. Concept | `motionlabs-diretor` | `CONCEITO.md` — 3 ideas → 1, Hook → Proof → Turn → Call structure, key cut, scene table with exact copy, palette, type, product, music, CTA, risks |
 | 2. Build | `motionlabs-montador` | the project (SDK script), lint `ready`, a stills sheet |
-| 3. Critique | `motionlabs-critico` | `CRITICA.md` — blind-review rubric scores with timestamps, verdict APROVADO/CORRIGIR |
+| 3. Critique | `motionlabs-critico` | `CRITICA.md` — blind-review rubric scores with timestamps, a concrete fill for every still/sparse stretch, verdict APROVADO/CORRIGIR |
 | 4. Fix | `motionlabs-montador` (with CRITICA.md) | fixes every "bloqueia" item, lint `ready` again |
 | 5. Render | `motionlabs-montador` | the MP4 |
+
+Models: director and critic run on Opus (taste and judgment decide the score); the builder runs on Sonnet (it is
+~60 % of the tokens and follows a written contract). The `model:` line in each agent file sets this; change it there.
 
 How to run it:
 

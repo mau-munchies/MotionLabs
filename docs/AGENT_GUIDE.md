@@ -192,6 +192,8 @@ ele) ou na escala dele.
 ## Direção de arte (o que faz um vídeo parecer profissional)
 
 **O que os avaliadores premiaram** (3 rodadas às cegas — a diferença entre 7,5 e 8+ está aqui, não no lint):
+- **Uma virada**: a estrutura Gancho → Prova → **Virada** → Chamada; a virada é um acontecimento visual de
+  transformação (o caos que vira ordem, a barra que vira o fundo do CTA) — os vídeos 8,5+ tinham uma, os de 7,2 não.
 - **Um corte que liga o gancho ao produto**: o que o gancho mostra *vira* o produto ("o calendário lotado era a tela
   do celular") — match cut, mergulho na tela, o mesmo objeto atravessando o corte.
 - **Pergunta no gancho → resposta em ~2 s**: "seu troco sumindo?" → "seu troco guardado." (troca de palavra no lugar).

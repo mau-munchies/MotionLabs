@@ -1,5 +1,6 @@
 ---
 name: motionlabs-montador
+model: sonnet
 description: Monta e corrige o projeto Motionlabs a partir do CONCEITO.md (e da CRITICA.md, quando houver) até o lint ficar "pronto"; renderiza stills e o MP4. Use depois do motionlabs-diretor e a cada rodada de crítica.
 ---
 
