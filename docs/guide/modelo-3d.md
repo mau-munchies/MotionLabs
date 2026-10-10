@@ -20,14 +20,37 @@ o quadro depende só de (projeto, tempo) e é idêntico no preview e no export.
 
 **Atalho — receita pronta:** `motion_apply product-3d-hero` (ou `applyRecipe(p, 'product-3d-hero', { shape: 'lata',
 productColor: '#C8102E' })`) monta o produto herói inteiro: câmera 3D entrando, giro lento até o fim, luz de recorte,
-sombra, nome embaixo. Use-a antes de montar à mão.
+sombra, nome embaixo. Celular com a tela do seu app: `motion_apply phone-3d-hero` (seção *Celular com a tela viva*).
+Use-as antes de montar à mão.
 
 ## Forma pronta (sem arquivo)
 
 `layer.model({ shape: 'frasco' }, { color, accentColor, finish })` — `props.assetId: ""` + `props.shape`: `frasco`,
-`lata`, `caixa` (embalagem com faixa), `esfera`, `joia` (nó), `anel` (com pedra). `color` = corpo, `accentColor` =
-tampa/aro/faixa/pedra (metal), `finish` = `brilhante` | `fosco` | `metal`. As cores são animáveis (`color`,
+`lata`, `caixa` (embalagem com faixa), `esfera`, `joia` (nó), `anel` (com pedra), `celular`. `color` = corpo, `accentColor` =
+tampa/aro/faixa/pedra/botões e bloco da câmera (metal), `finish` = `brilhante` | `fosco` | `metal`. As cores são animáveis (`color`,
 `props.accentColor`). Bom para produto genérico, placeholder ou quando não há modelo do cliente.
+
+## Celular com a tela viva
+
+`shape: 'celular'` é um celular de verdade em 3D (corpo arredondado com borda suave, vidro preto, ilha, botões, bloco
+de câmera atrás) cuja **tela é uma composição sua**, desenhada a cada quadro no tamanho em que a tela aparece:
+
+```js
+const tela = comp('Tela do app', { width: 564, height: 1204, duration: 4 }, [ /* rect, text, html, vídeo… */ ]);
+project({ comps: [tela], scenes: [scene('s', 4, [
+  layer.camera({ mode: '3d', keys: { orbitY: [kf(0, -10), kf(4, 8)] } }),
+  layer.model({ shape: 'celular' }, { x: 540, y: 800, width: 880, height: 1000, screen: tela, color: '#2B2F38',
+    accentColor: '#C9CCD3', finish: 'metal', keys: { rotationY: [kf(0, -30), kf(4, 20)] } }),
+])] });
+```
+- `props.screen` = id da composição (no SDK, `screen: comp` ou o id). **564×1204 enche a tela** (outro tamanho é
+  esticado); o tempo 0 dela é o início da camada, e ela repete em loop. Formas, texto (vivo também) e html entram.
+- A tela não recebe luz (mostra os pixels como são), só um reflexo leve do vidro; o resto do corpo segue as luzes.
+- Para a tela sempre ler, mantenha `rotationY` dentro de ±70° (de perfil ela some).
+- Erros de validação: composição inexistente, `screen` em forma que não é `celular` ou em `assetId`, e a tela mostrando
+  a própria composição em que o celular está (recursão).
+- Pronto: `phone-3d-hero` (catálogo) monta câmera, giro, luz de recorte, brilho no chão, nome/apoio e, sem `screen`,
+  um app de exemplo para trocar depois.
 
 ## Importar
 
@@ -109,5 +132,6 @@ com câmera orbitando, caixote OBJ + MTL + PNG).
 ## Desempenho
 
 Custo por quadro do modelo, medido no Chrome do export (`scripts/model-bench.ts`), 1080×1920: frasco de 11,6 mil
-triângulos ≈ 0,3 s; joia de 50 mil ≈ 0,35 s; o custo cresce mais com a **área** ocupada na tela (amostras 2×2) do que
+triângulos ≈ 0,3 s; joia de 50 mil ≈ 0,35 s; celular com tela viva (a receita `phone-3d-hero`) ≈ 0,2 s, já com
+a composição da tela; o custo cresce mais com a **área** ocupada na tela (amostras 2×2) do que
 com os triângulos. Muitos modelos grandes ao mesmo tempo somam. Revise com `render_stills` como sempre.

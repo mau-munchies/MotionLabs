@@ -8,7 +8,7 @@
 import { componentTime, expandComponent, resolveComponent } from '../components/runtime';
 import type { Layer, Project, Scene } from '../model/schema';
 
-export type AutoSfxKind = 'whoosh' | 'swoosh' | 'click';
+export type AutoSfxKind = 'whoosh' | 'swoosh' | 'click' | 'riser' | 'impact';
 
 export interface AutoSfx {
   kind: AutoSfxKind;
@@ -36,6 +36,11 @@ export interface AutoSfxOptions {
   clicks?: boolean;
   /** seconds: an existing sfx clip this close to a planned time counts as already there (default 0.08) */
   tolerance?: number;
+  /**
+   * the product reveal (project seconds): a soft impact there (`hit`, default) or a riser that peaks into it
+   * (`riser-hit`). It sits on top of a transition whoosh at the same cut; only another impact/riser there counts as done
+   */
+  reveal?: { at: number; style?: 'hit' | 'riser-hit' };
 }
 
 const COVER_NAME = /transi|íris|iris|persiana|porta|faixa|cortina|risco|portal|inunda|relógio|forma|painel|clarão|hiperespa|wipe|cover/i;
@@ -108,11 +113,18 @@ export function planTransitionSfx(project: Project, o: AutoSfxOptions = {}): Aut
   const tol = o.tolerance ?? 0.08;
   const want = soundMoments(project, o);
   // one sound per moment, and none where an sfx clip already lands (ours from a previous run, or the author's)
-  const existing = (project.audio ?? []).filter((c) => c.role === 'sfx').map((c) => c.start);
+  const sfx = (project.audio ?? []).filter((c) => c.role === 'sfx');
+  const existing = sfx.map((c) => c.start);
+  // the reveal layers on top of a whoosh: for it, only an earlier impact/riser at that time counts
+  const names = new Map(project.assets.map((a) => [a.id, a.originalName]));
+  const accents = sfx.filter((c) => /^sfx-(impact|riser)-/.test(names.get(c.assetId) ?? '')).map((c) => c.start);
   const add: AutoSfx[] = [];
   const skipped: AutoSfx[] = [];
   for (const w of want) {
-    if (existing.some((t) => Math.abs(t - w.at) <= tol) || add.some((a) => Math.abs(a.at - w.at) <= tol)) skipped.push(w);
+    const accent = w.key.startsWith('reveal:');
+    const near = (t: number) => Math.abs(t - w.at) <= tol;
+    const taken = accent ? accents.some(near) || add.some((a) => a.key === w.key) : existing.some(near) || add.some((a) => !a.key.startsWith('reveal:') && near(a.at));
+    if (taken) skipped.push(w);
     else add.push(w);
   }
   return { add, skipped };
@@ -138,6 +150,13 @@ export function soundMoments(project: Project, o: AutoSfxOptions = {}): AutoSfx[
     } else if (o.cuts) {
       want.push({ kind: 'swoosh', at: round(cut), duration: 0.3, volume: 0.25, reason: `corte seco cena ${i} → ${i + 1}`, key: `cut:${i}` });
     }
+  }
+  if (o.reveal) {
+    const at = round(o.reveal.at);
+    const D = project.scenes.reduce((s, c) => s + c.duration, 0);
+    if (!(at >= 0 && at <= D)) throw new Error(`reveal: ${o.reveal.at} s fica fora do vídeo (0–${fmt(D)} s)`);
+    if (o.reveal.style === 'riser-hit') want.push({ kind: 'riser', at, duration: Math.min(1.6, Math.max(0.5, at)), volume: 0.3, reason: `subida para a revelação em ${fmt(at)} s`, key: 'reveal:riser' });
+    want.push({ kind: 'impact', at, duration: 1.2, volume: 0.45, reason: `impacto suave na revelação em ${fmt(at)} s`, key: 'reveal:hit' });
   }
   if (o.clicks !== false) {
     for (const [si, sc] of project.scenes.entries()) {
@@ -168,6 +187,10 @@ export interface BeatCutPlan {
   cuts: BeatCut[];
   /** scenes whose length changes (1-based), seconds before → after — check reading time on the shortened ones */
   durations: { scene: number; from: number; to: number }[];
+  /** every scene with its start/duration after the plan (1-based): the times to use from now on, no need to reread */
+  scenes: { scene: number; id: string; name: string; start: number; duration: number; changed: boolean; kept: boolean }[];
+  /** the scene (1-based) that absorbs the total change so the video keeps its length: the last one not kept */
+  absorb: number;
   /** cuts left alone and why */
   notes: string[];
 }
@@ -177,6 +200,22 @@ export interface BeatCutOptions {
   every?: 'beat' | 'half' | 'bar';
   /** never move a cut more than this (s; default: half a step) */
   maxShift?: number;
+  /** scenes whose length must not change (reading time): scene ids (or names), or 1-based numbers as the CLI shows them */
+  keep?: (string | number)[];
+}
+
+/** `keep` → 0-based scene indexes; unknown ids/numbers are an error (a typo must not silently protect nothing) */
+function keptScenes(scenes: Scene[], keep: (string | number)[] = []): Set<number> {
+  const out = new Set<number>();
+  for (const k of keep) {
+    const byIdOnly = scenes.findIndex((s) => s.id === String(k));
+    const byId = byIdOnly >= 0 ? byIdOnly : scenes.findIndex((s) => s.name === String(k));
+    const n = typeof k === 'number' ? k : /^\d+$/.test(k) && byId < 0 ? Number(k) : NaN;
+    const i = byId >= 0 ? byId : Number.isInteger(n) && n >= 1 && n <= scenes.length ? n - 1 : -1;
+    if (i < 0) throw new Error(`keep: cena "${k}" não existe (use o id ou o nome — ${scenes.map((s) => s.id).join(', ')} — ou o número 1–${scenes.length})`);
+    out.add(i);
+  }
+  return out;
 }
 
 export function planBeatCuts(project: Project, o: BeatCutOptions = {}): BeatCutPlan {
@@ -189,41 +228,54 @@ export function planBeatCuts(project: Project, o: BeatCutOptions = {}): BeatCutP
   const cuts: BeatCut[] = [];
   const notes: string[] = [];
   const scenes = project.scenes;
+  const kept = keptScenes(scenes, o.keep);
   const total = scenes.reduce((s, c) => s + c.duration, 0);
+  // the scene that absorbs every move so the video keeps its length: the last one not kept; cuts after it stay put
+  let a = scenes.length - 1;
+  while (a >= 0 && kept.has(a)) a--;
+  const absorbName = a === scenes.length - 1 ? 'a última cena' : `a cena ${a + 1}`;
+  if (a < 0) notes.push('todas as cenas estão protegidas (keep): nenhum corte pode mudar');
   let shift = 0; // how much earlier cuts already moved everything after them
-  for (let i = 1; i < scenes.length; i++) {
+  for (let i = 1; i <= a; i++) {
     const from = scenes[i].start + shift;
     const to = off + Math.round((from - off) / step) * step;
     const delta = to - from;
     if (Math.abs(delta) < 1e-3) continue;
     // an earlier cut moves this scene's start, not its length: the scene that ends here only changes by `delta`
     const prevDur = scenes[i - 1].duration;
-    // the last scene absorbs every move so the video keeps its length
-    const restLast = scenes[scenes.length - 1].duration - (shift + delta);
-    if (Math.abs(delta) > max + 1e-9) notes.push(`corte ${i} → ${i + 1} em ${fmt(from)} s: a batida mais perto está a ${fmt(Math.abs(delta))} s (limite ${fmt(max)} s), ficou`);
+    const restAbsorb = scenes[a].duration - (shift + delta);
+    if (kept.has(i - 1)) notes.push(`corte ${i} → ${i + 1} em ${fmt(from)} s: a cena ${i} está protegida (keep), ficou`);
+    else if (Math.abs(delta) > max + 1e-9) notes.push(`corte ${i} → ${i + 1} em ${fmt(from)} s: a batida mais perto está a ${fmt(Math.abs(delta))} s (limite ${fmt(max)} s), ficou`);
     else if (prevDur + delta < 0.5) notes.push(`corte ${i} → ${i + 1}: a cena ${i} ficaria com menos de 0,5 s, ficou`);
-    else if (restLast < 0.5) notes.push(`corte ${i} → ${i + 1}: a última cena ficaria curta demais para compensar, ficou`);
+    else if (restAbsorb < 0.5) notes.push(`corte ${i} → ${i + 1}: ${absorbName} ficaria curta demais para compensar, ficou`);
     else {
       cuts.push({ scene: i, from: round(from), to: round(to), delta: round(delta) });
       shift += delta;
     }
   }
-  if (cuts.length) notes.push(`a última cena ${shift > 0 ? 'encurta' : 'cresce'} ${fmt(Math.abs(shift))} s para o vídeo continuar com ${fmt(total)} s (a trilha foi feita para essa duração)`);
-  // each cut changes the scene that ends on it; the last scene absorbs the sum
+  if (cuts.length && Math.abs(shift) >= 1e-3)
+    notes.push(`${absorbName} ${shift > 0 ? 'encurta' : 'cresce'} ${fmt(Math.abs(shift))} s para o vídeo continuar com ${fmt(total)} s (a trilha foi feita para essa duração)${a < scenes.length - 1 ? '; as cenas protegidas depois dela mantêm início e duração' : ''}`);
+  // each cut changes the scene that ends on it; the absorbing scene takes the sum
   const len = scenes.map((s) => s.duration);
   for (const c of cuts) len[c.scene - 1] += c.delta;
-  if (cuts.length) len[len.length - 1] -= shift;
+  if (cuts.length) len[a] -= shift;
   const durations = scenes
     .map((s, i) => ({ scene: i + 1, from: round(s.duration), to: round(len[i]) }))
     .filter((d) => Math.abs(d.to - d.from) >= 1e-3);
-  return { grid: { bpm: beat.bpm, offset: off, step: round(step) }, cuts, durations, notes };
+  let t = 0;
+  const table = scenes.map((s, i) => {
+    const row = { scene: i + 1, id: s.id, name: s.name, start: round(t), duration: round(len[i]), changed: Math.abs(t - s.start) >= 1e-3 || Math.abs(len[i] - s.duration) >= 1e-3, kept: kept.has(i) };
+    t += len[i];
+    return row;
+  });
+  return { grid: { bpm: beat.bpm, offset: off, step: round(step) }, cuts, durations, scenes: table, absorb: Math.max(1, a + 1), notes };
 }
 
 /**
  * Applies a plan (mutates the project): the scene before each cut gets longer/shorter; in it, layers that end at the
  * cut follow it — covers and late entrances move, layers that span the scene stretch (their keyframes in the last
- * 0.6 s move with the cut, so exits stay on it). The last scene absorbs the total change; sfx clips after a cut move
- * with it. Scene starts are recomputed by the caller (writeProject normalizes).
+ * 0.6 s move with the cut, so exits stay on it). The absorbing scene (`plan.absorb`: the last one not kept) takes the
+ * total change; sfx clips after a cut move with it, and those after the absorbing scene stay where they were. Scene starts are recomputed by the caller (writeProject normalizes).
  */
 export function applyBeatCuts(project: Project, plan: BeatCutPlan): void {
   if (!plan.cuts.length) return;
@@ -231,6 +283,10 @@ export function applyBeatCuts(project: Project, plan: BeatCutPlan): void {
   const before = soundMoments(project, { cuts: true });
   const sfx = (project.audio ?? []).filter((c) => c.role === 'sfx');
   const onMoment = new Map(sfx.map((clip) => [clip, before.find((m) => Math.abs(m.at - clip.start) <= 0.08)?.key]));
+  const absorb = project.scenes[(plan.absorb ?? project.scenes.length) - 1];
+  // clips after the absorbing scene (kept scenes) end where they were: they get the moves back at the end
+  const absorbEnd = absorb.start + absorb.duration;
+  const tail = new Set(sfx.filter((clip) => !onMoment.get(clip) && clip.start >= absorbEnd - 0.08));
   let moved = 0;
   for (const c of plan.cuts) {
     retimeEnd(project.scenes[c.scene - 1], c.delta);
@@ -238,7 +294,8 @@ export function applyBeatCuts(project: Project, plan: BeatCutPlan): void {
     // other sfx clips at or after this cut move with the picture
     for (const clip of sfx) if (!onMoment.get(clip) && clip.start >= c.from - 0.08) clip.start = Math.max(0, round(clip.start + c.delta));
   }
-  retimeEnd(project.scenes[project.scenes.length - 1], -moved);
+  retimeEnd(absorb, -moved);
+  for (const clip of tail) clip.start = Math.max(0, round(clip.start - moved));
   let t = 0;
   for (const sc of project.scenes) {
     sc.start = round(t);

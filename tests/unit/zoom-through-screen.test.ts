@@ -99,3 +99,29 @@ describe('zoom-through-screen', () => {
     }
   });
 });
+
+describe('zoom-through-screen handoff (a0: the full screen stayed for the whole next scene, under its title and chart)', () => {
+  it('the continuation lasts `handoff` s (0.8 by default) and fades out; it never loops back to the comp start', () => {
+    const { p, id } = build();
+    p.scenes[1].duration = 3;
+    applyRecipe(p, r.id, {}, { layer: id });
+    const N = byName(p, 1, 'continua do mergulho') as Extract<Layer, { type: 'comp' }>;
+    const O = byName(p, 0, 'Mergulho · tela') as Extract<Layer, { type: 'comp' }>;
+    expect(N.start).toBe(0);
+    expect(N.duration).toBeCloseTo(0.8, 6);
+    expect(valueAt(N, 'opacity', 0.4)).toBe(1);
+    expect(valueAt(N, 'opacity', 0.8)).toBe(0);
+    // past its end the comp holds its last frame (a looping screen came back with its first values: "+0")
+    expect(N.props.loop).toBe(false);
+    expect(O.props.loop).toBe(false);
+  });
+
+  it('a handoff as long as the scene keeps the old behavior: the whole scene, no fade', () => {
+    const { p, id } = build();
+    p.scenes[1].duration = 2;
+    applyRecipe(p, r.id, { handoff: 5 }, { layer: id });
+    const N = byName(p, 1, 'continua do mergulho');
+    expect(N.duration).toBeCloseTo(2, 6);
+    expect(N.keyframes.opacity).toBeUndefined();
+  });
+});

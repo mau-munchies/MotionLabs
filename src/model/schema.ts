@@ -806,7 +806,7 @@ export const DEFAULT_MODEL_LIGHTS: ModelLight[] = [
 ];
 
 /** built-in model shapes (props.shape): drawn without an asset */
-export const MODEL_SHAPES = ['frasco', 'lata', 'caixa', 'esfera', 'joia', 'anel'] as const;
+export const MODEL_SHAPES = ['frasco', 'lata', 'caixa', 'esfera', 'joia', 'anel', 'celular'] as const;
 export type ModelShape = (typeof MODEL_SHAPES)[number];
 
 /**
@@ -825,6 +825,11 @@ export const ModelPropsSchema = z.object({
   color: ColorSchema.default('#D9D4CC'),
   accentColor: ColorSchema.default('#E8B04A'),
   finish: z.enum(['brilhante', 'fosco', 'metal']).default('brilhante'),
+  /**
+   * shape 'celular': id of a composition shown LIVE on the screen (a phone-frame screen comp: 564 × 1204 fills it), its
+   * time 0 at the layer start, looping; '' = screen off. Rendered every frame at the size the screen shows
+   */
+  screen: z.string().default(''),
   width: z.number().positive(),
   height: z.number().positive(),
   fit: z.enum(['contain', 'cover', 'none']).default('contain'),

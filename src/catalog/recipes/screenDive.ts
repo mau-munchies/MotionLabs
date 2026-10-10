@@ -34,7 +34,7 @@ const NOTCH = { y: 960 - 620 + 52, w: 170, h: 46 };
 const placed = (spec: LayerSpec, duration: number): Layer => scene('·', duration, [spec]).layers[0];
 
 
-function dive(p: { duration: number; comp?: string; settle: number }, ctx: EditContext) {
+function dive(p: { duration: number; comp?: string; settle: number; handoff: number }, ctx: EditContext) {
   const A = ctx.target;
   if (A.type !== 'component' || !SCREENS[A.props.ref])
     throw new EditError('o mergulho na tela funciona numa instância de phone-frame ou phone-hand (informe o id dela em layer)');
@@ -67,7 +67,7 @@ function dive(p: { duration: number; comp?: string; settle: number }, ctx: EditC
   params.exit = false;
   const fl = Number(params.float ?? (mod.params.float as { default: number }).default);
   if (fl) A.keyframes['props.params.float'] = [kf(t0 - PRE, fl, ease.inOut), kf(t0, 0)];
-  if (ref === 'phone-hand') A.keyframes['props.params.thumb'] = [kf(t0 - PRE, Number(params.thumb ?? 1), ease.inOut), kf(t0, 0)];
+  if (ref === 'phone-hand') A.keyframes['props.params.thumb'] = [kf(t0 - PRE, Number(params.thumb ?? (mod.params.thumb as { default: number }).default), ease.inOut), kf(t0, 0)];
   // the soft shadow fades out before the dive: with motion blur its gradient would band (8-bit sample accumulation)
   A.keyframes['props.params.shadow'] = [kf(t0 - PRE, Number(params.shadow ?? 1), ease.inOut), kf(t0, 0)];
   const op = at('opacity');
@@ -114,7 +114,8 @@ function dive(p: { duration: number; comp?: string; settle: number }, ctx: EditC
   const remap = Array.from({ length: frames + 1 }, (_, k) => Math.min(k / fps, p.duration)).map((u) => kf(u, ct(u)));
   const cut = ct(p.duration);
   const screenOpts = { name: 'Mergulho · tela', x: 0, y: 0, width: sw, height: sh, parent: B.id, masks: [mask.rect({ name: 'cantos', width: sw, height: sh, roundness: sc.radius * f })] };
-  const O = placed(compId ? layer.comp(compId, { ...screenOpts, timeRemap: remap }) : layer.image(asset, screenOpts), p.duration);
+  // past the comp's end the screen holds its last frame (a looping comp restarted: "+0" values mid-dive — a0)
+  const O = placed(compId ? layer.comp(compId, { ...screenOpts, timeRemap: remap, loop: false }) : layer.image(asset, screenOpts), p.duration);
   O.id = freeId(`${A.id}_tela`);
   O.start = A.start + t0;
   O.duration = p.duration;
@@ -129,16 +130,24 @@ function dive(p: { duration: number; comp?: string; settle: number }, ctx: EditC
   const i = s.layers.indexOf(A);
   s.layers.splice(i + 1, 0, B, O, notch);
 
-  // 4) the next scene starts with the same content filling the frame, from the frame of the cut, settling (expoOut)
+  // 4) the next scene starts with the same content filling the frame, from the frame of the cut, settling (expoOut),
+  // for `handoff` s and then fading into the scene's own content (a0: kept for the whole scene, it piled up under the
+  // title and the chart); past the comp's end it holds its last frame instead of looping back to its first values
   const nd = next.duration;
+  const hd = Math.min(p.handoff, nd);
+  const whole = hd >= nd - 1e-6;
+  const fade = Math.min(0.3, hd / 2);
   const fullW = sw * fill;
   const fullH = sh * fill;
-  const settle: KeyMap = p.settle > 0 ? { scale: [kf(0, 1, ease.expoOut), kf(Math.min(0.6, nd), 1 + p.settle)] } : {};
+  const settle: KeyMap = {
+    ...(p.settle > 0 ? { scale: [kf(0, 1, ease.expoOut), kf(Math.min(0.6, hd), 1 + p.settle)] } : {}),
+    ...(whole ? {} : { opacity: [kf(hd - fade, 1, ease.inOut), kf(hd, 0)] }),
+  };
   const N = placed(
     compId
-      ? layer.comp(compId, { name: 'Tela (continua do mergulho)', x: W / 2, y: H / 2, width: fullW, height: fullH, timeRemap: [kf(0, cut), kf(nd, cut + nd)], keys: settle })
+      ? layer.comp(compId, { name: 'Tela (continua do mergulho)', x: W / 2, y: H / 2, width: fullW, height: fullH, timeRemap: [kf(0, cut), kf(hd, cut + hd)], loop: false, keys: settle })
       : layer.image(asset, { name: 'Tela (continua do mergulho)', x: W / 2, y: H / 2, width: fullW, height: fullH, keys: settle }),
-    nd,
+    hd,
   );
   N.id = freeId(`${A.id}_tela_cheia`);
   next.layers.splice(aboveBackdrops(next, W, H), 0, N);
@@ -147,7 +156,7 @@ function dive(p: { duration: number; comp?: string; settle: number }, ctx: EditC
     added: [B, O, notch, N],
     notes: [
       `mergulho de ${p.duration} s até o fim da cena (preparo de ${PRE} s antes: ${ref === 'phone-hand' ? 'polegar sai da tela, ' : ''}flutuação para)`,
-      `a tela cresce até ${fill.toFixed(2)}× e a cena seguinte começa com ${compId ? `a composição ${compId}` : 'a mesma imagem'} enchendo o quadro`,
+      `a tela cresce até ${fill.toFixed(2)}× e a cena seguinte começa com ${compId ? `a composição ${compId}` : 'a mesma imagem'} enchendo o quadro${whole ? ' (a cena inteira)' : ` por ${hd.toFixed(2)} s, saindo em fade — ponha o conteúdo da cena por baixo dela`}`,
     ],
   };
 }
@@ -187,6 +196,7 @@ const zoomThroughScreen = recipe({
     duration: num(0.7, 0.3, 2, 'duração do mergulho (s; termina no fim da cena)'),
     comp: z.string().optional().describe('composição que enche a próxima cena (padrão: a screenComp da instância)'),
     settle: num(0.04, 0, 0.15, 'quanto a tela ainda cresce no começo da próxima cena (fração; 0 = nada)'),
+    handoff: num(0.8, 0.2, 60, 'quanto a tela cheia continua na próxima cena (s) antes de sair em fade e dar lugar ao conteúdo dela (≥ a duração da cena = a cena inteira, sem fade)'),
   }),
   apply: () => ({}),
   edit: dive,

@@ -31,11 +31,19 @@ saídas 0.25–0.4 s expoIn, stagger em vez de tudo junto, overshoot só nas rec
 | dados | bar-grow, line-draw-chart, ring-progress, stat-counter, route-map, pie-chart, audio-waveform, stat-ring-counter, countdown-launch, timeline-steps, progress-goal |
 | logo | *logo-draw-fill (vector), *burst-reveal, *mask-reveal, *logo-blur-scale, *logo-light-sweep, logo-sting-end |
 | fundo | gradient-shift, floating-shapes, grid-dots, flow-field-bg, starfield-bg, bokeh-bg, mesh-gradient-bg, waves-bg, halftone-bg, ascii-bg, dot-grid-bg, blob-bg |
-| cena | hook-kinetic, product-hero, product-3d-hero, feature-grid, cta-final, review-card-proof, comparison-columns, social-proof, signature-end, testimonial-quote, testimonial-rich |
+| cena | hook-kinetic, product-hero, product-3d-hero, phone-3d-hero, feature-grid, cta-final, review-card-proof, comparison-columns, social-proof, signature-end, testimonial-quote, testimonial-rich |
 
 - `camera-*` adicionam uma **câmera 2D real** (move a cena inteira): textos e logos que devem ficar parados na tela
   precisam de `parallax: 0`. `camera-whip-pan` liga `motionBlur` na câmera. As outras receitas de câmera (*push-in, *orbit…)
   animam só a camada escolhida.
+- **Tamanho do texto nas receitas de texto** (`text-rise-letters`, `word-pop`, `headline-swap`, `highlight-sweep`,
+  `typewriter-cursor`, `text-word-by-word`, `blur-tracking-in`…): `size: 0` (padrão) = **automático** — o tamanho de
+  projeto da receita (o px da descrição, num quadro de 1080) e, no 9:16, **nunca abaixo do tamanho de título** (8% da
+  altura, 154 px). No quadro alto, uma frase longa **quebra em 2–3 linhas equilibradas** (sem palavra sozinha numa linha)
+  antes de encolher; as suas quebras (`
+`) valem enquanto couberem nesse tamanho. Um `size` explícito vale como passado
+  (e também quebra linhas no 9:16 em vez de encolher). Legendas (`karaoke-words`) e texto em curva (selo, arco) seguem
+  o mínimo de leitura, não o de título; no arco use títulos curtos no 9:16.
 - Receitas de **componente** (`cta-button-click`, `lower-third-credit`, `phone-mockup`…) colocam um componente embutido:
   os parâmetros são os do componente, mais `posX`/`posY` (fração do quadro), `fit` (tamanho máximo) e `length` (duração).
   `countdown-launch` corre um segundo real por número (a contagem leva `from` + 1 s). **Sem `length`** a camada vai até
@@ -61,6 +69,11 @@ saídas 0.25–0.4 s expoIn, stagger em vez de tudo junto, overshoot só nas rec
     quadro, luz de recorte (`rimColor`), sombra de contato e nome/apoio embaixo. Sem arquivo: forma pronta `shape`
     (frasco, lata, caixa, esfera, joia, anel) com `productColor`, `accentColor`, `finish`; ou `asset` = id de um .glb/.obj
     importado. `spin` (graus até o fim), `tilt`, `entry`, `reflection` (reflexo no chão; dobra o custo do modelo).
+  - `phone-3d-hero` — celular 3D de verdade (forma pronta `celular`: corpo arredondado, vidro, ilha, câmera traseira) com a
+    **tela viva**: `screen` = id de uma composição 564×1204 desenhada na tela a cada quadro (vazio = um app de exemplo
+    que se monta e não congela). Mesma entrada de câmera, giro (`turn`, sempre dentro de ±70°: a tela sempre lê), luz de
+    recorte, brilho no chão (`floor`) e nome/apoio embaixo. Cores: `bodyColor`, `frameColor`, `accent`, `rimColor`.
+    Use no lugar de mockup de mão ilustrada.
 - Cada receita tem uma prévia animada (WebP ~2 s, 270 px) que `motion_catalog_search` devolve em `preview` quando existe.
 
 Exemplo: título que sobe da máscara e sai para cima, sobre um fundo vivo:

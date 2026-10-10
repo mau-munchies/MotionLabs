@@ -3,11 +3,13 @@ import { z } from 'zod';
 import { easingFn } from '../../model/easing';
 import type { Comp, Keyframe } from '../../model/schema';
 import { comp, ease, expr, kf, layer as L, textAnim, v, type LayerSpec } from '../../sdk';
-import { E, PALETTE, color, fitSize, fitText, hex6, minText, move, num, text, textSize } from '../helpers';
+import { E, PALETTE, autoSize, color, fitSize, fitText, hex6, minText, move, num, text, textSize, wrapHeadline } from '../helpers';
 import { recipe } from '../types';
 
 const weight = z.number().int().min(400).max(800).default(800).describe('peso da fonte (Inter 400–800)');
 const yPos = (def = 0.5) => num(def, 0.1, 0.9, 'posição vertical (fração da altura)');
+/** size param: 0 = automatic (the design size at 1080, bigger in 9:16 — never under the title size there) */
+const sizeP = (design: number, max: number, extra = '') => num(0, 0, max, `tamanho (px; 0 = automático: ${design} px num quadro de 1080, maior no 9:16 para ler no celular${extra})`);
 
 // ---------- counter (shared by "counter" and "stat-counter") ----------
 /** Number formatting with Brazilian separators: 12.500,5 */
@@ -49,16 +51,20 @@ const riseLetters = recipe({
   description: 'Cada letra sobe de dentro da linha com stagger curto — o título cinético padrão, com saída opcional.',
   target: 'scene',
   params: z.object({
-    text: text('Movimento', 'texto (\\n quebra linha)'), size: num(150, 40, 320, 'tamanho (px; reduz sozinho para caber)'), weight,
+    text: text('Movimento', 'texto (\\n quebra linha)'), size: sizeP(150, 320, '; reduz sozinho para caber'), weight,
     color: color(PALETTE.paper, 'cor do texto'), y: yPos(), stagger: num(0.035, 0.015, 0.08, 'intervalo entre letras (s)'),
     exit: z.boolean().default(false).describe('sai para cima no fim'),
   }),
-  apply: (p, ctx) => ({
-    layers: [L.text(p.text, {
-      name: `Título · ${p.text.split('\n')[0].slice(0, 20)}`, x: ctx.width / 2, y: ctx.height * p.y, size: fitSize(p.text, p.size, ctx.width * 0.84), fit: { width: Math.round(ctx.width * 0.84) },
-      weight: p.weight, color: p.color, animate: textAnim.rise({ stagger: p.stagger, out: p.exit ? textAnim.exitUp() : null }),
-    })],
-  }),
+  apply: (p, ctx) => {
+    // 0 = the design size for the frame; a tall frame breaks a long title into lines before shrinking it
+    const t = wrapHeadline(p.text, autoSize(ctx, p.size, 150), ctx.width * 0.84, ctx.height > ctx.width, { family: 'Inter', weight: p.weight });
+    return {
+      layers: [L.text(t.text, {
+        name: `Título · ${p.text.split('\n')[0].slice(0, 20)}`, x: ctx.width / 2, y: ctx.height * p.y, size: t.size, fit: { width: Math.round(ctx.width * 0.84) },
+        weight: p.weight, color: p.color, animate: textAnim.rise({ stagger: p.stagger, out: p.exit ? textAnim.exitUp() : null }),
+      })],
+    };
+  },
   preview: { duration: 2.4 },
 });
 
@@ -67,15 +73,18 @@ const wordByWord = recipe({
   description: 'As palavras sobem uma a uma no ritmo da fala — para frases, promessas e legendas de impacto.',
   target: 'scene',
   params: z.object({
-    text: text('Feito para quem\ncria todo dia', 'frase (\\n quebra linha)'), size: num(96, 36, 200, 'tamanho (px)'), weight,
+    text: text('Feito para quem\ncria todo dia', 'frase (\\n quebra linha)'), size: sizeP(96, 200), weight,
     color: color(PALETTE.paper, 'cor'), y: yPos(), stagger: num(0.09, 0.05, 0.2, 'intervalo entre palavras (s)'),
   }),
-  apply: (p, ctx) => ({
-    layers: [L.text(p.text, {
-      name: 'Frase', x: ctx.width / 2, y: ctx.height * p.y, size: fitSize(p.text, p.size, ctx.width * 0.86), fit: { width: Math.round(ctx.width * 0.86) }, weight: p.weight, color: p.color,
-      lineHeight: 1.15, animate: textAnim.words({ stagger: p.stagger }),
-    })],
-  }),
+  apply: (p, ctx) => {
+    const t = wrapHeadline(p.text, autoSize(ctx, p.size, 96), ctx.width * 0.86, ctx.height > ctx.width, { family: 'Inter', weight: p.weight });
+    return {
+      layers: [L.text(t.text, {
+        name: 'Frase', x: ctx.width / 2, y: ctx.height * p.y, size: t.size, fit: { width: Math.round(ctx.width * 0.86) }, weight: p.weight, color: p.color,
+        lineHeight: 1.15, animate: textAnim.words({ stagger: p.stagger }),
+      })],
+    };
+  },
   preview: { duration: 3 },
 });
 
@@ -84,33 +93,43 @@ const typewriter = recipe({
   description: 'Letras aparecem em ritmo de digitação com um cursor que acompanha e pisca no fim — buscas, prompts e terminais.',
   target: 'scene',
   params: z.object({
-    text: text('como fazer um vídeo?', 'texto (uma linha)'), size: num(72, 32, 140, 'tamanho (px)'), color: color(PALETTE.paper, 'cor'),
+    text: text('como fazer um vídeo?', 'texto (no 9:16 quebra em linhas se for longo)'), size: sizeP(72, 140), color: color(PALETTE.paper, 'cor'),
     cursor: color(PALETTE.accent, 'cor do cursor'), y: yPos(), speed: num(0.06, 0.03, 0.15, 'segundos por letra'), delay: num(0.3, 0, 2, 'espera antes de digitar (s)'),
   }),
   apply: (p, ctx) => {
     const content = p.text.replace(/\n/g, ' ');
-    // Courier New: every glyph is 0.6 em wide, so the cursor can follow exactly
+    // Courier New: every glyph is 0.6 em wide, so the cursor can follow exactly. 0 = the design size for the frame; a
+    // tall frame breaks a long line into lines (big) instead of one shrunk line — the cursor goes down with them
     const cw = 0.6;
-    const size = fitSize(content, p.size, ctx.width * 0.84, cw);
-    const left = (ctx.width - content.length * size * cw) / 2;
+    const t = wrapHeadline(content, autoSize(ctx, p.size, 72), ctx.width * 0.84, ctx.height > ctx.width, undefined, cw);
+    const size = t.size;
+    const lines = t.text.split('\n');
+    const lh = size * 1.2;
+    const longest = Math.max(...lines.map((l) => l.length));
+    const left = (ctx.width - longest * size * cw) / 2;
     const y = ctx.height * p.y;
-    const chars = [...content];
-    // cursor x after each visible letter, at the moment that letter appears
+    const y0 = y - ((lines.length - 1) / 2) * lh;
+    // cursor x (and line) after each visible letter, at the moment that letter appears
     const xs: Keyframe[] = [kf(0, left, ease.hold)];
+    const ys: Keyframe[] = [kf(0, y0, ease.hold)];
     let rank = 0;
-    chars.forEach((ch, i) => {
-      if (!ch.trim()) return;
-      xs.push(kf(p.delay + rank * p.speed + 0.01, left + (i + 1) * size * cw, ease.hold));
-      rank++;
+    lines.forEach((ln, li) => {
+      [...ln].forEach((ch, i) => {
+        if (!ch.trim()) return;
+        const at = p.delay + rank * p.speed + 0.01;
+        xs.push(kf(at, left + (i + 1) * size * cw, ease.hold));
+        if (li > 0 && ys[ys.length - 1].value !== y0 + li * lh) ys.push(kf(at, y0 + li * lh, ease.hold));
+        rank++;
+      });
     });
     const typed = p.delay + rank * p.speed + 0.01;
-    const textLayer = L.text(content, {
-      name: 'Digitação', x: left, y, anchorX: 0, align: 'left', size, weight: 700, font: 'Courier New', color: p.color,
+    const textLayer = L.text(t.text, {
+      name: 'Digitação', x: left, y, anchorX: 0, align: 'left', size, weight: 700, font: 'Courier New', color: p.color, lineHeight: 1.2,
       animate: textAnim.typewriter({ delay: p.delay, stagger: p.speed }),
     });
     const cursor = L.rect({
-      name: 'Cursor', x: left, y, anchorX: 0, width: Math.max(4, size * 0.08), height: size * 1.05, color: p.cursor,
-      keys: { x: xs, opacity: [kf(typed, 1, ease.hold), kf(typed + 0.45, 0, ease.hold), kf(typed + 0.9, 1)] },
+      name: 'Cursor', x: left, y: y0, anchorX: 0, width: Math.max(4, size * 0.08), height: size * 1.05, color: p.cursor,
+      keys: { x: xs, ...(ys.length > 1 ? { y: ys } : {}), opacity: [kf(typed, 1, ease.hold), kf(typed + 0.45, 0, ease.hold), kf(typed + 0.9, 1)] },
       expressions: { opacity: expr.loop('cycle') },
     });
     return { layers: [textLayer, cursor] };
@@ -172,21 +191,30 @@ const highlightSweep = recipe({
   description: 'Uma faixa de marca-texto corre por trás da palavra-chave logo depois que ela entra — ênfase sem gritar.',
   target: 'scene',
   params: z.object({
-    text: text('sem esforço', 'palavra ou frase curta (uma linha)'), size: num(130, 48, 260, 'tamanho (px)'), weight,
+    text: text('sem esforço', 'palavra ou frase curta (uma linha)'), size: sizeP(130, 260), weight,
     color: color(PALETTE.paper, 'cor do texto'), marker: color(PALETTE.accent, 'cor do marca-texto'), y: yPos(), delay: num(0.45, 0.2, 1.5, 'atraso do marca-texto (s)'),
   }),
   apply: (p, ctx) => {
     const content = p.text.replace(/\n/g, ' ');
-    const size = fitSize(content, p.size, ctx.width * 0.8);
-    const w = textSize(content, size, 1).width * 1.08 + size * 0.3;
+    const font = { family: 'Inter', weight: p.weight };
+    // a tall frame breaks a long phrase into lines (big) instead of one shrunk line; one marker under each line
+    const t = wrapHeadline(content, autoSize(ctx, p.size, 130), ctx.width * 0.8, ctx.height > ctx.width, font);
+    const size = t.size;
+    const lines = t.text.split('\n');
+    const lh = size * 1.1;
     const y = ctx.height * p.y;
-    const marker = L.rect({
-      name: 'Marca-texto', x: ctx.width / 2 - w / 2, y: y + size * 0.22, anchorX: 0, width: w, height: size * 0.42, radius: size * 0.08,
-      color: p.marker, opacity: 0.85, keys: { scaleX: move(p.delay, 0.55, 0, 1, E.out), opacity: move(p.delay, 0.08, 0, 0.85) },
+    const markers = lines.map((line, i) => {
+      const w = textSize(line, size, 1, undefined, font).width * 1.08 + size * 0.3;
+      const ly = y + (i - (lines.length - 1) / 2) * lh;
+      const at = p.delay + i * 0.35; // the stroke continues on the next line
+      return L.rect({
+        name: lines.length > 1 ? `Marca-texto ${i + 1}` : 'Marca-texto', x: ctx.width / 2 - w / 2, y: ly + size * 0.22, anchorX: 0, width: w, height: size * 0.42, radius: size * 0.08,
+        color: p.marker, opacity: 0.85, keys: { scaleX: move(at, 0.55, 0, 1, E.out), opacity: move(at, 0.08, 0, 0.85) },
+      });
     });
-    const word = L.text(content, { name: 'Destaque', x: ctx.width / 2, y, size, weight: p.weight, color: p.color,
+    const word = L.text(t.text, { name: 'Destaque', x: ctx.width / 2, y, size, weight: p.weight, color: p.color, lineHeight: 1.1,
       animate: textAnim.rise({ stagger: 0.02, duration: 0.5 }) });
-    return { layers: [marker, word] };
+    return { layers: [...markers, word] };
   },
   preview: { duration: 2.4 },
 });

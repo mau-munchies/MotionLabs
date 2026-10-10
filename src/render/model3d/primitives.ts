@@ -211,3 +211,72 @@ export function texture(width: number, height: number, fn: (u: number, v: number
     }
   return { width, height, rgba };
 }
+
+/** closed rounded-rectangle outline in the xy plane, counter-clockwise seen from +z, `n` points per corner */
+export function roundedRectOutline(w: number, h: number, r: number, n = 10): [number, number][] {
+  const out: [number, number][] = [];
+  const rr = Math.max(1e-4, Math.min(r, w / 2, h / 2));
+  const corners: [number, number, number][] = [[w / 2 - rr, -h / 2 + rr, -Math.PI / 2], [w / 2 - rr, h / 2 - rr, 0], [-w / 2 + rr, h / 2 - rr, Math.PI / 2], [-w / 2 + rr, -h / 2 + rr, Math.PI]];
+  for (const [cx, cy, a0] of corners)
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + (Math.PI / 2) * (i / n);
+      out.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]);
+    }
+  return out;
+}
+
+/**
+ * The side wall of a rounded-rectangle slab (a phone body): w × h × depth, corner radius r, the edge rounded by a
+ * half-round of `k` steps whose inward reach is `bevel` × depth/2 (1 = a full pill edge, 0 = square). Open at the
+ * faces: close them with roundedPanel(slabFace(...)). uvs: x/y over the slab (v = 0 at the top).
+ */
+export function roundedSlab(w: number, h: number, depth: number, r: number, bevel = 0.6, k = 6, n = 10): Geometry {
+  const g: Geometry = { positions: [], uvs: [], indices: [] };
+  const half = depth / 2;
+  const rings = Array.from({ length: k + 1 }, (_, i) => {
+    const phi = -Math.PI / 2 + (Math.PI * i) / k;
+    const inset = bevel * half * (1 - Math.cos(phi));
+    return roundedRectOutline(w - 2 * inset, h - 2 * inset, r - inset, n).map(([x, y]) => [x, y, half * Math.sin(phi)] as [number, number, number]);
+  });
+  const m = rings[0].length;
+  for (const ring of rings) for (const [x, y, z] of ring) { g.positions.push(x, y, z); g.uvs!.push(x / w + 0.5, 0.5 - y / h); }
+  // rings go from the back (−z) to the front (+z); the outline is counter-clockwise: the wall faces out
+  for (let i = 0; i < k; i++)
+    for (let j = 0; j < m; j++) {
+      const a = i * m + j, b = i * m + ((j + 1) % m), c = (i + 1) * m + j, d = (i + 1) * m + ((j + 1) % m);
+      g.indices.push(a, b, d, a, d, c);
+    }
+  return g;
+}
+
+/** size and corner radius of a roundedSlab's flat faces */
+export function slabFace(w: number, h: number, depth: number, r: number, bevel = 0.6): { w: number; h: number; r: number } {
+  const inset = bevel * (depth / 2);
+  return { w: w - 2 * inset, h: h - 2 * inset, r: r - inset };
+}
+
+/** a flat rounded rectangle facing +z (−z with `back`) at depth z — a screen, a face — uv 0..1 over its own box */
+export function roundedPanel(w: number, h: number, r: number, z: number, back = false, n = 10): Geometry {
+  const pts = roundedRectOutline(w, h, r, n);
+  const g: Geometry = { positions: [0, 0, z], normals: [0, 0, back ? -1 : 1], uvs: [0.5, 0.5], indices: [] };
+  for (const [x, y] of pts) { g.positions.push(x, y, z); g.normals!.push(0, 0, back ? -1 : 1); g.uvs!.push(x / w + 0.5, 0.5 - y / h); }
+  for (let j = 0; j < pts.length; j++) {
+    const a = 1 + j, b = 1 + ((j + 1) % pts.length);
+    g.indices.push(...(back ? [0, b, a] : [0, a, b]));
+  }
+  return g;
+}
+
+/** the flat band between two rounded rectangles facing +z at depth z (a bezel around a screen) */
+export function roundedRing(outer: { w: number; h: number; r: number }, inner: { w: number; h: number; r: number }, z: number, n = 10): Geometry {
+  const a = roundedRectOutline(outer.w, outer.h, outer.r, n), b = roundedRectOutline(inner.w, inner.h, inner.r, n);
+  const g: Geometry = { positions: [], normals: [], uvs: [], indices: [] };
+  for (const [x, y] of [...a, ...b]) { g.positions.push(x, y, z); g.normals!.push(0, 0, 1); g.uvs!.push(x / outer.w + 0.5, 0.5 - y / outer.h); }
+  const m = a.length;
+  // both outlines have the same point count at the same corner angles: a strip, counter-clockwise from +z
+  for (let j = 0; j < m; j++) {
+    const o0 = j, o1 = (j + 1) % m, i0 = m + j, i1 = m + ((j + 1) % m);
+    g.indices.push(o0, o1, i1, o0, i1, i0);
+  }
+  return g;
+}

@@ -177,3 +177,124 @@ describe('tap-off-center: the tap lands near the edge of the button (blind reval
   });
 });
 
+describe('QA v1.1 release P3s and the 3D model box', () => {
+  it('R-21: a big title sliding or growing slowly until near the end is not a static ending', () => {
+    const slide = project({ name: 'a', aspect: '9:16', scenes: [scene('a', 6, [bg(), layer.text('Título grande', { name: 'Título', x: 540, y: 700, size: 120, keys: { y: [kf(0, 500, ease.inOut), kf(4.8, 840)] } })])] });
+    expect(only(lintProject(slide), 'static-ending')).toEqual([]);
+    const grow = project({ name: 'b', aspect: '9:16', scenes: [scene('a', 6, [bg(), layer.text('Título grande', { name: 'Título', x: 540, y: 900, size: 120, keys: { scale: [kf(0, 1, ease.inOut), kf(6, 1.06)] } })])] });
+    expect(only(lintProject(grow), 'static-ending')).toEqual([]);
+  });
+
+  it('R-22: a 360 px screen in a 9:16 is a small product — as an html layer or a precomp named like a screen', () => {
+    const html = project({ name: 'a', aspect: '9:16', scenes: [scene('a', 3, [bg(), layer.html('<b>x</b>', { name: 'Tela do app', x: 540, y: 960, width: 360, height: 760 })])] });
+    expect(only(lintProject(html), 'small-product')).toHaveLength(1);
+    const tela = comp('Celular', { width: 360, height: 760, duration: 3 }, [layer.html('<b>x</b>', { name: 'UI', x: 180, y: 380, width: 360, height: 760 })]);
+    const pc = project({ name: 'b', aspect: '9:16', comps: [tela], scenes: [scene('a', 3, [bg(), layer.comp(tela, { name: 'Peça', x: 540, y: 960 })])] });
+    expect(only(lintProject(pc), 'small-product')).toHaveLength(1);
+  });
+
+  it('R-25: a countdown told to hold its last word to the end gets no pacing warning for that hold', () => {
+    const p = project({ name: 'a', aspect: '9:16', scenes: [scene('a', 8, [bg(), layer.component('countdown', { name: 'Contagem', x: 540, y: 960, duration: 8, params: { from: 3, hold: true } })])] });
+    expect(only(lintProject(p), 'pacing')).toEqual([]);
+    // without hold the same stillness at the end still counts
+    const q = project({ name: 'b', aspect: '9:16', scenes: [scene('a', 8, [bg(), layer.text('Título', { name: 'Título', x: 540, y: 960, size: 120, keys: { opacity: [kf(0, 0), kf(0.5, 1)] } })])] });
+    expect(only(lintProject(q), 'pacing').length).toBeGreaterThan(0);
+  });
+
+  it('atrito 7: a long tracked/mono micro-label is told to get shorter, not bigger', () => {
+    const p = project({ name: 'a', aspect: '9:16', scenes: [scene('a', 4, [bg(), layer.text('REF. 0042 — LOTE DE OUTUBRO/26', { name: 'Rótulo', x: 540, y: 960, size: 30, font: 'JetBrains Mono' })])] });
+    const tiny = only(lintProject(p), 'tiny-text');
+    expect(tiny).toHaveLength(1);
+    expect(tiny[0].severity).toBe('warn');
+    expect(tiny[0].fix).toMatch(/Encurte/);
+  });
+
+  it('a 3D model seen edge-on still fills its part of the screen (a volume, not its plane)', () => {
+    const p = project({ name: 'a', aspect: '16:9', scenes: [scene('a', 3, [layer.rect({ name: 'Fundo', x: 960, y: 540, width: 1920, height: 1080, color: '#101317' }),
+      layer.model({ shape: 'frasco' }, { name: 'Produto', x: 960, y: 540, size: 700, keys: { rotationY: [kf(0, -145, ease.out), kf(1, -75)] } })])] });
+    expect(only(lintProject(p), 'empty-frame')).toEqual([]);
+  });
+});
+
+describe('pacing / static-ending see text running along its path and a cut into a new scene (QA f1)', () => {
+  it('a big text running along a wave at constant speed is motion; the cut to scene B is the frame changing', () => {
+    const wave = { vertices: [[-400, 0], [0, -120], [400, 0]] as [number, number][], inTangents: [[0, 0], [-150, 0], [0, 0]] as [number, number][], outTangents: [[0, 0], [150, 0], [0, 0]] as [number, number][], closed: false };
+    const run = layer.text('Texto na onda', { name: 'Onda', x: 540, y: 960, size: 144, keys: { 'props.onPath.offset': [kf(0, -900, ease.linear), kf(4.5, 900)] } });
+    (run.props as Record<string, unknown>).onPath = { path: wave, offset: -900, align: 'start' };
+    const p = project({ name: 'a', aspect: '9:16', scenes: [scene('a', 4.5, [bg(), run])] });
+    const issues = lintProject(p);
+    expect(only(issues, 'pacing')).toEqual([]);
+    expect(only(issues, 'static-ending')).toEqual([]);
+    // two still scenes: the cut at 3 s is the last change, so the ending holds 1.8 s, not 4.8 s
+    const still = (t: string) => layer.text(t, { name: t, x: 540, y: 960, size: 130 });
+    const q = project({ name: 'b', aspect: '9:16', scenes: [scene('A', 3, [bg(), still('Cena A')]), scene('B', 1.8, [bg('#202020'), still('Cena B')])] });
+    expect(only(lintProject(q), 'static-ending')).toEqual([]);
+  });
+});
+
+describe('blind round 2: what the reviewers saw and the creators ran into', () => {
+  type Layers = ReturnType<typeof layer.rect>[];
+  const vid = (D: number, layers: Layers, more: Layers = [bg('#202020')]) =>
+    project({ name: 'v', aspect: '9:16', scenes: [scene('a', D, [bg(), ...layers]), scene('b', 2, more)] });
+
+  it('hook-static: a hook that stops making events from 0.5 to ~2 s (a slow zoom does not count); a piece on its own has no hook', () => {
+    const still = vid(3, [layer.text('CAOS', { name: 'Caos', x: 540, y: 900, size: 215, animate: textAnim.rise({ duration: 0.35, stagger: 0.04 }), keys: { scale: [kf(0, 1, ease.linear), kf(3, 1.06)] } })]);
+    expect(only(lintProject(still), 'hook-static')).toEqual([expect.objectContaining({ severity: 'warn' })]);
+    // a word swapping at 1.1 s keeps the hook going
+    const swaps = vid(3, [layer.text('CAOS', { name: 'Caos', x: 540, y: 900, size: 215, animate: textAnim.swap('PAZ', 1.1) })]);
+    expect(only(lintProject(swaps), 'hook-static')).toEqual([]);
+    const alone = project({ name: 'p', aspect: '9:16', scenes: [scene('a', 6, [bg(), layer.text('CAOS', { name: 'Caos', x: 540, y: 900, size: 215 })])] });
+    expect(only(lintProject(alone), 'hook-static')).toEqual([]);
+  });
+
+  it('counter-zero: a counter waiting at "+0" on screen; the default 0.1 s delay is fine', () => {
+    const counter = (delay: number) => vid(4, [layer.procedural('chart.counter', { name: 'Contador', x: 540, y: 960, width: 900, height: 200, params: { from: 0, to: 5111, prefix: '+', delay, duration: 1.4 } })]);
+    expect(only(lintProject(counter(1.6)), 'counter-zero')).toEqual([expect.objectContaining({ severity: 'warn', message: expect.stringMatching(/\+0/) })]);
+    expect(only(lintProject(counter(0.1)), 'counter-zero')).toEqual([]);
+    const html = vid(4, [layer.html('<b>R$ {{saldo:0}}</b>', { name: 'Saldo', x: 540, y: 960, width: 600, height: 200, vars: { saldo: 0 }, keys: { 'props.vars.saldo': [kf(1.2, 0, ease.out), kf(2.4, 2480)] } })]);
+    expect(only(lintProject(html), 'counter-zero')).toHaveLength(1);
+  });
+
+  it('frozen-countdown: a hand-made countdown stopping on "01" and staying; one that reaches zero is fine', () => {
+    const swap = (to: string[]) => vid(5, [layer.text('05', { name: 'Seg', x: 540, y: 960, size: 200, animate: textAnim.swap(to, 0.5, { every: 1 }) })]);
+    expect(only(lintProject(swap(['04', '03', '02', '01'])), 'frozen-countdown')).toEqual([expect.objectContaining({ message: expect.stringMatching(/"01"/) })]);
+    expect(only(lintProject(swap(['04', '03', '02', '01', '00'])), 'frozen-countdown')).toEqual([]);
+    const seq = vid(5, ['3', '2', '1'].map((n, i) => layer.text(n, { name: `n${n}`, x: 540, y: 960, size: 200, start: i, duration: i < 2 ? 1 : 3 })));
+    expect(only(lintProject(seq), 'frozen-countdown')).toHaveLength(1);
+  });
+
+  it('overlay-translucent: a 95%-opaque banner over the text under it; an opaque one is fine', () => {
+    const banner = (color: string) => vid(4, [
+      layer.text('R$ 2.465', { name: 'Saldo', x: 540, y: 700, size: 120 }),
+      layer.rect({ name: 'Notificação', x: 540, y: 700, width: 960, height: 300, radius: 52, color }),
+    ]);
+    expect(only(lintProject(banner('#F2F2F7F2')), 'overlay-translucent')).toEqual([expect.objectContaining({ severity: 'warn', message: expect.stringMatching(/95% opaco/) })]);
+    expect(only(lintProject(banner('#F2F2F7')), 'overlay-translucent')).toEqual([]);
+  });
+
+  it('text-effect-long: a phrase rising letter by letter through a clip for long is info (a weak finish signal); one word or a soft fade is not flagged', () => {
+    const t = (content: string, animate: ReturnType<typeof textAnim.rise>) => vid(4, [layer.text(content, { name: 'T', x: 540, y: 960, size: 80, animate })]);
+    // unit: 'letter' explicit — without it the SDK already rises a text over 8 characters by word
+    expect(only(lintProject(t('Zero conflitos', textAnim.rise({ unit: 'letter', duration: 0.45, stagger: 0.015 }))), 'text-effect-long')).toEqual([expect.objectContaining({ severity: 'info', fix: expect.stringMatching(/por palavra/) })]);
+    expect(only(lintProject(t('Rota', textAnim.rise({ duration: 0.45, stagger: 0.08 }))), 'text-effect-long')).toEqual([]);
+  });
+
+  it('final-hold: a CTA pulsing ±4% to the end is alive, not a new move — even with its last beat squeezed', () => {
+    const p = vid(3, [layer.text('x', { name: 'x', x: 540, y: 300, size: 80 })], [bg('#202020'), layer.rect({ name: 'Botão', x: 540, y: 1200, width: 700, height: 160, radius: 80, color: '#3B6CFF',
+      keys: { scale: [kf(0, 0.2, ease.back(3)), kf(0.5, 1, ease.inOut), kf(0.95, 1.04, ease.inOut), kf(1.4, 1, ease.inOut), kf(1.62, 1.04, ease.inOut), kf(1.85, 1)] } })]);
+    expect(only(lintProject(p), 'final-hold')).toEqual([]);
+  });
+
+  it('tiny-text: a support line under a bigger title reads at ~44 px in 9:16 (warn only under ~40)', () => {
+    const p = (size: number) => vid(3, [layer.text('Agenda sozinha', { name: 'Título', x: 540, y: 800, size: 64 }), layer.text('A IA encaixa cada tarefa', { name: 'Apoio', x: 540, y: 900, size })]);
+    expect(only(lintProject(p(44)), 'tiny-text')).toEqual([expect.objectContaining({ severity: 'info', message: expect.stringMatching(/texto de apoio/) })]);
+    expect(only(lintProject(p(36)), 'tiny-text')).toEqual([expect.objectContaining({ severity: 'warn', fix: expect.stringMatching(/≥ 45 px/) })]);
+  });
+
+  it('out-of-frame: the arm of phone-hand leaving at the bottom is the drawing; contrast of a component\'s text over the scene', () => {
+    const hand = vid(3, [layer.component('phone-hand', { name: 'Celular', x: 540, y: 1160, duration: 3, params: { still: true } })]);
+    expect(only(lintProject(hand), 'out-of-frame')).toEqual([]);
+    const pink = project({ name: 'c', aspect: '9:16', scenes: [scene('a', 6, [bg('#FF6FB5'), layer.component('countdown', { name: 'Contagem', x: 540, y: 960, duration: 6, params: { mode: 'clock', clock: '07:23:59:04', text: '#FFFFFF', from: 4, hold: true } })])] });
+    expect(only(lintProject(pink), 'contrast')).toEqual(expect.arrayContaining([expect.objectContaining({ severity: 'warn', message: expect.stringMatching(/do componente countdown .*#FF6FB5/) })]));
+  });
+});

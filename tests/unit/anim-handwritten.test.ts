@@ -24,7 +24,8 @@ describe('hand-written text animator (SDK)', () => {
     const a = animatorOf({ in: { y: 1.15 } });
     expect(a.in).toMatchObject({ y: 1.15, opacity: 0, duration: 0.5 });
     expect(a.in!.easing).toEqual(ease.expoOut);
-    const rise = textAnim.rise({ out: textAnim.exitFade() });
+    // an explicit unit (a long text without it rises by word: textanim-auto-unit.test.ts)
+    const rise = textAnim.rise({ unit: 'letter', out: textAnim.exitFade() });
     expect(animatorOf(rise)).toEqual(TextAnimatorSchema.parse(rise)); // as before: only validation touches it
   });
 

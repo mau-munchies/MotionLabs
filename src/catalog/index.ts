@@ -10,7 +10,7 @@ import { valueAt } from '../model/interpolate';
 import { textWidthEm } from '../render/textMetrics';
 import { layerPose } from '../render/geometry';
 import type { Expression, Keyframe, Layer, Project, Scene } from '../model/schema';
-import { mergeKeys, type LayerSpec } from '../sdk';
+import { coversOnTop, mergeKeys, type LayerSpec } from '../sdk';
 import { LAYER_RECIPES } from './recipes/layer';
 import { LAYER2_RECIPES } from './recipes/layer2';
 import { TEXT2_RECIPES } from './recipes/text2';
@@ -347,6 +347,8 @@ export function applyRecipe(project: Project, id: string, rawParams: unknown = {
   // "at the back" = right above the backgrounds already there (never under them: they would cover it)
   if (res.placement === 'bottom') scene.layers.splice(aboveBackdrops(scene, project.settings.width, project.settings.height), 0, ...added);
   else scene.layers.push(...added);
+  // the scene's transition covers stay on top of what a recipe adds after them (agents reordered layers by hand)
+  coversOnTop(scene);
 
   let addedNext: Layer[] = [];
   if (res.nextLayers?.length) {
@@ -354,6 +356,7 @@ export function applyRecipe(project: Project, id: string, rawParams: unknown = {
     if (next) {
       addedNext = place(res.nextLayers, next, 0);
       next.layers.push(...addedNext);
+      coversOnTop(next);
     } else notes.push('não há próxima cena: a segunda parte da transição não foi adicionada');
   }
   if (res.comps?.length) project.comps = [...(project.comps ?? []), ...res.comps];

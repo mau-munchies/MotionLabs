@@ -96,6 +96,35 @@ describe('countdown (wave-4 notes)', () => {
     expect(inst.type === 'component' && inst.props.params.hold).toBe(false);
   });
 
+  it('a clock with no go word keeps its seconds running to the last frame, held or stretched (QA blind round 2: frozen on 01)', () => {
+    const d = Object.fromEntries(Object.entries(countdown.params).map(([k, s]) => [k, s.default]));
+    const secs = (ls: L[]) => texts(ls).filter((l) => l.name!.startsWith('seg '));
+    for (const [hold, L] of [[true, 10], [true, 4.739], [false, 6], [true, 12.5]] as const) {
+      const ls = countdown.build({ ...d, mode: 'clock', clock: '07:23:59:04', from: 4, go: '', exit: false, hold }, { duration: L }) as L[];
+      // in real seconds: no seconds value stays on screen much longer than one tick (a short last run is fine)
+      const real = (c: number) => {
+        // invert componentTime by bisection (it is monotonic)
+        let a = 0, b: number = L;
+        for (let i = 0; i < 60; i++) { const m = (a + b) / 2; if (componentTime(countdown, L, m) < c) a = m; else b = m; }
+        return a;
+      };
+      const runs = secs(ls).map((l) => real((l.start ?? 0) + (l.duration ?? 0)) - real(l.start ?? 0));
+      expect(Math.max(...runs.slice(1)), `hold ${hold}, ${L} s: ${runs.map((r) => r.toFixed(2))}`).toBeLessThan(1.3);
+      // the seconds go past "01" (no word after them: the clock runs on)
+      expect(secs(ls).length).toBeGreaterThan(4);
+    }
+    // with a go word the clock still stops at its last number and the word takes over
+    expect(secs(countdown.build({ ...d, mode: 'clock', clock: '00:00:00:04', from: 4 }, { duration: 10 }) as L[]).length).toBe(4);
+  });
+
+  it("the clock's unit names and label take the cards' color when the cards are opaque (QA blind round 2: white 70% on pink)", () => {
+    const d = Object.fromEntries(Object.entries(countdown.params).map(([k, s]) => [k, s.default]));
+    const ls = countdown.build({ ...d, mode: 'clock', text: '#FFFFFF', track: '#1D1B4C' }) as L[];
+    for (const l of texts(ls).filter((l) => l.name!.startsWith('unidade') || l.name === 'rótulo')) expect(l.props!.color).toBe('#1D1B4C');
+    // a translucent track (the default): the text color, as before
+    for (const l of texts(build({ mode: 'clock' })).filter((l) => l.name!.startsWith('unidade'))) expect(l.props!.color).toBe(d.text);
+  });
+
   it('clock format is validated with a readable message; days stay on two digits (P3-60)', () => {
     expect(clockProblem('02:14:30:05')).toBe('');
     expect(clockProblem('90:00')).toBe(''); // 90 min: the first part may overflow its unit

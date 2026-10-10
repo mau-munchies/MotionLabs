@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { layer, project, scene } from '../../src/sdk';
+import { comp, layer, project, scene } from '../../src/sdk';
 import { writeProject } from '../../src/node/io';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -19,6 +19,8 @@ const html = `
   <div class="btn">Preview<div class="cursor"></div></div>
   <div class="typed"><span>a</span><span>b</span><span class="later">c</span><span class="later">d</span></div>
   <p class="para">Um texto com <span class="hl">destaque</span> no meio.</p>
+  <div class="pile" data-ml-overlap><div>Conflito</div><div class="top">Reunião</div></div>
+  <div class="pile"><div>Agenda</div><div class="top">Prazo</div></div>
 </div>`;
 const css = `
 .card{width:600px;height:900px;background:#fff;font:600 32px Inter;color:#111;position:relative;padding:20px;box-sizing:border-box}
@@ -33,7 +35,10 @@ const css = `
 .typed{width:60px;height:40px;overflow:hidden;white-space:nowrap;margin-top:30px}
 .typed .later{display:inline-block;margin-left:200px}
 .hl{background:#ffe066}
-.para{margin-top:30px}`;
+.para{margin-top:30px}
+.pile{margin-top:10px}
+.pile div{background:#eee;height:44px;width:300px;font-size:24px}
+.pile .top{margin-top:-26px;margin-left:30px;background:#ddd;position:relative}`;
 
 test('review: html text cut by overflow or covered by a flow element → html-overflow; deliberate overlays are fine', async () => {
   test.setTimeout(240_000);
@@ -47,4 +52,24 @@ test('review: html text cut by overflow or covered by a flow element → html-ov
   expect(lines).not.toMatch(/"Preview"/); // the absolute cursor on the button is design
   expect(lines).not.toMatch(/"c"|"d"/); // letters the typing has not revealed are hidden, not cut
   expect(lines).not.toMatch(/destaque|Um texto/); // an inline highlight runs with its paragraph
+  expect(lines).toMatch(/"Agenda" coberto por outro elemento/); // cards piled up…
+  expect(lines).not.toMatch(/"Conflito"/); // …unless marked as deliberate (data-ml-overlap)
+});
+
+test('review: html text on a phone screen (screenComp) cut by the rounded corner or under the camera / thumb', async () => {
+  test.setTimeout(240_000);
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'motionlabs-html-screen-')), 's.motion');
+  const ui = `<div class="s"><b class="corner">Olá</b><b class="clock">9:41</b><b class="mid">Saldo do mês</b><b class="pay">Pagar</b><b class="left">jan</b></div>`;
+  const uiCss = `.s{position:relative;width:564px;height:1204px;background:#fff8ec;font:700 30px Inter;color:#111}
+.s b{position:absolute;white-space:nowrap}
+.corner{left:4px;top:6px}.clock{left:250px;top:18px}.mid{left:120px;top:600px}.pay{left:400px;top:850px}.left{left:60px;top:850px}`;
+  const app = comp('App', { width: 564, height: 1204, duration: 2 }, [layer.html(ui, { name: 'UI', x: 282, y: 602, width: 564, height: 1204, css: uiCss })]);
+  const p = project({ name: 's', aspect: '9:16', background: '#ff6fae', comps: [app], scenes: [scene('a', 2, [layer.component('phone-hand', { name: 'Celular', x: 540, y: 960, duration: 2, params: { screenComp: app.id, still: true, thumb: 1 } })])] });
+  writeProject(dir, p);
+  const out = execFileSync(process.execPath, [BIN, 'review', dir, path.join(path.dirname(dir), 'sheet.png'), '--all'], { cwd: ROOT, encoding: 'utf8', timeout: 220_000 });
+  const lines = out.split('\n').filter((l) => /^\s+texto "/.test(l)).join('\n');
+  expect(lines).toMatch(/"Olá" na tela de "Celular" cortado pelo canto arredondado/);
+  expect(lines).toMatch(/"9:41" na tela de "Celular" coberto por "câmera"/);
+  expect(lines).toMatch(/"Pagar" na tela de "Celular" coberto por "mão \(polegar\)"/);
+  expect(lines).not.toMatch(/Saldo do mês|"jan"/);
 });

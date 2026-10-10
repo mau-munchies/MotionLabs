@@ -16,11 +16,12 @@ const minSide = (ctx: RecipeContext) => Math.min(ctx.width, ctx.height);
 // ---------- transitions (placed at the END of the scene; the next scene should start on `color`) ----------
 const circleTr = recipe({
   id: 'circle-cover', name: 'Transição círculo', category: 'transicao', tags: ['transição', 'círculo', 'cobertura', 'objeto'], energy: 'média',
-  description: 'Um círculo nasce de um ponto (de preferência de um objeto da cena) e cobre o quadro na cor da próxima cena.',
+  description: 'Um círculo nasce de um ponto (de preferência de um objeto da cena) e cobre o quadro na cor da próxima cena. Não o faça nascer dentro de um card ou da tela do celular (lê como um furo); se precisar, dê uma borda (ring).',
   target: 'scene',
-  params: z.object({ color: color(PALETTE.accent, 'cor (= fundo da próxima cena)'), x: point(0.5, 'origem x (fração)'), y: point(0.5, 'origem y (fração)'), length: lengthParam(0.45, 0.3, 0.8) }),
+  params: z.object({ color: color(PALETTE.accent, 'cor (= fundo da próxima cena)'), x: point(0.5, 'origem x (fração)'), y: point(0.5, 'origem y (fração)'), length: lengthParam(0.45, 0.3, 0.8),
+    ring: z.string().regex(/^(#[0-9a-fA-F]{3,8})?$/, 'cor hex (#RRGGBB) ou vazio').default('').describe('borda do círculo (cor; vazio = sem borda) — use quando ele nasce dentro de um card') }),
   apply: (p, ctx) => ({
-    layers: [transitions.circle({ color: p.color, width: ctx.width, height: ctx.height, cx: p.x * ctx.width, cy: p.y * ctx.height, length: p.length })],
+    layers: [transitions.circle({ color: p.color, width: ctx.width, height: ctx.height, cx: p.x * ctx.width, cy: p.y * ctx.height, length: p.length, ...(p.ring ? { ring: p.ring } : {}) })],
     notes: `comece a próxima cena com fundo ${p.color}`,
   }),
   preview: { duration: 2, next: true },

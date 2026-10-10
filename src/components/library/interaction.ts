@@ -17,7 +17,7 @@ export const ctaButton: ComponentModule = {
     confirm: { type: 'string', default: '', label: 'Texto depois do clique (vazio = a chamada fica e um selo ✓ confirma; trocar a chamada costuma enfraquecer o fim)' },
     color: { type: 'color', default: C.orange, label: 'Cor do botão' },
     doneColor: { type: 'color', default: C.mint, label: 'Cor depois do clique' },
-    text: { type: 'color', default: C.white, label: 'Cor do texto' },
+    text: { type: 'string', default: '', label: 'Cor do texto, #hex (vazio = a que contrasta com a cor do botão: branco no laranja padrão dava 2,6:1)' },
     doneText: { type: 'string', default: '', label: 'Cor do texto da confirmação, #hex (vazio = a que contrasta com a cor depois do clique)' },
     cursor: { type: 'boolean', default: true, label: 'Mostrar cursor clicando' },
     exit: { type: 'boolean', default: true, label: 'Sair no fim (desligado: o botão fica no último quadro)' },
@@ -44,7 +44,7 @@ export const ctaButton: ComponentModule = {
         },
       }),
       layer.text(p.label, {
-        name: 'texto', x: cx, y: cy, size: 56, weight: 800, color: p.text,
+        name: 'texto', x: cx, y: cy, size: 56, weight: 800, color: colorOr(p.text, readableOn(String(p.color))),
         keys: {
           scale: [kf(0.1, 0.6, ease.backOut), kf(0.6, 1)],
           opacity: [kf(0.1, 0, ease.out), kf(0.4, 1), ...(swap ? [kf(click + 0.1, 1, ease.out), kf(click + 0.3, 0)] : [kf(out, 1, ease.expoIn), kf(end, 0)])],

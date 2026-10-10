@@ -22,6 +22,8 @@ Anima **cada letra, palavra ou linha** com defasagem. É a ferramenta principal 
 
 - **`x`/`y` em alturas de linha** (1 = uma linha), então funcionam em qualquer tamanho de fonte. `y: 1.15` + `clip` = "sobe da máscara".
 - `delay` da entrada conta do início da camada. A duração total ≈ `delay + duration + stagger × (unidades − 1)`.
+- **Letra ou palavra:** títulos com mais de 8 caracteres revelam **por palavra** (`unit: "word"`); letra a letra só em
+  palavra curta ou quando a revelação inteira cabe em ≤ 0,5 s — mais que isso deixa palavras pela metade na tela.
 - Receitas: **rise** (acima); **pop** `scale 0, rotation −25, opacity 0, spring 200/12`; **drop** `y −1.6, rotation 40, order random, spring 170/14`;
   **center** `scale 0.2, opacity 0, order center`; **typewriter** = `typing` (veja *Texto vivo*);
   **saída** `out: { y: −1.15, easing expoIn, duration 0.32, stagger 0.018, delay 0.05 }`.

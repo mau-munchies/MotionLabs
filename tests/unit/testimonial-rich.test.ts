@@ -104,6 +104,14 @@ describe('testimonial-rich', () => {
     const c = named(make({ counter: '+5.111 na lista de espera' }), 'Contador')[0] as Extract<Layer, { type: 'procedural' }>;
     expect(c.props.fn).toBe('chart.counter');
     expect(c.props.params).toMatchObject({ to: 5111, prefix: '+', suffix: ' na lista de espera', separator: '.' });
+    // R-31: it fades in before it counts — it must start from a plausible number, never "+0 na lista de espera"
+    const from = (c.props.params as { from: number }).from;
+    expect(from).toBe(3578);
+    expect(Number.isInteger(from)).toBe(true);
+    const dec = named(make({ counter: '4,8 de nota média' }), 'Contador')[0] as Extract<Layer, { type: 'procedural' }>;
+    expect(dec.props.params).toMatchObject({ from: 3.4, to: 4.8, decimals: 1 });
+    const one = named(make({ counter: '+1 inscrito' }), 'Contador')[0] as Extract<Layer, { type: 'procedural' }>;
+    expect(one.props.params).toMatchObject({ from: 1, to: 1 });
     const plain = named(make({ counter: 'lista de espera aberta' }), 'Contador')[0];
     expect(content(plain)).toBe('lista de espera aberta');
   });

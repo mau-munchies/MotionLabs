@@ -28,14 +28,16 @@ pelo `screen`.
 → tela ~451×963 na tela final), não width/height. "Zoom para dentro da tela": anime o `scale` da instância até ~1.9.
 `phone-hand` é o mesmo aparelho (mesma tela e `screenComp`) segurado por uma mão: `side` `right`/`left`, `skin`, `sleeve`.
 **Mergulho na tela** (`*zoom-through-screen`, layer = id da instância, até o fim da cena): o aparelho e a mão saem do
-quadro com motion blur, o conteúdo da tela segue nítido e a cena seguinte começa com a mesma comp enchendo o quadro.
+quadro com motion blur, o conteúdo da tela segue nítido e a cena seguinte começa com a mesma comp enchendo o quadro
+por `handoff` s (padrão 0,8) e saindo em fade, segurando o último quadro da comp (não volta ao começo); `handoff` ≥ a
+duração da cena = a tela fica a cena inteira.
 **Tempo da tela:** a `screenComp` roda no tempo da camada (`screenTime: "layer"`, padrão) — o segundo 0 da comp é o
 início da instância, então com a instância começando junto da cena **a tela segue o tempo da cena** (o que a comp faz
 em 2 s aparece 2 s depois do início da cena), sem esticar, qualquer que seja a duração da instância. No mergulho ela
 continua contando: a cena seguinte retoma a comp no tempo do corte (duração da cena − início da instância) e segue 1:1.
 Monte a comp com (cena do celular − início da instância) + a cena seguinte de duração; mais curta, ela para no último
 quadro (não recomeça). `screenTime: "component"` faz a tela esticar junto com o componente.
-Os dois componentes têm `exit` (sair no fim), `still` (parado) e, na mão, `thumb` (1 na tela, 0 recolhido; anime).
+Os dois componentes têm `exit` (sair no fim), `still` (parado) e, na mão, `thumb` (padrão 0,4: o polegar apoiado na borda, sem cobrir a coluna de valores; 1 = sobre a tela, 0 = recolhido; anime).
 
 **Definir o seu** (fica em `project.components`): um template de camadas com `"{{params.nome}}"`. Uma string que é
 **só** o placeholder recebe o valor com o tipo (número, cor, booleano); dentro de um texto maior, é interpolada.

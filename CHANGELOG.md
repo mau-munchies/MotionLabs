@@ -17,6 +17,9 @@ camada HTML para telas de interface e um lint que pega os erros que custaram not
 - **Camada HTML** (`layer.html`, tipo `html`): HTML/CSS desenhado pelo navegador do preview e do export, sem scripts,
   com `vars` animáveis por keyframe (como variável CSS e como texto: `{{n:0}}`, `{{preco:2:pt-BR}}`) e `{{asset:<id>}}`;
   rasteriza na resolução em que aparece — o jeito certo de fazer telas de app, editores e dashboards, inclusive em 3D.
+- **Ícones prontos** (`icon.*`): 29 ícones vetoriais desenhados em código (traço ou sólido) — camada `vector`
+  (`icon.check({ x, y, size, color })`), itens `v.*` (`icon.items`), string SVG (`icon.svg`) e, no HTML, `{{icon:check}}`
+  (1em na cor do texto). Sempre o mesmo desenho em qualquer máquina, ao contrário de emoji.
 - **Texto vivo** (uma camada só, sem calcular larguras): texto rico `props.spans` (cor/peso/itálico por trecho);
   animadores `typing` (digitação com cursor que pisca), `scramble` (decodifica com semente) e `swap` (troca a palavra
   letra a letra — uma palavra ou uma lista, uma a cada `every` s); `box: "ink"` mede a caixa pelos glifos desenhados e
@@ -29,8 +32,8 @@ camada HTML para telas de interface e um lint que pega os erros que custaram not
 - **Lint da variação do agente:** `hook-missing` (o que `settings.hook.mustShow` lista não aparece até `by` s — o
   agente preenche a partir do briefing), `number-mismatch` (o mesmo valor em R$/% diferente entre cenas),
   `cursor-on-phone` (seta de mouse em 9:16/4:5) e `final-frame-fade` (peça principal esmaecendo no último quadro). O
-  crítico conta essas regras e foi calibrado contra as notas cegas (com qualquer defeito forte a estimativa para em 8,4;
-  `review --json` traz a `critique`).
+  crítico conta essas regras; como lê o projeto e não vê pixels, a estimativa **nunca passa de 8,0** e `ready` diz quando o lint está limpo (0 avisos, nenhum sinal forte) — daí em diante
+  decide a conferência visual dos quadros (`review --json` traz a `critique`).
 - **Receitas novas que já usam os recursos da 1.1** (144 no catálogo): `ui-panel-3d`, `card-flip-3d`, `depth-stack`,
   `title-sheen`, `cta-bounce`, `word-swap`, `prompt-typing` — proporcionais ao formato e com lint limpo em 9:16, 16:9 e 1:1.
 - **Editor:** painel Plano 3D (rotação X/Y, profundidade) e Câmera 3D; seleção, arraste, escala e rotação no plano em
@@ -46,7 +49,12 @@ camada HTML para telas de interface e um lint que pega os erros que custaram not
   `ding`) com o pico alinhado ao instante pedido. CLI `audio music` / `audio sfx` / `audio styles`, Node `musicAsset`,
   `sfxAsset`, `generateMusic`, `generateSfx` e MCP `audio_generate`. Som que acompanha a imagem: `audio sfx-auto` põe um
   whoosh em cada transição com cobertura e um clique em cada clique de cursor (sem duplicar); `audio beat-cuts` leva os
-  cortes de cena para a batida sem mudar a duração (Node `sfxForTransitions`, `beatCuts`; MCP `audio_generate` com
+  cortes de cena para a batida sem mudar a duração total, com `--keep cta,3` (id, nome ou número) para as cenas que não
+  podem mudar de duração (a última cena não protegida compensa o total; o resultado traz o início e a duração novos de
+  cada cena, sem reler o projeto); `musicAsset` aceita `dropAt` / `resolveAt` (segundos ou `scene:<id>`) para o drop e
+  o acorde final caírem nos cortes certos — com os dois, o BPM se ajusta dentro da faixa do estilo e o ataque cai no
+  instante pedido (±1 quadro); `sfx-auto --reveal scene:<id>` põe um impacto suave na revelação do produto
+  (`--reveal-style riser-hit`: subida → impacto) (Node `sfxForTransitions`, `beatCuts`; MCP `audio_generate` com
   `kind` `sfx-auto` / `beat-cuts`).
 - **Camada `model`** (modelos 3D): `.glb` ou `.obj` + `.mtl` com texturas (assets `model`/`material`), desenhada por
   um rasterizador próprio na CPU (z-buffer, textura com correção de perspectiva, luz em espaço linear, antialias) —
@@ -54,6 +62,8 @@ camada HTML para telas de interface e um lint que pega os erros que custaram not
   planos 3D; `fit` na caixa da camada; luz ambiente hemisférica, até 4 luzes direcionais, contorno (`rim`), reflexo e
   exposição, todos animáveis. Modelo feito em código com o SDK `mesh` (primitivas, `lathe`, texturas procedurais,
   `mesh.toGlb` + `importGlb`); no editor, arrastar o `.glb` vira uma camada. Referência `modelo-3d` no guia.
+  Receitas: `product-3d-hero` (produto 3D girando: forma pronta ou .glb/.obj) e `phone-3d-hero` (celular 3D que gira
+  mostrando a **sua tela animada** — uma composição do projeto desenhada na tela a cada quadro).
 
 ### Melhorado
 - **Guia para agentes em duas camadas:** núcleo `docs/AGENT_GUIDE.md` (~10 mil tokens, para ler inteiro) + 14
@@ -65,20 +75,37 @@ camada HTML para telas de interface e um lint que pega os erros que custaram not
 - Lint/review — mais regras para o que os avaliadores citaram: `html-overflow` (no review, medido pelo navegador:
   texto de HTML cortado, em reticências ou coberto), `static-ending` (≥ 3,5 s parado no fim), `text-effect-long`
   (scramble > 40% do tempo de tela), `small-product` (celular/tela < 45% da largura no 9:16) e `name-mismatch` (info:
-  a mesma persona com nomes diferentes) e `tap-off-center` (toque perto da borda do botão); `transition-gap` ganhou uma janela curta (info) para quadros quase vazios
-  junto ao corte. Menos falsos positivos: `hook-missing` com HTML, `reading-time` em cards que se revezam numa cena,
+  a mesma persona com nomes diferentes) e `tap-off-center` (toque perto da borda do botão); `transition-gap` ganhou uma
+  janela curta (info) para quadros quase vazios junto ao corte. Pelos defeitos da rodada cega 2: `hook-static` (gancho
+  parado 1 s ou mais entre 0,5 e 2,2 s — push-in lento não conta), `counter-zero` (contador mostrando 0/"+0" antes de
+  contar), `frozen-countdown` (contagem feita à mão que congela antes do zero), `overlay-translucent` (card
+  translúcido por cima de texto ou tela) e `text-effect-long` também em revelação letra a letra/digitação longa (info). Menos falsos positivos: `hook-missing` com HTML, `reading-time` em cards que se revezam numa cena,
   `empty-frame` com tela cheia, `overshoot` em back/elastic/bounce e `linear-motion` em keyframe contínuo; componentes
   (como o celular em tela cheia) contam pela área que desenham em `empty-frame`, `transition-gap` e `pacing`;
   `html-overflow` também pega texto de HTML cortado pela borda do quadro. As receitas com toque passaram a mirar o
-  centro do botão.
+  centro do botão. `static-ending` aceita movimento lento de peça grande e corte como mudança (e julga sozinho o fim
+  com contagem em `hold`); `small-product` vale para comps de tela; modelos 3D são medidos pela caixa projetada.
 - Motion blur 3D processa só a região do plano no obturador (~40% mais rápido, pixels idênticos).
 - `render` deduz o formato pela extensão da saída (`.mov` → ProRes 4444 com alfa) e avisa quando não bate.
 - `motionlabs run` repassa as flags do script (não precisa mais de `--`).
 - Componentes/SDK: rótulo da base no `chart.bars`, "R$" no `testimonial-rich`, `countdown-launch` sem `length`,
   `applyRecipe`/`createProject` atômicos, `applyFinish` (o acabamento do estilo) no SDK; animador de texto escrito à
   mão aceita campos omitidos (os padrões são preenchidos).
-- `transitions.circleOpen`: o círculo que abre a cena seguinte cobre o quadro inteiro já no 1º quadro, de qualquer
-  centro (o "diagonal × 2" com expoOut mostrava os cantos quando o centro saía do meio).
+- `transitions.circleOpen` virou uma **íris de verdade**: a cor da cobertura com um buraco redondo em (cx, cy) que já
+  está aberto no 1º quadro e cresce revelando a cena nova (antes um disco da cor antiga encolhia por cima dela — a
+  "mancha" que os avaliadores viram). `transitions.circle` cresce pelo tamanho, fecha exatamente no corte (antes, 2
+  quadros lisos), tem sombra suave (`shadow: false` desliga) e `ring`/`ringWidth` para nascer de dentro de um card
+  sem parecer um furo (receita `circle-cover`: `ring`).
+- `coversOnTop(cena)` / `isCover(camada, cena)` no SDK: as coberturas de transição sobem para o topo da cena; o
+  `applyRecipe` já faz isso sozinho na cena e na seguinte (uma receita aplicada depois da transição aparecia por cima
+  dela).
+- `zoom-through-screen`: `handoff` (padrão 0,8 s) — a tela cheia continua só isso na cena seguinte e sai em fade,
+  segurando o último quadro da comp em vez de voltar ao começo.
+- Componentes, pelos defeitos da rodada cega 2: `countdown-launch` em modo relógio corre até o último quadro (não
+  congela em "01") e rótulos/unidades seguem a cor dos cards; `ios-notification-card` com painel opaco; `phone-hand`
+  com `thumb` 0,4 por padrão (o polegar não cobre mais a coluna de valores); `cta-button` com texto na cor que
+  contrasta com o botão (o branco no laranja padrão dava 2,6:1); `cta-bounce` com `posX`/`posY`. Templates
+  `app-saas` (gancho que não para: a agenda vai lotando) e `promo-contagem` (a chamada fica até o fim) regenerados.
 - `ui-panel-3d` aceita a sua tela em HTML+CSS (`html`/`css`) no lugar de título e apoio, recortada nos cantos do painel.
 - `textAnim.typewriter` agora gera o animador `typing` (mesmo ritmo; `stagger` vira `cps = 1/stagger`) e aceita `cps`,
   `duration` e `caret`.

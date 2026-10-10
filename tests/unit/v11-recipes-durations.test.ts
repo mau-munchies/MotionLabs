@@ -53,3 +53,23 @@ describe('cta-bounce keeps alive (cf P3: it ended still)', () => {
     expect(still.scenes[0].layers.some((l) => l.type === 'cursor')).toBe(false);
   });
 });
+
+describe('cta-bounce posX/posY (QA blind round 2: agents moved its layers by hand to sit it under a countdown)', () => {
+  it('places the button (and the tap on it) where posX/posY say; the default stays at 62% of the height, centered', () => {
+    const at = (params: Record<string, unknown>) => {
+      const p = project({ name: 'c', aspect: '9:16', scenes: [scene('CTA', 4, [])] });
+      applyRecipe(p, 'cta-bounce', { tap: true, ...params }, { scene: 0 });
+      const b = p.scenes[0].layers.find((l) => l.name === 'Botão')!;
+      const f = p.scenes[0].layers.find((l) => l.type === 'cursor')!;
+      const tap = f.type === 'cursor' ? f.props.points.find((q) => q.time > 0)! : { x: 0, y: 0 };
+      return { x: b.x, y: b.y, tap: [tap.x, tap.y] };
+    };
+    expect(at({})).toMatchObject({ x: 540, y: 1920 * 0.62 });
+    const moved = at({ posX: 0.4, posY: 0.75 });
+    expect(moved.x).toBeCloseTo(432, 6);
+    expect(moved.y).toBeCloseTo(1440, 6);
+    // the finger still taps near the button's middle
+    expect(Math.abs(moved.tap[0] - moved.x)).toBeLessThan(80);
+    expect(Math.abs(moved.tap[1] - moved.y)).toBeLessThan(60);
+  });
+});

@@ -41,7 +41,7 @@ import {
   type Matte,
   type AudioClip,
 } from '../model/schema';
-import { finalizeNamed } from './fx';
+import { finalizeNamed, fx as fxb } from './fx';
 import { finalizeVector } from './vector';
 import { procedural as proceduralLayer } from './procedural';
 import { component as componentLayer } from './components';
@@ -376,11 +376,17 @@ export interface TextOptions extends LayerOptions {
 }
 
 export interface ShapeOptions extends LayerOptions {
+  /** width in px (the box is centered on x/y with the default anchors); animate with "props.width" */
   width: number;
+  /** height in px; animate with "props.height" */
   height: number;
+  /** fill color, hex (#RRGGBB or #RRGGBBAA; default white); animate with "color" */
   color?: string;
+  /** corner radius in px (rect only; height / 2 = pill); default 0 */
   radius?: number;
+  /** outline color, hex (drawn only with strokeWidth > 0; default white) */
   stroke?: string;
+  /** outline width in px, centered on the edge (half falls outside the box); default 0 = no outline */
   strokeWidth?: number;
 }
 
@@ -472,6 +478,11 @@ export interface ModelOptions extends LayerOptions {
   color?: string;
   accentColor?: string;
   finish?: 'brilhante' | 'fosco' | 'metal';
+  /**
+   * shape 'celular': the composition shown LIVE on the screen (564×1204 fills it; its time 0 = the layer start, looping),
+   * rendered every frame at the size the screen shows. List it in project({ comps })
+   */
+  screen?: Comp | string;
 }
 
 export const layer = {
@@ -500,7 +511,7 @@ export const layer = {
         letterSpacing: o.letterSpacing ?? 0,
         align: o.align ?? 'center',
         color: o.color ?? '#ffffff',
-        animator: completeAnimator(o.animate),
+        animator: completeAnimator(autoUnit(o.animate, content)),
         ...(o.onPath ? { onPath: { offset: 0, align: 'start', baselineShift: 0, ...o.onPath } } : {}),
         ...(o.fit ? { fit: o.fit } : {}),
       },
@@ -599,7 +610,7 @@ export const layer = {
   /**
    * A 3D model (asset of type "model": a .glb, or an .obj with its .mtl and textures, imported with importAssets; make
    * one with `mesh.*` + `mesh.toGlb`) — or a built-in shape without any file: `layer.model({ shape: 'frasco' }, { color, accentColor, finish })`
-   * (frasco, lata, caixa, esfera, joia, anel). Always 3D: turn it with rotationX/rotationY/rotation (keys too), move it in depth
+   * (frasco, lata, caixa, esfera, joia, anel, celular). A `celular` shows a composition live on its screen: `screen: comp`. Always 3D: turn it with rotationX/rotationY/rotation (keys too), move it in depth
    * with z; it goes through parents, the 3D camera and depth sorting like 3D planes. Drawn by the CPU rasterizer:
    * identical pixels in preview and export.
    */
@@ -618,6 +629,7 @@ export const layer = {
     if (lights && lights.length > 4) throw new Error('layer.model: no máximo 4 luzes');
     const props = ModelPropsSchema.parse({
       assetId: typeof asset === 'string' ? asset : ref ? ref.id : '', ...(shape ? { shape } : {}), color: o.color, accentColor: o.accentColor, finish: o.finish,
+      screen: typeof o.screen === 'string' ? o.screen : o.screen?.id,
       width: o.width ?? size, height: o.height ?? size, fit: o.fit,
       ambient: o.ambient, skyColor: o.skyColor, groundColor: o.groundColor, lights, rim: o.rim, rimColor: o.rimColor, rimPower: o.rimPower,
       specular: o.specular, exposure: o.exposure, cull: o.cull, flatShading: o.flatShading,
@@ -745,6 +757,29 @@ export function scene(name: string | { name: string; duration: number; layers: L
   if (typeof name !== 'string' || !(typeof duration === 'number' && duration > 0) || !Array.isArray(layers))
     throw new Error('scene(nome, duração, camadas) — ex.: scene("Abertura", 3, [layer.text("Olá")]); também aceita scene({ name, duration, layers })');
   return { id: uid('sc'), name, start: 0, duration, layers: placeLayers(layers, duration) };
+}
+
+/**
+ * A transition cover in a scene: a `transitions.*` layer ("Transição · …"), or what the transition recipes draw — a
+ * short (≤ 1 s) animated shape, vector, image or procedural that ends with the scene (it closes it) or starts with it
+ * (the second half, opening the next one).
+ */
+export function isCover(l: Layer, sc: Pick<Scene, 'duration'>): boolean {
+  if (l.name.startsWith('Transição')) return true;
+  if (!(l.type === 'shape' || l.type === 'vector' || l.type === 'image' || l.type === 'procedural') || l.duration > 1 + 1e-6) return false;
+  if (!Object.keys(l.keyframes ?? {}).length) return false;
+  return l.start < 1e-6 || Math.abs(l.start + l.duration - sc.duration) < 1e-3;
+}
+
+/**
+ * Puts the scene's transition covers back on top of everything, in their order (the rest keeps its order too): call it
+ * after pushing layers by hand into a scene that already has its transition — `p.scenes.forEach(coversOnTop)` for the
+ * whole project. `applyRecipe` does it for you. Returns the same scene.
+ */
+export function coversOnTop(sc: Scene): Scene {
+  const covers = sc.layers.filter((l) => isCover(l, sc));
+  if (covers.length) sc.layers = [...sc.layers.filter((l) => !covers.includes(l)), ...covers];
+  return sc;
 }
 
 /**
@@ -1016,20 +1051,41 @@ function swapSpec(s: SwapInput): NonNullable<TextAnimator['swap']> {
 const P0: TextAnimPhase = { delay: 0, duration: 0.55, stagger: 0.035, easing: ease.expoOut, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 };
 
 /**
+ * Letter presets (rise, pop) made without an explicit `unit`: layer.text animates a text over 8 characters by WORD —
+ * letters entering one by one left words half drawn in the frames (blind round 2). The mark lives here, not in the
+ * JSON: saved projects never change. The value is whether the stagger was the preset's own (then it becomes 0.08 s,
+ * the word pace of textAnim.words).
+ */
+const AUTO_UNIT = new WeakMap<object, { ownStagger: boolean }>();
+function markAutoUnit(a: TextAnimator, o: PhaseOpts & AnimOpts): TextAnimator {
+  if (!o.unit) AUTO_UNIT.set(a, { ownStagger: o.stagger === undefined });
+  return a;
+}
+function autoUnit<T>(a: T, content: string): T {
+  const auto = a && typeof a === 'object' ? AUTO_UNIT.get(a) : undefined;
+  if (!auto || content.trim().length <= 8) return a;
+  const t = a as unknown as TextAnimator;
+  return { ...t, unit: 'word', in: t.in && auto.ownStagger ? { ...t.in, stagger: 0.08 } : t.in } as T;
+}
+
+/**
  * Letter/word/line animations. x/y offsets are in LINE HEIGHTS (1 = one line), so they work at any font size.
  * Each preset takes phase overrides ({ delay, duration, stagger, easing, ... }) plus { unit, order, clip, out }.
  */
 export const textAnim = {
-  /** letters rise out of an invisible mask (the classic kinetic-type reveal) */
+  /**
+   * letters rise out of an invisible mask (the classic kinetic-type reveal). In layer.text, a text over 8 characters
+   * rises by WORD (no half-drawn words on screen); pass `unit: 'letter'` to keep letters
+   */
   rise: (o: PhaseOpts & AnimOpts = {}) =>
-    animator({ unit: 'letter', order: 'forward', seed: 1, clip: true }, phase({ ...P0, y: 1.15 }, o), o),
+    markAutoUnit(animator({ unit: 'letter', order: 'forward', seed: 1, clip: true }, phase({ ...P0, y: 1.15 }, o), o), o),
   /** words slide up through the mask */
   words: (o: PhaseOpts & AnimOpts = {}) =>
     animator({ unit: 'word', order: 'forward', seed: 1, clip: true }, phase({ ...P0, y: 1.15, stagger: 0.08, duration: 0.5 }, o), o),
-  /** letters pop from zero with a bouncy spring */
+  /** letters pop from zero with a bouncy spring (by WORD for a text over 8 characters, like rise; `unit: 'letter'` keeps letters) */
   pop: (o: PhaseOpts & AnimOpts = {}) =>
-    animator({ unit: 'letter', order: 'forward', seed: 1, clip: false },
-      phase({ ...P0, duration: 0.6, stagger: 0.04, easing: ease.bouncy, scale: 0, rotation: -25, opacity: 0 }, o), o),
+    markAutoUnit(animator({ unit: 'letter', order: 'forward', seed: 1, clip: false },
+      phase({ ...P0, duration: 0.6, stagger: 0.04, easing: ease.bouncy, scale: 0, rotation: -25, opacity: 0 }, o), o), o),
   /** letters fall from above, spinning, in random order */
   drop: (o: PhaseOpts & AnimOpts = {}) =>
     animator({ unit: 'letter', order: 'random', seed: 7, clip: false },
@@ -1153,29 +1209,48 @@ function frameOf(o: { width?: unknown; height?: unknown }, fn: string) {
  * and scene B starts with a background of the same color. These helpers return that cover layer.
  */
 export const transitions = {
-  /** circle grows from (cx, cy) until it covers the frame */
-  circle(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number }): LayerSpec {
+  /**
+   * circle grows from (cx, cy) until it covers the frame. Start it from an object (a button, an icon) or from the
+   * background — never from inside a card or a phone screen: a disc of another color growing in a card reads as a hole
+   * punched in it (QA blind round 2: "disco branco furando o card"). It casts a soft shadow by default (`shadow: false`
+   * turns it off), so while it is small it reads as a shape coming forward, not a hole; `ring` adds a border in a
+   * contrasting color (`ringWidth` px, default 1.5% of the short side) for when it must start inside a card.
+   */
+  circle(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number; shadow?: boolean; ring?: string; ringWidth?: number }): LayerSpec {
     frameOf(o, 'transitions.circle');
     const len = o.length ?? 0.45;
     const cx = o.cx ?? o.width / 2;
     const cy = o.cy ?? o.height / 2;
     const r = Math.hypot(Math.max(cx, o.width - cx), Math.max(cy, o.height - cy)) * 2 + 40;
+    const short = Math.min(o.width, o.height);
+    // the size grows instead of the scale, so the shadow and the border keep their size from the first frame; it
+    // closes ON the cut, not a frame before (QA blind round 2: the scene's last frame held solid, then the next scene's
+    // first one — two flat frames at the peak)
+    const grow = () => [kf(0, 0, ease.expoIn), kf(len, r)];
     return layer.ellipse({ name: 'Transição · círculo', x: cx, y: cy, width: r, height: r, color: o.color, fromEnd: len,
-      keys: { scale: [kf(0, 0, ease.expoIn), kf(len - 1 / 30, 1)] } });
+      ...(o.ring ? { stroke: o.ring, strokeWidth: o.ringWidth ?? Math.round(short * 0.015) } : {}),
+      ...(o.shadow === false ? {} : { effects: [fxb.dropShadow({ name: 'sombra', color: '#000000', opacity: 0.3, angle: 90, distance: Math.round(short * 0.008), softness: Math.round(short * 0.03) })] }),
+      keys: { 'props.width': grow(), 'props.height': grow() } });
   },
   /**
-   * the other half, at the start of the next scene: a disc in the cover color that hides the whole frame on its first
-   * frame (sized from (cx, cy) to the farthest corner, not from the frame center) and shrinks into (cx, cy) with
-   * expoOut, uncovering the scene from the edges in. Start the scene with this; `circle` closes the previous one.
+   * the other half, at the start of the next scene: an iris — the cover color over the whole frame with a round HOLE
+   * at (cx, cy) that grows (expoOut) until it clears the farthest corner, revealing the new scene from that point out.
+   * On the first frame the hole is already open (~12% of the short side), so only the previous scene's last frame is
+   * solid color: no flat frame held on the cut (QA blind round 2: a disc shrinking OVER the new scene read as a pink
+   * blot, and two solid frames at the peak as a dead frame). Start the scene with this; `circle` closes the previous one.
    */
   circleOpen(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number }): LayerSpec {
     frameOf(o, 'transitions.circleOpen');
     const len = o.length ?? 0.45;
     const cx = o.cx ?? o.width / 2;
     const cy = o.cy ?? o.height / 2;
-    const r = Math.hypot(Math.max(cx, o.width - cx), Math.max(cy, o.height - cy)) * 2 + 40;
-    return layer.ellipse({ name: 'Transição · círculo abre', x: cx, y: cy, width: r, height: r, color: o.color, start: 0, duration: len,
-      keys: { scale: [kf(0, 1, ease.expoOut), kf(len, 0)] } });
+    // the hole's end diameter: just past the farthest corner from (cx, cy)
+    const d = 2 * Math.hypot(Math.max(cx, o.width - cx), Math.max(cy, o.height - cy)) + 8;
+    const d0 = Math.round(Math.min(o.width, o.height) * 0.12);
+    const grow = () => [kf(0, d0, ease.expoOut), kf(len, d)];
+    return layer.rect({ name: 'Transição · círculo abre', x: o.width / 2, y: o.height / 2, width: o.width + 4, height: o.height + 4, color: o.color,
+      start: 0, duration: len, keys: { 'masks.iris.width': grow(), 'masks.iris.height': grow() },
+      masks: [{ name: 'iris', mode: 'add', inverted: true, feather: 0, opacity: 1, shape: 'ellipse', x: cx - o.width / 2, y: cy - o.height / 2, width: d, height: d, roundness: 0 }] });
   },
   /** panel with rounded leading edge rises from the bottom (or slides from a side) */
   bar(o: { color: string; width: number; height: number; from?: 'bottom' | 'top' | 'left' | 'right'; length?: number; radius?: number }): LayerSpec {

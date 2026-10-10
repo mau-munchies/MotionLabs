@@ -4,9 +4,10 @@
  * the concrete fix of the weakest ones. Then it asks the agent 9 yes/no questions to answer while looking at the sheet.
  * Rubric and weights: docs/_rascunho-critico.md. Base 8 per criterion; strong signal −1.5, weak −0.5; floor 5; +0.5 per
  * verifiable "nível 9" bonus (at most +1 per criterion, cap 9).
- * Calibration against the blind reviews (v1/v1.1, 4 videos, 2 reviewers each, 6.75–8.35): the critic cannot see
- * what reviewers praise, so it does not try to fit the number; it gates it — with any strong signal left the estimate
- * stops at 8.4, so 8.5+ means no visible defect the reviewers cited is still there.
+ * Calibration against the blind reviews (v1/v1.1/v1.1b, 6 videos, 2 reviewers each, 6.75–8.35): the critic cannot see
+ * the frames, so it does not try to fit the number; it gates it. With any strong signal left the estimate stops at 8.4,
+ * and it never goes past 8.0 (LINT_CEILING): in the second v1.1 round it said 8.7/8.6 for videos the reviewers gave
+ * 8.0/7.0 (defects only the eye catches). `ready` = no warning and no strong signal → go check the frames.
  */
 import type { Layer, Project } from '../model/schema';
 import type { LintIssue } from './lint';
@@ -37,8 +38,10 @@ export interface CriticSignal {
 export interface Critique {
   /** score null = the video does not have that part (no chart, no feature list): left out of the mean (QA P3-70) */
   criteria: { id: CriterionId; label: string; score: number | null; signals: CriticSignal[]; bonus: string[]; question: string }[];
-  /** mean of the 9 (like the reviewer) */
+  /** mean of the 9 (like the reviewer), at most LINT_CEILING: above it only a look at the frames can tell */
   estimate: number;
+  /** what the lint can check is clean (no warning, no strong signal): the visual check is what is left */
+  ready: boolean;
   /** the 3 weakest criteria (score asc), with their first fix */
   weakest: { id: CriterionId; label: string; score: number; fix: string }[];
 }
@@ -60,12 +63,23 @@ const DEFECT_RULES: Record<string, [CriterionId, boolean]> = {
   'small-product': ['hero', true],
   'name-mismatch': ['brief', true],
   'tap-off-center': ['polish', true],
+  // blind round v1.1b: hook still after 0.5 s, a "+0"/"0" counter on screen, a countdown frozen at the end, text behind a
+  // see-through banner
+  'hook-static': ['hook', true],
+  'counter-zero': ['metric', true],
+  'frozen-countdown': ['cta', true],
+  'overlay-translucent': ['polish', true],
   // a ticker bleeding off the edge or a hand coming from below is on purpose: the reviewers never cut for it
   'out-of-frame': ['hero', false],
   'text-in-corner': ['polish', false],
 };
 /** info-level rules that still cost (the persona rename was cited by both reviewers, but lint cannot be sure) */
 const INFO_DEFECTS = new Set(['name-mismatch']);
+/** info-level rules that cost a little: a title revealed letter by letter (words caught half-written in a frame) */
+const WEAK_INFO = new Set(['text-effect-long']);
+
+/** the most the critic claims without seeing the frames (blind round v1.1b: 8.7/8.6 here were 8.0/7.0 for reviewers) */
+export const LINT_CEILING = 8;
 
 const lower = (s: unknown) => String(s ?? '').replace(/["']/g, '').trim().toLowerCase();
 const hexRgb = (c: string): [number, number, number] | null => {
@@ -133,6 +147,7 @@ export function critique(project: Project, issues: LintIssue[]): Critique {
   for (const i of has('text-out-of-frame')) add('hero', false, i.message, i.fix);
   // rules the reviewers saw as visible defects (blind v1/v1.1): rule → criterion, strong
   for (const [rule, [criterion, strong]] of Object.entries(DEFECT_RULES)) for (const i of has(rule)) add(criterion, strong, i.message, i.fix);
+  for (const i of issues) if (i.severity === 'info' && WEAK_INFO.has(i.rule)) add('polish', false, i.message, i.fix);
 
   // ---------- hook: first big text readable by 0.8 s ----------
   const bigFirst = texts
@@ -276,20 +291,24 @@ export function critique(project: Project, issues: LintIssue[]): Critique {
   });
   const scored = criteria.filter((c): c is typeof c & { score: number } => c.score !== null);
   const mean = scored.reduce((s, c) => s + c.score, 0) / Math.max(1, scored.length);
-  const estimate = Math.round((signals.some((x) => x.strong) ? Math.min(8.4, mean) : mean) * 10) / 10;
+  const strong = signals.some((x) => x.strong);
+  const estimate = Math.round(Math.min(LINT_CEILING, strong ? Math.min(8.4, mean) : mean) * 10) / 10;
+  const ready = !strong && !warns.length;
   const weakest = [...scored]
     .filter((c) => c.signals.length)
     .sort((a, b) => a.score - b.score)
     .slice(0, 3)
     .map((c) => ({ id: c.id, label: c.label, score: c.score, fix: c.signals.find((s) => s.strong)?.fix ?? c.signals[0].fix }));
-  return { criteria, estimate, weakest };
+  return { criteria, estimate, ready, weakest };
 }
 
 const n1 = (v: number) => v.toFixed(1).replace('.', ',');
 
 /** The text block `review` prints after the lint. */
 export function formatCritique(c: Critique): string {
-  const lines = [`\nCrítico (estimativa sem render: 8 por critério, − defeitos, + acertos; com defeito forte, máx. 8,4): ${n1(c.estimate)}/10`];
+  const lines = [`\nCrítico (sem olhar os quadros; teto ${n1(LINT_CEILING)}): ${n1(c.estimate)}/10 — ${c.ready
+    ? 'o lint está limpo: agora a CONFERÊNCIA VISUAL decide (responda as perguntas abaixo olhando a folha e a tabela "O que derrubou a nota" do guia)'
+    : 'corrija os avisos e sinais fortes antes da conferência visual'}`];
   for (const k of c.criteria) lines.push(`  ${(k.score === null ? 'n/a' : n1(k.score)).padStart(4)}  ${k.label}${k.signals.length ? ` — ${k.signals.map((s) => s.message).slice(0, 2).join('; ')}` : ''}`);
   if (c.weakest.length) {
     lines.push('Mais fracos — corrija primeiro (e faça mais 1 rodada de review nos 2 piores):');

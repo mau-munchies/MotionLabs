@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { critique, formatCritique } from '../../src/node/critic';
+import { critique, formatCritique, LINT_CEILING } from '../../src/node/critic';
 import { lintProject, finalizeIssues } from '../../src/node/lint';
 import { kf, layer, project, scene } from '../../src/sdk';
 import type { Project } from '../../src/model/schema';
@@ -81,5 +81,8 @@ describe('automatic critic (review)', () => {
     const defect = critique(p, [{ rule: 'static-ending', severity: 'warn', message: 'parado', fix: 'mexa', time: 9 } as never]);
     expect(defect.estimate).toBeLessThanOrEqual(8.4);
     expect(crit(defect, 'cta').bonus.length).toBe(0);
+    expect(defect.ready).toBe(false);
+    // never more than the lint can vouch for (blind round v1.1b: 8.7/8.6 here were 8.0/7.0 for the reviewers)
+    expect(c.estimate).toBeLessThanOrEqual(LINT_CEILING);
   });
 });

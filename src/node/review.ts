@@ -7,7 +7,11 @@ import type { HtmlProps, Layer, Project, Scene } from '../model/schema';
 import { evaluatedLayer, numAt, valueAt } from '../model/interpolate';
 import type { HtmlLine, HtmlProblem } from '../render/htmlCheck';
 import { formatIssues, readProject, resolveProjectDir, validateProject, type ValidationIssue } from './io';
-import { analyzeFrameDiffs, boxToFrame, finalizeIssues, formatLint, frameDiffsOnPage, lintProject, openPreparedPage, type LintIssue, type LintOptions } from './lint';
+import { analyzeFrameDiffs, boxToFrame, finalizeIssues, formatLint, frameDiffsOnPage, layerRect, lintProject, openPreparedPage, type LintIssue, type LintOptions } from './lint';
+import { componentTime, expandComponent, resolveComponent } from '../components/runtime';
+import { apply, invert, layerPose, type Mat } from '../render/geometry';
+import { evaluateVector } from '../render/vector';
+import { flatten, transformPaths } from '../vector';
 import fs from 'node:fs';
 import { critique, formatCritique, type Critique } from './critic';
 
@@ -150,9 +154,30 @@ export function htmlSamples(project: Project): HtmlSample[] {
   return out.slice(0, 120);
 }
 
+type Pt = (u: number, v: number) => [number, number];
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** a device screen a component draws a precomp in (phone-frame / phone-hand `screenComp`), in the screen layer's box */
+export interface ScreenClip {
+  /** the html box (u, v) → the screen layer's box */
+  at: Pt;
+  /** the screen's visible area (its mask) and the radius of its corners */
+  clip: Box & { radius: number };
+  /** what the component draws over the screen (camera notch, thumb), in the screen layer's box; a vector by its filled shapes */
+  over: { name: string; rect: Box; polys?: [number, number][][] }[];
+  /** the component instance, for the message */
+  host: string;
+}
+
 /** an html layer as placed in the frame at one moment: its props and how its box maps to frame px */
 export interface HtmlFrameSample extends HtmlSample {
-  map: (u: number, v: number) => [number, number];
+  map: Pt;
+  screen?: ScreenClip;
 }
 
 /** comp time of a comp layer at its local time (as the render: remap wins, else speed; loop or clamp) */
@@ -195,36 +220,108 @@ export function htmlFrameSamples(project: Project): HtmlFrameSample[] {
           if (zooming(map, boxToFrame(project, l, Math.min(end, lt + 0.1), sc), ev.props.width, ev.props.height)) continue;
           out.push({ key: `f${out.length}`, path: `scenes[${si}].layers[${li}]`, layer: l.name, time: Math.round((sc.start + l.start + lt) * 100) / 100, props: ev.props, map });
         } else if (l.type === 'comp') {
-          const comp = project.comps?.find((c) => c.id === l.props.compId);
-          if (!comp) continue;
           const ev = evaluatedLayer(l, lt, { scene: sc });
           if (ev.type !== 'comp') continue;
           const outer = boxToFrame(project, l, lt, sc);
           if (zooming(outer, boxToFrame(project, l, Math.min(end, lt + 0.1), sc), ev.props.width, ev.props.height)) continue;
-          const sx = ev.props.width / comp.width;
-          const sy = ev.props.height / comp.height;
-          const ct = compTimeAt(l, lt, comp.duration, fps);
-          const inner = { id: comp.id, name: comp.name, start: 0, duration: comp.duration, layers: comp.layers } as Scene;
-          const ci = project.comps!.indexOf(comp);
-          comp.layers.forEach((h, hi) => {
-            const ht = ct - h.start;
-            if (h.type !== 'html' || !h.visible || ht < 0 || ht >= h.duration || numAt(h, 'opacity', ht, { scene: inner }) < 0.5 || blurred(h, ht, inner)) return;
-            const hev = evaluatedLayer(h, ht, { scene: inner });
-            if (hev.type !== 'html') return;
-            const m = boxToFrame(project, h, ht, inner);
-            out.push({
-              key: `f${out.length}`, path: `comps[${ci}].layers[${hi}]`, layer: `${h.name} (em "${l.name}")`, time: Math.round((sc.start + l.start + lt) * 100) / 100, props: hev.props,
-              map: (u, v) => {
-                const [cx, cy] = m(u, v);
-                return outer(cx * sx, cy * sy);
-              },
-            });
-          });
+          compHtml(l, lt, ev.props, outer, sc.start + l.start + lt, l.name);
+        } else if (l.type === 'component') {
+          // a device screen: the precomp a component draws (phone-frame / phone-hand `screenComp`), cut to its mask
+          const mod = resolveComponent(project, l.props.ref);
+          if (!mod) continue;
+          let cc;
+          try {
+            cc = expandComponent(mod, l.props.ref, l.props.params as Record<string, unknown>, { duration: l.duration });
+          } catch {
+            continue;
+          }
+          const screens = cc.layers.filter((x): x is Extract<Layer, { type: 'comp' }> => x.type === 'comp' && !!project.comps?.some((c) => c.id === x.props.compId));
+          if (!screens.length) continue;
+          const ev = evaluatedLayer(l, lt, { scene: sc });
+          if (ev.type !== 'component') continue;
+          const box = boxToFrame(project, l, lt, sc);
+          const box2 = boxToFrame(project, l, Math.min(end, lt + 0.1), sc);
+          if (zooming(box, box2, ev.props.width, ev.props.height)) continue;
+          const kx = ev.props.width / cc.width;
+          const ky = ev.props.height / cc.height;
+          const toFrame = (b: Pt): Pt => (x, y) => b(x * kx, y * ky);
+          const cin = { id: cc.id, name: cc.name, start: 0, duration: cc.duration, layers: cc.layers } as Scene;
+          const c = componentTime(mod, l.duration, lt);
+          const c2 = componentTime(mod, l.duration, Math.min(end, lt + 0.1));
+          for (const s of screens) {
+            const st = c - s.start;
+            if (!s.visible || st < 0 || st >= s.duration || numAt(s, 'opacity', st, { scene: cin }) < 0.5) continue;
+            const sev = evaluatedLayer(s, st, { scene: cin });
+            if (sev.type !== 'comp') continue;
+            const sm = boxToFrame(project, s, st, cin);
+            const sm2 = boxToFrame(project, s, Math.min(s.duration - 1e-3, c2 - s.start), cin);
+            // the device rising in or dropping out: the screen crosses things on purpose
+            if (zooming((u, v) => toFrame(box)(...sm(u, v)), (u, v) => toFrame(box2)(...sm2(u, v)), sev.props.width, sev.props.height)) continue;
+            // component space → the screen layer's box (the device's pose is shared by the screen and what covers it)
+            const o = sm(0, 0);
+            const ex = sm(1, 0);
+            const ey = sm(0, 1);
+            const back = invert([ex[0] - o[0], ex[1] - o[1], ey[0] - o[0], ey[1] - o[1], o[0], o[1]] as Mat);
+            const w = sev.props.width;
+            const h = sev.props.height;
+            // the visible area: its first rect mask (centred on the layer position), else the whole box
+            const mk = s.masks?.find((q) => !q.hidden && q.shape === 'rect' && q.mode === 'add' && !q.inverted);
+            const clip = mk
+              ? { x0: s.anchorX * w + mk.x - mk.width / 2, y0: s.anchorY * h + mk.y - mk.height / 2, x1: s.anchorX * w + mk.x + mk.width / 2, y1: s.anchorY * h + mk.y + mk.height / 2, radius: mk.roundness }
+              : { x0: 0, y0: 0, x1: w, y1: h, radius: 0 };
+            const over: ScreenClip['over'] = [];
+            for (const x of cc.layers.slice(cc.layers.indexOf(s) + 1)) {
+              const xt = c - x.start;
+              if (!x.visible || x.type === 'null' || x.type === 'camera' || xt < 0 || xt >= x.duration || numAt(x, 'opacity', xt, { scene: cin }) < 0.5) continue;
+              const r = layerRect(x, xt, cin);
+              const pts = [apply(back, r.x0, r.y0), apply(back, r.x1, r.y0), apply(back, r.x1, r.y1), apply(back, r.x0, r.y1)];
+              // a hand is not its box (a thumb tilted over the screen): its filled shapes, in the screen's box
+              let polys: [number, number][][] | undefined;
+              if (x.type === 'vector') {
+                const pose = layerPose(x, xt, { scene: cin }).matrix;
+                polys = evaluateVector(x.props.items, xt).draws
+                  .filter((d) => d.paint.type === 'fill' && d.opacity * (d.paint.opacity ?? 1) >= 0.5)
+                  .flatMap((d) => transformPaths(d.paths, d.matrix).map((bp) => flatten(bp, { maxStep: 8 }).map(([px, py]) => apply(back, ...apply(pose, px, py)))));
+              }
+              over.push({ name: x.name, rect: { x0: Math.min(...pts.map((q) => q[0])), y0: Math.min(...pts.map((q) => q[1])), x1: Math.max(...pts.map((q) => q[0])), y1: Math.max(...pts.map((q) => q[1])) }, polys });
+            }
+            compHtml(s, st, sev.props, (x, y) => toFrame(box)(...sm(x, y)), sc.start + l.start + lt, `${l.name}: ${s.name}`, { clip, over, host: l.name });
+          }
         }
       }
     }),
   );
   return out;
+
+  /**
+   * The html layers of the precomp a comp layer shows at its local time `lt`: `outer` maps the comp layer's box to the
+   * frame (the precomp is drawn stretched into it); `screen`, when it is a device screen inside a component.
+   */
+  function compHtml(l: Extract<Layer, { type: 'comp' }>, lt: number, props: { width: number; height: number }, outer: Pt, time: number, where: string, screen?: Omit<ScreenClip, 'at'>) {
+    const comp = project.comps?.find((c) => c.id === l.props.compId);
+    if (!comp) return;
+    const sx = props.width / comp.width;
+    const sy = props.height / comp.height;
+    const ct = compTimeAt(l, lt, comp.duration, fps);
+    const inner = { id: comp.id, name: comp.name, start: 0, duration: comp.duration, layers: comp.layers } as Scene;
+    const ci = project.comps!.indexOf(comp);
+    comp.layers.forEach((h, hi) => {
+      const ht = ct - h.start;
+      if (h.type !== 'html' || !h.visible || ht < 0 || ht >= h.duration || numAt(h, 'opacity', ht, { scene: inner }) < 0.5 || blurred(h, ht, inner)) return;
+      const hev = evaluatedLayer(h, ht, { scene: inner });
+      if (hev.type !== 'html') return;
+      const m = boxToFrame(project, h, ht, inner);
+      const at: Pt = (u, v) => {
+        const [cx, cy] = m(u, v);
+        return [cx * sx, cy * sy];
+      };
+      out.push({
+        key: `f${out.length}`, path: `comps[${ci}].layers[${hi}]`, layer: `${h.name} (em "${where}")`, time: Math.round(time * 100) / 100, props: hev.props,
+        map: (u, v) => outer(...at(u, v)),
+        ...(screen ? { screen: { ...screen, at } } : {}),
+      });
+    });
+  }
 }
 
 /** visible text lines placed in the frame → cut by the frame edge (warn) or outside the 5% safe area (info) */
@@ -245,6 +342,20 @@ export function htmlFrameIssues(project: Project, samples: HtmlFrameSample[], me
       const y0 = Math.min(...pts.map((p) => p[1]));
       const y1 = Math.max(...pts.map((p) => p[1]));
       if (x1 <= 0 || y1 <= 0 || x0 >= W || y0 >= H) continue; // wholly off-frame: not seen, not cut
+      const onScreen = s.screen ? screenProblem(s.screen, line) : '';
+      if (onScreen) {
+        const id = `${s.path}|${s.layer}|${line.text}|tela`;
+        const hit = hits.get(id);
+        if (hit) hit.n++;
+        else {
+          const text = line.text.length > 40 ? `${line.text.slice(0, 39)}…` : line.text;
+          hits.set(id, { n: 1, issue: {
+            rule: 'html-overflow', severity: 'warn', path: s.path, layer: s.layer, time: s.time,
+            message: `texto "${text}" na tela de "${s.screen!.host}" ${onScreen} em ${s.time.toFixed(2)}s`,
+            fix: 'Afaste o texto das bordas da tela na comp (margem de ~40 px; nos cantos, ~80 px) e da área do que fica por cima dela (a câmera no topo, o polegar no phone-hand) — ou recolha o polegar (thumb: 0).',
+          } });
+        }
+      }
       const side = y0 < -1 ? 'topo' : y1 > H + 1 ? 'base' : x0 < -1 ? 'esquerda' : x1 > W + 1 ? 'direita' : '';
       const safe = side ? '' : y0 < my ? 'topo' : y1 > H - my ? 'base' : x0 < mx ? 'esquerda' : x1 > W - mx ? 'direita' : '';
       if (!side && !safe) continue;
@@ -265,6 +376,50 @@ export function htmlFrameIssues(project: Project, samples: HtmlFrameSample[], me
     }
   }
   return [...hits.values()].filter((h) => h.n >= 2).map((h) => h.issue);
+}
+
+/**
+ * A text line inside a device screen (in the html box) → what hides part of it: the screen's edge, its rounded corner,
+ * or something the component draws over it ('' when it reads whole). Lines wholly outside the screen are not seen.
+ */
+function screenProblem(sc: ScreenClip, line: HtmlLine): string {
+  const pts = [sc.at(line.x, line.y), sc.at(line.x + line.w, line.y), sc.at(line.x + line.w, line.y + line.h), sc.at(line.x, line.y + line.h)];
+  const b = { x0: Math.min(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), y1: Math.max(...pts.map((p) => p[1])) };
+  const c = sc.clip;
+  if (b.x1 <= c.x0 || b.y1 <= c.y0 || b.x0 >= c.x1 || b.y0 >= c.y1) return '';
+  if (b.x0 < c.x0 - 1 || b.y0 < c.y0 - 1 || b.x1 > c.x1 + 1 || b.y1 > c.y1 + 1) return 'cortado pela borda da tela';
+  // a rounded corner: the line's corner point lies outside the corner's circle
+  const r = Math.min(c.radius, (c.x1 - c.x0) / 2, (c.y1 - c.y0) / 2);
+  if (r > 0)
+    for (const [px, py, cx, cy, sx, sy] of [[b.x0, b.y0, c.x0 + r, c.y0 + r, -1, -1], [b.x1, b.y0, c.x1 - r, c.y0 + r, 1, -1], [b.x1, b.y1, c.x1 - r, c.y1 - r, 1, 1], [b.x0, b.y1, c.x0 + r, c.y1 - r, -1, 1]])
+      if ((px - cx) * sx > 0 && (py - cy) * sy > 0 && Math.hypot(px - cx, py - cy) > r + 1) return 'cortado pelo canto arredondado da tela';
+  const area = (b.x1 - b.x0) * (b.y1 - b.y0);
+  for (const o of sc.over) {
+    const ov = Math.max(0, Math.min(b.x1, o.rect.x1) - Math.max(b.x0, o.rect.x0)) * Math.max(0, Math.min(b.y1, o.rect.y1) - Math.max(b.y0, o.rect.y0));
+    if (area <= 0 || ov < 0.25 * area) continue;
+    if (!o.polys) return `coberto por "${o.name}"`;
+    // a vector: the share of a 7 × 3 grid over the line that falls in its filled shapes
+    let hit = 0;
+    for (let i = 0; i < 7; i++)
+      for (let j = 0; j < 3; j++) {
+        const px = b.x0 + ((i + 0.5) / 7) * (b.x1 - b.x0);
+        const py = b.y0 + ((j + 0.5) / 3) * (b.y1 - b.y0);
+        if (o.polys.some((poly) => inside(poly, px, py))) hit++;
+      }
+    if (hit / 21 >= 0.25) return `coberto por "${o.name}"`;
+  }
+  return '';
+}
+
+/** even-odd point in polygon */
+function inside(poly: [number, number][], x: number, y: number): boolean {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
 }
 
 /** measured problems → `html-overflow` issues (one per layer and text) */
@@ -288,7 +443,7 @@ export function htmlOverflowIssues(samples: HtmlSample[], found: { key: string; 
             ? `texto "${text}" truncado com reticências dentro da camada html`
             : `texto "${text}" coberto por outro elemento (${p.where}) dentro da camada html`,
         fix: p.kind === 'covered'
-          ? 'Tire o elemento de cima do texto (posição, z-index ou ordem no HTML) ou mova o texto para uma área livre.'
+          ? 'Tire o elemento de cima do texto (posição, z-index ou ordem no HTML) ou mova o texto para uma área livre. Sobreposição de propósito (cards empilhados)? Marque o grupo com data-ml-overlap (ou a classe ml-allow-overlap).'
           : 'Dê espaço ao texto no CSS (largura/altura maiores, fonte menor, quebra de linha) ou encurte o texto; confira a folha.',
       });
     }

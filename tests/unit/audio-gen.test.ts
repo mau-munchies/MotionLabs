@@ -7,8 +7,8 @@ import { SR, stereo } from '../../src/audio/gen/dsp';
 import { integratedLoudness, truePeak } from '../../src/audio/gen/loudness';
 import { generateMusic, MUSIC_STYLES, parseKey, STYLE_INFO } from '../../src/audio/gen/music';
 import { generateSfx, SFX_KINDS } from '../../src/audio/gen/sfx';
-import { musicAsset, sfxAsset } from '../../src/node/audioGen';
-import { createProject, readProject } from '../../src/node';
+import { beatCuts, musicAsset, sfxAsset } from '../../src/node/audioGen';
+import { createProject, readProject, writeProject } from '../../src/node';
 
 const mono = (l: Float32Array, r: Float32Array) => {
   const m = new Float32Array(l.length);
@@ -137,6 +137,86 @@ describe('musicAsset / sfxAsset (project)', () => {
       expect(sfxAsset(proj, 'pop').clip).toBeNull();
       // a sound after the end is refused (it would never play)
       expect(() => sfxAsset(proj, 'pop', { at: 12 })).toThrow(/passa do fim do vídeo/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+/** time of the strongest attack in [a, b]: the biggest rise of 5 ms log energy over the 40 ms before it */
+function attackAt(l: Float32Array, r: Float32Array, a: number, b: number): number {
+  const hop = Math.round(SR * 0.005);
+  const e: number[] = [];
+  for (let i = 0; i + hop <= l.length; i += hop) {
+    let s = 0;
+    for (let k = i; k < i + hop; k++) s += l[k] * l[k] + r[k] * r[k];
+    e.push(10 * Math.log10(s / hop + 1e-10));
+  }
+  let best = -Infinity, at = -1;
+  for (let j = Math.max(8, Math.floor(a / 0.005)); j <= Math.min(e.length - 1, Math.ceil(b / 0.005)); j++) {
+    const rise = e[j] - Math.max(...e.slice(j - 8, j));
+    if (rise > best) [best, at] = [rise, j];
+  }
+  return at * 0.005;
+}
+
+describe('moment sync (dropAt / resolveAt)', () => {
+  const FRAME = 1 / 30;
+  for (const style of ['tech', 'lofi', 'cinematic'] as const) {
+    it(`${style}: the drop and the final chord attack on the asked seconds (± 1 frame), on a fitted grid`, () => {
+      const m = generateMusic({ style, duration: 9, dropAt: 2.6, resolveAt: 6.5 });
+      expect([m.drop, m.resolveAt]).toEqual([2.6, 6.5]);
+      const [, min, max] = STYLE_INFO[style].bpm;
+      expect(m.bpm).toBeGreaterThanOrEqual(min);
+      expect(m.bpm).toBeLessThanOrEqual(max);
+      const beat = 60 / m.bpm;
+      // the drop is a downbeat of the grid, the final a whole number of beats after it
+      const bars = (2.6 - m.offset) / (beat * 4);
+      expect(Math.abs(bars - Math.round(bars))).toBeLessThan(1e-4);
+      const beats = (6.5 - 2.6) / beat;
+      expect(Math.abs(beats - Math.round(beats))).toBeLessThan(1e-4);
+      expect(Math.round(m.bpm * 1e4) / 1e4).toBe(m.bpm);
+      expect(Math.abs(attackAt(m.left, m.right, 2.45, 2.75) - 2.6)).toBeLessThanOrEqual(FRAME);
+      expect(Math.abs(attackAt(m.left, m.right, 6.35, 6.65) - 6.5)).toBeLessThanOrEqual(FRAME);
+      expect(m.lufs).toBeCloseTo(-14, 0);
+    }, 60_000);
+  }
+
+  it('one moment alone keeps the style tempo and shifts the grid onto it; bad moments are refused', () => {
+    const d = generateMusic({ style: 'tech', duration: 8, dropAt: 3.3 });
+    expect(d.bpm).toBe(124);
+    expect(d.drop).toBe(3.3);
+    expect(Math.abs(((3.3 - d.offset) / ((60 / 124) * 4)) % 1)).toBeLessThan(1e-6);
+    const r = generateMusic({ style: 'corporate', duration: 8, resolveAt: 6.1 });
+    expect(r.bpm).toBe(108);
+    expect(r.resolveAt).toBe(6.1);
+    expect(() => generateMusic({ style: 'tech', duration: 8, dropAt: 7.5 })).toThrow(/dropAt 7.5 s/);
+    expect(() => generateMusic({ style: 'tech', duration: 8, resolveAt: 7.8 })).toThrow(/resolveAt 7.8 s/);
+    expect(() => generateMusic({ style: 'tech', duration: 8, dropAt: 2, resolveAt: 6.1, bpm: 124 })).toThrow(/número inteiro de batidas/);
+  }, 60_000);
+
+  it('musicAsset: "scene:<id>" is that scene start; settings.beat gets the offset; the markers sit on the moments', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-audiogen-'));
+    try {
+      const proj = path.join(dir, 'p.motion');
+      createProject(proj, { aspect: '9:16', duration: 9 });
+      const p0 = readProject(proj);
+      // three scenes: 0–2.6 hook, 2.6–6.5 reveal, 6.5–9 cta
+      const base = p0.scenes[0];
+      p0.scenes = [
+        { ...base, id: 'hook', name: 'Hook', start: 0, duration: 2.6, layers: [] },
+        { ...base, id: 'reveal', name: 'Revelação', start: 2.6, duration: 3.9, layers: [] },
+        { ...base, id: 'cta', name: 'CTA', start: 6.5, duration: 2.5, layers: [] },
+      ];
+      writeProject(proj, p0);
+      const r = musicAsset(proj, { style: 'tech', dropAt: 'scene:reveal', resolveAt: 'scene:CTA' });
+      const p = readProject(proj);
+      expect([r.music.drop, r.music.resolveAt]).toEqual([2.6, 6.5]);
+      expect(p.settings.beat).toEqual({ bpm: r.music.bpm, offset: r.music.offset, beatsPerBar: 4 });
+      expect(p.markers.filter((m) => m.label === 'drop' || m.label === 'final').map((m) => m.time)).toEqual([2.6, 6.5]);
+      // the cuts already sit on the grid: beat-cuts leaves them alone
+      expect(beatCuts(proj).cuts).toEqual([]);
+      expect(() => musicAsset(proj, { dropAt: 'scene:nada' })).toThrow(/dropAt: cena "nada" não existe/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

@@ -5,11 +5,49 @@
  */
 import type { ModelShape } from '../../model/schema';
 import { MeshBuilder, cssLinear, defaultMaterial, type MeshData, type MeshMaterial } from './mesh';
-import { box, cylinder, lathe, merge, sphere, torus, torusKnot, transform, type Geometry } from './primitives';
+import { box, cylinder, lathe, merge, roundedPanel, roundedRing, roundedSlab, slabFace, sphere, torus, torusKnot, transform, type Geometry } from './primitives';
+
+/** materials: 0 = body (props.color), 1 = accent (props.accentColor: cap, lid, band, stone, camera), 2 = screen, 3 = black glass */
+export const MAT = { body: 0, accent: 1, screen: 2, glass: 3 } as const;
+
+/** the phone's screen: the size of a phone-frame screen comp (564 × 1204), in model units */
+export const PHONE_SCREEN = { w: 0.94, h: 0.94 / (564 / 1204), r: 0.11 };
+
+/** a phone: rounded body with a soft edge, black glass front, the screen panel, the island, the camera block */
+function phone(): [Geometry, number][] {
+  const S = PHONE_SCREEN;
+  const W = S.w + 0.1, H = S.h + 0.12, D = 0.1, R = 0.16;
+  const face = slabFace(W, H, D, R);
+  const half = D / 2;
+  const top = S.h / 2;
+  const out: [Geometry, number][] = [
+    [roundedSlab(W, H, D, R), MAT.body],
+    [roundedPanel(face.w, face.h, face.r, -half, true), MAT.body],
+    // the black glass is a bezel around the screen (not a panel under it: no hidden overdraw in the depth buffer)
+    [roundedRing(face, S, half), MAT.glass],
+    // the screen, its uv 0..1 = the screen comp
+    [roundedPanel(S.w, S.h, S.r, half), MAT.screen],
+    // the island at the top of the screen
+    [transform(roundedPanel(0.25, 0.07, 0.035, half + 0.004), { translate: [0, top - 0.075, 0] }), MAT.glass],
+    // side buttons
+    [transform(box(0.02, 0.2, 0.03), { translate: [W / 2 + 0.002, top - 0.45, 0] }), MAT.accent],
+    [transform(box(0.02, 0.13, 0.03), { translate: [-W / 2 - 0.002, top - 0.38, 0] }), MAT.accent],
+    [transform(box(0.02, 0.13, 0.03), { translate: [-W / 2 - 0.002, top - 0.56, 0] }), MAT.accent],
+  ];
+  // the camera block on the back (top left seen from behind = top right seen from the front)
+  const bx = W / 2 - 0.27, by = H / 2 - 0.27, bz = -half - 0.012;
+  out.push([transform(merge(roundedSlab(0.4, 0.4, 0.024, 0.11, 0.8), roundedPanel(slabFace(0.4, 0.4, 0.024, 0.11, 0.8).w, slabFace(0.4, 0.4, 0.024, 0.11, 0.8).h, slabFace(0.4, 0.4, 0.024, 0.11, 0.8).r, -0.012, true)),
+    { translate: [bx, by, bz] }), MAT.accent]);
+  for (const [lx, ly] of [[0.08, 0.08], [0.08, -0.08], [-0.08, 0.08]] as const)
+    out.push([transform(cylinder(0.062, 0.062, 0.03, 40), { rotate: [90, 0, 0], translate: [bx + lx, by + ly, bz - 0.024] }), MAT.glass]);
+  return out;
+}
 
 /** material 0 = body (props.color), material 1 = accent (props.accentColor: cap, lid, band, stone) */
-function parts(shape: ModelShape): [Geometry, Geometry | null] {
+function parts(shape: ModelShape): [Geometry, Geometry | null] | [Geometry, number][] {
   switch (shape) {
+    case 'celular':
+      return phone();
     case 'frasco': {
       const pts: [number, number][] = [[0, -1]];
       const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n: number) => {
@@ -50,13 +88,17 @@ const cache = new Map<ModelShape, MeshData>();
 export function builtinMesh(shape: ModelShape): MeshData {
   let m = cache.get(shape);
   if (!m) {
-    const [body, accent] = parts(shape);
+    const list = parts(shape);
     const b = new MeshBuilder();
     const add = (g: Geometry, mat: number) => b.add(Float32Array.from(g.positions), g.normals ? Float32Array.from(g.normals) : null,
       g.uvs ? Float32Array.from(g.uvs) : null, Uint32Array.from(g.indices), mat);
-    add(body, 0);
-    if (accent) add(accent, 1);
-    m = b.build([defaultMaterial(), defaultMaterial()], []);
+    if (Array.isArray(list[0])) for (const [g, mat] of list as [Geometry, number][]) add(g, mat);
+    else {
+      const [body, accent] = list as [Geometry, Geometry | null];
+      add(body, MAT.body);
+      if (accent) add(accent, MAT.accent);
+    }
+    m = b.build([defaultMaterial(), defaultMaterial(), defaultMaterial(), defaultMaterial()], []);
     cache.set(shape, m);
   }
   return m;
@@ -68,12 +110,17 @@ const FINISH: Record<string, { metallic: number; roughness: number }> = {
   metal: { metallic: 1, roughness: 0.3 },
 };
 
-/** the shape with this frame's materials */
-export function builtinModel(shape: ModelShape, p: { color: string; accentColor: string; finish: string }): MeshData {
+/**
+ * The shape with this frame's materials. `screen`: texture index of the phone's screen (null = screen off, black);
+ * it is unlit — it shows its pixels as they are, with only the glass highlights on top.
+ */
+export function builtinModel(shape: ModelShape, p: { color: string; accentColor: string; finish: string }, screen: number | null = null): MeshData {
   const mesh = builtinMesh(shape);
   const c = cssLinear(p.color) ?? [0.8, 0.8, 0.8], a = cssLinear(p.accentColor) ?? [0.8, 0.6, 0.2];
   const f = FINISH[p.finish] ?? FINISH.brilhante;
   const body: MeshMaterial = { ...defaultMaterial(), name: 'corpo', color: [c[0], c[1], c[2], 1], ...f };
   const accent: MeshMaterial = { ...defaultMaterial(), name: 'detalhe', color: [a[0], a[1], a[2], 1], metallic: 1, roughness: p.finish === 'fosco' ? 0.45 : 0.28 };
-  return { ...mesh, materials: [body, accent] };
+  const display: MeshMaterial = { ...defaultMaterial(), name: 'tela', color: screen === null ? [0.004, 0.004, 0.006, 1] : [1, 1, 1, 1], texture: screen, roughness: 0.08, unlit: true };
+  const glass: MeshMaterial = { ...defaultMaterial(), name: 'vidro', color: [0.005, 0.005, 0.007, 1], roughness: 0.08 };
+  return { ...mesh, materials: [body, accent, display, glass] };
 }

@@ -80,3 +80,64 @@ describe('planBeatCuts / applyBeatCuts', () => {
     expect(plan.notes.some((n) => /ficou/.test(n))).toBe(true);
   });
 });
+
+describe('beat cuts with keep', () => {
+  it('kept scenes keep their length; the last scene not kept absorbs; the scene table is what apply produces', () => {
+    const p = demo();
+    p.settings.beat = { bpm: 124, offset: 0, beatsPerBar: 4 };
+    p.audio = planTransitionSfx(p).add.map((s) => audioTrack('as_x', { role: 'sfx', start: s.at, alignPeak: true }));
+    const total = p.scenes.reduce((s, c) => s + c.duration, 0);
+    const cta = { start: p.scenes[2].start, duration: p.scenes[2].duration };
+    const plan = planBeatCuts(p, { keep: ['c'] });
+    expect(plan.absorb).toBe(2);
+    // the cut at the end of the absorbing scene stays: only 1 → 2 moves
+    expect(plan.cuts.map((c) => c.scene)).toEqual([1]);
+    expect(plan.scenes[2]).toMatchObject({ scene: 3, kept: true, changed: false, start: cta.start, duration: cta.duration });
+    expect(plan.scenes.map((s) => s.id)).toEqual(p.scenes.map((s) => s.id));
+    applyBeatCuts(p, plan);
+    expect(p.scenes.map((s) => [s.start, s.duration])).toEqual(plan.scenes.map((s) => [s.start, s.duration]));
+    expect(p.scenes.reduce((s, c) => s + c.duration, 0)).toBeCloseTo(total, 6);
+    expect(p.scenes[2].duration).toBe(cta.duration);
+    // every sound is still on its moment
+    const moments = soundMoments(p).map((m) => m.at);
+    expect(p.audio.map((c) => c.start).sort((a, b) => a - b)).toEqual(moments.sort((a, b) => a - b));
+  });
+
+  it('keep takes ids, names or 1-based numbers; unknown ones are an error; all kept = nothing moves', () => {
+    const p = demo();
+    p.settings.beat = { bpm: 124, offset: 0, beatsPerBar: 4 };
+    const byName = planBeatCuts(p, { keep: ['c'] }).scenes;
+    expect(planBeatCuts(p, { keep: [3] }).scenes).toEqual(byName);
+    expect(planBeatCuts(p, { keep: ['3'] }).scenes).toEqual(byName);
+    expect(planBeatCuts(p, { keep: [p.scenes[2].id] }).scenes).toEqual(byName);
+    expect(() => planBeatCuts(p, { keep: ['cta'] })).toThrow(/keep: cena "cta" não existe/);
+    expect(() => planBeatCuts(p, { keep: [0] })).toThrow(/keep: cena "0"/);
+    // the first scene kept: its cut cannot move, the next one still can
+    const first = planBeatCuts(p, { keep: [1] });
+    expect(first.cuts.every((c) => c.scene !== 1)).toBe(true);
+    expect(first.scenes[0].duration).toBe(p.scenes[0].duration);
+    const all = planBeatCuts(p, { keep: [1, 2, 3] });
+    expect(all.cuts).toEqual([]);
+    expect(all.scenes.every((s) => !s.changed)).toBe(true);
+  });
+});
+
+describe('reveal accent (sfx-auto)', () => {
+  it('a soft impact on the reveal, on top of the whoosh of that cut; riser-hit adds a riser peaking there; idempotent', () => {
+    const p = demo();
+    const hit = planTransitionSfx(p, { reveal: { at: 3.1 } });
+    expect(hit.add.filter((s) => s.at === 3.1).map((s) => s.kind).sort()).toEqual(['impact', 'whoosh']);
+    const rh = planTransitionSfx(p, { reveal: { at: 3.1, style: 'riser-hit' } });
+    expect(rh.add.filter((s) => s.key.startsWith('reveal:')).map((s) => [s.kind, s.at])).toEqual([['riser', 3.1], ['impact', 3.1]]);
+    // second run, with the clips in place (the impact/riser assets are named sfx-impact-…/sfx-riser-…)
+    p.assets.push({ id: 'as_imp', originalName: 'sfx-impact-1_2s-b40-s311.wav' } as Project['assets'][number]);
+    p.assets.push({ id: 'as_ris', originalName: 'sfx-riser-1_6s-b50-s311.wav' } as Project['assets'][number]);
+    p.audio = [
+      ...rh.add.filter((s) => !s.key.startsWith('reveal:')).map((s) => audioTrack('as_x', { role: 'sfx', start: s.at, alignPeak: true })),
+      audioTrack('as_imp', { role: 'sfx', start: 3.1, alignPeak: true }),
+      audioTrack('as_ris', { role: 'sfx', start: 3.1, alignPeak: true }),
+    ];
+    expect(planTransitionSfx(p, { reveal: { at: 3.1, style: 'riser-hit' } }).add).toEqual([]);
+    expect(() => planTransitionSfx(p, { reveal: { at: 20 } })).toThrow(/reveal: 20 s fica fora do vídeo/);
+  });
+});

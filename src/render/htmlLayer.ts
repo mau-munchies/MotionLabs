@@ -7,6 +7,7 @@
  */
 import type { HtmlProps, Project } from '../model/schema';
 import type { AssetRegistry, UsedText } from './assets';
+import { expandIcons } from '../vector/icons';
 
 const FREEZE = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent}';
 
@@ -17,12 +18,16 @@ export function htmlKey(layerId: string, p: HtmlProps, k: number): string {
   return `${layerId}|${k}|${p.width}x${p.height}|${p.html}|${p.css}|${JSON.stringify(p.vars)}`;
 }
 
-/** `{{name}}` → the var (escaped); `{{asset:id}}` → data URL (resolved by `asset`) */
-async function substitute(text: string, vars: HtmlProps['vars'], asset: (id: string) => Promise<string>, escape: boolean): Promise<string> {
+/**
+ * `{{name}}` → the var (escaped); `{{asset:id}}` → data URL (resolved by `asset`); in the markup, `{{icon:bolt}}` /
+ * `{{icon:bolt:solid}}` → a built-in vector icon, inline <svg> 1em across in currentColor (before the vars: an
+ * unknown icon name stays as written)
+ */
+export async function substitute(text: string, vars: HtmlProps['vars'], asset: (id: string) => Promise<string>, escape: boolean): Promise<string> {
   const ids = [...text.matchAll(/\{\{\s*asset:([\w-]+)\s*\}\}/g)].map((m) => m[1]);
   const urls = new Map<string, string>();
   for (const id of new Set(ids)) urls.set(id, await asset(id));
-  return text
+  return (escape ? expandIcons(text) : text)
     .replace(/\{\{\s*asset:([\w-]+)\s*\}\}/g, (_, id) => urls.get(id) ?? '')
     .replace(/\{\{\s*([\w-]+)\s*(?::\s*(\d+)\s*)?(?::\s*([A-Za-z]{2,3}(?:-[A-Za-z]{2})?)\s*)?\}\}/g, (all, name: string, dec?: string, locale?: string) => {
       if (!(name in vars)) return all;

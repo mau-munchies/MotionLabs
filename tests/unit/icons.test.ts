@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { icon, layer, project, scene } from '../../src/sdk';
 import { ProjectSchema, type VectorItem } from '../../src/model/schema';
 import { parseSvg } from '../../src/vector/svg';
+import { iconSvg } from '../../src/vector/icons';
 
 const ICON_NAMES = icon.names;
 
@@ -68,6 +69,24 @@ describe('icon.*', () => {
       expect(doc.found).toBe(true);
       expect(doc.shapes.length, n).toBe(s.split('<path ').length - 1);
     }
+  });
+
+  it('html layers: {{icon:…}} becomes a 1em currentColor <svg> in the markup, before the vars', async () => {
+    const { substitute } = await import('../../src/render/htmlLayer');
+    const asset = async (id: string) => `data:x/${id}`;
+    const out = await substitute('<b>{{icon:check}} {{ icon:bolt:solid }} {{icon:rocket}} {{label}} <img src="{{asset:logo}}"></b>', { label: 'a<b', icon: 'v' }, asset, true);
+    const svgs = out.match(/<svg [^]*?<\/svg>/g) ?? [];
+    expect(svgs.length).toBe(2);
+    expect(svgs[0]).toContain('width="1em"');
+    expect(svgs[0]).toContain('stroke="currentColor"');
+    expect(svgs[0]).not.toContain('fill="currentColor"');
+    expect(svgs[1]).toContain('fill="currentColor"');
+    expect(svgs[0]).toBe(iconSvg('check', { size: '1em' }).replace('<svg ', '<svg style="vertical-align:-0.125em" '));
+    expect(out).toContain('{{icon:rocket}}'); // unknown: stays as written
+    expect(out).toContain('a&lt;b');
+    expect(out).toContain('src="data:x/logo"');
+    // css is not markup: no expansion there
+    expect(await substitute('content:"{{icon:check}}"', {}, asset, false)).toBe('content:"{{icon:check}}"');
   });
 
   it('refuses unknown names and bad sizes with readable errors', () => {

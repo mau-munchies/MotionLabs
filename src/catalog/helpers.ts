@@ -159,6 +159,54 @@ export const blockWidth = (ctx: { width: number; height: number }) => {
 /** smallest headline size: 8% of the frame height (a title under it reads as a caption in Reels) */
 export const titleMin = (ctx: { width: number; height: number }) => Math.round(ctx.height * 0.08);
 
+/**
+ * A text recipe's size: an explicit px size as given; 0 = automatic — the recipe's design size (px for a 1080 frame)
+ * scaled to the frame, never under the title size (154 px in 9:16; a fixed 96 px read as a caption there). `floor`
+ * replaces the title size for text that is not a title (a caption).
+ */
+export function autoSize(ctx: { width: number; height: number }, size: number, design: number, floor = titleMin(ctx)): number {
+  if (size > 0) return size;
+  return Math.max(Math.round((design * Math.min(ctx.width, ctx.height)) / 1080), floor);
+}
+
+/**
+ * A headline that keeps its size: in a tall frame it breaks into 2–3 balanced lines before it shrinks (one long line
+ * shrunk to fit a 9:16 width read as small print); elsewhere — or when the author wrote their own "\n" — it only
+ * shrinks to fit. No line is a lone word while the others have several (no widow). `charWidth` for monospace fonts.
+ */
+export function wrapHeadline(content: string, size: number, maxWidth: number, tall: boolean, font?: TextFont, charWidth?: number): { text: string; size: number } {
+  const w = (s: string) => textSize(s, size, 1, charWidth, font).width;
+  const words = content.trim().split(/\s+/);
+  // the author's own breaks stay — unless, in a tall frame, they would shrink the headline (breaks chosen for a wide frame)
+  const own = content.includes('\n') && (!tall || w(content) <= maxWidth);
+  if (!tall || own || words.length < 2) return { text: content, size: fitSize(content, size, maxWidth, charWidth, font) };
+  const n = words.length;
+  const line = (a: number, b: number) => words.slice(a, b).join(' ');
+  // fewest lines that keep ≥ 92% of the size: "menos esforço, / mais motion" a little smaller reads better than
+  // "menos / esforço, / mais motion" at full size
+  const options: { lines: string[]; width: number }[] = [];
+  for (let L = 1; L <= Math.min(3, n); L++) {
+    // every way to cut n words into L lines (n is small: a headline)
+    const cuts: number[][] = L === 1 ? [[]] : L === 2 ? words.slice(1).map((_, i) => [i + 1]) : [];
+    if (L === 3) for (let i = 1; i < n - 1; i++) for (let j = i + 1; j < n; j++) cuts.push([i, j]);
+    let pick: { lines: string[]; width: number } | null = null;
+    for (const c of cuts) {
+      const bounds = [0, ...c, n];
+      const counts = bounds.slice(1).map((b, k) => b - bounds[k]);
+      // no lone word on a line when there are words enough for two per line
+      if (L > 1 && n >= 2 * L && counts.some((k) => k < 2)) continue;
+      const lines = bounds.slice(1).map((b, k) => line(bounds[k], b));
+      const width = Math.max(...lines.map(w));
+      if (!pick || width < pick.width - 1e-6) pick = { lines, width };
+    }
+    if (pick) options.push(pick);
+  }
+  const keep = (o: { width: number }) => Math.min(1, maxWidth / o.width);
+  const chosen = options.find((o) => keep(o) >= 0.92) ?? options.reduce((a, o) => (keep(o) > keep(a) ? o : a), options[0]);
+  const text = (chosen?.lines ?? [content]).join('\n');
+  return { text, size: fitSize(text, size, maxWidth, charWidth, font) };
+}
+
 /** smallest readable text for the frame (the lint's tiny-text rule: 3% of the height in portrait, 2.5% otherwise, plus margin) */
 export const minText = (ctx: { width: number; height: number }) => Math.ceil((ctx.height > ctx.width ? 0.031 : 0.026) * ctx.height);
 

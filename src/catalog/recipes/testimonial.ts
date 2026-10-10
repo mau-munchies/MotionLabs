@@ -115,6 +115,13 @@ function parseCounter(s: string): { prefix: string; value: number; decimals: num
   return { prefix: m[1], value: Number(int.replace(/\./g, '') + (frac ? `.${frac}` : '')), decimals: frac.length, suffix: m[3] };
 }
 
+/** where the live counter starts: ~70% of the final value (never a "+0"); tiny values just show (nothing to count) */
+function counterFrom(value: number, decimals: number): number {
+  const k = 10 ** decimals;
+  const from = Math.round(value * 0.7 * k) / k;
+  return from > 0 && value >= 2 ? from : value;
+}
+
 const testimonialRich = recipe({
   id: 'testimonial-rich', name: 'Depoimento rico', category: 'cena', tags: ['cena', 'depoimento', 'prova social', 'avaliação', 'estrelas', 'citação', 'marca-texto', 'contador'], energy: 'média',
   description: 'Card grande de depoimento: estrelas que estouram uma a uma, a frase em letras grandes palavra a palavra com marca-texto se desenhando atrás do trecho escolhido, autor com avatar e cargo, e um contador ao vivo opcional.',
@@ -157,9 +164,9 @@ const testimonialRich = recipe({
     const nStars = Math.round(p.rating);
     const read = 0.4 + 0.05 * p.quote.replace(/\s+/g, '').length;
     const pace = (start: number) => Math.min(0.07, (D - 0.3 - read - start - 0.5) / Math.max(1, words.length - 1));
-    // the quote waits for the stars to land; a tight scene starts it while they still pop
-    const late = 0.15 + nStars * 0.1 + 0.15;
-    const d0 = pace(late) >= 0.035 ? late : 0.45;
+    // the quote starts with the card, while the stars still pop (waiting for them left the card ~0.4 s without its
+    // message — agent round 2); the stars are a quick accent above it
+    const d0 = 0.3;
     const st = pace(d0);
     const room = D - 0.3 - read - d0 - 0.5;
     if (room < 0 || st < 0.015)
@@ -362,7 +369,8 @@ const testimonialRich = recipe({
       const shift = dot * 1.7; // the dot + its gap sit left of the number: the pair stays centered
       const counter = cnt
         ? L.procedural('chart.counter', { name: 'Contador', parent: cardId, x: ccx + shift, y: cy, width: colW - shift * 2, height: numSize * 1.6, keys: { opacity: move(tC - 0.05, 0.3, 0, 1, E.out) },
-          params: { from: 0, to: cnt.value, decimals: cnt.decimals, prefix: cnt.prefix, suffix: split ? '' : cnt.suffix, separator: '.', decimalMark: ',', size: numSize, weight: 800, font: 'Inter',
+          // it starts from a plausible ~70% of the final value: "+0 na lista de espera" on screen reads as an empty list (QA R-31)
+          params: { from: counterFrom(cnt.value, cnt.decimals), to: cnt.value, decimals: cnt.decimals, prefix: cnt.prefix, suffix: split ? '' : cnt.suffix, separator: '.', decimalMark: ',', size: numSize, weight: 800, font: 'Inter',
             color: p.color, duration: Math.min(1.8, Math.max(0.6, D - tC - 0.6)), delay: tC, pop: false, fit: true } })
         : L.text(numText, { name: 'Contador', parent: cardId, x: ccx + shift, y: cy, size: Math.min(C, fitSize(numText, C, colW - shift * 2, undefined, NAME_FONT)), weight: 800, color: p.color,
           keys: { opacity: move(tC, 0.4, 0, 1, E.out) } });

@@ -506,6 +506,12 @@ export function validateProject(data: unknown): { ok: true; project: Project } |
         layerIds.add(l.id);
         if (l.type === 'image' && !assetIds.has(l.props.assetId))
           issues.push({ path: `${c.at}.layers[${li}].props.assetId`, message: `asset inexistente: ${l.props.assetId}` });
+        if (l.type === 'model' && l.props.screen) {
+          if (!project.comps.some((cp) => cp.id === l.props.screen))
+            issues.push({ path: `${c.at}.layers[${li}].props.screen`, message: `composição da tela inexistente: ${l.props.screen} (crie-a em comps — 564×1204 enche a tela do celular)` });
+          else if (l.props.assetId || l.props.shape !== 'celular')
+            issues.push({ path: `${c.at}.layers[${li}].props.screen`, message: 'props.screen (tela viva) só vale para a forma pronta shape: "celular" (sem assetId)' });
+        }
         if (l.type === 'model' && !l.props.assetId && !l.props.shape)
           issues.push({ path: `${c.at}.layers[${li}].props`, message: 'camada model sem modelo: informe assetId (um .glb/.obj importado) ou shape (frasco, lata, caixa, esfera, joia, anel)' });
         if (l.type === 'model' && l.props.assetId) {

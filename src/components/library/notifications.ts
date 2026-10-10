@@ -21,7 +21,8 @@ function notificationLayout(p: Record<string, any>, t: number) { // eslint-disab
 
 function notificationReflow(p: Record<string, any>, t: number, out: number, end: number): LayerSpec[] { // eslint-disable-line @typescript-eslint/no-explicit-any
   const g = notificationLayout(p, t);
-  const panel = p.dark ? '#1C1C1EEE' : '#F2F2F7F2';
+  // opaque: what is behind a banner must not read through it (QA blind round 2: the app's balance showed under it)
+  const panel = p.dark ? '#1C1C1E' : '#F2F2F7';
   const ink = p.dark ? '#ffffff' : '#111111';
   const sub = p.dark ? '#ffffffA0' : '#3C3C4399';
   const lift = g.bottom + 40;
@@ -126,7 +127,8 @@ export const iosNotification: ComponentModule = {
     const t = clampN(p.textScale, 1, 2, 1);
     if (t !== 1) return notificationReflow(p, t, out, end);
     const cy = 160;
-    const panel = p.dark ? '#1C1C1EEE' : '#F2F2F7F2';
+    // opaque: what is behind a banner must not read through it (QA blind round 2: the app's balance showed under it)
+    const panel = p.dark ? '#1C1C1E' : '#F2F2F7';
     const ink = p.dark ? '#ffffff' : '#111111';
     const sub = p.dark ? '#ffffffA0' : '#3C3C4399';
     const drop = (y: number) => ({ y: [kf(0, y - 340, ease.spring(190, 20)), kf(0.7, y), kf(out, y, ease.expoIn), kf(end, y - 340)] });

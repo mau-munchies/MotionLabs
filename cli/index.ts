@@ -41,12 +41,15 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
       --set-beat                 também grava a grade de batidas em settings.beat
   audio music <pasta>            trilha sintetizada, sem licença (--style lofi|tech|corporate|trap|cinematic --bpm N --key "A minor"
                                  --seed N --duration s --volume v --no-add): WAV em assets/, clipe de música, settings.beat e marcadores
+                                 · --drop-at scene:<id>|s (drop na revelação) --resolve-at scene:<id>|s (acorde final no CTA)
   audio sfx <pasta> <tipo>       efeito sintetizado (whoosh|swoosh|pop|click|riser|impact|ding; --at s --duration s
                                  --brightness 0-1 --pitch semitons --seed N --volume v): com --at, o pico cai em --at
   audio styles                   estilos de trilha e tipos de efeito, com BPM/duração padrão
   audio sfx-auto <pasta>         som que acompanha a imagem: whoosh em cada transição com cobertura, clique em cada
                                  clique de cursor (sfx com alignPeak; não duplica) · --dry-run · --cuts (também cortes secos)
+                                 · --reveal scene:<id>|s (impacto suave na revelação) --reveal-style hit|riser-hit
   audio beat-cuts <pasta>        propõe levar os cortes de cena para a batida (settings.beat); --apply grava · --every beat|half|bar
+                                 · --keep cta,3 (ids ou números: cenas que não mudam de duração); mostra a tabela de tempos novos
   procedural list [--dir <pasta>] [--all]      procedurais disponíveis (embutidos + do projeto) e parâmetros
   procedural test <arquivo.js|nome> [--params JSON] [--seed n] [--stills saida.png] [--dir <pasta>]
                                  compila, testa determinismo e (com --stills) renderiza uma folha de frames
@@ -128,6 +131,11 @@ async function main() {
       'no-add': { type: 'boolean', default: false },
       apply: { type: 'boolean', default: false },
       cuts: { type: 'boolean', default: false },
+      keep: { type: 'string' },
+      'drop-at': { type: 'string' },
+      'resolve-at': { type: 'string' },
+      reveal: { type: 'string' },
+      'reveal-style': { type: 'string' },
       'no-background': { type: 'boolean', default: false },
       'no-embed': { type: 'boolean', default: false },
       format: { type: 'string' },
@@ -563,7 +571,9 @@ async function main() {
         const gen = await import('../src/node/audioGen');
         const dir = resolveProjectDir(need(1, 'a pasta do projeto'));
         if (args[0] === 'sfx-auto') {
-          const r = gen.sfxForTransitions(dir, { dryRun: !!o['dry-run'], cuts: !!o.cuts });
+          const revealStyle = (o['reveal-style'] ?? 'hit') as 'hit' | 'riser-hit';
+          if (!['hit', 'riser-hit'].includes(revealStyle)) throw new UsageError(`--reveal-style: use hit ou riser-hit (veio "${o['reveal-style']}")`);
+          const r = gen.sfxForTransitions(dir, { dryRun: !!o['dry-run'], cuts: !!o.cuts, reveal: o.reveal, revealStyle });
           const line = (s: { kind: string; at: number; reason: string }) => `  ${s.at.toFixed(2)}s  ${s.kind.padEnd(7)} ${s.reason}`;
           const lines = [
             `${o['dry-run'] ? 'Simulação (nada foi gravado): ' : ''}${r.add.length} efeito(s) ${o['dry-run'] ? 'a pôr' : 'postos'} (sfx com alignPeak, volume baixo)`,
@@ -576,13 +586,16 @@ async function main() {
         }
         const every = (o.every ?? 'beat') as 'beat' | 'half' | 'bar';
         if (!['beat', 'half', 'bar'].includes(every)) throw new UsageError(`--every: use beat, half ou bar (veio "${o.every}")`);
-        const r = gen.beatCuts(dir, { apply: !!o.apply, every });
+        const keep = o.keep ? String(o.keep).split(',').map((k) => k.trim()).filter(Boolean) : undefined;
+        const r = gen.beatCuts(dir, { apply: !!o.apply, every, keep });
+        const fmtS = (v: number) => v.toFixed(2);
         const lines = [
           `Grade: ${r.grid.bpm} BPM, 1º tempo ${r.grid.offset}s, passo ${r.grid.step}s (${every})`,
-          ...(r.cuts.length ? r.cuts.map((c) => `  corte cena ${c.scene} → ${c.scene + 1}: ${c.from}s → ${c.to}s (${c.delta > 0 ? '+' : ''}${c.delta}s)`) : ['  todos os cortes já caem na grade']),
+          ...(r.cuts.length ? r.cuts.map((c) => `  corte cena ${c.scene} → ${c.scene + 1}: ${c.from}s → ${c.to}s (${c.delta > 0 ? '+' : ''}${c.delta}s)`) : ['  todos os cortes já caem na grade (ou estão protegidos)']),
           ...r.durations.map((d) => `  cena ${d.scene}: ${d.from} → ${d.to} s${d.to < d.from ? ' (encurta: confira o tempo de leitura)' : ''}`),
           ...r.notes.map((n) => `  · ${n}`),
-          r.cuts.length ? (r.applied ? 'Aplicado (project.json gravado).' : 'Só a proposta: rode de novo com --apply para mudar os cortes.') : '',
+          r.cuts.length ? (r.applied ? 'Aplicado (project.json gravado). Tempos das cenas daqui em diante:' : 'Só a proposta: rode de novo com --apply para mudar os cortes. Tempos que as cenas teriam:') : '',
+          ...(r.cuts.length ? ['  cena  id                início   duração', ...r.scenes.map((c) => `  ${String(c.scene).padStart(4)}  ${c.id.slice(0, 16).padEnd(16)}  ${fmtS(c.start).padStart(6)}s  ${fmtS(c.duration).padStart(6)}s${c.kept ? '  (protegida)' : c.changed ? '  *' : ''}`)] : []),
         ].filter(Boolean);
         out(json, lines.join('\n'), r);
         return;
@@ -603,12 +616,13 @@ async function main() {
         if (args[0] === 'music') {
           const style = (o.style ?? 'tech') as (typeof gen.MUSIC_STYLES)[number];
           if (!gen.MUSIC_STYLES.includes(style)) throw new UsageError(`--style: use ${gen.MUSIC_STYLES.join(', ')} (veio "${o.style}")`);
-          const r = gen.musicAsset(dir, { style, bpm: num(o.bpm), key: o.key, seed: num(o.seed), duration: num(o.duration), volume: num(o.volume), add: !o['no-add'] });
+          const r = gen.musicAsset(dir, { style, bpm: num(o.bpm), key: o.key, seed: num(o.seed), duration: num(o.duration), volume: num(o.volume), add: !o['no-add'], dropAt: o['drop-at'], resolveAt: o['resolve-at'] });
           const m = r.music;
+          const bpmTxt = Number.isInteger(m.bpm) ? String(m.bpm) : m.bpm.toFixed(2);
           const lines = [
-            `Trilha ${m.style} · ${m.bpm} BPM · ${m.key} · ${m.duration} s · semente ${m.seed} → ${r.asset.id}  ${r.asset.originalName}`,
+            `Trilha ${m.style} · ${bpmTxt} BPM · ${m.key} · ${m.duration} s · semente ${m.seed} → ${r.asset.id}  ${r.asset.originalName}`,
             `  ${m.drop > 0 ? `intro 0–${m.drop}s · drop em ${m.drop}s · ` : ''}final (acorde de resolução) em ${m.resolveAt}s · ${m.lufs} LUFS · pico ${m.truePeakDb} dBTP`,
-            r.clip ? `  no projeto: clipe ${r.clip.id} (música; trilhas geradas antes saíram), settings.beat = ${m.bpm} BPM / 1º tempo 0, ${m.drop > 0 ? 'marcadores "drop" e "final"' : 'marcador "final" (curta demais para intro)'}` : '  só o asset (--no-add): use audioTrack(asset) no projeto',
+            r.clip ? `  no projeto: clipe ${r.clip.id} (música; trilhas geradas antes saíram), settings.beat = ${bpmTxt} BPM / 1º tempo ${m.offset}s, ${m.drop > 0 ? 'marcadores "drop" e "final"' : 'marcador "final" (curta demais para intro)'}` : '  só o asset (--no-add): use audioTrack(asset) no projeto',
           ];
           out(json, lines.join('\n'), r);
           return;

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { ease, encodePng, kf, layer, mesh, project, scene, type Asset } from '../../src/sdk';
+import { comp, ease, encodePng, kf, layer, mesh, project, scene, type Asset } from '../../src/sdk';
 import type { Project } from '../../src/model/schema';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -214,4 +214,65 @@ test('editor: a dropped .glb becomes a model layer; the panel edits fit, lights 
       layer: p.scenes[0].layers.some((l) => l.type === 'model' && l.props.assetId === id('caixa.obj')),
     };
   }), { timeout: 60_000 }).toEqual({ obj: true, mtl: true, layer: true });
+});
+
+/** a phone (built-in shape, no files) whose screen is a composition with shapes, text and an html layer */
+function phoneFixture(): { dir: string; project: Project } {
+  const SW = 564, SH = 1204;
+  const ui = comp('Tela', { width: SW, height: SH, duration: 2, id: 'cp_tela' }, [
+    layer.rect({ name: 'Fundo', x: SW / 2, y: SH / 2, width: SW, height: SH, color: '#F4F5F8' }),
+    layer.rect({ name: 'Barra', x: 40, y: 300, width: 480, height: 60, radius: 30, color: '#3EC5FF', anchorX: 0, keys: { scaleX: [kf(0, 0.1), kf(2, 1)] } }),
+    layer.text('Hoje', { name: 'Título', x: SW / 2, y: 160, size: 96, weight: 800, color: '#14213D' }),
+    layer.html('<div class="c">{{n:0}}</div>', { name: 'Contador', x: SW / 2, y: 700, width: 400, height: 200, vars: { n: 0 },
+      css: '.c{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font:800 120px Inter;color:#14213D}', keys: { 'props.vars.n': [kf(0, 0), kf(2, 99)] } }),
+  ]);
+  const p = project({ name: 'celular', width: W, height: H, fps: 30, background: '#101218', comps: [ui], scenes: [scene('s', 1, [
+    layer.camera({ mode: '3d', keys: { orbitY: [kf(0, -10, ease.inOut), kf(1, 10)] } }),
+    layer.model({ shape: 'celular' }, { name: 'celular', x: 320, y: 180, width: 300, height: 330, screen: ui, color: '#2B2F38', accentColor: '#C9CCD3', finish: 'metal',
+      rotationX: 6, keys: { rotationY: [kf(0, -30), kf(1, 30)] } }),
+  ])] });
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'motionlabs-phone-')), 'celular.motion');
+  cliJson('init', dir, '--aspect', '16:9', '--duration', '1');
+  fs.writeFileSync(path.join(dir, 'project.json'), JSON.stringify(p, null, 2));
+  expect(cliJson('validate', dir)).toEqual({ ok: true });
+  return { dir, project: p };
+}
+
+test('phone with a live screen: the screen comp (html inside) is drawn every frame, deterministic, preview = export, MP4 = export', async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  const { dir, project: p } = phoneFixture();
+  await exportPage(page, p, dir);
+  const a = await exportPixels(page, 0.5);
+  await exportPixels(page, 0.1);
+  expect(rgbDiff(a, await exportPixels(page, 0.5))).toBe(0);
+  // the screen is lit (the comp's light background), not the black of a switched-off screen
+  expect(mean(a, W, 305, 120, 335, 160)).toBeGreaterThan(150);
+  // the screen content moves with time (the bar grows, the html counter counts)
+  expect(rgbDiff(a, await exportPixels(page, 0.9))).toBeGreaterThan(500);
+
+  const editor = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+  await editor.goto('/');
+  await expect(editor.getByTestId('preview-canvas')).toBeVisible({ timeout: 120_000 });
+  await editor.evaluate(({ p, dir }) => {
+    const s = (window as unknown as { __editor: { getState: () => { loadProject: (p: unknown, w: string, d: string) => void; setTime: (t: number) => void } } }).__editor.getState();
+    s.loadProject(p, dir, dir);
+    s.setTime(0.5);
+  }, { p: JSON.parse(JSON.stringify(p)), dir });
+  await expect.poll(async () => {
+    const pv = await previewPixels(editor);
+    const ex = await exportPixels(page, 0.5, pv.w, pv.h);
+    const k = pv.w / W;
+    return rgbDiff(Buffer.from(pv.b64, 'base64'), ex, pv.w, Math.floor(W * k), Math.floor(H * k));
+  }, { timeout: 120_000, intervals: [500, 1000, 2000] }).toBe(0);
+  await editor.close();
+
+  const out = path.join(path.dirname(dir), 'celular.mp4');
+  cli('render', dir, out);
+  for (const n of [5, 20]) {
+    const ref = await exportPixels(page, n / 30);
+    const got = spawnSync('ffmpeg', ['-v', 'error', '-i', out, '-vf', `select=eq(n\,${n})`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1 << 26 }).stdout as Buffer;
+    let se = 0;
+    for (let i = 0; i < got.length; i += 4) for (let c = 0; c < 3; c++) se += (got[i + c] - ref[i + c]) ** 2;
+    expect(10 * Math.log10((255 * 255) / (se / (W * H * 3))), `frame ${n}`).toBeGreaterThan(34);
+  }
 });

@@ -8,8 +8,10 @@ recurso (3D, HTML, áudio, componentes, todas as regras do lint…) estão em **
 diz quando ler cada uma: `motionlabs guide <nome>` · MCP `motion_guide { "ref": "<nome>" }` · `docs/guide/<nome>.md`.
 
 **O caminho:** briefing → storyboard com o que o gancho deve mostrar (`settings.hook`) e os números → monte copiando a
-estrutura do **modelo v1.1** `examples/lancamento-app-v11.ts` (num projeto: `node_modules/motionlabs/examples/…`) →
-`motionlabs review` / `project_review` a cada rodada até zero `warn` e o **crítico ≥ 8,5** (o modelo dá 8,7) → MP4.
+**estrutura** do **modelo v1.1** `examples/lancamento-app-v11.ts` (num projeto: `node_modules/motionlabs/examples/…`) —
+não o estilo: crie identidade própria → `motionlabs review` / `project_review` a cada rodada até o crítico dizer
+**pronto** (`ready`: 0 `warn`, nenhum sinal forte) → **conferência visual**: a tabela *O que derrubou a nota* olhando os
+quadros → MP4. A nota do crítico não é a meta: sem ver pixels ela para em 8,0.
 
 ## Como acessar
 
@@ -18,7 +20,7 @@ estrutura do **modelo v1.1** `examples/lancamento-app-v11.ts` (num projeto: `nod
 | ferramentas MCP `motionlabs` | `motion_guide`, `style_list`, `style_get`, `brand_kit_list`, `brand_kit_get`, `brand_kit_create`, `brand_kit_update`, `brand_kit_apply`, `project_create`, `project_reframe`, `asset_import`, `asset_generate`, `project_write`, `project_read`, `project_validate`, `project_lint`, `project_review`, `project_storyboard`, `motion_catalog_search`, `motion_apply`, `timeline_edit`, `procedural_list`, `procedural_test`, `procedural_add`, `component_list`, `component_preview`, `component_add`, `vector_from_svg`, `render_stills`, `render_video`, `audio_generate`, `motion_presets`, `project_schema` |
 | shell | `npx motionlabs styles/brand/init/reframe/assets/svg/catalog/apply/edit/procedural/component/audio/lottie/presets/validate/lint/review/storyboard/info/stills/render/run/schema/guide` (+ `studio`, `serve`, `mcp`, `setup`, `connect`; veja `npx motionlabs help`) |
 | um SVG (logo, ícone, ilustração do Figma) | `vector_from_svg {dir, file, fit?}` / `motionlabs svg <pasta> logo.svg --fit 520x560` → camada `vector` editável, centralizada no quadro (referência `vetor`) |
-| TypeScript | num script Node, importe **tudo de `motionlabs/node`** — ele reexporta o SDK inteiro: `import { createProject, importAssets, writeProject, renderStills, renderVideo, project, scene, comp, layer, kf, ease, expr, path, fx, mask, v, textAnim, motion, transitions, svg } from 'motionlabs/node'`. `motionlabs/sdk` é só a parte pura (builders, sem arquivos nem render; roda no navegador). Referência completa de cada função e opção em **`docs/SDK.md`** (gerada do código) |
+| TypeScript | num script Node, importe **tudo de `motionlabs/node`** — ele reexporta o SDK inteiro: `import { createProject, importAssets, writeProject, renderStills, renderVideo, project, scene, comp, layer, kf, ease, expr, path, fx, mask, v, textAnim, motion, transitions, svg, icon } from 'motionlabs/node'`. `motionlabs/sdk` é só a parte pura (builders, sem arquivos nem render; roda no navegador). Referência completa de cada função e opção em **`docs/SDK.md`** (gerada do código) |
 | só HTTP | `npx motionlabs serve` → API em `http://127.0.0.1:5173/api` (referência `http`) |
 | agente em outra máquina | MCP por HTTP (`npx motionlabs mcp --http`, token, `--root`) ou Docker — veja `docs/INTEGRATION.md` §4 |
 
@@ -56,7 +58,7 @@ grade dão erro dizendo como criá-la (`motionlabs audio analyze --set-beat`). N
    grande) · `png` (sequência num `.zip`; `--transparent` mantém o alfa) · `gif` (otimizado: 15 fps, 480 px de largura,
    paleta única — `--fps`/`--width` mudam; GIF e PNG não levam áudio). Overlay transparente = deixe o fundo vazio e
    exporte `webm-alpha`/`mov-alpha` (nada de retângulo de fundo cobrindo o quadro).
-   **Tempo de render** (medido numa máquina de 4 núcleos): ~0,2 s por quadro em 1080×1920 com texto/vetor/HTML/3D,
+   **Tempo de render** (máquina de 4 núcleos): ~0,2 s por quadro em 1080×1920 com texto/vetor/HTML/3D,
    ~0,4 s com bloom/blur forte, até ~0,7 s com HTML + 3D + motion blur, e +~0,3 s por modelo 3D grande na tela — um vídeo
    de 15 s em 9:16 leva ~1,5–5 min.
    Planeje as iterações com `review`/`stills` (segundos) e deixe o MP4 para o fim.
@@ -75,9 +77,9 @@ grade dão erro dizendo como criá-la (`motionlabs audio analyze --set-beat`). N
 > O `review` termina com o **crítico automático**: uma nota estimada para os 9 critérios de um avaliador de motion
 > (gancho, herói, benefícios, métrica, transições, CTA, identidade, acabamento, aderência), os **3 mais fracos com a
 > correção concreta** e uma pergunta por critério que se aplica, para responder olhando a folha. Cada critério parte de
-> 8: defeito desconta, acerto que os avaliadores elogiam soma +0,5 (até +1); com qualquer sinal forte a nota para em
-> 8,4 — **8,5+ = nenhum defeito citado ficou**. Ele lê o projeto, não vê pixels: faça a rodada seguinte nos critérios
-> mais fracos e responda às perguntas com a folha aberta.
+> 8: defeito desconta, acerto que os avaliadores elogiam soma; a média **nunca passa de 8,0** — acima disso só os olhos
+> decidem. Ele lê o projeto, não vê pixels: enquanto pedir "corrija os avisos e sinais fortes", faça a rodada seguinte
+> nos critérios mais fracos; quando disser que o lint está limpo (`ready`), responda às perguntas com a folha aberta.
 
 ## Qualidade para Reels (leia antes de montar)
 
@@ -96,7 +98,7 @@ avisa a maioria (`project_lint` / `motionlabs lint`); olhe também a folha de co
 | 8 | **Acabamento** | `texture.grain` (blend overlay), `light.leaks` (screen, 0,5–0,8), glitch nos golpes (efeito `fx.glitch({ times })` na camada ou procedural `fx.glitch` por cima) | — |
 | 9 | **Final curto** | segure **0,6–1,5 s** parado no fim — menos acusa `final-hold`; 3,5 s ou mais quase parado acusa `static-ending` | `final-hold`, `static-ending` |
 | 10 | **Revise antes do MP4** | `project_lint` sem avisos + `render_stills` olhando ritmo, vazios e legibilidade | todos |
-| 11 | **Nunca mudo** | sem música do cliente, **depois de gravar o projeto** e nesta ordem: `motionlabs audio music <pasta> --style tech\|lofi\|corporate\|trap\|cinematic` (trilha sintetizada, sem licença, com batida e marcadores) → `audio beat-cuts <pasta> --apply` (cortes na batida) → `audio sfx-auto <pasta>` (whoosh em cada cobertura, clique em cada toque); avulso: `audio sfx <pasta> pop --at <s>`. SDK: `musicAsset` → `beatCuts` → `sfxForTransitions` — referência `audio` | — |
+| 11 | **Nunca mudo** | sem música do cliente, **depois de gravar o projeto** e nesta ordem: `motionlabs audio music <pasta> --style tech\|lofi\|corporate\|trap\|cinematic` (trilha sintetizada, sem licença, com batida e marcadores) → `audio beat-cuts <pasta> --apply` (cortes na batida; **muda a duração das cenas** — proteja as de leitura, como o CTA, com `--keep cta,3`: id, nome ou número a partir de 1) → `audio sfx-auto <pasta>` (whoosh em cada cobertura, clique em cada toque); avulso: `audio sfx <pasta> pop --at <s>`. SDK: `musicAsset` → `beatCuts({ apply: true, keep })` → `sfxForTransitions`, tudo antes do `review` final — referência `audio` | — |
 
 **Fontes display embutidas** (use `fontFamily` com o nome exato; pesos disponíveis entre parênteses):
 Inter, Oswald, Space Grotesk, Playfair Display, Unbounded e JetBrains Mono também têm **versão variável**: qualquer peso
@@ -189,7 +191,7 @@ ele) ou na escala dele.
 
 ## Direção de arte (o que faz um vídeo parecer profissional)
 
-Avaliações às cegas por motion designers premiam sempre as mesmas decisões. Faça-as de propósito:
+Avaliações às cegas premiam sempre as mesmas decisões. Faça-as de propósito:
 
 1. **Frame 0 nunca vazio.** O herói (produto, palavra, logo) já está entrando no primeiro quadro e assenta até ~0,3 s;
    o título fica legível até ~0,6–1,0 s. Nada de fundo liso esperando o conteúdo.
@@ -201,8 +203,8 @@ Avaliações às cegas por motion designers premiam sempre as mesmas decisões. 
    uma linha curta de apoio (Inter). Indicador de progresso (3 traços) ajuda em listas.
 4. **Cenas ricas em detalhe concreto.** Prova social não é só um número: estrelas entrando uma a uma, contador que
    desacelera no fim (não em 1 s), cartões de "novo pedido · cidade" deslizando. Detalhe específico vende.
-5. **CTA com clique que confirma, sem apagar a chamada.** O clique tem peso (botão afunda, ripple, burst, um ícone ✓
-   em vetor/SVG — nunca emoji — ou brilho ao lado), mas **a chamada ("Baixe grátis", "Peça já") e a marca continuam legíveis até o fim** — não troque
+5. **CTA com clique que confirma, sem apagar a chamada.** O clique tem peso (botão afunda, ripple, burst, um `icon.check`
+   — em html `{{icon:check}}`; nunca emoji — ou brilho ao lado), mas **a chamada ("Baixe grátis", "Peça já") e a marca continuam legíveis até o fim** — não troque
    o texto do botão por uma confirmação ("Pronto ✓"), que muda a mensagem final. Botão grande, cursor visível antes de
    clicar, onde baixar (lojas/site) embaixo.
 6. **Respeite o tom da marca.** Fonte arredondada/suave não vira CAIXA ALTA gritada; "leve/premium" pede espaço em
@@ -352,14 +354,16 @@ devolvem os objetos prontos):
 ## Transições (padrão obrigatório)
 
 As cenas cortam seco. Uma transição é **uma camada de cobertura no fim da cena que sai**, e a próxima cena **começa
-com um fundo da mesma cor**. Assim o corte fica invisível.
+com um fundo da mesma cor**. Assim o corte fica invisível. A cobertura fica **por cima de tudo** na cena: o `applyRecipe`
+já reordena sozinho; se você empurrar camadas à mão depois da transição, chame `coversOnTop(cena)` (projeto todo:
+`p.scenes.forEach(coversOnTop)`).
 
-- **Círculo**: `transitions.circle({ color, width, height, cx, cy })` no fim da cena A (cresce com expoIn em ~0.45 s) e,
-  para abrir a cena B, `transitions.circleOpen({ … })` (mesma cor; cobre o quadro inteiro no quadro 0 e encolhe com
-  expoOut). À mão: diâmetro = **2 × a distância do centro do círculo até o canto mais distante** + 40 (cobre o quadro
-  0 de qualquer centro) e `scale 1→0` começando no quadro 0 da cena B; os cantos aparecerem já no quadro 1 é a
-  abertura (não segure o quadro coberto: até ~0,15 s de cor chapada no corte é o pico da cobertura — info, olhe a folha;
-  acima de 0,15 s sem conteúdo é aviso do `transition-gap`).
+- **Círculo**: `transitions.circle({ color, width, height, cx, cy })` no fim da cena A (cresce com expoIn em ~0.45 s e
+  fecha exatamente no corte; nascendo dentro de um card, dê `ring` — borda — para não ler como um furo) e, para abrir
+  a cena B, `transitions.circleOpen({ … })`: uma **íris** — a cor da cobertura com um buraco redondo em (cx, cy) que já
+  está aberto no quadro 0 e cresce (expoOut) revelando a cena. À mão: retângulo do quadro com máscara elíptica
+  **invertida** que cresce (como a receita `iris`). Não segure o quadro coberto: até ~0,15 s de cor chapada no corte é
+  o pico da cobertura (info, olhe a folha); acima disso sem conteúdo é aviso do `transition-gap`.
 - **Barra/painel**: retângulo maior que o quadro (cantos arredondados ~160) subindo de baixo com expoIn em ~0.38 s; termine 2 frames antes do fim.
 - **Onda**: `asset_generate kind=wavePanel` e suba o painel (topo ondulado) com deslocamento lateral.
 - **Morph**: um elemento (produto, logo) fica na MESMA posição no último frame da cena A e no primeiro da cena B, enquanto o fundo muda atrás dele (círculo nascendo atrás do produto).
@@ -387,16 +391,17 @@ Fundo de cena: retângulo do tamanho do quadro como primeira camada (`settings.b
 
 ## Receitas prontas por tipo de cena (biblioteca de motion)
 
-Antes de animar à mão, aplique uma receita: testadas (zero avisos do lint), parametrizáveis e editáveis depois.
+Antes de animar à mão, aplique uma receita (testada, sem avisos do lint, editável depois).
 **Buscar:** `motion_catalog_search {query?, category?, energy?}` / `motionlabs catalog [busca]`. **Aplicar:**
 `motion_apply {dir, id, params?, scene?, layer?, at?}` / `motionlabs apply <pasta> <id> --params '{…}' --scene N`. Receitas
-marcadas com * **animam uma camada existente** (passe `layer`); as demais **adicionam camadas** à cena. Lista completa,
+marcadas com * **animam uma camada existente** (passe `layer`); as demais **adicionam camadas** à cena — muitas penduradas
+num **null pai** (grupo, painel 3D, push-in): para mover ou escalar o conjunto, mexa no pai; os filhos têm x/y relativos a ele. Lista completa,
 parâmetros e detalhes: referência **`catalogo`**.
 
 | cena | comece por |
 |---|---|
 | gancho (0–2 s) | `hook-kinetic`, `kinetic-stack`, `word-pop`, `word-swap`, `title-sheen`, `camera-push-in`, `*glitch-hit` |
-| produto / herói | `product-hero`, `product-3d-hero` (produto 3D girando: forma pronta ou .glb/.obj), `phone-in-hand`, `phone-mockup`, `ui-panel-3d`, `card-flip-3d`, `*push-in` |
+| produto / herói | `product-hero`, `product-3d-hero` (produto 3D girando: forma pronta ou .glb/.obj), `phone-3d-hero` (celular 3D com a sua tela), `phone-in-hand`, `phone-mockup`, `ui-panel-3d`, `card-flip-3d`, `*push-in` |
 | benefícios / features | `feature-grid`, `card-stack`, `depth-stack`, `timeline-steps`, `comparison-columns` |
 | demo de app / interface | `cta-button-click`, `cursor-click`, `demo-cursor-tour`, `prompt-typing`, `code-typing`, `toggle`, `ios-notification-card` |
 | métrica / gráfico | `stat-counter`, `stat-ring-counter`, `bar-grow`, `line-draw-chart`, `progress-goal`, `countdown-launch` |
@@ -406,8 +411,8 @@ parâmetros e detalhes: referência **`catalogo`**.
 | texto de apoio / legenda | `text-word-by-word`, `highlight-sweep`, `karaoke-words`, `captions-styled`, `lower-third-credit` |
 | fundo | `gradient-shift`, `mesh-gradient-bg`, `grid-dots`, `bokeh-bg`, `floating-shapes` |
 
-**Modelo completo v1.1:** `examples/lancamento-app-v11.ts` (veja *O caminho*) — estilo pronto, `settings.hook`,
-troca de palavra no gancho, celular com tela em HTML, gráfico com referência, circle → circleOpen, CTA vivo, som na ordem.
+**Modelo completo v1.1:** `examples/lancamento-app-v11.ts` (veja *O caminho*; copie a estrutura, não o visual) — estilo pronto, `settings.hook`,
+troca de palavra no gancho, celular com tela em HTML, gráfico com referência, transições que não se repetem (círculo → mergulho na tela → íris), CTA vivo, som na ordem.
 
 Em 9:16 o clique é **toque** (as receitas de componente já trocam `pointer`/`style` para `touch` em quadros altos).
 `camera-*` move a cena inteira: textos que devem ficar parados na tela levam `parallax: 0`.
@@ -444,7 +449,8 @@ As regras que mais derrubam nota numa avaliação às cegas — e a correção t
 - [ ] Cada texto fica parado tempo suficiente para ler; nada quica quando deveria estar sendo lido.
 - [ ] O fim segura parado 0,6–1,5 s (nem menos, nem segundos a fio).
 
-**O que derrubou a nota na v1.1** (citado pelos avaliadores às cegas) — o lint/review pega quase tudo:
+**O que derrubou a nota** (avaliadores às cegas, v1.1 e rodada 2) — confira cada linha **olhando os quadros** antes do
+MP4; o lint pega só parte:
 
 | defeito | regra | correção |
 |---|---|---|
@@ -455,6 +461,12 @@ As regras que mais derrubam nota numa avaliação às cegas — e a correção t
 | a mesma pessoa com nomes diferentes | `name-mismatch` (info) | um nome só na saudação da tela e no depoimento |
 | texto cortado/truncado dentro do HTML | `html-overflow` (só no `review`) | caixa maior, fonte menor ou texto mais curto no markup |
 | toque na borda do botão | `tap-off-center` | o cursor/toque mira o **centro** do botão (até 40% do meio-tamanho), nunca a borda nem o texto |
+| disco/mancha da transição sobre o conteúdo | — | a cobertura sai inteira do quadro; nada dela fica por cima |
+| o mesmo círculo em todas as transições | — | varie dentro da família (`s.transition(i)`, outro centro/forma) |
+| gancho parado depois de 0,5 s | `hook-static` | algo segue se mexendo: troca de palavra, push-in, segunda peça |
+| contagem congelada / contador "+0" | `frozen-countdown` / `counter-zero` | o número anda até o valor final e nunca aparece zerado na tela |
+| palavras pela metade na digitação | `text-effect-long` (info) | a digitação termina antes do corte; corte em frase inteira |
+| notificação translúcida / polegar sobre valores | `overlay-translucent` / `html-overflow` (review) | card opaco; mão e cursor longe dos números |
 
 ## Limitações atuais
 
@@ -477,7 +489,7 @@ ou o arquivo `docs/guide/<nome>.md`. A referência completa do SDK (cada funçã
 | `procedurais` | usar fundos, partículas, gráficos e contadores desenhados por código, ou escrever um procedural seu |
 | `componentes` | usar componentes prontos (botão, celular, cards, contagem, legendas…) ou criar os seus |
 | `lint` | entender um aviso do lint/review, ajustar limiares ou desligar regras — a tabela completa |
-| `vetor` | animar logo/ícone/ilustração em SVG, formas, trim paths, morph e operadores |
+| `vetor` | ícones prontos (`icon.*`), animar logo/ilustração em SVG, formas, trim paths, morph e operadores |
 | `video` | usar clipes de vídeo, cortar/ripple/slip e transições entre clipes |
 | `audio` | pôr som: trilha e efeitos **sintetizados** sem licença (`audio music` / `audio sfx` / MCP `audio_generate`), trilha própria, voz, ducking, loudness e grade de batidas (BPM, cortes na batida) |
 | `lottie` | importar uma animação Lottie ou exportar o projeto como Lottie |

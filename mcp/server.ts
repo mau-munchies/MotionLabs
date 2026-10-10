@@ -454,12 +454,16 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         'Sintetiza áudio sem licença nem download (determinístico: mesma semente = mesmo arquivo) e importa como asset. ' +
         'kind "music": trilha (style lofi|tech|corporate|trap|cinematic; bpm, key "A minor", seed, duration = a do projeto) ' +
         'com intro, drop e acorde final que resolve antes do fim, −14 LUFS; com add (padrão), entra no projeto como clipe de música ' +
-        '(substitui a trilha gerada antes), grava settings.beat (grade exata, 1º tempo 0), liga settings.loudness −14 e marca "drop"/"final". ' +
+        '(substitui a trilha gerada antes), grava settings.beat (grade exata), liga settings.loudness −14 e marca "drop"/"final"; ' +
+        'dropAt (segundos ou "scene:<id>") põe o drop (crash + groove) na revelação do produto e resolveAt o acorde final no início do CTA ' +
+        '(a grade se desloca e o BPM se ajusta dentro da faixa do estilo). ' +
         'kind "sfx": efeito (sfx whoosh|swoosh|pop|click|riser|impact|ding; duration, brightness 0–1, pitch em semitons, seed); ' +
         'com at, entra como clipe sfx com alignPeak (o pico cai em at: riser termina em at, impact/pop/ding atacam em at). ' +
         'kind "sfx-auto": som que acompanha a imagem — whoosh/swoosh em cada transição com cobertura e clique em cada clique de cursor ' +
-        '(também dentro de componentes), volume baixo, sem duplicar (rodar de novo não acrescenta); dryRun só planeja; cuts também em cortes secos. ' +
-        'kind "beat-cuts": propõe levar os cortes de cena para settings.beat (every beat|half|bar), mantendo a duração; apply grava.',
+        '(também dentro de componentes), volume baixo, sem duplicar (rodar de novo não acrescenta); dryRun só planeja; cuts também em cortes secos; ' +
+        'reveal (segundos ou "scene:<id>") põe um impacto suave na revelação (revealStyle "riser-hit": subida → impacto). ' +
+        'kind "beat-cuts": propõe levar os cortes de cena para settings.beat (every beat|half|bar), mantendo a duração; apply grava; ' +
+        'keep protege cenas de leitura (ids ou números 1-based: a duração delas não muda); a resposta traz scenes = início/duração novos de cada cena.',
       inputSchema: {
         dir: z.string(),
         kind: z.enum(['music', 'sfx', 'sfx-auto', 'beat-cuts']),
@@ -478,16 +482,21 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         cuts: z.boolean().default(false).describe('sfx-auto: também um swoosh suave em cortes secos'),
         apply: z.boolean().default(false).describe('beat-cuts: gravar a mudança (sem isto, só a proposta)'),
         every: z.enum(['beat', 'half', 'bar']).default('beat').describe('beat-cuts: grade de destino'),
+        dropAt: z.union([z.number().min(0), z.string()]).optional().describe('music: segundo ou "scene:<id>" do drop (revelação do produto)'),
+        resolveAt: z.union([z.number().min(0), z.string()]).optional().describe('music: segundo ou "scene:<id>" do acorde final (início do CTA)'),
+        reveal: z.union([z.number().min(0), z.string()]).optional().describe('sfx-auto: segundo ou "scene:<id>" da revelação (impacto suave)'),
+        revealStyle: z.enum(['hit', 'riser-hit']).default('hit').describe('sfx-auto: só impacto, ou subida → impacto'),
+        keep: z.array(z.union([z.string(), z.number().int()])).optional().describe('beat-cuts: cenas que não mudam de duração (id ou número 1-based)'),
       },
     },
     async (a) =>
       guard(() => {
         if (a.kind === 'music') {
-          const r = musicAsset(a.dir, { style: a.style ?? 'tech', bpm: a.bpm, key: a.key, seed: a.seed, duration: a.duration, volume: a.volume, add: a.add });
+          const r = musicAsset(a.dir, { style: a.style ?? 'tech', bpm: a.bpm, key: a.key, seed: a.seed, duration: a.duration, volume: a.volume, add: a.add, dropAt: a.dropAt, resolveAt: a.resolveAt });
           return text(JSON.stringify(r, null, 2));
         }
-        if (a.kind === 'sfx-auto') return text(JSON.stringify(sfxForTransitions(a.dir, { dryRun: a.dryRun, cuts: a.cuts }), null, 2));
-        if (a.kind === 'beat-cuts') return text(JSON.stringify(beatCuts(a.dir, { apply: a.apply, every: a.every }), null, 2));
+        if (a.kind === 'sfx-auto') return text(JSON.stringify(sfxForTransitions(a.dir, { dryRun: a.dryRun, cuts: a.cuts, reveal: a.reveal, revealStyle: a.revealStyle }), null, 2));
+        if (a.kind === 'beat-cuts') return text(JSON.stringify(beatCuts(a.dir, { apply: a.apply, every: a.every, keep: a.keep }), null, 2));
         if (!a.sfx) throw new Error('kind "sfx" precisa de sfx (whoosh, swoosh, pop, click, riser, impact ou ding)');
         const r = sfxAsset(a.dir, a.sfx, { at: a.at, duration: a.duration, brightness: a.brightness, pitch: a.pitch, seed: a.seed, volume: a.volume });
         return text(JSON.stringify(r, null, 2));

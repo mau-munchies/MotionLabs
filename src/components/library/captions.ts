@@ -143,9 +143,13 @@ export const countdown: ComponentModule = {
           }),
         );
     }
-    if (p.label)
-      out.push(layer.text(p.label, { name: 'rótulo', x: 400, y: clock ? 220 : 160, size: 44, weight: 700, color: p.text, letterSpacing: 4, opacity: 0.8,
-        keys: { opacity: [kf(0, 0, ease.out), kf(0.3, 0.8), ...(stay && !p.go ? [] : [kf(at(t1), 0.8, ease.in), kf(at(t1 + 0.2), 0)])] } }));
+    if (p.label) {
+      // over the clock, like its unit names: in the cards' color when they are opaque (it stands out where they do)
+      const own = clock && solid(p.track);
+      const lo = own ? 1 : 0.8;
+      out.push(layer.text(p.label, { name: 'rótulo', x: 400, y: clock ? 220 : 160, size: 44, weight: 700, color: own ? String(p.track).slice(0, 7) : p.text, letterSpacing: 4, opacity: lo,
+        keys: { opacity: [kf(0, 0, ease.out), kf(0.3, lo), ...(stay && !p.go ? [] : [kf(at(t1), lo, ease.in), kf(at(t1 + 0.2), 0)])] } }));
+    }
     if (p.go)
       out.push(
         layer.text(p.go, {
@@ -168,12 +172,22 @@ function countdownTime(p: Record<string, any>, n: number, instance?: { duration:
   const L = instance?.duration ?? 0;
   const hold = p.hold === true && L > n + 1 + 1e-6;
   const t0 = 0.3;
+  // a launch clock with nothing after it (no go word) keeps ticking at its pace to the layer's last frame: a clock
+  // stuck on its last second reads as frozen (QA blind round 2: "07 23 59 01" still for the last 1.6 s)
+  const running = p.mode === 'clock' && !p.go;
   if (!hold) {
     const t1 = 5.3; // the middle: one slot per number
-    return { hold, t0, t1, slot: (t1 - t0) / n, at: (r: number) => r, local: (_s: number, r: number) => r };
+    const slot = (t1 - t0) / n;
+    return { hold, t0, t1, slot, at: (r: number) => r, local: (_s: number, r: number) => r, ticks: running ? Math.floor((6 - t0) / slot - 1e-6) + 1 : n };
   }
   const at = (r: number) => componentTime({ duration: 6, protectIn: 0.3, protectOut: 0.7 }, L, r);
-  return { hold, t0, t1: t0 + n, slot: 1, at, local: (s: number, r: number) => at(s + r) - at(s) };
+  return { hold, t0, t1: t0 + n, slot: 1, at, local: (s: number, r: number) => at(s + r) - at(s), ticks: running ? Math.max(n, Math.floor(L - t0 - 1e-6) + 1) : n };
+}
+
+/** a hex color with no transparency to speak of (#rgb, #rrggbb, or alpha ≥ 90%) */
+function solid(c: unknown): boolean {
+  const m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(String(c ?? '').trim());
+  return !!m && (!m[2] || parseInt(m[2], 16) >= 230);
 }
 
 /** "DD:HH:MM:SS" / "HH:MM:SS" / "MM:SS" / "SS" → seconds (bad input → 0). */
@@ -200,10 +214,14 @@ export function clockSeconds(text: unknown): number {
 
 /** Launch clock: four cards (days, hours, minutes, seconds); a card's number changes (and pops) only when its value does. */
 function clockLayers(p: Record<string, any>, n: number, T: ReturnType<typeof countdownTime>): LayerSpec[] { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const { at, local, t0, t1, slot } = T;
+  const { at, local, t0, t1, slot, ticks } = T;
   // days show on a two-digit card: never more than 99 days (validation refuses it; this keeps a bad value drawable)
   const S0 = Math.min(clockSeconds(p.clock), 100 * 86400 - 1);
   const units = String(p.units ?? '').split('|').map((u) => u.trim());
+  // the unit names sit under the cards, on whatever is behind the component: in the cards' own color when they are
+  // opaque (the author made the cards stand out there), else in the text color (QA blind round 2: white at 70% on pink)
+  const unitColor = solid(p.track) ? String(p.track).slice(0, 7) : p.text;
+  const unitOpacity = solid(p.track) ? 1 : 0.7;
   const xs = [115, 305, 495, 685];
   const y = 410;
   const endAt = p.go ? at(t1) : 6;
@@ -217,8 +235,8 @@ function clockLayers(p: Record<string, any>, n: number, T: ReturnType<typeof cou
     out.push(layer.rect({ name: `card ${g + 1}`, x, y, width: 172, height: 190, radius: 26, color: p.track,
       keys: { opacity: [kf(0, 0, ease.out), kf(0.3, 1), ...fadeOut], scale: [kf(0, 0.85, ease.expoOut), kf(0.45, 1)] } }));
     if (units[g])
-      out.push(layer.text(units[g], { name: `unidade ${g + 1}`, x, y: y + 130, size: 30, weight: 700, color: p.text, letterSpacing: 3, opacity: 0.7,
-        keys: { opacity: [kf(0.1, 0, ease.out), kf(0.4, 0.7), ...fadeOut.map((k) => ({ ...k, value: k.value === 1 ? 0.7 : k.value }))] } }));
+      out.push(layer.text(units[g], { name: `unidade ${g + 1}`, x, y: y + 130, size: 30, weight: 700, color: unitColor, letterSpacing: 3, opacity: unitOpacity,
+        keys: { opacity: [kf(0.1, 0, ease.out), kf(0.4, unitOpacity), ...fadeOut.map((k) => ({ ...k, value: k.value === 1 ? unitOpacity : k.value }))] } }));
     // runs of the same value: tick i shows S0 - i; the first run is there from the start
     let runStart = 0; // component time (runReal: the same moment in real seconds)
     let runReal = 0;
@@ -234,7 +252,7 @@ function clockLayers(p: Record<string, any>, n: number, T: ReturnType<typeof cou
         },
       }));
     };
-    for (let i = 1; i < n; i++) {
+    for (let i = 1; i < ticks; i++) {
       const next = value(S0 - i, g);
       if (next === cur) continue;
       flush(at(t0 + i * slot), runStart === 0);

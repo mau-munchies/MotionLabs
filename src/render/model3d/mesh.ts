@@ -26,6 +26,8 @@ export interface MeshMaterial {
   doubleSided: boolean;
   alphaMode: 'OPAQUE' | 'MASK' | 'BLEND';
   alphaCutoff: number;
+  /** shows its color/texture as is (a screen, KHR_materials_unlit): no diffuse or rim light, only the glass highlights */
+  unlit?: boolean;
 }
 
 /** Where a texture's bytes come from: embedded in the file (GLB) or a file next to it (OBJ/MTL `map_Kd`). */
@@ -51,12 +53,12 @@ export interface MeshData {
   max: Vec3;
 }
 
-/** A decoded texture: RGBA bytes (sRGB, not premultiplied) and the same texels in linear light, 0..1. */
+/** A decoded texture: RGBA bytes (sRGB, not premultiplied); the sampler converts to linear light through a 256-entry table. */
 export interface DecodedTexture {
   width: number;
   height: number;
-  /** r, g, b linear; a 0..1 — 4 floats per texel */
-  linear: Float32Array;
+  /** sRGB bytes, straight alpha — 4 per texel (a quarter of the memory of floats: a live phone screen is ~1M texels) */
+  rgba: Uint8Array | Uint8ClampedArray;
   wrapS: Wrap;
   wrapT: Wrap;
 }
@@ -87,16 +89,10 @@ export function srgbToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 
-/** RGBA bytes (sRGB, straight alpha) → a texture in linear light */
+/** RGBA bytes (sRGB, straight alpha) as a texture (kept as they are: no per-frame conversion) */
 export function decodedTexture(width: number, height: number, rgba: Uint8ClampedArray | Uint8Array, wrapS: Wrap = 'repeat', wrapT: Wrap = 'repeat'): DecodedTexture {
-  const linear = new Float32Array(width * height * 4);
-  for (let i = 0; i < width * height * 4; i += 4) {
-    linear[i] = SRGB_TO_LINEAR[rgba[i]];
-    linear[i + 1] = SRGB_TO_LINEAR[rgba[i + 1]];
-    linear[i + 2] = SRGB_TO_LINEAR[rgba[i + 2]];
-    linear[i + 3] = rgba[i + 3] / 255;
-  }
-  return { width, height, linear, wrapS, wrapT };
+  if (rgba.length < width * height * 4) throw new Error(`textura ${width}×${height}: faltam bytes`);
+  return { width, height, rgba, wrapS, wrapT };
 }
 
 export function boundsOf(positions: Float32Array): { min: Vec3; max: Vec3 } {

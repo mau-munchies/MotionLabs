@@ -125,6 +125,8 @@ const TEMPLATES: Template[] = [
       return build('Lançamento de app', aspect, [['Problema', 3.4], ['App', 5], ['Resultado', 4.2], ['Chamada', 4.4]], [
         [0, 'gradient-shift', { from: NAVY, to: '#3B1F4A' }],
         [0, 'kinetic-stack', { lines: 'SUA AGENDA\nSEMPRE\nLOTADA?', color: PAPER, accent: CORAL, highlight: 3 }],
+        // the stack lands at ~1 s: the agenda keeps filling up under it, so the hook is never still (hook-static)
+        [0, 'counter', { from: 9, to: 37, suffix: ' tarefas', duration: 1.4, size: 96, color: CORAL, y: 0.8 }, 0.85],
         [0, 'camera-push-in', { amount: 0.1 }],
         [0, 'clock-wipe', { color: '#1B2233' }],
         [1, 'phone-mockup', { screenComp: 'cp_tela', frame: '#0B0F19', tilt: -6, float: 14, fit: 0.86, length: 5 }],
@@ -165,7 +167,9 @@ const TEMPLATES: Template[] = [
         [2, 'gradient-shift', { from: '#3B1F4A', to: INK }],
         [2, 'text-rise-letters', { text: 'Só hoje', size: 120, y: 0.25, color: PAPER }],
         // the last frame keeps the button whole (final-frame-fade)
-        [2, 'cta-button-click', { label: 'Garantir oferta →', confirm: 'Pedido feito ✓', posY: 0.6, length: 4.4, exit: false }],
+        [2, 'cta-button-click', { label: 'Garantir oferta →', posY: 0.6, length: 4.4, exit: false }],
+        // the call stays (the ✓ confirms beside it): a slow push keeps the end alive (pacing)
+        [2, 'camera-push-in', { amount: 0.06 }],
       ], { background: INK }),
   },
   {

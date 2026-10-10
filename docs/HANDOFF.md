@@ -1,5 +1,28 @@
 # Handoff — Motionlabs v1.1 (gerente: sessão PrincipalDev; continuação possível no Codex/Astra)
 
+## Time (09/10, ~22h) — as sessões foram RENOMEADAS; f1, c1 e de saíram
+Gerente: motionlabs-64 (era cf). a0 = guia/exemplo/CHANGELOG (era 5f) · 33 = lint/review, dono único do lint.ts (era 44)
+· b1 = áudio (era 12) · 73 (nova) = receitas/componentes (circleOpen íris, countdown correndo, notificação opaca, polegar,
+"+0", keepAlive, coversOnTop) · e2 (nova) = model 3D / celular com tela viva (phone-3d-hero) · 7e (nova) = QA
+(exports/qa-v11-release.md). Trabalho do time antigo ficou no disco sem commit; cada dono parte do `git diff` da área.
+`HyperFrames-x86_64.AppImage` (267 MB) na raiz não é do time — não comitar.
+
+## Studio novo (pedido do Mau, 09/10 noite) — ver docs/PLANO-STUDIO.md
+Interface do HyperFrames Studio com a marca Motionlabs. Decidido: fechar a v1.1 ANTES; depois só a fase 1 (cara e marca).
+HyperFrames instalado como plugin (v0.8.143); o registro de plugins do ~/.claude estava corrompido (bytes zero) — backup
+em `*.corrupt-20261009`; os 8 plugins antigos (figma, frontend-design…) estão fora do registro até reinstalar.
+
+## Rodada cega 2 (v1.1b) — RESULTADO 09/10 noite
+Checkpoint `6c271e5` (verde em tudo) avaliado às cegas: **Motionlabs 7,50** (manhã 7,98) · Remotion 7,48 · HyperFrames 7,20.
+saas 8,0/8,0; app 7,0/7,0 por defeitos visíveis de receitas/componentes (circleOpen como disco encolhendo, contagem congelada,
+notificação translúcida, polegar sobre valores, "+0", quadro liso no pico da cobertura) e no saas gancho parado / digitação
+pela metade. O crítico deu 8,7/8,6 → agora nunca passa de 8,0 (`LINT_CEILING`) e tem `ready`; o guia troca a meta por "0
+avisos + sem sinal forte + tabela conferida nos quadros". Detalhes: docs/TESTE-COMPARATIVO.md e
+D:\Motionlabs-bench\results-v11b\AVALIACAO.md. Worktree congelado da rodada: D:\Motionlabs-v11b (pode remover com
+`git worktree remove`). Correções em curso: f1 (receitas/componentes acima), 44 (hook-static, digitação longa, counter-zero,
+frozen-countdown, overlay translúcido), 5f (guia + modelo com transições variadas), c1 (celular 3D com tela viva), 12
+(beat-cuts keep, dropAt). Próximo: rodada cega 3 quando essas fecharem.
+
 ## Rodada 2 rumo à nota 9 — 09/10/2026 (fim da tarde; gerente: sessão motionlabs-cf)
 
 Meta do Mau: **v1.1 completa** e nota cega **9**. Revalidação v1.1 deu 7,98 (1º nos 4 rankings; docs/TESTE-COMPARATIVO.md).

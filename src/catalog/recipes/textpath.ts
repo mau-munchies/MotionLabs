@@ -54,7 +54,7 @@ const wave = recipe({
   params: z.object({
     text: text('frete grátis em todo o site ~ só esta semana', 'frase'), color: color(PALETTE.gold, 'cor'),
     amplitude: num(0.06, 0, 0.2, 'altura da onda (fração da altura)'), waves: num(1.5, 0.5, 4, 'quantas ondas na largura'),
-    y: point(0.5, 'altura na tela'), size: num(0.075, 0.03, 0.15, 'tamanho da letra (fração da altura)'),
+    y: point(0.5, 'altura na tela'), size: num(0.08, 0.03, 0.15, 'tamanho da letra (fração da altura; 0,08 = o tamanho de título no 9:16)'),
     length: z.number().min(1).max(30).optional().describe('tempo da travessia (s); padrão: a cena inteira'),
   }),
   apply: (p, ctx) => {

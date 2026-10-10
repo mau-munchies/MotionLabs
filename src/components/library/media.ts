@@ -112,7 +112,7 @@ export const phoneHand: ComponentModule = {
     still: { type: 'boolean', default: false, label: 'Parado o tempo todo (sem entrada, flutuação nem saída)' },
     screenTime: { type: 'enum', default: 'layer', options: ['layer', 'component'], label: 'Tempo da tela animada: o da camada (sem esticar, padrão) ou o do componente (estica junto)' },
     shadow: { type: 'number', default: 1, min: 0, max: 1, label: 'Força da sombra (0 = sem sombra)' },
-    thumb: { type: 'number', default: 1, min: 0, max: 1, label: 'Polegar na tela (1) ou recolhido na lateral (0) — anime para tirar o dedo da tela' },
+    thumb: { type: 'number', default: 0.4, min: 0, max: 1, label: 'Polegar: 0,4 (padrão) apoiado na borda, sem cobrir a tela (uma coluna de valores alinhada à direita fica livre); 1 = deitado sobre a tela; 0 = recolhido na lateral — anime para tirar o dedo da tela' },
   },
   instanceAware: true,
   build(p, instance) {
@@ -148,8 +148,10 @@ export const phoneHand: ComponentModule = {
       v.group('unha', [v.rect(54, 66, { name: 'r', y: -112, roundness: 24 }), v.fill('#FFFFFF', { opacity: 0.32 })]),
       v.group('dobra', [v.path([[-30, -12], [0, -4], [30, -12]], { name: 'p', smooth: 1 }), v.stroke('#000000', 4, { opacity: 0.16, cap: 'round' })]),
     ], (() => {
-      // thumb 1: resting on the screen; 0: lifted to the side of the device, clear of the screen (for a dive into it)
-      const on = clampN(p.thumb, 0, 1, 1);
+      // thumb 1: lying over the screen; 0: lifted to the side of the device, clear of the screen (for a dive into it).
+      // The default 0.4 rests it on the near edge: only its tip crosses the screen's outer ~40 px, so right-aligned
+      // values stay clear (QA blind round 2: the thumb at 1 covered "+R$ 120" for the whole hook)
+      const on = clampN(p.thumb, 0, 1, 0.4);
       return { x: 248 + 126 * (1 - on), y: 262 + 40 * (1 - on), rotation: -32 * on };
     })());
     // the thumb pad (thenar) wraps the near edge and runs down into the forearm — no shadow, so it reads as one hand

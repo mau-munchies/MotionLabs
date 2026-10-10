@@ -19,6 +19,9 @@ const alphaOf = (color: string) => {
   return parts.length >= 4 ? Number(parts[3]) : 1;
 };
 
+/** marks an overlap as deliberate: the text under it (or the element over it) is not "covered" */
+const OVERLAP_OK = '[data-ml-overlap], .ml-allow-overlap';
+
 /** an element that hides what is under it: an opaque background, an image, a canvas/svg/video (opacity up to `stop`) */
 function opaque(el: Element, stop: Element): boolean {
   let op = 1;
@@ -131,12 +134,15 @@ export async function htmlOverflow(root: Element, w: number, h: number, lines?: 
       // covered: an opaque element painted over part of the text — by area (≥ 3% of the line, or reaching one of its
       // ends: a word cut by a bar is as truncated as a word cut by overflow). Paint order is read from the whole stack
       // at the overlap (elementsFromPoint): transparent wrappers on top (flex columns) do not hide the bar under them.
+      // An overlap marked as deliberate (data-ml-overlap / .ml-allow-overlap on the covering element, on the text or
+      // an ancestor of either — cards piled up on purpose, QA saas round 2) is design.
+      if (el.closest(OVERLAP_OK)) continue;
       let by: Element | null = null;
       for (const r of rects) {
         const area = r.width * r.height;
         let covered = 0;
         for (const o of opaques) {
-          if (o === el || el.contains(o) || o.contains(el)) continue;
+          if (o === el || el.contains(o) || o.contains(el) || o.closest(OVERLAP_OK)) continue;
           const q = o.getBoundingClientRect();
           const x0 = Math.max(r.left, q.left, clip.x0), x1 = Math.min(r.right, q.right, clip.x1);
           const y0 = Math.max(r.top, q.top, clip.y0), y1 = Math.min(r.bottom, q.bottom, clip.y1);

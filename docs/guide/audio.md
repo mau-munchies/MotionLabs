@@ -15,35 +15,52 @@ Sem arquivo de música? O motor **sintetiza** trilha e efeitos: sem download, se
   · `cinematic` (90, tenso → resolve; trailer, revelação). Estrutura: intro de 1–2 compassos, **drop** (com riser antes),
   e um **acorde final na tônica** numa batida ≥ 1,1 s antes do fim, com a cauda soando até o último quadro. −14 LUFS, pico ≤ −1 dBTP.
 - **O que entra no projeto:** o WAV em `assets/` (`trilha-…wav`); um clipe `role: "music"` (substitui a trilha gerada antes —
-  gere de novo à vontade com outra semente/estilo); `settings.beat = { bpm, offset: 0 }` (grade exata, não estimada);
+  gere de novo à vontade com outra semente/estilo); `settings.beat = { bpm, offset }` (grade exata, não estimada);
   `settings.loudness: -14` (se o projeto não tinha) e marcadores `"drop"` e `"final"`. `--no-add` só importa o asset.
 - **Efeitos:** `motionlabs audio sfx <pasta> <tipo> --at <s> [--duration s] [--brightness 0–1] [--pitch semitons] [--seed N]`.
   Tipos: `whoosh` (passagem), `swoosh` (corte rápido), `pop` (algo aparece), `click` (toque/botão), `riser` (sobe até o
   drop/revelação), `impact` (pouso de logo, drop), `ding` (notificação). Com `--at`, entra como clipe `sfx` com
   `alignPeak`: **o pico cai em `--at`** — o riser termina ali, o whoosh passa por ali, impact/pop/click/ding atacam ali.
+- **A batida que bate com a imagem:** `--drop-at scene:<id>` põe o **drop** (crash + groove inteiro) no início da cena
+  da revelação do produto, e `--resolve-at scene:<id>` põe o **acorde final** no início da cena de CTA (também aceitam
+  segundos, o nome da cena ou o número dela a partir de 1). A grade se desloca para um compasso começar no drop (antes
+  dele, uma anacruse curta); com os dois, o BPM se ajusta dentro da faixa do estilo para caber um número inteiro de
+  batidas entre eles, com compassos inteiros quando dá (ex.: revelação em 2,6 s e CTA em 8,6 s → tech a 120 BPM).
+  `settings.beat.offset` guarda o deslocamento. O ataque cai no segundo pedido (±1 quadro, medido). Use isso para
+  qualquer vídeo de produto: `motionlabs audio music <pasta> --style tech --drop-at scene:produto --resolve-at scene:cta`.
 - **Sincronize com a trilha:** leia `settings.beat` e os marcadores; o drop e o acorde final são os momentos de
   impacto/revelação. Ex.: logo pousando no `final`, riser terminando no `drop`, whoosh em cada corte na batida.
 - **Som que acompanha a imagem (automático):** `motionlabs audio sfx-auto <pasta>` põe um whoosh/swoosh em cada
   **transição com cobertura** (círculo, íris, barras… — o pico cai no corte) e um clique em cada **clique de cursor**
   (camadas `cursor` e cursores dentro de componentes, como `cta-button-click`), em volume baixo. Não duplica: onde já
   há um sfx (seu ou de uma rodada anterior) ele pula — rode de novo depois de mudar as cenas. `--dry-run` só lista;
-  `--cuts` também põe um swoosh suave nos cortes secos. Rode **depois** de montar as cenas e as transições.
+  `--cuts` também põe um swoosh suave nos cortes secos. `--reveal scene:<id>` acrescenta um **impacto suave** na
+  revelação do produto, por cima do whoosh daquele corte (`--reveal-style riser-hit`: uma subida que culmina no
+  impacto; se a trilha já tem o drop ali, prefira só `hit`). Rode **depois** de montar as cenas e as transições.
 - **Cortes na batida:** `motionlabs audio beat-cuts <pasta>` propõe mover cada corte de cena para a batida mais perto
-  de `settings.beat` (`--every beat|half|bar`); `--apply` grava. A duração do vídeo não muda (a última cena compensa),
-  a cobertura e as saídas acompanham o corte e os sfx voltam para os seus momentos. Ordem boa:
-  `audio music` → montar cenas → `audio beat-cuts --apply` → `audio sfx-auto`.
-- **Node:** `musicAsset(pasta, { style, bpm, key, seed })` → `{ asset, clip, music: { bpm, drop, resolveAt, sections, lufs } }`;
-  `sfxAsset(pasta, 'whoosh', { at: 4 })`; `sfxForTransitions(pasta)`, `beatCuts(pasta, { apply: true })`;
+  de `settings.beat` (`--every beat|half|bar`); `--apply` grava. **Ele muda a duração das cenas** (o total do vídeo não
+  muda): a cobertura e as saídas acompanham o corte e os sfx voltam para os seus momentos, mas o tempo de leitura de uma
+  cena pode encurtar. Proteja as cenas de leitura com `--keep cta,3` (ids, nomes ou números a partir de 1): elas não
+  mudam de duração, e quem compensa é a última cena não protegida. A saída (e o retorno `scenes`) traz a **tabela de
+  início/duração novos** de cada cena — use esses tempos, não precisa reler o projeto. Cortes que já caem na grade
+  (os do `--drop-at`/`--resolve-at`) ficam onde estão. **Rode beat-cuts ANTES do review final.** Ordem boa:
+  montar cenas → `audio music --drop-at … --resolve-at …` → `audio beat-cuts --apply --keep cta` → `audio sfx-auto` → review.
+- **Node:** `musicAsset(pasta, { style, bpm, key, seed, dropAt, resolveAt })` → `{ asset, clip, music: { bpm, offset, drop,
+  resolveAt, sections, lufs } }` (`dropAt`/`resolveAt`: segundos ou `'scene:<id>'`); `sfxAsset(pasta, 'whoosh', { at: 4 })`;
+  `sfxForTransitions(pasta, { reveal: 'scene:produto', revealStyle: 'hit' })`; `beatCuts(pasta, { apply: true, keep: ['cta'] })`
+  → `{ cuts, durations, scenes: [{ scene, id, name, start, duration, changed, kept }], notes }`;
   puros (só amostras/planos): `generateMusic(…)`, `generateSfx(…)`, `planTransitionSfx(project)`, `planBeatCuts(project)`.
-  **MCP:** `audio_generate { dir, kind: "music", style }`, `{ dir, kind: "sfx", sfx: "riser", at: 3.2 }`,
-  `{ dir, kind: "sfx-auto" }` ou `{ dir, kind: "beat-cuts", apply: true }`.
+  **MCP:** `audio_generate { dir, kind: "music", style, dropAt: "scene:produto", resolveAt: "scene:cta" }`,
+  `{ dir, kind: "sfx", sfx: "riser", at: 3.2 }`, `{ dir, kind: "sfx-auto", reveal: "scene:produto" }` ou
+  `{ dir, kind: "beat-cuts", apply: true, keep: ["cta"] }`.
 
 ```ts
-import { musicAsset, sfxAsset } from 'motionlabs/node';
-const { music } = musicAsset(dir, { style: 'tech', seed: 3 });           // 15 s, 124 BPM, drop/final marcados
-sfxAsset(dir, 'riser', { at: music.drop });                               // a subida termina no drop
-sfxAsset(dir, 'impact', { at: music.resolveAt, brightness: 0.3 });         // o logo pousa no acorde final
-sfxAsset(dir, 'whoosh', { at: 4.4 });                                      // passagem no corte
+import { beatCuts, musicAsset, sfxAsset, sfxForTransitions } from 'motionlabs/node';
+// drop na revelação, acorde final no CTA (o BPM se ajusta à distância entre as duas cenas)
+const { music } = musicAsset(dir, { style: 'tech', dropAt: 'scene:produto', resolveAt: 'scene:cta' });
+const { scenes } = beatCuts(dir, { apply: true, keep: ['cta'] });          // tempos novos de cada cena, CTA intacto
+sfxForTransitions(dir, { reveal: 'scene:produto' });                       // whooshes + impacto suave na revelação
+sfxAsset(dir, 'ding', { at: scenes[3].start + 1.2 });                      // um som num tempo da tabela nova
 ```
 
 ## Áudio e batida (trilha sonora, grade de BPM)

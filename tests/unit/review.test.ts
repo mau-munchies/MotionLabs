@@ -101,5 +101,26 @@ describe('review: one iteration step (validate + lint + sheet)', () => {
     // inside the frame but in the 5% margin → info
     expect(htmlFrameIssues(p, samples, measured(150, 3))).toEqual([expect.objectContaining({ severity: 'info', message: expect.stringMatching(/fora da área segura \(topo/) })]);
   });
+
+  it('html text on a device screen (phone-frame / phone-hand screenComp): cut by the rounded corner, under the camera or the thumb', () => {
+    const ui = comp('App', { width: 564, height: 1204, duration: 3 }, [layer.html('<p>x</p>', { name: 'UI', x: 282, y: 602, width: 564, height: 1204 })]);
+    const make = (ref: string) => project({ name: 's', aspect: '9:16', comps: [ui], scenes: [scene('a', 3, [layer.component(ref, { name: 'Celular', x: 540, y: 960, duration: 3, params: { screenComp: ui.id, still: true, ...(ref === 'phone-hand' ? { thumb: 1 } : {}) } })])] });
+    // the UI box maps 1:1 onto the screen (564 × 1204, corners of 80 px)
+    const lines = [
+      { text: 'Olá', x: 6, y: 10, w: 120, h: 30 }, // in the top-left rounded corner
+      { text: '9:41', x: 220, y: 20, w: 120, h: 30 }, // under the camera notch (top centre)
+      { text: 'Saldo', x: 100, y: 600, w: 300, h: 40 }, // reads whole
+      { text: 'Pagar', x: 380, y: 850, w: 180, h: 40 }, // where the phone-hand thumb lies at thumb: 1
+    ];
+    const issues = (ref: string) => {
+      const p = make(ref);
+      const samples = htmlFrameSamples(p).filter((x) => x.screen);
+      expect(samples.length).toBeGreaterThanOrEqual(2);
+      return htmlFrameIssues(p, samples, samples.map((x) => ({ key: x.key, lines }))).map((i) => i.message);
+    };
+    const frame = issues('phone-frame');
+    expect(frame).toEqual([expect.stringMatching(/"Olá" na tela de "Celular" cortado pelo canto arredondado/), expect.stringMatching(/"9:41" .*coberto por "câmera"/)]);
+    expect(issues('phone-hand')).toEqual([...frame, expect.stringMatching(/"Pagar" .*coberto por "mão \(polegar\)"/)]);
+  });
 });
 

@@ -19,7 +19,8 @@ os da camada, como em qualquer outra — combine com **Planos 3D** para a tela i
 - Exportação Lottie não leva a camada HTML.
 - **Emoji e símbolos fora da fonte** (⚡, ✓, ★ coloridos…) são desenhados pela fonte de emoji **do sistema**: o mesmo
   projeto renderizado em outra máquina (Linux, Docker, outro Windows) pode sair com outro desenho, outra largura ou um
-  quadrado vazio. Para algo que precisa sair igual em qualquer lugar, use um **ícone em SVG** (`<svg>` inline no
-  markup, ou `{{asset:<id>}}` de um SVG importado) ou um glifo de uma fonte embutida/importada — nunca emoji.
+  quadrado vazio. Para algo que precisa sair igual em qualquer lugar, use um **ícone pronto** — `{{icon:nome}}` no
+  markup vira um `<svg>` de 1em na cor do texto (`{{icon:check}}`, `{{icon:bolt:solid}}`; lista na referência `vetor`) —,
+  um `<svg>` inline, `{{asset:<id>}}` de um SVG importado ou um glifo de uma fonte embutida/importada — nunca emoji.
 - **Tela de app em 3D com câmera** (HTML num grupo 3D + câmera 3D com órbita leve): exemplo completo na referência
   `camera-3d`, seção *Exemplo: tela de app em 3D com câmera*.

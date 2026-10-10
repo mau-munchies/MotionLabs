@@ -255,3 +255,25 @@ HTML — o lint não vê), quadro rosa vazio em ~10 s, final quase parado por ~3
 visível no banner do ffmpeg que os avaliadores rodaram; não dá para saber se influenciou as notas do Remotion no app-v1
 (7,0 e 8,0). Corrigido na v1.1 (`-map_metadata -1`).
 
+
+## Rodada cega 2 da v1.1 (v1.1b, 09/10 noite) — motor 6c271e5, mesmos avaliadores/critérios e vídeos dos concorrentes
+Criadores novos com o guia em duas camadas, o modelo `examples/lancamento-app-v11.ts` e "review até crítico ≥ 8,5"; avaliação
+às cegas com semente nova (1587474413). Material em `D:\Motionlabs-bench\results-v11b\` (AVALIACAO.md).
+| | Motionlabs | Remotion | HyperFrames |
+|---|---|---|---|
+| saas — avaliador 1 | 8,0 (2º) | 7,5 | **8,2** |
+| saas — avaliador 2 | **8,0 (1º)** | 6,8 | 7,3 |
+| app — avaliador 1 | 7,0 (3º) | **7,6** | 7,3 |
+| app — avaliador 2 | 7,0 (2º) | **8,0** | 6,0 |
+| **média das 4** | **7,50** | 7,48 | 7,20 |
+| v1.1 (manhã) | 7,98 | 7,45 | 7,38 |
+
+**Leitura honesta.** Caiu 0,48 em relação à manhã; os concorrentes (mesmos vídeos) variaram +0,03 / −0,18, então não é ruído
+de avaliador. O saas segurou 8,0/8,0 (identidade, gráfico e o melhor CTA). O app caiu para 7,0/7,0 por defeitos VISÍVEIS que
+vieram de receitas/componentes, não do agente: `circleOpen` encolhendo um disco por cima da cena nova ("mancha rosa"), círculo
+de cobertura nascendo dentro de um card ("disco branco furando o card"), contagem regressiva congelada em "01" no fim,
+notificação translúcida, polegar do phone-hand cobrindo valores, contador "+0" visível, quadro de cor lisa no pico da
+cobertura. No saas: gancho quase parado depois de 0,5 s, palavras pela metade na digitação, mão ilustrada "de banco".
+**O crítico deu 8,7/8,6 nesses vídeos**: ele só vê o que o lint vê e superestimou ~1 ponto; a autoavaliação dos criadores
+(7,5/7,5) foi mais certeira. Ações: corrigir as receitas/componentes acima, regras de lint para gancho parado e efeito de
+digitação longo, e o crítico deixa de prometer acima de 8 sem conferência visual.

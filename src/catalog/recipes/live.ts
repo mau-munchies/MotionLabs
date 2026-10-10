@@ -74,6 +74,8 @@ const ctaBounce = recipe({
     color: color('#3B6CFF', 'cor do botão'), text: color('#FFFFFF', 'cor do texto'), glow: color('#8FB0FF', 'cor da luz no clique'),
     keepAlive: z.boolean().default(true).describe('depois do clique o botão segue pulsando de leve (com a luz) até o fim, em vez de parar'),
     tap: z.boolean().default(false).describe('um dedo (cursor de toque; seta em quadro largo) vem e toca o centro do botão no clique'),
+    posX: num(0.5, 0, 1, 'centro do botão: posição horizontal (fração da largura)'),
+    posY: num(0.62, 0, 1, 'centro do botão: posição vertical (fração da altura)'),
   }),
   apply: (p, ctx) => {
     const W = ctx.width;
@@ -96,10 +98,12 @@ const ctaBounce = recipe({
     const pulse = Array.from({ length: beats }, (_, i) => [kf(settled + i * 0.9 + 0.45, 1.04, E.inOut), kf(settled + (i + 1) * 0.9, 1, E.inOut)]).flat();
     const glowPulse = Array.from({ length: beats }, (_, i) => [kf(settled + i * 0.9 + 0.45, 1.5, E.inOut), kf(settled + (i + 1) * 0.9, 1, E.inOut)]).flat()
       .filter((k) => k.time > c + 0.9 + 1e-6);
-    const by = H * 0.62;
+    // where the button sits (QA blind round 2: agents moved every layer by hand to place it under a countdown)
+    const bx = W * p.posX;
+    const by = H * p.posY;
     // the tap: near the middle of the button (a tap on its edge reads as a miss), arriving just before the press
     const touch = H >= W * 1.2;
-    const tip: [number, number] = [W / 2 + bw * 0.06, by + bh * 0.1];
+    const tip: [number, number] = [bx + bw * 0.06, by + bh * 0.1];
     const finger = p.tap
       ? [L.cursor({ name: 'Toque', size: Math.round(Math.min(W, H) * (touch ? 0.09 : 0.07)), color: '#FFFFFF', start: Math.max(0, c - 0.75), ...(touch ? { style: 'touch' as const } : {}), smoothing: false,
         points: [{ time: 0, x: tip[0] + W * 0.25, y: tip[1] + H * 0.18 }, { time: c - 0.15 - Math.max(0, c - 0.75), x: tip[0], y: tip[1] }, { time: c + 0.1 - Math.max(0, c - 0.75), x: tip[0], y: tip[1] },
@@ -108,7 +112,7 @@ const ctaBounce = recipe({
       : [];
     return {
       layers: [
-        L.rect({ id, name: 'Botão', x: W / 2, y: by, width: bw, height: bh, radius: bh / 2, color: p.color,
+        L.rect({ id, name: 'Botão', x: bx, y: by, width: bw, height: bh, radius: bh / 2, color: p.color,
           effects: [fx.bloom({ name: 'luz', threshold: 0.08, intensity: 0, radius: Math.round(bh * 1.6), scales: 4, color: p.glow })],
           keys: {
             // on screen from frame 0 (a pop from 18%), lands well past full size and comes back (back 3.5:

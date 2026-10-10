@@ -5,15 +5,15 @@
  * (project, time) and the loaded asset.
  */
 import { evaluatedLayer, resolveLayer, type EvalContext } from '../model/interpolate';
-import type { Layer, Scene } from '../model/schema';
+import type { Comp, Layer, Scene } from '../model/schema';
 import type { AssetRegistry } from './assets';
 import type { RenderEnv } from './compositor';
 import { layerBox, getMeasureCtx, type Ctx } from './geometry';
-import { builtinMesh, builtinModel } from './model3d/builtin';
-import { cssLinear, type MeshData, type Vec3 } from './model3d/mesh';
+import { PHONE_SCREEN, builtinMesh, builtinModel } from './model3d/builtin';
+import { cssLinear, decodedTexture, type MeshData, type Vec3 } from './model3d/mesh';
 import type { LoadedModel } from './modelAssets';
 import { rasterize, type DirLight } from './model3d/raster';
-import { cameraProjection, mul4, projectPose, rasterPose4, type Mat4 } from './space3d';
+import { apply4, cameraProjection, mul4, project3, projectPose, rasterPose4, type Mat4 } from './space3d';
 
 type ModelLayer = Extract<Layer, { type: 'model' }>;
 
@@ -47,6 +47,23 @@ export function modelLocalCorners(layer: ModelLayer, registry: AssetRegistry, an
   return out;
 }
 
+/**
+ * How big the phone screen shows on the canvas, in device px: the longest of its horizontal / vertical projected edges.
+ * Behind the eye: the full canvas size (never a 0-size texture).
+ */
+function screenPixelSize(modelView: Mat4, view: { f: number; cx: number; cy: number }, screen: readonly number[]): { w: number; h: number } {
+  const S = PHONE_SCREEN, z = 0.05; // the screen panel sits on the front face (depth 0.1)
+  const pts = [[-S.w / 2, S.h / 2], [S.w / 2, S.h / 2], [S.w / 2, -S.h / 2], [-S.w / 2, -S.h / 2]].map(([x, y]) => {
+    const w = apply4(modelView, x, y, z);
+    if (view.f + w[2] < 1) return null;
+    const [qx, qy] = project3(view, w);
+    return [screen[0] * qx + screen[2] * qy + screen[4], screen[1] * qx + screen[3] * qy + screen[5]];
+  });
+  if (pts.some((q) => !q)) return { w: 2048, h: 2048 };
+  const len = (a: number, b: number) => Math.hypot(pts[b]![0] - pts[a]![0], pts[b]![1] - pts[a]![1]);
+  return { w: Math.max(len(0, 1), len(3, 2)), h: Math.max(len(0, 3), len(1, 2)) };
+}
+
 /** a light's direction (toward the light) in world space: azimuth 0 = from the camera side, elevation 90 = above */
 export function lightDirection(azimuthDeg: number, elevationDeg: number): Vec3 {
   const az = (azimuthDeg * Math.PI) / 180, el = (elevationDeg * Math.PI) / 180;
@@ -63,8 +80,15 @@ const lin = (color: string, k: number): Vec3 => {
   return [c[0] * k, c[1] * k, c[2] * k];
 };
 
-/** Draws a model layer onto ctx (whose transform maps project px → device px). Throws when the asset cannot be drawn. */
-export function drawModel(ctx: Ctx, source: Layer, localT: number, scene: Scene, env: RenderEnv, registry: AssetRegistry, size: { w: number; h: number }) {
+/** RGBA pixels of a composition at time t, drawn at w × h (the renderer provides it: a phone's live screen) */
+export type CompPixels = (comp: Comp, t: number, w: number, h: number) => Uint8ClampedArray | null;
+
+/**
+ * Draws a model layer onto ctx (whose transform maps project px → device px). Throws when the asset cannot be drawn.
+ * `compPixels` draws the live screen of a phone (props.screen).
+ */
+export function drawModel(ctx: Ctx, source: Layer, localT: number, scene: Scene, env: RenderEnv, registry: AssetRegistry, size: { w: number; h: number },
+  compPixels?: CompPixels) {
   if (source.type !== 'model') return;
   const ectx: EvalContext = { scene };
   const r = resolveLayer(source, localT, ectx);
@@ -87,7 +111,7 @@ export function drawModel(ctx: Ctx, source: Layer, localT: number, scene: Scene,
 
   const settings = { width: size.w, height: size.h, perspective: env.project.settings.perspective };
   const { matrix, view, post } = projectPose(source, localT, scene, settings, rasterPose4(source, localT, ectx));
-  const modelView = mul4(matrix, modelFit(layer, mesh, r));
+  const modelView = mul4(matrix, modelFit(layer, mesh, r)); // the screen keeps the same bounds: builtin geometry is fixed
   // lights are fixed in the world: turn them with the 3D camera (its matrix is rigid)
   const cam = cameraProjection(source, localT, scene, settings).matrix;
   const lights: DirLight[] = p.lights.filter((l) => l.intensity > 0).map((l) => ({ dir: rot(cam, lightDirection(l.azimuth, l.elevation)), color: lin(l.color, l.intensity) }));
@@ -97,6 +121,20 @@ export function drawModel(ctx: Ctx, source: Layer, localT: number, scene: Scene,
     T.a * P[0] + T.c * P[1], T.b * P[0] + T.d * P[1], T.a * P[2] + T.c * P[3], T.b * P[2] + T.d * P[3],
     T.a * P[4] + T.c * P[5] + T.e, T.b * P[4] + T.d * P[5] + T.f,
   ] as const;
+  // a phone's live screen: the composition drawn this frame at the size the screen shows, as its texture
+  if (!p.assetId && p.shape === 'celular' && p.screen) {
+    const comp = env.project.comps?.find((c) => c.id === p.screen);
+    if (!comp) throw new Error(`tela do celular: composição inexistente "${p.screen}"`);
+    const px = screenPixelSize(modelView, view, screen);
+    const tw = Math.max(48, Math.min(Math.round(comp.width * 1.5), Math.ceil(Math.max(px.w, px.h * (comp.width / comp.height)))));
+    const th = Math.max(1, Math.round((tw * comp.height) / comp.width));
+    const d = comp.duration, ct = ((localT % d) + d) % d;
+    const data = env.depth < 6 && compPixels ? compPixels(comp, ct, tw, th) : null;
+    if (data) {
+      mesh = builtinModel(p.shape, p, 0);
+      textures = [decodedTexture(tw, th, data, 'clamp', 'clamp')];
+    }
+  }
   const out = rasterize({
     mesh, textures, modelView, f: view.f, cx: view.cx, cy: view.cy, screen,
     clip: { x0: 0, y0: 0, x1: ctx.canvas.width, y1: ctx.canvas.height }, ss: MODEL_SS,

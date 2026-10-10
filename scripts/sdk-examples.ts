@@ -2,7 +2,7 @@
 // Keep each one short (1–4 lines) and focused on the call it documents.
 import {
   applyFinish, audioTrack, parseTime, timeline, bar, beat, beatPulse, comp, defineComponent, defineProcedural, ease, envelopeValues, expr, frameSize, fx, kf, layer,
-  defineBrand, icon, mask, mergeKeys, mesh, encodePng, motion, onBeats, path, project, scene, snapToBeat, style, svg, textAnim, transitions, v, type Asset,
+  coversOnTop, defineBrand, icon, isCover, mask, mergeKeys, mesh, encodePng, motion, onBeats, path, project, scene, snapToBeat, style, svg, textAnim, transitions, v, type Asset,
   EditError, closeGap, cutOnBeat, deleteLayer, freeId, nextClip, sequence, slipVideo, split, splitInScene, splitLayer, transition,
 } from '../src/sdk';
 
@@ -23,6 +23,15 @@ export const EXAMPLES: Record<string, () => unknown> = {
   'project': () =>
     project({ name: 'Lançamento', aspect: '9:16', background: '#14213D', scenes: [scene('Abertura', 3, [layer.text('Olá', { x: 540, y: 960 })])] }),
   'scene': () => scene('Abertura', 3, [layer.rect({ x: 540, y: 960, width: W, height: H, color: '#14213D' }), layer.text('Olá', { x: 540, y: 960 })]),
+  'coversOnTop': () => {
+    const sc = scene('A', 3, [layer.rect({ x: 540, y: 960, width: W, height: H, color: '#F5F1E8' }), transitions.circle({ color: '#14213D', width: W, height: H })]);
+    sc.layers.push(...scene('', 3, [layer.text('pus depois', { x: 540, y: 960 })]).layers); // pushed by hand after the transition
+    return coversOnTop(sc); // the circle is on top again
+  },
+  'isCover': () => {
+    const sc = scene('A', 3, [layer.text('Olá', { x: 540, y: 960 }), transitions.circle({ color: '#14213D', width: W, height: H })]);
+    return sc.layers.map((l) => isCover(l, sc)); // [false, true]
+  },
   'comp': () => {
     const badge = comp('Selo', { width: 400, height: 400, duration: 2 }, [layer.ellipse({ x: 200, y: 200, width: 380, height: 380, color: '#FBC751' })]);
     return layer.comp(badge, { x: 540, y: 400 }); // list it in project({ comps: [badge] })

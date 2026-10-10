@@ -188,13 +188,25 @@ function draw3DLayer(ctx: Ctx, layer: Layer, localT: number, scene: Scene, env: 
  * compositor in screen space (masks too, in the layer's 2D space); the blend mode applies to the finished raster.
  */
 function drawModelLayer(ctx: Ctx, layer: Layer, localT: number, scene: Scene, env: RenderEnv, registry: AssetRegistry, size: { w: number; h: number }) {
+  // a phone's live screen: the composition rendered at the size asked (CPU canvas, like every buffer: deterministic)
+  const screen = (comp: Comp, ct: number, w: number, h: number) => {
+    const buf = document.createElement('canvas');
+    buf.width = w;
+    buf.height = h;
+    const bctx = buf.getContext('2d', { willReadFrequently: true })!;
+    bctx.setTransform(w / comp.width, 0, 0, h / comp.height, 0, 0);
+    bctx.imageSmoothingEnabled = true;
+    bctx.imageSmoothingQuality = 'high';
+    renderLayers(bctx, compScene(comp), ct, { ...env, depth: env.depth + 1 }, registry, { w: comp.width, h: comp.height });
+    return bctx.getImageData(0, 0, w, h).data;
+  };
   const flat = { ...layer, motionBlur: false, blendMode: undefined } as Layer;
   ctx.save();
   if (layer.blendMode && layer.blendMode !== 'normal') ctx.globalCompositeOperation = COMPOSITE[layer.blendMode];
   if (needsCompositing(flat)) {
-    drawComposited(ctx, flat, evaluatedLayer(flat, localT, { scene }), localT, scene, env, (c, _l, lt) => drawModel(c, layer, lt, scene, env, registry, size), null);
+    drawComposited(ctx, flat, evaluatedLayer(flat, localT, { scene }), localT, scene, env, (c, _l, lt) => drawModel(c, layer, lt, scene, env, registry, size, screen), null);
   } else {
-    drawModel(ctx, layer, localT, scene, env, registry, size);
+    drawModel(ctx, layer, localT, scene, env, registry, size, screen);
   }
   ctx.restore();
 }

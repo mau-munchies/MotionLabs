@@ -30,6 +30,16 @@ export interface MusicOptions {
   seed?: number;
   /** loudness target in LUFS (default −14) */
   lufs?: number;
+  /**
+   * second where the drop lands (crash + full groove: the product reveal). The beat grid is shifted so a bar starts
+   * there (a short pickup before it); default: after 1–2 bars of intro
+   */
+  dropAt?: number;
+  /**
+   * second of the final hit on the tonic (the CTA scene start); default: the last beat leaving ≥ 1.1 s of tail. With
+   * `dropAt` too, the tempo is fitted inside the style's range (whole bars between them when possible) unless `bpm` is given
+   */
+  resolveAt?: number;
 }
 
 export interface MusicSection {
@@ -46,8 +56,8 @@ export interface MusicResult {
   duration: number;
   bpm: number;
   beatsPerBar: 4;
-  /** first beat (always 0: the grid starts with the audio) */
-  offset: 0;
+  /** first downbeat in seconds (0 unless dropAt/resolveAt shifted the grid; beats fall on offset + k·60/bpm) */
+  offset: number;
   key: string;
   seed: number;
   sections: MusicSection[];
@@ -85,6 +95,8 @@ interface Ctx {
   D: number;
   drop: number;
   resolveAt: number;
+  /** first downbeat: the grid is off + k·beat */
+  off: number;
   root: number;
   minor: boolean;
   scale: number[];
@@ -123,27 +135,32 @@ function chord(ctx: Ctx, d: number, center: number, seventh = ctx.sevenths, majo
 
 /** degree of the chord at time t: the progression is phased so the bar before the final hit is its last chord */
 function degreeAt(ctx: Ctx, t: number): number {
-  const lastBar = Math.floor((ctx.resolveAt - ctx.beat * 0.5) / ctx.bar);
-  const b = Math.floor(t / ctx.bar);
+  const lastBar = Math.floor((ctx.resolveAt - ctx.off - ctx.beat * 0.5) / ctx.bar);
+  const b = Math.floor((t - ctx.off) / ctx.bar);
   const L = ctx.prog.length;
   return ctx.prog[(((b - lastBar - 1) % L) + L * 4) % L + 0] ?? ctx.prog[0];
 }
 
 const vel = (ctx: Ctx, i: number, spread = 0.12) => 1 - spread / 2 + spread * pick(ctx.seed, i);
 
-/** all 16th steps in [t0, t1): { t, step (0–15 within the bar), bar, index } */
+/** all 16th steps in [t0, t1) of the grid (shifted by ctx.off; negative indexes = the pickup): { t, step (0–15 within the bar), bar, index } */
 function steps(ctx: Ctx, t0: number, t1: number, swing = 0): { t: number; s: number; bar: number; i: number }[] {
   const out: { t: number; s: number; bar: number; i: number }[] = [];
   const st = ctx.beat / 4;
-  for (let i = Math.ceil(t0 / st - 1e-9); i * st < t1 - 1e-9; i++) {
+  for (let i = Math.ceil((t0 - ctx.off) / st - 1e-9); ctx.off + i * st < t1 - 1e-9; i++) {
     const s = ((i % 16) + 16) % 16;
     // swing delays the off-beat 8ths (the "and" of each beat)
-    out.push({ t: i * st + (s % 4 === 2 ? swing * st : 0), s, bar: Math.floor(i / 16), i });
+    out.push({ t: ctx.off + i * st + (s % 4 === 2 ? swing * st : 0), s, bar: Math.floor(i / 16), i });
   }
   return out;
 }
 
 function placeSfx(ctx: Ctx, kind: 'riser' | 'impact', at: number, o: { duration?: number; gain?: number; brightness?: number; endAt?: boolean } = {}): void {
+  // a riser that ends at `at` fits in the time before it (an early drop gets a short one, or none)
+  if (o.endAt && o.duration !== undefined) {
+    if (at < 0.5) return;
+    o = { ...o, duration: Math.min(o.duration, at) };
+  }
   const s = generateSfx(kind, { duration: o.duration, brightness: o.brightness ?? 0.5, seed: ctx.seed + (kind === 'riser' ? 11 : 13) });
   const start = o.endAt ? at - s.duration : at;
   addStereo(ctx.fx, { l: s.left, r: s.right }, o.gain ?? 0.3, Math.round(start * SR));
@@ -325,6 +342,8 @@ function final(ctx: Ctx, o: { padCenter: number; bassMidi: number; impact: numbe
     else softBass(ctx.bass, t, Math.min(hold, 1.5), root, { gain: 0.55 });
   }
   if (!o.cinematic) kick(ctx.drums, t, { gain: o.soft ? 0.6 : 0.95, punch: o.soft ? 60 : 120, decay: 0.35 });
+  // cinematic: a full timpani stroke on the hit — the roll before it must not sound like the arrival
+  else timpani(ctx.drums, t, ctx.seed + 98, { gain: 1, pitch: 62 });
   ctx.kicks.push(t);
   if (o.impact > 0) placeSfx(ctx, 'impact', t, { gain: o.impact, duration: Math.min(1.8, hold + 0.2), brightness: 0.4 });
   if (!o.soft) crash(ctx.drums, t, ctx.seed + 99, { gain: 0.16, decay: 1.8 });
@@ -346,22 +365,37 @@ export function generateMusic(o: MusicOptions): MusicResult {
   if (!info) throw new Error(`estilo de trilha desconhecido: ${style} (use: ${MUSIC_STYLES.join(', ')})`);
   if (!(o.duration >= 2 && o.duration <= 600)) throw new Error(`duração da trilha: entre 2 e 600 s (veio ${o.duration})`);
   const [defBpm, minBpm, maxBpm] = info.bpm;
-  const bpm = o.bpm ?? defBpm;
-  if (!(bpm >= minBpm && bpm <= maxBpm)) throw new Error(`BPM ${bpm} fora da faixa do estilo ${style} (${minBpm}–${maxBpm})`);
+  const D = o.duration;
+  const T = o.dropAt, R = o.resolveAt;
+  if (R !== undefined && !(R >= 0.5 && D - R >= 0.6 - 1e-9)) throw new Error(`resolveAt ${R} s: o acorde final precisa de ≥ 0,5 s antes e ≥ 0,6 s de cauda até o fim (${D} s)`);
+  if (T !== undefined && !(T >= 0 && T < (R ?? D) - 0.8)) throw new Error(`dropAt ${T} s: precisa ficar entre 0 e ${round((R ?? D) - 0.8, 2)} s (antes do final, com espaço para o groove)`);
+  // drop and final both pinned: fit the tempo so they are a whole number of beats apart (whole bars when possible)
+  const bpm = o.bpm ?? (T !== undefined && R !== undefined ? fitBpm(R - T, defBpm, minBpm, maxBpm) : defBpm);
+  if (!(bpm >= minBpm - 1e-9 && bpm <= maxBpm + 1e-9)) throw new Error(`BPM ${bpm} fora da faixa do estilo ${style} (${minBpm}–${maxBpm})`);
   const key = parseKey(o.key ?? info.key);
   const seed = Math.floor(o.seed ?? 1);
-  const D = o.duration;
   const beat = 60 / bpm;
   const bar = beat * 4;
-  // the final hit: the last beat that leaves ≥ 1.1 s (1.6 s in cinematic) of tail
+  if (T !== undefined && R !== undefined) {
+    const n = (R - T) / beat;
+    if (Math.abs(n - Math.round(n)) * beat > 1e-3)
+      throw new Error(`com bpm ${bpm} fixo, dropAt ${T} s e resolveAt ${R} s não ficam a um número inteiro de batidas (${round(n, 2)}): omita bpm para o tempo se ajustar`);
+  }
+  // the grid: a downbeat on the drop (or on the final hit); before the first downbeat, a pickup
+  const pin = T ?? R ?? 0;
+  let off = ((pin % bar) + bar) % bar;
+  if (bar - off < 1e-6) off = 0;
+  // the final hit: the requested second, or the last beat that leaves ≥ 1.1 s (1.6 s in cinematic) of tail
   const tailMin = style === 'cinematic' ? 1.6 : 1.1;
-  const resolveAt = Math.max(beat, Math.floor((D - tailMin) / beat + 1e-9) * beat);
-  const bars = resolveAt / bar;
+  const resolveAt = R ?? off + Math.max(1, Math.floor((D - tailMin - off) / beat + 1e-9)) * beat;
+  const bars = (resolveAt - off) / bar;
   const introBars = bars >= 10 ? 2 : bars >= 4 ? 1 : 0;
-  const drop = introBars * bar;
+  let drop = T ?? off + introBars * bar;
+  if (T === undefined && drop < beat) drop = 0;
+  if (T !== undefined && resolveAt - T < 2 * beat - 1e-6) throw new Error(`dropAt ${T} s fica a menos de 2 batidas do final (${round(resolveAt, 2)} s): aproxime o drop do início ou passe resolveAt`);
   const n = Math.round(D * SR);
   const ctx: Ctx = {
-    seed, bpm, beat, bar, D, drop, resolveAt, root: key.root, minor: key.minor, scale: key.minor ? MINOR : MAJOR,
+    seed, bpm, beat, bar, D, drop, resolveAt, off, root: key.root, minor: key.minor, scale: key.minor ? MINOR : MAJOR,
     prog: PROG[style], sevenths: style === 'lofi',
     drums: stereo(n), bass: stereo(n), music: stereo(n), lead: stereo(n), fx: stereo(n), kicks: [],
   };
@@ -411,10 +445,26 @@ export function generateMusic(o: MusicOptions): MusicResult {
     { name: 'final', start: round(resolveAt), end: round(D) },
   ];
   return {
-    style, left: mix.l, right: mix.r, sampleRate: SR, duration: n / SR, bpm, beatsPerBar: 4, offset: 0, key: key.name, seed,
+    style, left: mix.l, right: mix.r, sampleRate: SR, duration: n / SR, bpm, beatsPerBar: 4, offset: round(off, 6), key: key.name, seed,
     sections, drop: round(drop), resolveAt: round(resolveAt),
     lufs: round(rep.lufs, 2), truePeakDb: round(rep.truePeakDb, 2), gainReductionDb: round(rep.gainReductionDb, 2),
   };
+}
+
+/**
+ * the tempo inside [min, max] closest to `def` that puts a whole number of beats in `span` seconds — whole bars
+ * preferred (the final lands on a downbeat), then half bars
+ */
+function fitBpm(span: number, def: number, min: number, max: number): number {
+  let best = NaN, score = Infinity;
+  for (let n = Math.max(2, Math.ceil((span * min) / 60 - 1e-9)); n <= Math.floor((span * max) / 60 + 1e-9); n++) {
+    // 4 decimals: a readable settings.beat (124.99999999999999 → 125); the drift is microseconds over the piece
+    const bpm = Math.round(((60 * n) / span) * 1e4) / 1e4;
+    const sc = Math.abs(bpm - def) / def + (n % 4 ? 0.05 : 0) + (n % 2 ? 0.05 : 0);
+    if (sc < score) [best, score] = [bpm, sc];
+  }
+  if (!Number.isFinite(best)) throw new Error(`dropAt e resolveAt a ${round(span, 2)} s: perto demais para caber 2 batidas no tempo do estilo (${min}–${max} BPM)`);
+  return best;
 }
 
 const round = (v: number, d = 3) => Math.round(v * 10 ** d) / 10 ** d;

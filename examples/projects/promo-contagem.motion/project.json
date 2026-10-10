@@ -13,13 +13,13 @@
   },
   "scenes": [
     {
-      "id": "sc_a211d1a5ba",
+      "id": "sc_10f348cd9f",
       "name": "Oferta",
       "start": 0,
       "duration": 4.4,
       "layers": [
         {
-          "id": "ly_86bb345d93",
+          "id": "ly_f2f0402276",
           "name": "Fundo gradiente",
           "visible": true,
           "locked": false,
@@ -116,7 +116,7 @@
           }
         },
         {
-          "id": "ly_a6cc91e006",
+          "id": "ly_e91bd1af64",
           "name": "OFERTA",
           "visible": true,
           "locked": false,
@@ -176,7 +176,7 @@
           }
         },
         {
-          "id": "ly_0777299682",
+          "id": "ly_f1f5990c83",
           "name": "Preço com desconto",
           "visible": true,
           "locked": false,
@@ -194,7 +194,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_4852f7fdb5",
+                "id": "kf_d6831cbb28",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -206,7 +206,7 @@
                 }
               },
               {
-                "id": "kf_698281a6cc",
+                "id": "kf_f9a9387dad",
                 "time": 0.12,
                 "value": 1,
                 "easing": {
@@ -234,7 +234,7 @@
           }
         },
         {
-          "id": "ly_e7e472409b",
+          "id": "ly_896ce391a7",
           "name": "Câmera · aproximação",
           "visible": true,
           "locked": false,
@@ -252,7 +252,7 @@
           "keyframes": {
             "scale": [
               {
-                "id": "kf_e29c8d683e",
+                "id": "kf_4b4c9a8e6b",
                 "time": 0,
                 "value": 1,
                 "easing": {
@@ -264,7 +264,7 @@
                 }
               },
               {
-                "id": "kf_b657caa5f7",
+                "id": "kf_c18eb846db",
                 "time": 4.4,
                 "value": 1.08,
                 "easing": {
@@ -274,7 +274,7 @@
             ],
             "x": [
               {
-                "id": "kf_cf9b976564",
+                "id": "kf_e76f08ac04",
                 "time": 0,
                 "value": 540,
                 "easing": {
@@ -286,7 +286,7 @@
                 }
               },
               {
-                "id": "kf_ce8f3bdbb2",
+                "id": "kf_f0e0b3ee5b",
                 "time": 4.4,
                 "value": 540,
                 "easing": {
@@ -296,7 +296,7 @@
             ],
             "y": [
               {
-                "id": "kf_251e2647b8",
+                "id": "kf_5709e31bfa",
                 "time": 0,
                 "value": 960,
                 "easing": {
@@ -308,7 +308,7 @@
                 }
               },
               {
-                "id": "kf_b7304dd7b4",
+                "id": "kf_9aa4e32fea",
                 "time": 4.4,
                 "value": 960,
                 "easing": {
@@ -331,7 +331,7 @@
           }
         },
         {
-          "id": "ly_e2046f01d5",
+          "id": "ly_fe36865e62",
           "name": "Transição · faixa 1",
           "visible": true,
           "locked": false,
@@ -349,7 +349,7 @@
           "keyframes": {
             "y": [
               {
-                "id": "kf_fd93ef98b4",
+                "id": "kf_244d49dcc5",
                 "time": 0,
                 "value": 3823.779321106988,
                 "easing": {
@@ -361,7 +361,7 @@
                 }
               },
               {
-                "id": "kf_7412baf619",
+                "id": "kf_b0deff1663",
                 "time": 0.43333333333333335,
                 "value": 960,
                 "easing": {
@@ -384,7 +384,7 @@
           }
         },
         {
-          "id": "ly_ed5ce4a5cf",
+          "id": "ly_eae9ab7872",
           "name": "Transição · faixa 2",
           "visible": true,
           "locked": false,
@@ -402,7 +402,7 @@
           "keyframes": {
             "y": [
               {
-                "id": "kf_694bdf79ce",
+                "id": "kf_0987d5d5fb",
                 "time": 0,
                 "value": 3823.779321106988,
                 "easing": {
@@ -414,7 +414,7 @@
                 }
               },
               {
-                "id": "kf_19d31f1d4e",
+                "id": "kf_36b5373c21",
                 "time": 0.36333333333333334,
                 "value": 960,
                 "easing": {
@@ -437,7 +437,7 @@
           }
         },
         {
-          "id": "ly_c7e3644f49",
+          "id": "ly_4bcd12ec2d",
           "name": "Transição · faixa 3",
           "visible": true,
           "locked": false,
@@ -455,7 +455,7 @@
           "keyframes": {
             "y": [
               {
-                "id": "kf_339dd3fae1",
+                "id": "kf_28844550d0",
                 "time": 0,
                 "value": 3823.779321106988,
                 "easing": {
@@ -467,7 +467,7 @@
                 }
               },
               {
-                "id": "kf_0c3a074fbb",
+                "id": "kf_9590f1820c",
                 "time": 0.29333333333333333,
                 "value": 960,
                 "easing": {
@@ -492,13 +492,13 @@
       ]
     },
     {
-      "id": "sc_c36b992341",
+      "id": "sc_0c6f696335",
       "name": "Contagem",
       "start": 4.4,
       "duration": 5,
       "layers": [
         {
-          "id": "ly_5f03a8cb20",
+          "id": "ly_3d531a428d",
           "name": "Contagem regressiva",
           "visible": true,
           "locked": false,
@@ -516,7 +516,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_f18fce80a4",
+                "id": "kf_5e3649687c",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -528,7 +528,7 @@
                 }
               },
               {
-                "id": "kf_dd066d3345",
+                "id": "kf_acbd2fc5f0",
                 "time": 0.12,
                 "value": 1,
                 "easing": {
@@ -563,7 +563,7 @@
           }
         },
         {
-          "id": "ly_f9bc4c63f9",
+          "id": "ly_f468bf95be",
           "name": "Risco 1",
           "visible": true,
           "locked": false,
@@ -581,7 +581,7 @@
           "keyframes": {
             "x": [
               {
-                "id": "kf_d2f7b4f87a",
+                "id": "kf_9b3f4a51d8",
                 "time": 0,
                 "value": -756,
                 "easing": {
@@ -593,7 +593,7 @@
                 }
               },
               {
-                "id": "kf_cee7f6b4b2",
+                "id": "kf_65a979e02e",
                 "time": 0.26666666666666666,
                 "value": 1836,
                 "easing": {
@@ -617,7 +617,7 @@
           }
         },
         {
-          "id": "ly_58a1e6a2be",
+          "id": "ly_056bec365a",
           "name": "Risco 2",
           "visible": true,
           "locked": false,
@@ -635,7 +635,7 @@
           "keyframes": {
             "x": [
               {
-                "id": "kf_67147caea3",
+                "id": "kf_94001e2fb6",
                 "time": 0,
                 "value": -756,
                 "easing": {
@@ -647,7 +647,7 @@
                 }
               },
               {
-                "id": "kf_19600d8630",
+                "id": "kf_96a04c9d5a",
                 "time": 0.21666666666666667,
                 "value": 1836,
                 "easing": {
@@ -671,7 +671,7 @@
           }
         },
         {
-          "id": "ly_2165411e90",
+          "id": "ly_8d562e5c73",
           "name": "Painel",
           "visible": true,
           "locked": false,
@@ -689,7 +689,7 @@
           "keyframes": {
             "x": [
               {
-                "id": "kf_dcd32106d7",
+                "id": "kf_22ac72148e",
                 "time": 0,
                 "value": -864,
                 "easing": {
@@ -701,7 +701,7 @@
                 }
               },
               {
-                "id": "kf_66e6b0e821",
+                "id": "kf_f0682f6228",
                 "time": 0.16666666666666666,
                 "value": 540,
                 "easing": {
@@ -727,13 +727,13 @@
       ]
     },
     {
-      "id": "sc_afc4b088db",
+      "id": "sc_ad44bcb51b",
       "name": "Chamada",
       "start": 9.4,
       "duration": 4.4,
       "layers": [
         {
-          "id": "ly_2fbf40a8c5",
+          "id": "ly_279d905f96",
           "name": "Fundo gradiente",
           "visible": true,
           "locked": false,
@@ -830,7 +830,7 @@
           }
         },
         {
-          "id": "ly_3b5ab05ae8",
+          "id": "ly_e105506fdb",
           "name": "Título · Só hoje",
           "visible": true,
           "locked": false,
@@ -888,7 +888,7 @@
           }
         },
         {
-          "id": "ly_29a4bb97dc",
+          "id": "ly_080a507552",
           "name": "Botão de compra clicado",
           "visible": true,
           "locked": false,
@@ -906,7 +906,7 @@
           "keyframes": {
             "opacity": [
               {
-                "id": "kf_63bf0f45dd",
+                "id": "kf_c4ac572572",
                 "time": 0,
                 "value": 0,
                 "easing": {
@@ -918,7 +918,7 @@
                 }
               },
               {
-                "id": "kf_7d1853630e",
+                "id": "kf_e0ae8e21ca",
                 "time": 0.12,
                 "value": 1,
                 "easing": {
@@ -934,10 +934,10 @@
             "ref": "cta-button",
             "params": {
               "label": "Garantir oferta →",
-              "confirm": "Pedido feito ✓",
+              "confirm": "",
               "color": "#FF7A45",
               "doneColor": "#7BDCB5",
-              "text": "#ffffff",
+              "text": "",
               "doneText": "",
               "cursor": true,
               "exit": false,
@@ -945,6 +945,103 @@
             },
             "width": 1118.5714285714287,
             "height": 455.7142857142858
+          }
+        },
+        {
+          "id": "ly_254b61b9ee",
+          "name": "Câmera · aproximação",
+          "visible": true,
+          "locked": false,
+          "start": 0,
+          "duration": 4.4,
+          "anchorX": 0.5,
+          "anchorY": 0.5,
+          "x": 540,
+          "y": 960,
+          "scale": 1,
+          "scaleX": 1,
+          "scaleY": 1,
+          "rotation": 0,
+          "opacity": 1,
+          "keyframes": {
+            "scale": [
+              {
+                "id": "kf_e1caa38b63",
+                "time": 0,
+                "value": 1,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_f221205a9c",
+                "time": 4.4,
+                "value": 1.06,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "x": [
+              {
+                "id": "kf_47680a42d0",
+                "time": 0,
+                "value": 540,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_964c00cc1c",
+                "time": 4.4,
+                "value": 540,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ],
+            "y": [
+              {
+                "id": "kf_1a77f80bd5",
+                "time": 0,
+                "value": 960,
+                "easing": {
+                  "type": "cubicBezier",
+                  "x1": 0.65,
+                  "y1": 0,
+                  "x2": 0.35,
+                  "y2": 1
+                }
+              },
+              {
+                "id": "kf_3af14a08b6",
+                "time": 4.4,
+                "value": 960,
+                "easing": {
+                  "type": "linear"
+                }
+              }
+            ]
+          },
+          "presetIn": null,
+          "presetOut": null,
+          "type": "camera",
+          "props": {
+            "mode": "2d",
+            "fov": 40,
+            "orbitX": 0,
+            "orbitY": 0,
+            "dolly": 0,
+            "centerX": 540,
+            "centerY": 960
           }
         }
       ]

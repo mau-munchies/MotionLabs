@@ -8,7 +8,7 @@
  * color texture sampled bilinearly; pass 3 averages the samples of each pixel (antialiasing) and converts to sRGB bytes.
  * Triangles crossing the near plane (d < 1, like warpPlane) are clipped in camera space.
  */
-import { linearToSrgbByte, type DecodedTexture, type MeshData, type Vec3 } from './mesh';
+import { LINEAR_TO_SRGB as L2S, SRGB_TO_LINEAR as LIN, type DecodedTexture, type MeshData, type Vec3 } from './mesh';
 import { normalMatrix } from './glb';
 
 export interface DirLight {
@@ -195,7 +195,7 @@ export function rasterize(p: RasterParams): RasterResult | null {
     const rough = Math.min(1, Math.max(0.03, m.roughness)), r4 = rough * rough * rough * rough;
     const shin = Math.min(2048, Math.max(1, 2 / r4 - 2));
     matF.set([m.color[0], m.color[1], m.color[2], m.color[3], m.metallic, shin, (shin + 8) / 25.132741228718345,
-      m.emissive[0], m.emissive[1], m.emissive[2], m.alphaMode === 'OPAQUE' ? 0 : m.alphaMode === 'MASK' ? 1 : 2, m.alphaCutoff], k * MAT_STRIDE);
+      m.emissive[0], m.emissive[1], m.emissive[2], m.alphaMode === 'OPAQUE' ? 0 : m.alphaMode === 'MASK' ? 1 : 2, m.alphaCutoff, m.unlit ? 1 : 0], k * MAT_STRIDE);
     matTex.push(m.texture !== null && mesh.uvs ? p.textures[m.texture] ?? null : null);
   });
   const nL = sh.lights.length;
@@ -209,15 +209,18 @@ export function rasterize(p: RasterParams): RasterResult | null {
   for (let k = 0; k < W * H * 4; k += 4) {
     const a = acc[k + 3];
     if (a <= 0) continue;
-    out[k] = linearToSrgbByte(acc[k] / a);
-    out[k + 1] = linearToSrgbByte(acc[k + 1] / a);
-    out[k + 2] = linearToSrgbByte(acc[k + 2] / a);
+    // linear → sRGB through the 4096-step table (inlined: the same index linearToSrgbByte computes)
+    const ia = 1 / a;
+    const r = acc[k] * ia, g = acc[k + 1] * ia, b = acc[k + 2] * ia;
+    out[k] = L2S[r <= 0 ? 0 : r >= 1 ? 4096 : (r * 4096 + 0.5) | 0];
+    out[k + 1] = L2S[g <= 0 ? 0 : g >= 1 ? 4096 : (g * 4096 + 0.5) | 0];
+    out[k + 2] = L2S[b <= 0 ? 0 : b >= 1 ? 4096 : (b * 4096 + 0.5) | 0];
     out[k + 3] = Math.round(a * inv * 255);
   }
   return { x: bx0, y: by0, w: W, h: H, rgba: out, triangles: drawn };
 }
 
-const MAT_STRIDE = 12;
+const MAT_STRIDE = 13;
 
 /**
  * Pass 1. Watertight: every edge function is evaluated from the edge's endpoints in a canonical order (the same
@@ -254,6 +257,7 @@ function fillGBuffer(count: number, sx: Float64Array, sy: Float64Array, sw: Floa
     const w0 = sw[r * 3], w1 = sw[r * 3 + 1], w2 = sw[r * 3 + 2];
     const ax0 = ax[0], ax1 = ax[1], ax2 = ax[2], dy0 = ddy[0], dy1 = ddy[1], dy2 = ddy[2];
     const s0 = sg[0], s1 = sg[1], s2 = sg[2], t0 = tie[0], t1 = tie[1], t2 = tie[2];
+    const invA = 1 / Math.abs(area);
     for (let j = j0; j <= j1; j++) {
       // E_k(i, j) = rk − dyk·(i − axk), rk = dxk·(j − ayk); inside: sk·E_k ≥ 0
       const r0 = ddx[0] * (j - ay[0]), r1 = ddx[1] * (j - ay[1]), r2 = ddx[2] * (j - ay[2]);
@@ -270,15 +274,15 @@ function fillGBuffer(count: number, sx: Float64Array, sy: Float64Array, sw: Floa
         if (e1 < 0 || (e1 === 0 && !t1)) continue;
         const e2 = s2 * (r2 - dy2 * (i - ax2));
         if (e2 < 0 || (e2 === 0 && !t2)) continue;
-        const sum = e0 + e1 + e2;
-        if (!(sum > 0)) continue;
-        const l0 = e0 / sum, l1 = e1 / sum, l2 = e2 / sum;
-        const z = l0 * w0 + l1 * w1 + l2 * w2;
-        if (z <= zb[o]) continue;
+        // 1/d at the sample = Σ e·w / |area| (the edge values sum to the area); one division, only when it is nearer
+        const num = e0 * w0 + e1 * w1 + e2 * w2;
+        const z = num * invA;
+        if (!(z > zb[o])) continue;
         zb[o] = z;
         tb[o] = r;
-        b1[o] = (l1 * w1) / z;
-        b2[o] = (l2 * w2) / z;
+        const inv = 1 / num;
+        b1[o] = e1 * w1 * inv;
+        b2[o] = e2 * w2 * inv;
       }
     }
   }
@@ -292,8 +296,12 @@ function shadeSamples(GW: number, GH: number, S: number, W: number, tb: Int32Arr
   const skyR = env[0], skyG = env[1], skyB = env[2], grR = env[3], grG = env[4], grB = env[5];
   const upX = env[6], upY = env[7], upZ = env[8], rimR = env[9], rimG = env[10], rimB = env[11];
   const rimPow = env[12], spec = env[13], expo = env[14], flat = env[15] > 0, ex = env[16], ey = env[17], ez = env[18], handed = env[19];
-  const sample = new Float32Array(4);
   const seen = new Uint8Array(count);
+  // the rim falloff (1 − n·v)^power from a table of 1025 steps, built once per frame: a pow per pixel was a large part
+  // of the shading time on big models
+  const rimOn = rimPow > 0 && (rimR > 0 || rimG > 0 || rimB > 0);
+  const RIM = new Float64Array(1025);
+  if (rimOn) for (let i = 0; i <= 1024; i++) RIM[i] = Math.pow(i / 1024, rimPow);
   let drawn = 0;
   // MSAA: the samples of a pixel are grouped by triangle; each triangle is shaded once (at the mean of its samples'
   // barycentrics) and weighted by how many samples it covers — 4× less shading inside surfaces, exact coverage at edges
@@ -336,8 +344,22 @@ function shadeSamples(GW: number, GH: number, S: number, W: number, tb: Int32Arr
       if (tx !== null && UV !== null) {
         const u = q0 * UV[a * 2] + q1 * UV[b * 2] + q2 * UV[c * 2];
         const v = q0 * UV[a * 2 + 1] + q1 * UV[b * 2 + 1] + q2 * UV[c * 2 + 1];
-        sampleBilinear(tx, u, v, sample);
-        br *= sample[0]; bg *= sample[1]; bb *= sample[2]; al *= sample[3];
+        // bilinear, premultiplied weights (inlined: this runs for every textured pixel — a phone screen is ~1M of them)
+        const tw = tx.width, th = tx.height, T8 = tx.rgba;
+        const x = u * tw - 0.5, y = v * th - 0.5;
+        const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+        const ws = WRAP[tx.wrapS], wt = WRAP[tx.wrapT];
+        const xa = wrapIndex(x0, tw, ws), xb = wrapIndex(x0 + 1, tw, ws), ya = wrapIndex(y0, th, wt), yb = wrapIndex(y0 + 1, th, wt);
+        const o00 = (ya * tw + xa) * 4, o10 = (ya * tw + xb) * 4, o01 = (yb * tw + xa) * 4, o11 = (yb * tw + xb) * 4;
+        // alpha weights in byte units; colors through the sRGB → linear table
+        const a00 = T8[o00 + 3] * (1 - fx) * (1 - fy), a10 = T8[o10 + 3] * fx * (1 - fy), a01 = T8[o01 + 3] * (1 - fx) * fy, a11 = T8[o11 + 3] * fx * fy;
+        const ta = a00 + a10 + a01 + a11;
+        if (ta > 0) {
+          br *= (LIN[T8[o00]] * a00 + LIN[T8[o10]] * a10 + LIN[T8[o01]] * a01 + LIN[T8[o11]] * a11) / ta;
+          bg *= (LIN[T8[o00 + 1]] * a00 + LIN[T8[o10 + 1]] * a10 + LIN[T8[o01 + 1]] * a01 + LIN[T8[o11 + 1]] * a11) / ta;
+          bb *= (LIN[T8[o00 + 2]] * a00 + LIN[T8[o10 + 2]] * a10 + LIN[T8[o01 + 2]] * a01 + LIN[T8[o11 + 2]] * a11) / ta;
+        } else br = bg = bb = 0;
+        al *= ta / 255;
       }
       const mode = matF[M + 10];
       if (mode === 0) al = 1;
@@ -365,6 +387,31 @@ function shadeSamples(GW: number, GH: number, S: number, W: number, tb: Int32Arr
       const vl = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
       vx /= vl; vy /= vl; vz /= vl;
       const ndv0 = nx * vx + ny * vy + nz * vz, ndv = ndv0 > 0 ? ndv0 : 0;
+      if (matF[M + 12] > 0) {
+        // unlit (a screen): its own pixels plus a faint highlight of the glass from the key light (a full 4% blew the
+        // screen out); no ambient, diffuse or rim — the hot path of a live phone screen
+        let glare = 0, gr = 0, gg = 0, gb = 0;
+        if (nL > 0) {
+          gr = lights[3]; gg = lights[4]; gb = lights[5];
+          const lx = lights[0], ly = lights[1], lz = lights[2];
+          const ndl = nx * lx + ny * ly + nz * lz;
+          const hx = lx + vx, hy = ly + vy, hz = lz + vz;
+          const hl = Math.sqrt(hx * hx + hy * hy + hz * hz);
+          const ndh = hl > 0 ? (nx * hx + ny * hy + nz * hz) / hl : 0;
+          const shin = matF[M + 5];
+          if (ndl > 0 && ndh > 0 && shin * (1 - ndh) <= 16) glare = 0.012 * Math.pow(ndh, shin) * matF[M + 6] * ndl * spec;
+        }
+        let cr = (br + glare * gr) * expo, cg = (bg + glare * gg) * expo, cb = (bb + glare * gb) * expo;
+        if (cr > 1) cr = 1;
+        if (cg > 1) cg = 1;
+        if (cb > 1) cb = 1;
+        const aw = al * wgt;
+        acc[po] += cr * aw;
+        acc[po + 1] += cg * aw;
+        acc[po + 2] += cb * aw;
+        acc[po + 3] += aw;
+        continue;
+      }
       // ambient (hemisphere)
       const h = 0.5 + 0.5 * (nx * upX + ny * upY + nz * upZ);
       const ar = grR + (skyR - grR) * h, ag = grG + (skyG - grG) * h, ab = grB + (skyB - grB) * h;
@@ -389,7 +436,7 @@ function shadeSamples(GW: number, GH: number, S: number, W: number, tb: Int32Arr
       // F0: 4% for dielectrics, the base color for metals
       const f0r = 0.04 + (br - 0.04) * met, f0g = 0.04 + (bg - 0.04) * met, f0b = 0.04 + (bb - 0.04) * met;
       const kd = 1 - met;
-      const rimK = rimPow > 0 && ndv < 1 && (rimR > 0 || rimG > 0 || rimB > 0) ? Math.pow(1 - ndv, rimPow) : 0;
+      const rimK = rimOn ? RIM[((1 - ndv) * 1024 + 0.5) | 0] : 0;
       // metals reflect the ambient in their own color (they have no diffuse); dielectrics keep their color pure
       let cr = (br * kd * dr + f0r * (spr * spec + ar * met) + rimR * rimK + matF[M + 7]) * expo;
       let cg = (bg * kd * dg + f0g * (spg * spec + ag * met) + rimG * rimK + matF[M + 8]) * expo;
@@ -428,6 +475,17 @@ function clipNear(ids: number[], cam: Float64Array, f: number): ClipVert[] {
   return out;
 }
 
+const WRAP = { repeat: 0, clamp: 1, mirror: 2 } as const;
+/** texel index for a wrap mode (0 repeat, 1 clamp, 2 mirror) */
+function wrapIndex(i: number, n: number, mode: number): number {
+  if (mode === 1) return i < 0 ? 0 : i >= n ? n - 1 : i;
+  if (mode === 2) {
+    const p = ((i % (2 * n)) + 2 * n) % (2 * n);
+    return p < n ? p : 2 * n - 1 - p;
+  }
+  return i >= 0 && i < n ? i : ((i % n) + n) % n;
+}
+
 function wrap(i: number, n: number, mode: DecodedTexture['wrapS']): number {
   if (mode === 'clamp') return i < 0 ? 0 : i >= n ? n - 1 : i;
   if (mode === 'mirror') {
@@ -444,15 +502,10 @@ export function sampleBilinear(t: DecodedTexture, u: number, v: number, out: Flo
   const fx = x - fx0, fy = y - fy0;
   const xa = wrap(fx0, t.width, t.wrapS), xb = wrap(fx0 + 1, t.width, t.wrapS);
   const ya = wrap(fy0, t.height, t.wrapT), yb = wrap(fy0 + 1, t.height, t.wrapT);
-  const L = t.linear, tw = t.width;
-  const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
-  const o00 = (ya * tw + xa) * 4, o10 = (ya * tw + xb) * 4, o01 = (yb * tw + xa) * 4, o11 = (yb * tw + xb) * 4;
-  const a00 = L[o00 + 3] * w00, a10 = L[o10 + 3] * w10, a01 = L[o01 + 3] * w01, a11 = L[o11 + 3] * w11;
-  const a = a00 + a10 + a01 + a11;
-  if (a > 0) {
-    out[0] = (L[o00] * a00 + L[o10] * a10 + L[o01] * a01 + L[o11] * a11) / a;
-    out[1] = (L[o00 + 1] * a00 + L[o10 + 1] * a10 + L[o01 + 1] * a01 + L[o11 + 1] * a11) / a;
-    out[2] = (L[o00 + 2] * a00 + L[o10 + 2] * a10 + L[o01 + 2] * a01 + L[o11 + 2] * a11) / a;
-  } else { out[0] = out[1] = out[2] = 0; }
-  out[3] = a;
+  const T8 = t.rgba, tw = t.width;
+  const o = [(ya * tw + xa) * 4, (ya * tw + xb) * 4, (yb * tw + xa) * 4, (yb * tw + xb) * 4];
+  const w = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy].map((k, i) => k * T8[o[i] + 3]);
+  const a = w[0] + w[1] + w[2] + w[3];
+  for (let c = 0; c < 3; c++) out[c] = a > 0 ? (LIN[T8[o[0] + c]] * w[0] + LIN[T8[o[1] + c]] * w[1] + LIN[T8[o[2] + c]] * w[2] + LIN[T8[o[3] + c]] * w[3]) / a : 0;
+  out[3] = a / 255;
 }

@@ -1,7 +1,7 @@
 # Motionlabs — Camada vetorial (shape layer)
 
 > Referência do guia para agentes. O núcleo (`docs/AGENT_GUIDE.md`, `motionlabs guide`, MCP `motion_guide`) traz o
-> fluxo obrigatório, as regras de qualidade e o formato essencial — leia-o antes. Leia esta referência quando for animar logo/ícone/ilustração em SVG, formas, trim paths, morph e operadores.
+> fluxo obrigatório, as regras de qualidade e o formato essencial — leia-o antes. Leia esta referência quando for usar ícones prontos (`icon.*`), animar logo/ilustração em SVG, formas, trim paths, morph e operadores.
 > Abrir: `motionlabs guide vetor` · MCP `motion_guide { "ref": "vetor" }` · `docs/guide/vetor.md`.
 
 ## Camada vetorial (shape layer)
@@ -66,3 +66,31 @@ vectorLayerFromSvg('logo.svg', { x: 540, y: 1500, fit: { width: 520, height: 560
 Os grupos levam o `id` do SVG como nome (camadas do Figma: `Vector`, `Vector_2`…): anime com
 `props.items.Vector_2.items.fill.color`. `svgToVectorItems(texto, opts)` devolve só os itens, para combinar com outros.
 Não suportado na importação: texto, imagens, `<use>`, clipPath/máscara e CSS em `<style>` (aparecem em `skipped`/são ignorados).
+
+## Ícones prontos (`icon.*`) — nunca emoji
+
+Emoji (⚡ ✓ ★ →) depende das fontes do sistema: outra máquina ou o render desenham diferente, ou um quadrado vazio.
+Para ícone use **`icon.*`**: vetores desenhados em código, o mesmo desenho em qualquer máquina, num estilo só — grade
+de 24 px, traço de 2 px com pontas redondas.
+
+- **Lista (29):** `bolt` `check` `x` `plus` `minus` `star` `heart` `arrow-right` `arrow-left` `arrow-up` `arrow-down`
+  `chevron-right` `play` `pause` `bell` `lock` `clock` `chart-up` `sparkle` `wifi` `battery` `signal` `search` `user`
+  `home` `mail` `calendar` `cart` `download` (`icon.names` no SDK). Fora da lista: importe um SVG (`vectorLayerFromSvg`, acima).
+- **Camada vector** centrada em (x, y): `icon.bolt({ x, y, size: 120, color: '#FBC751' })`; nome com hífen vira camelCase
+  (`icon.arrowRight`, `icon.chartUp`) ou `icon.layer('arrow-right', {...})`. Aceita as opções de qualquer camada
+  (`start`, `keys`, `effects`, `parent`…).
+- **Opções:** `size` (px, padrão 96), `color`, `stroke` (espessura na grade de 24; padrão 2 — 1,5 em ícones grandes,
+  2,5 em pequenos) e `style: 'line' | 'solid'` (`solid` preenche bolt, star, heart, play, bell, sparkle e user; os
+  detalhes continuam em traço).
+- **Dentro de outro vetor:** `icon.items('star', { size: 48 })` devolve os itens `v.*` (um grupo por parte, centrados em 0,0).
+- **Em camada html:** escreva `{{icon:check}}` ou `{{icon:bolt:solid}}` no markup — vira um `<svg>` de **1em na cor do
+  texto** (herda `font-size` e `color`; mude com CSS no elemento em volta). Nome desconhecido fica escrito como está.
+  Com tamanho/cor fixos: `icon.svg('bell', { size: 32, color: '#fff' })` devolve a string `<svg>`.
+- Status bar de celular: `signal`, `wifi`, `battery` em 24–32 px, na cor do texto da barra.
+
+```ts
+import { icon, layer, kf, ease } from 'motionlabs/sdk';
+icon.check({ x: 200, y: 640, size: 64, color: '#7BDCB5', keys: { scale: [kf(0.4, 0, ease.backOut), kf(0.8, 1)] } });
+icon.bolt({ x: 540, y: 420, size: 160, color: '#FBC751', style: 'solid' });
+layer.html('<p>Pronto {{icon:check}}</p>', { x: 540, y: 960, width: 600, height: 200, css: 'p{font:600 64px Inter;color:#fff}' });
+```

@@ -17,7 +17,8 @@ export { analyzeAsset, analyzeFile, analysisPath, decodeAudio, probeDuration, re
 export { analyzeSamples, encodeWav, type AudioAnalysis } from '../audio/analyze';
 export { synthBeat } from '../audio/synth';
 export {
-  generateMusic, generateSfx, musicAsset, sfxAsset, sfxForTransitions, beatCuts, MUSIC_STYLES, SFX_KINDS, STYLE_INFO, SFX_DURATIONS,
+  generateMusic, generateSfx, musicAsset, sfxAsset, sfxForTransitions, beatCuts, momentTime, MUSIC_STYLES, SFX_KINDS, STYLE_INFO, SFX_DURATIONS,
+  type MomentRef,
   type MusicOptions, type MusicResult, type MusicStyle, type MusicAssetOptions, type MusicAssetResult,
   type SfxKind, type SfxOptions, type SfxResult, type SfxAssetOptions, type SfxAssetResult,
   type TransitionSfxOptions, type TransitionSfxResult, type BeatCutsResult,

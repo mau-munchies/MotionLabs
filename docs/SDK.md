@@ -14,7 +14,7 @@ import { project, scene, layer, v, kf, ease, motion, textAnim, fx, mask, beat, a
 Keyframes ficam na camada e o tempo é relativo ao início dela; a cena define o início das camadas.
 
 ## Índice
-- **Projeto, cenas e camadas**: [`kf`](#kf) · [`parseTime`](#parsetime) · [`timeline`](#timeline) · [`mergeKeys`](#mergekeys) · [`scene`](#scene) · [`comp`](#comp) · [`frameSize`](#framesize) · [`project`](#project) · [`ease`](#ease) · [`expr`](#expr) · [`path`](#path) · [`layer`](#layer) · [`textAnim`](#textanim) · [`motion`](#motion) · [`transitions`](#transitions) · [`svg`](#svg)
+- **Projeto, cenas e camadas**: [`kf`](#kf) · [`parseTime`](#parsetime) · [`timeline`](#timeline) · [`mergeKeys`](#mergekeys) · [`scene`](#scene) · [`isCover`](#iscover) · [`coversOnTop`](#coversontop) · [`comp`](#comp) · [`frameSize`](#framesize) · [`project`](#project) · [`ease`](#ease) · [`expr`](#expr) · [`path`](#path) · [`layer`](#layer) · [`textAnim`](#textanim) · [`motion`](#motion) · [`transitions`](#transitions) · [`svg`](#svg)
 - **Formas vetoriais (`v.*`)**: [`finalizeVector`](#finalizevector) · [`v`](#v)
 - **Efeitos e máscaras (`fx.*`, `mask.*`)**: [`finalizeNamed`](#finalizenamed) · [`fx`](#fx) · [`mask`](#mask)
 - **Procedurais**: [`defineProcedural`](#defineprocedural)
@@ -26,7 +26,7 @@ Keyframes ficam na camada e o tempo é relativo ao início dela; a cena define o
 - **brand**: [`defineBrand`](#definebrand)
 - **icons**: [`icon`](#icon)
 - **Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo**: [`createProject`](#createproject) · [`importAssets`](#importassets) · [`importSvgString`](#importsvgstring) · [`importGlb`](#importglb) · [`readProject`](#readproject) · [`writeProject`](#writeproject) · [`validateProject`](#validateproject) · [`resolveProjectDir`](#resolveprojectdir) · [`renderStills`](#renderstills) · [`writeStills`](#writestills) · [`renderVideo`](#rendervideo) · [`stopEngine`](#stopengine) · [`vectorLayerFromSvg`](#vectorlayerfromsvg) · [`svgToVectorItems`](#svgtovectoritems) · [`lottieToScene`](#lottietoscene) · [`lottieToLayers`](#lottietolayers) · [`exportLottie`](#exportlottie) · [`projectToLottie`](#projecttolottie) · [`analyzeAsset`](#analyzeasset) · [`readAnalysis`](#readanalysis) · [`synthBeat`](#synthbeat) · [`encodeWav`](#encodewav) · [`musicAsset`](#musicasset) · [`sfxAsset`](#sfxasset) · [`beatCuts`](#beatcuts) · [`sfxForTransitions`](#sfxfortransitions) · [`applyRecipe`](#applyrecipe) · [`searchCatalog`](#searchcatalog) · [`getRecipe`](#getrecipe) · [`reframeDir`](#reframedir) · [`reframeProject`](#reframeproject) · [`createBrand`](#createbrand) · [`applyBrand`](#applybrand) · [`listBrands`](#listbrands) · [`readBrand`](#readbrand) · [`updateBrand`](#updatebrand)
-- **Opções**: [`LayerOptions`](#layeroptions) · [`TextOptions`](#textoptions) · [`ShapeOptions`](#shapeoptions) · [`ImageOptions`](#imageoptions) · [`CursorOptions`](#cursoroptions) · [`CameraOptions`](#cameraoptions) · [`NullOptions`](#nulloptions) · [`HtmlOptions`](#htmloptions) · [`ModelOptions`](#modeloptions) · [`VideoOptions`](#videooptions) · [`CompLayerOptions`](#complayeroptions) · [`ProjectOptions`](#projectoptions) · [`DrawOptions`](#drawoptions) · [`GroupTransform`](#grouptransform) · [`ProceduralLayerOptions`](#procedurallayeroptions) · [`ProceduralDefinition`](#proceduraldefinition) · [`ComponentLayerOptions`](#componentlayeroptions) · [`ComponentDefinition`](#componentdefinition) · [`OnBeatsOptions`](#onbeatsoptions) · [`BeatPulseOptions`](#beatpulseoptions) · [`AudioTrackOptions`](#audiotrackoptions) · [`SplitOptions`](#splitoptions) · [`TransitionOptions`](#transitionoptions) · [`SequenceOptions`](#sequenceoptions) · [`StyleTextOptions`](#styletextoptions) · [`IconOptions`](#iconoptions) · [`CreateOptions`](#createoptions) · [`ImportOptions`](#importoptions) · [`SvgImportOptions`](#svgimportoptions) · [`LottieImportOptions`](#lottieimportoptions) · [`LottieExportOptions`](#lottieexportoptions) · [`BeatSynthOptions`](#beatsynthoptions) · [`AnalyzeOptions`](#analyzeoptions) · [`MusicAssetOptions`](#musicassetoptions) · [`SfxAssetOptions`](#sfxassetoptions) · [`TransitionSfxOptions`](#transitionsfxoptions) · [`ApplyOptions`](#applyoptions) · [`ReframeDirOptions`](#reframediroptions) · [`ReframeOptions`](#reframeoptions)
+- **Opções**: [`LayerOptions`](#layeroptions) · [`TextOptions`](#textoptions) · [`ShapeOptions`](#shapeoptions) · [`ImageOptions`](#imageoptions) · [`CursorOptions`](#cursoroptions) · [`CameraOptions`](#cameraoptions) · [`NullOptions`](#nulloptions) · [`HtmlOptions`](#htmloptions) · [`ModelOptions`](#modeloptions) · [`VideoOptions`](#videooptions) · [`CompLayerOptions`](#complayeroptions) · [`ProjectOptions`](#projectoptions) · [`DrawOptions`](#drawoptions) · [`GroupTransform`](#grouptransform) · [`ProceduralLayerOptions`](#procedurallayeroptions) · [`ProceduralDefinition`](#proceduraldefinition) · [`ComponentLayerOptions`](#componentlayeroptions) · [`ComponentDefinition`](#componentdefinition) · [`OnBeatsOptions`](#onbeatsoptions) · [`BeatPulseOptions`](#beatpulseoptions) · [`AudioTrackOptions`](#audiotrackoptions) · [`SplitOptions`](#splitoptions) · [`TransitionOptions`](#transitionoptions) · [`SequenceOptions`](#sequenceoptions) · [`StyleTextOptions`](#styletextoptions) · [`IconOptions`](#iconoptions) · [`CreateOptions`](#createoptions) · [`ImportOptions`](#importoptions) · [`SvgImportOptions`](#svgimportoptions) · [`LottieImportOptions`](#lottieimportoptions) · [`LottieExportOptions`](#lottieexportoptions) · [`BeatSynthOptions`](#beatsynthoptions) · [`AnalyzeOptions`](#analyzeoptions) · [`SfxAssetOptions`](#sfxassetoptions) · [`ApplyOptions`](#applyoptions) · [`ReframeDirOptions`](#reframediroptions) · [`ReframeOptions`](#reframeoptions)
 
 ## Projeto, cenas e camadas
 
@@ -75,6 +75,27 @@ scene(o: { name: string; duration: number; layers: LayerArg[] }): Scene
 ```
 ```ts
 scene('Abertura', 3, [layer.rect({ x: 540, y: 960, width: W, height: H, color: '#14213D' }), layer.text('Olá', { x: 540, y: 960 })])
+```
+
+### isCover
+A transition cover in a scene: a `transitions.*` layer ("Transição · …"), or what the transition recipes draw — a short (≤ 1 s) animated shape, vector, image or procedural that ends with the scene (it closes it) or starts with it (the second half, opening the next one).
+```ts
+isCover(l: Layer, sc: Pick<Scene, 'duration'>): boolean
+```
+```ts
+const sc = scene('A', 3, [layer.text('Olá', { x: 540, y: 960 }), transitions.circle({ color: '#14213D', width: W, height: H })]);
+sc.layers.map((l) => isCover(l, sc)); // [false, true]
+```
+
+### coversOnTop
+Puts the scene's transition covers back on top of everything, in their order (the rest keeps its order too): call it after pushing layers by hand into a scene that already has its transition — `p.scenes.forEach(coversOnTop)` for the whole project. `applyRecipe` does it for you. Returns the same scene.
+```ts
+coversOnTop(sc: Scene): Scene
+```
+```ts
+const sc = scene('A', 3, [layer.rect({ x: 540, y: 960, width: W, height: H, color: '#F5F1E8' }), transitions.circle({ color: '#14213D', width: W, height: H })]);
+sc.layers.push(...scene('', 3, [layer.text('pus depois', { x: 540, y: 960 })]).layers); // pushed by hand after the transition
+coversOnTop(sc); // the circle is on top again
 ```
 
 ### comp
@@ -404,7 +425,7 @@ layer.html('<strong>{{progress:0}}%</strong>', {
 ```
 
 ### layer.model
-A 3D model (asset of type "model": a .glb, or an .obj with its .mtl and textures, imported with importAssets; make one with `mesh.*` + `mesh.toGlb`) — or a built-in shape without any file: `layer.model({ shape: 'frasco' }, { color, accentColor, finish })` (frasco, lata, caixa, esfera, joia, anel). Always 3D: turn it with rotationX/rotationY/rotation (keys too), move it in depth with z; it goes through parents, the 3D camera and depth sorting like 3D planes. Drawn by the CPU rasterizer: identical pixels in preview and export.
+A 3D model (asset of type "model": a .glb, or an .obj with its .mtl and textures, imported with importAssets; make one with `mesh.*` + `mesh.toGlb`) — or a built-in shape without any file: `layer.model({ shape: 'frasco' }, { color, accentColor, finish })` (frasco, lata, caixa, esfera, joia, anel, celular). A `celular` shows a composition live on its screen: `screen: comp`. Always 3D: turn it with rotationX/rotationY/rotation (keys too), move it in depth with z; it goes through parents, the 3D camera and depth sorting like 3D planes. Drawn by the CPU rasterizer: identical pixels in preview and export.
 ```ts
 layer.model(asset: Asset | string | { shape: ModelShape }, o: ModelOptions = {}): LayerSpec
 ```
@@ -468,7 +489,7 @@ layer.component('lower-third', { x: 540, y: 1500, params: { name: 'Ana Souza', r
 Letter/word/line animations. x/y offsets are in LINE HEIGHTS (1 = one line), so they work at any font size. Each preset takes phase overrides ({ delay, duration, stagger, easing, ... }) plus { unit, order, clip, out }.
 
 ### textAnim.rise
-letters rise out of an invisible mask (the classic kinetic-type reveal)
+letters rise out of an invisible mask (the classic kinetic-type reveal). In layer.text, a text over 8 characters rises by WORD (no half-drawn words on screen); pass `unit: 'letter'` to keep letters
 ```ts
 textAnim.rise(o: PhaseOpts & AnimOpts = {})
 ```
@@ -486,7 +507,7 @@ layer.text('Três palavras certas', { x: 540, y: 960, animate: textAnim.words({ 
 ```
 
 ### textAnim.pop
-letters pop from zero with a bouncy spring
+letters pop from zero with a bouncy spring (by WORD for a text over 8 characters, like rise; `unit: 'letter'` keeps letters)
 ```ts
 textAnim.pop(o: PhaseOpts & AnimOpts = {})
 ```
@@ -676,16 +697,16 @@ layer.image(photo, { x: 540, y: 1800, width: 2160, keys: motion.scrollX(540, 4, 
 Scenes cut hard; a transition is a layer that covers the frame at the end of scene A, and scene B starts with a background of the same color. These helpers return that cover layer.
 
 ### transitions.circle
-circle grows from (cx, cy) until it covers the frame
+circle grows from (cx, cy) until it covers the frame. Start it from an object (a button, an icon) or from the background — never from inside a card or a phone screen: a disc of another color growing in a card reads as a hole punched in it (QA blind round 2: "disco branco furando o card"). It casts a soft shadow by default (`shadow: false` turns it off), so while it is small it reads as a shape coming forward, not a hole; `ring` adds a border in a contrasting color (`ringWidth` px, default 1.5% of the short side) for when it must start inside a card.
 ```ts
-transitions.circle(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number }): LayerSpec
+transitions.circle(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number; shadow?: boolean; ring?: string; ringWidth?: number }): LayerSpec
 ```
 ```ts
 scene('A', 3, [layer.text('cena A', { x: 540, y: 960 }), transitions.circle({ color: '#14213D', width: W, height: H })])
 ```
 
 ### transitions.circleOpen
-the other half, at the start of the next scene: a disc in the cover color that hides the whole frame on its first frame (sized from (cx, cy) to the farthest corner, not from the frame center) and shrinks into (cx, cy) with expoOut, uncovering the scene from the edges in. Start the scene with this; `circle` closes the previous one.
+the other half, at the start of the next scene: an iris — the cover color over the whole frame with a round HOLE at (cx, cy) that grows (expoOut) until it clears the farthest corner, revealing the new scene from that point out. On the first frame the hole is already open (~12% of the short side), so only the previous scene's last frame is solid color: no flat frame held on the cut (QA blind round 2: a disc shrinking OVER the new scene read as a pink blot, and two solid frames at the peak as a dead frame). Start the scene with this; `circle` closes the previous one.
 ```ts
 transitions.circleOpen(o: { color: string; width: number; height: number; cx?: number; cy?: number; length?: number }): LayerSpec
 ```
@@ -2056,7 +2077,6 @@ Synthesized soundtrack, license-free and deterministic: `musicAsset(dir, { style
 ```ts
 musicAsset(dirOrFile: string, o: MusicAssetOptions = {}): MusicAssetResult
 ```
-Opções: [`MusicAssetOptions`](#musicassetoptions)
 ```ts
 musicAsset(dir, { style: 'tech', seed: 3 }).music // { bpm: 124, drop, resolveAt, … } + clip, beat grid, markers
 ```
@@ -2085,7 +2105,6 @@ Sound that follows the picture: a whoosh/swoosh on every transition with a cover
 ```ts
 sfxForTransitions(dirOrFile: string, o: TransitionSfxOptions = {}): TransitionSfxResult
 ```
-Opções: [`TransitionSfxOptions`](#transitionsfxoptions)
 ```ts
 sfxForTransitions(dir).add.length // whooshes on the covers, clicks on the touches
 ```
@@ -2262,12 +2281,12 @@ Inclui também tudo de [`LayerOptions`](#layeroptions).
 
 | opção | tipo | descrição |
 |---|---|---|
-| `width` | `number` |  |
-| `height` | `number` |  |
-| `color?` | `string` |  |
-| `radius?` | `number` |  |
-| `stroke?` | `string` |  |
-| `strokeWidth?` | `number` |  |
+| `width` | `number` | width in px (the box is centered on x/y with the default anchors); animate with "props.width" |
+| `height` | `number` | height in px; animate with "props.height" |
+| `color?` | `string` | fill color, hex (#RRGGBB or #RRGGBBAA; default white); animate with "color" |
+| `radius?` | `number` | corner radius in px (rect only; height / 2 = pill); default 0 |
+| `stroke?` | `string` | outline color, hex (drawn only with strokeWidth > 0; default white) |
+| `strokeWidth?` | `number` | outline width in px, centered on the edge (half falls outside the box); default 0 = no outline |
 
 ### ImageOptions
 Inclui também tudo de [`LayerOptions`](#layeroptions).
@@ -2343,6 +2362,7 @@ Inclui também tudo de [`LayerOptions`](#layeroptions).
 | `color?` | `string` | built-in shapes (layer.model({ shape: 'frasco' })): body color, accent color (cap, lid, band, stone), finish |
 | `accentColor?` | `string` |  |
 | `finish?` | `'brilhante' \| 'fosco' \| 'metal'` |  |
+| `screen?` | `Comp \| string` | shape 'celular': the composition shown LIVE on the screen (564×1204 fills it; its time 0 = the layer start, looping), rendered every frame at the size the screen shows. List it in project({ comps }) |
 
 ### VideoOptions
 Inclui também tudo de [`ImageOptions`](#imageoptions).
@@ -2731,14 +2751,6 @@ Audio analysis on mono PCM samples (pure and deterministic — no I/O): loudness
 | `maxBpm?` | `number` |  |
 | `beatsPerBar?` | `number` |  |
 
-### MusicAssetOptions
-Inclui também tudo de `Partial<MusicOptions>`.
-
-| opção | tipo | descrição |
-|---|---|---|
-| `add?` | `boolean` | put it in the project (soundtrack clip + settings.beat + markers); default true |
-| `volume?` | `number` | clip volume (default 1) |
-
 ### MusicAssetResult
 
 | opção | tipo | descrição |
@@ -2762,13 +2774,6 @@ Inclui também tudo de `SfxOptions`.
 | `asset` | `Asset` |  |
 | `clip` | `AudioClip \| null` |  |
 | `sfx` | `Omit<SfxResult, 'left' \| 'right'>` |  |
-
-### TransitionSfxOptions
-Inclui também tudo de `AutoSfxOptions`.
-
-| opção | tipo | descrição |
-|---|---|---|
-| `dryRun?` | `boolean` | only plan (nothing is generated or written) |
 
 ### TransitionSfxResult
 Inclui também tudo de `AutoSfxPlan`.

@@ -41,7 +41,8 @@ describe('product-3d-hero', () => {
       expect(last(k)).toBeGreaterThan(D - 0.1);
       expect(k.some((x) => (x as { continuous?: boolean }).continuous)).toBe(true);
     }
-    expect(added.some((l) => l.name === 'Sombra')).toBe(true);
+    expect(added.some((l) => l.name === 'Brilho do chão')).toBe(true); // dark floor: a pool of light, not a black shadow
+    expect(make('9:16', { background: '#F2EEE6', textColor: '#1A1612' }).added.some((l) => l.name === 'Sombra')).toBe(true);
     expect(added.some((l) => l.name === 'Reflexo')).toBe(false);
   });
 
@@ -96,5 +97,14 @@ describe('product-3d-hero', () => {
         }
         expect(lowest, `${aspect} ${shape}`).toBeLessThan(textTop - 0.02 * H);
       }
+  });
+  it('the name: one line when it fits at a headline size, two big lines otherwise (never below titleMin in 9:16)', () => {
+    const name = (title: string) => make('9:16', { title }).added.find((l) => l.name === 'Nome') as Extract<Layer, { type: 'text' }>;
+    const short = name('Essência');
+    expect(short.props.content.split('\n')).toHaveLength(1);
+    expect(short.props.fontSize).toBeGreaterThanOrEqual(Math.round(1920 * 0.08));
+    const def = name('Seu produto');
+    expect(def.props.fontSize).toBeGreaterThanOrEqual(Math.round(1920 * 0.08 * 0.85));
+    expect(def.props.content.split('\n').length).toBeLessThanOrEqual(2);
   });
 });
