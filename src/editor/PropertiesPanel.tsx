@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { askAboutLayer } from './agentRequests';
 import {
   applyPreset,
   applyStagger,
@@ -544,6 +545,7 @@ function InspectorIdentity({ layer }: { layer: Layer }) {
         { label: 'Duplicar', icon: 'copy', testId: 'layer-menu-duplicate', onSelect: () => { only(); duplicateSelection(); } },
         { label: 'Precompor', icon: 'layers', testId: 'layer-menu-precompose', onSelect: () => { only(); void precomposeSelection(); } },
         { label: 'Criar componente', icon: 'component', testId: 'layer-menu-component', onSelect: () => { only(); void componentFromSelection(); } },
+        { label: 'Pedir ao agente sobre esta camada', icon: 'comment', testId: 'layer-menu-ask-agent', onSelect: () => { void askAboutLayer(layer.id); } },
         { separator: true },
         { label: 'Excluir', icon: 'trash', danger: true, testId: 'layer-menu-delete', onSelect: () => useEditor.getState().commit((p) => { const hit = findLayer(p, layer.id); if (hit) hit.scene.layers = hit.scene.layers.filter((l) => l.id !== layer.id); }) },
       ]} />

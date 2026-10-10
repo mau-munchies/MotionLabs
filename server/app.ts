@@ -1,4 +1,5 @@
 import { captureFrame } from './capture';
+import { registerRequestRoutes } from './requests';
 import fs from 'node:fs';
 import type { Server } from 'node:http';
 import path from 'node:path';
@@ -15,6 +16,7 @@ import { AssetSchema, parseProject, type Asset } from '../src/model/schema';
 import { probeVideo, VIDEO_EXTENSIONS, videoFrameFile } from '../src/node/video';
 import { PREVIEW_DIR } from '../src/catalog/preview';
 import { buildInfo } from './buildInfo';
+import { registerWatch } from './watch';
 import {
   copyAssets,
   exportsDir,
@@ -160,6 +162,12 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
     res.json({ dir, project: readProject(dir) });
   }));
 
+  // o Studio acompanha o project.json aberto (agente gravou por fora → recarrega) + pontos de restauração (/api/history)
+  registerWatch(app, opts.httpServer, (host) => {
+    const port = new URL(opts.baseUrl()).port;
+    return ['127.0.0.1', 'localhost', '[::1]'].some((n) => host === `${n}:${port}`);
+  });
+
   // ---------- Lottie: import a .json/.lottie into the editor, export the editor's project ----------
   app.post('/api/lottie/import', raw, h((req, res) => {
     const name = str(req.query.name, 'name');
@@ -207,6 +215,8 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
     if (!file || !fs.existsSync(file)) throw new HttpError(404, 'Captura não encontrada');
     res.type('png').sendFile(file);
   }));
+  // pedidos do humano ao agente + a seleção dele (.motionlabs/ do projeto)
+  registerRequestRoutes(app, { baseUrl: opts.baseUrl });
 
   // ---------- export ----------
   app.post('/api/export', h((req, res) => {

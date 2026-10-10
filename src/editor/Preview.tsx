@@ -15,6 +15,7 @@ import { addLayer, ASSET_ACCEPT, importFiles, pickFiles } from './actions';
 import { Icon } from './Icon';
 import { EmptyState } from './ui';
 import { usePathTools } from './usePathTools';
+import { AnnotationLayer } from './RequestsUI';
 
 type MovePoint = { id: string; x: number; y: number };
 type Drag =
@@ -533,6 +534,7 @@ export function Preview() {
             </g>
           )}
         </svg>
+        <AnnotationLayer width={dispW} height={dispH} />
       </div>
       {project.scenes[sceneIndexAt(project, time)].layers.length === 0 && pathTools.tool !== 'pen' && <div className="canvas-empty">
         <EmptyState size="lg" as="h1" icon="cursor" eyebrow="UM ESPAÇO PARA CRIAR" title="Dê movimento à sua ideia." help={<>Comece com um texto, uma forma<br />ou algo que você já criou.</>}

@@ -10,6 +10,7 @@ import type { Project } from '../src/model/schema';
 import { formatIssues, validateProject } from '../src/node/io';
 import { ensureVideoFrames, probeVideo, VIDEO_EXTENSIONS } from '../src/node/video';
 import { FileLockedError, readTextWithRetry, writeFileAtomic } from '../src/node/fsRetry';
+import { markOwnWrite } from './watch';
 
 export const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 /** Read at call time so CLIs can set MOTION_PROJECTS_DIR / MOTION_EXPORTS_DIR after importing this module. */
@@ -190,6 +191,7 @@ export function writeProject(dir: string, project: Project) {
     if (e instanceof FileLockedError) throw new HttpError(409, e.message);
     throw e;
   }
+  markOwnWrite(dir); // gravação do próprio Studio: o vigia de project.json não a trata como mudança de fora
 }
 
 export function listProjects() {
@@ -244,6 +246,7 @@ export function unzipProject(data: Buffer, name: string): string {
   for (const e of entries) {
     if (e.isDirectory || !e.entryName.startsWith(prefix)) continue;
     const rel = e.entryName.slice(prefix.length);
+    if (/^\.motionlabs\//.test(rel)) continue; // histórico/pedidos do Studio não viajam no .zip
     const out = resolveInside(dir, rel);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, e.getData());

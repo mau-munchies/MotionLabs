@@ -1,6 +1,6 @@
 import type { Asset, Project, Scene, Comp } from '../model/schema';
 
-async function req<T>(url: string, init?: RequestInit): Promise<T> {
+export async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
@@ -62,6 +62,8 @@ export const api = {
     ),
   listProjects: () => req<{ name: string; dir: string; modified: number }[]>('/api/projects'),
   open: (dir: string) => req<{ dir: string; project: Project }>('/api/project/open', json({ dir })),
+  history: (dir: string) => req<{ entries: { id: string; at: string; label: string; scenes?: number }[] }>(`/api/history?dir=${encodeURIComponent(dir)}`),
+  restoreHistory: (dir: string, id: string) => req<{ dir: string; project: Project; undoId: string | null }>('/api/history/restore', json({ dir, id })),
   save: (dir: string, project: Project) => req<{ dir: string }>('/api/project/save', json({ dir, project })),
   saveAs: (name: string, fromDir: string | null, project: Project, overwrite = false) =>
     req<{ dir: string }>('/api/project/save-as', json({ name, fromDir, project, overwrite })),

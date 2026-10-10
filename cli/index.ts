@@ -21,6 +21,7 @@ import { analyzeAsset } from '../src/audio/decode';
 import { exportLottie } from '../src/node/lottieExport';
 import { EXPORT_FORMATS, FORMAT_INFO, isExportFormat, type ExportFormat } from '../server/formats';
 import { prepareVideoFrames } from '../src/node/video';
+import { dropIfUnchanged, formatHistory, listHistory, restoreHistory, snapshotBeforeWrite } from '../src/node/history';
 
 const HELP = `motionlabs — motion design videos from project.json
 
@@ -34,6 +35,10 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   lint <pasta>                   verificador de motion: easing, ritmo, leitura, enquadramento, contraste
       --pixels (também renderiza: pops de 1 frame, trechos congelados, flash no corte)
       --off regra1,regra2   --only regra1,regra2   --all (lista também as infos)
+  history <pasta>                pontos de restauração (um por gravação de agente, últimos 20) · --restore <id> volta a um deles
+  requests <pasta>               pedidos que o humano apontou no Studio (pendentes; --all também os feitos), com o PNG de cada um
+      --done id1,id2 [--note texto]   marca como feito (o Studio mostra a nota)
+  selection <pasta>              o que o humano tem selecionado agora no Studio (cena, tempo, camadas)
   info <pasta>                   resumo: cenas, duração, assets (ids)
   assets <pasta> <arquivos...>   importa imagens/SVG/fontes/áudio/vídeo, LUTs .cube e modelos 3D (.glb, .obj+.mtl); imprime os ids
       --family <nome> --weight <n>   (fontes)
@@ -139,6 +144,7 @@ async function main() {
       'drop-at': { type: 'string' },
       'resolve-at': { type: 'string' },
       reveal: { type: 'string' },
+      restore: { type: 'string' },
       'reveal-style': { type: 'string' },
       'no-background': { type: 'boolean', default: false },
       'no-embed': { type: 'boolean', default: false },
@@ -191,6 +197,8 @@ async function main() {
       next: { type: 'string' },
       division: { type: 'string' },
       'no-ripple': { type: 'boolean', default: false },
+      done: { type: 'string' },
+      note: { type: 'string' },
     },
   });
   const json = !!o.json;
@@ -212,6 +220,21 @@ async function main() {
     if (!usage) throw new UsageError(`comando desconhecido: ${topic}`);
     console.log(`Uso:\n${usage}\n\nTodos os comandos: motionlabs help`);
     return;
+  }
+
+  // ponto de restauração antes dos comandos que alteram o project.json (motionlabs history <pasta> lista/volta)
+  {
+    const sub1 = args[0];
+    const target =
+      cmd === 'svg' || cmd === 'edit' || cmd === 'apply' || cmd === 'assets' ? args[0]
+      : (cmd === 'procedural' && sub1 === 'add') || (cmd === 'component' && sub1 === 'add') || (cmd === 'brand' && sub1 === 'apply') ? args[1]
+      : cmd === 'audio' && (sub1 === 'music' || sub1 === 'sfx' || sub1 === 'sfx-auto' || sub1 === 'beat-cuts') && !o['dry-run'] ? args[1]
+      : undefined;
+    if (target && !o.help && !o['dry-run']) {
+      const id = snapshotBeforeWrite(target, `cli ${cmd}${sub1 && cmd !== 'svg' && cmd !== 'edit' && cmd !== 'apply' && cmd !== 'assets' ? ` ${sub1}` : ''}`);
+      // a command that failed or changed nothing leaves no restore point behind
+      process.on('exit', () => dropIfUnchanged(target, id));
+    }
   }
 
   switch (cmd) {
@@ -354,6 +377,31 @@ async function main() {
       );
       out(json, formatLint(issues, o.all), issues);
       if (issues.some((i) => i.severity === 'error')) process.exitCode = 1;
+      return;
+    }
+
+    case 'requests': {
+      const dir = need(0, 'a pasta do projeto');
+      const { formatRequests, markRequestsDone, readRequests } = await import('../src/node/requests');
+      if (o.done !== undefined) {
+        const ids = o.done.split(',').map((x) => x.trim()).filter(Boolean);
+        if (!ids.length) throw new UsageError('--done precisa de ids separados por vírgula');
+        const r = markRequestsDone(dir, ids, o.note);
+        out(json, `Marcados como feitos: ${r.done.map((x) => x.id).join(', ') || 'nenhum'}${r.missing.length ? `
+Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
+        if (r.missing.length) process.exitCode = 1;
+        return;
+      }
+      const list = readRequests(dir, o.all ? {} : { status: 'pendente' });
+      out(json, formatRequests(resolveProjectDir(dir), list), list);
+      return;
+    }
+
+    case 'selection': {
+      const dir = need(0, 'a pasta do projeto');
+      const { formatSelection, readSelection } = await import('../src/node/requests');
+      const sel = readSelection(dir);
+      out(json, formatSelection(sel), sel);
       return;
     }
 
@@ -540,6 +588,19 @@ async function main() {
         { recipe: r.recipe.id, scene: r.scene, target: r.target?.id ?? null, added: r.added.map((l) => l.id), addedNext: r.addedNext.map((l) => l.id), notes: r.notes,
           ...(dry ? { dryRun: true, issues } : {}) },
       );
+      return;
+    }
+
+    case 'history': {
+      const dir = need(0, 'a pasta do projeto');
+      const restore = o.restore;
+      if (restore) {
+        const r = restoreHistory(dir, restore);
+        out(json, `Projeto devolvido ao estado de ${r.restored.at} (${r.restored.label}).${r.undoId ? ` Para refazer: motionlabs history ${dir} --restore ${r.undoId}` : ''}`, r);
+      } else {
+        const list = listHistory(dir);
+        out(json, formatHistory(list), list);
+      }
       return;
     }
 

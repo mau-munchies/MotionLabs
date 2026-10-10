@@ -14,14 +14,16 @@ import { IconButton } from './ui/IconButton';
 import { Menu } from './ui/Menu';
 import { toast } from './ui/Toast';
 import { useTheme } from './theme';
+import { AgentConflictBanner, AgentRoundsDialog, useAgentWatch } from './AgentPanels';
 
 export function TopBar() {
   const name = useEditor(s => s.project.name), dirty = useEditor(s => s.dirty);
   const canUndo = useEditor(s => s.past.length > 0), canRedo = useEditor(s => s.future.length > 0);
   const savedDir = useEditor(s => s.savedDir);
-  const [dialog, setDialog] = useState<null | 'new' | 'open' | 'settings' | 'export' | 'help'>(null);
+  const [dialog, setDialog] = useState<null | 'new' | 'open' | 'settings' | 'export' | 'help' | 'rounds'>(null);
   const [capturing, setCapturing] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  useAgentWatch();
   // which Motionlabs this server runs (version + branch/commit): a stale server is spotted at a glance
   const [build, setBuild] = useState<{ version: string; branch?: string; commit?: string; dirty?: boolean } | null>(null);
   useEffect(() => { api.config().then((c) => setBuild(c.build ?? null), () => undefined); }, []);
@@ -63,6 +65,7 @@ O servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar
           { label: 'Configurações do projeto', icon: 'settings', onSelect: () => setDialog('settings') },
           { label: 'Salvar como', icon: 'copy', shortcut: 'Ctrl+Shift+S', onSelect: () => { void saveProject(true); } },
           { label: 'Baixar projeto .zip', icon: 'download', onSelect: () => { void exportZip(); } },
+          { label: 'Rodadas do agente', icon: 'replay', testId: 'agent-rounds-button', onSelect: () => setDialog('rounds') },
           { separator: true },
           { label: 'Novo projeto', icon: 'plus', testId: 'new-project-button', onSelect: () => setDialog('new') },
           { label: 'Abrir', icon: 'folder', onSelect: () => setDialog('open') },
@@ -84,6 +87,8 @@ O servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar
       <Button className="capture-button" icon="capture" aria-label="Capturar quadro" data-testid="capture-frame" disabled={capturing} aria-busy={capturing} onClick={() => { void capture(); }}><span>{capturing ? 'Capturando…' : 'Capturar quadro'}</span></Button>
       <Button variant="primary" className="export-button" icon="download" onClick={() => setDialog('export')} data-testid="export">Exportar</Button>
     </div>
+    <AgentConflictBanner />
+    {dialog === 'rounds' && <PanelBoundary name="Rodadas do agente"><AgentRoundsDialog onClose={() => setDialog(null)} /></PanelBoundary>}
     {dialog === 'new' && <PanelBoundary name="Novo projeto"><NewProjectDialog onClose={() => setDialog(null)} /></PanelBoundary>}
     {dialog === 'open' && <PanelBoundary name="Abrir"><OpenDialog onClose={() => setDialog(null)} onNew={() => setDialog('new')} /></PanelBoundary>}
     {dialog === 'settings' && <PanelBoundary name="Configurações"><SettingsDialog onClose={() => setDialog(null)} /></PanelBoundary>}

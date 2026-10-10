@@ -58,6 +58,9 @@ const paths = {
   camera: 'M3 7h4l2-3h6l2 3h4v12H3ZM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
   cube: 'm12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5M12 12 3 7m9 5v10',
   sparkle: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6',
+  pin: 'M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11ZM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+  comment: 'M4 4h16v12h-9l-5 4v-4H4Z',
+  send: 'm3 11 18-8-8 18-2-8Z',
 } as const;
 
 export type IconName = keyof typeof paths;

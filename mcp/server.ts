@@ -41,6 +41,8 @@ import { formatReframe, reframeDir } from '../src/node/reframe';
 import { beatCuts, musicAsset, musicPlan, sfxAsset, sfxForTransitions } from '../src/node/audioGen';
 import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
+import { dropIfUnchanged, formatHistory, listHistory, restoreHistory, snapshotBeforeWrite } from '../src/node/history';
+import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
 
 /** a time in the flexible notation: seconds (2.4), "2.4s", frames "f72", beats "b12", bars "bar3", sums "b12+f3" */
@@ -99,6 +101,31 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       });
   }
 
+  // Ponto de restauração: antes de cada ferramenta que ALTERA o project.json, a versão atual vai para
+  // <projeto>/.motionlabs/history (o humano volta pelo Studio, o agente por project_history). Fica aqui, na porta de
+  // entrada das ferramentas — writeProject em si não cria histórico (scripts, testes e modelos não passam por aqui).
+  {
+    const WRITERS = new Set(['project_write', 'asset_import', 'asset_generate', 'audio_generate', 'procedural_add', 'component_add', 'motion_apply', 'timeline_edit', 'vector_from_svg', 'brand_kit_apply']);
+    type Register = (name: string, config: unknown, handler: (...a: unknown[]) => unknown) => unknown;
+    const inner = server.registerTool.bind(server) as unknown as Register;
+    (server as unknown as { registerTool: Register }).registerTool = (name, config, handler) =>
+      inner(
+        name,
+        config,
+        WRITERS.has(name)
+          ? (...args: unknown[]) => {
+              const dir = (args[0] as { dir?: unknown } | undefined)?.dir;
+              if (typeof dir !== 'string') return handler(...args);
+              const id = snapshotBeforeWrite(dir, name);
+              // a tool that failed or changed nothing leaves no restore point behind
+              return Promise.resolve()
+                .then(() => handler(...args))
+                .finally(() => { dropIfUnchanged(dir, id); });
+            }
+          : handler,
+      );
+  }
+
   server.registerTool(
     'motion_guide',
     {
@@ -106,7 +133,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       description:
         'Sem ref: o NÚCLEO do guia — fluxo obrigatório, regras de qualidade, direção de arte, formato essencial do project.json, ' +
         'receitas por tipo de cena e o índice de referências. Leia inteiro antes do primeiro vídeo. Com ref: uma referência ' +
-        'por tema (projeto, texto, composicao, camera-3d, modelo-3d, html, vetor, video, audio, componentes, procedurais, catalogo, lint, lottie, http).',
+        'por tema (projeto, texto, composicao, camera-3d, modelo-3d, html, vetor, video, audio, componentes, procedurais, catalogo, lint, lottie, http, studio-agente).',
       inputSchema: { ref: z.string().optional().describe('nome de uma referência do índice do núcleo (ex.: "texto"); vazio = o núcleo') },
       annotations: { readOnlyHint: true },
     },
@@ -898,6 +925,64 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         const lufs = r.loudness ? `\n${loudnessLine(r.loudness)}` : '';
         return text(`${FORMAT_INFO[format].label}: ${where(r.outPath)}\n${r.width}×${r.height} · ${r.durationSec}s · ${r.frames} frames · render em ${r.seconds.toFixed(1)}s${lufs}${warn}`);
       }),
+  );
+
+  server.registerTool(
+    'project_history',
+    {
+      title: 'Pontos de restauração',
+      description:
+        'Cada gravação de agente (project_write, motion_apply, timeline_edit, ...) guarda antes a versão anterior do project.json ' +
+        '(os últimos 20). action "list": lista (id, hora, ferramenta que gravou); action "restore" + id: volta o projeto para ' +
+        'o estado guardado (o estado atual também vira um ponto, dá para refazer). O humano vê a mesma lista no Studio.',
+      inputSchema: { dir: z.string(), action: z.enum(['list', 'restore']).default('list'), id: z.string().optional().describe('id de um ponto (action restore)') },
+    },
+    async ({ dir, action, id }) =>
+      guard(() => {
+        if (action === 'restore') {
+          if (!id) return fail('Informe o id do ponto (veja action "list").');
+          const r = restoreHistory(dir, id);
+          return text(`Projeto devolvido ao estado de ${r.restored.at} (${r.restored.label}).${r.undoId ? ` Para refazer: restore ${r.undoId}.` : ''}`);
+        }
+        return text(formatHistory(listHistory(dir)));
+      }),
+  );
+
+  server.registerTool(
+    'editor_requests',
+    {
+      title: 'Pedidos do humano no Studio',
+      description:
+        'O que o humano apontou no Studio para você mudar: uma camada, uma região desenhada ou um pino num ponto e num ' +
+        'segundo, cada um com um texto e um PNG do quadro anotado (abra-o). action "list": os pendentes (all: true = todos); ' +
+        'action "done" + ids (+ note): marca como feitos — o Studio mostra ao humano. Leia antes de mexer quando o humano usa o Studio.',
+      inputSchema: {
+        dir: z.string(),
+        action: z.enum(['list', 'done']).default('list'),
+        ids: z.array(z.string()).optional().describe('ids dos pedidos (action done)'),
+        note: z.string().max(300).optional().describe('o que foi feito (action done)'),
+        all: z.boolean().optional().describe('list: inclui os já feitos'),
+      },
+    },
+    async ({ dir, action, ids, note, all }) =>
+      guard(() => {
+        if (action === 'done') {
+          if (!ids?.length) return fail('Informe os ids dos pedidos (veja action "list").');
+          const r = markRequestsDone(dir, ids, note);
+          return text(`${r.done.length} pedido(s) marcado(s) como feito(s).${r.missing.length ? ` Não encontrados: ${r.missing.join(', ')}.` : ''}`);
+        }
+        return text(formatRequests(dir, readRequests(dir, all ? {} : { status: 'pendente' })));
+      }),
+  );
+
+  server.registerTool(
+    'editor_selection',
+    {
+      title: 'Seleção do humano no Studio',
+      description: 'O que o humano tem selecionado agora no Studio (cena, tempo, camadas com nome e id) — "esta camada" num pedido é esta.',
+      inputSchema: { dir: z.string() },
+    },
+    async ({ dir }) => guard(() => text(formatSelection(readSelection(dir)))),
   );
 
   server.registerPrompt(

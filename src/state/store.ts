@@ -61,6 +61,11 @@ export interface EditorState {
 
   loadProject: (project: Project, workDir: string | null, savedDir: string | null) => void;
   markSaved: (savedDir: string, workDir: string) => void;
+  /**
+   * Swaps in a version of the project that changed on disk (an agent wrote it) as ONE undo step; keeps time and the
+   * selection that still exists. Call it with no composition open (exitComp(true) first).
+   */
+  replaceProject: (project: Project) => void;
   setTime: (t: number) => void;
   setPlaying: (p: boolean) => void;
   setLoop: (l: boolean) => void;
@@ -189,6 +194,21 @@ export const useEditor = create<EditorState>((set, get) => ({
     });
   },
   markSaved: (savedDir, workDir) => set({ savedDir, workDir, dirty: false }),
+  replaceProject: (project) => {
+    lastMerge.key = null;
+    const { project: cur, past } = get();
+    const next = apply(project, () => undefined);
+    set((s) => ({
+      project: next,
+      past: [...past, cur].slice(-HISTORY_LIMIT),
+      future: [],
+      dirty: false,
+      gesture: null,
+      pathEdit: null,
+      editVertex: null,
+      ...cleanSelection(next, s),
+    }));
+  },
   setTime: (t) => {
     const { project } = get();
     const max = Math.max(0, totalDuration(project) - 1 / project.settings.fps);

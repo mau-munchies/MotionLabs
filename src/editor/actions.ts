@@ -25,6 +25,7 @@ import { resolveParams } from '../procedural/runtime';
 import { closeGap, deleteLayer, nextClip, slipVideo, splitInScene, transition, type ClipTransition } from '../sdk/edit';
 import { assetUrl } from '../render/assets';
 import { useEditor } from '../state/store';
+import { confirmOverwriteAgent } from './agentWatch';
 
 const S = () => useEditor.getState();
 
@@ -350,6 +351,8 @@ export async function saveProject(forceAs = false): Promise<boolean> {
   const project = S().rootProject();
   try {
     if (savedDir && !forceAs) {
+      // o agente gravou por fora e o humano escolheu ignorar o aviso: gravar agora sobrescreve a versão do agente
+      if (!(await confirmOverwriteAgent())) return false;
       await api.save(savedDir, project);
       S().markSaved(savedDir, savedDir);
     } else {

@@ -25,6 +25,9 @@ projects/*
 !projects/fx-light-demo.motion/
 
 # per-project caches (video frames) and tool caches
+# .motionlabs/: histórico de rodadas do agente, pedidos e seleção do Studio (por projeto)
+.motionlabs/
+**/.motionlabs/
 .cache/
 **/.cache/
 .svg-*/

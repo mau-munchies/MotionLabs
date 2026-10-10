@@ -2,6 +2,7 @@ import { addLayer, ASSET_ACCEPT, importFiles, pickFiles } from './actions';
 import { useEditor } from '../state/store';
 import { IconButton } from './ui/IconButton';
 import { Menu } from './ui/Menu';
+import { AgentRequestsTools } from './RequestsUI';
 export function StageToolbar() {
   const tool = useEditor(s => s.tool);
   return <div className="stage-toolbar" role="toolbar" aria-label="Adicionar camadas">
@@ -21,5 +22,7 @@ export function StageToolbar() {
     ]} />
     <span className="tool-divider" />
     <IconButton icon="upload" aria-label="Importar" data-testid="import" onClick={async () => { await importFiles(await pickFiles(ASSET_ACCEPT)); }} />
+    <span className="tool-divider" />
+    <AgentRequestsTools />
   </div>;
 }

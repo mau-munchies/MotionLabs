@@ -49,3 +49,6 @@ export { styleDemo } from '../styles/demo';
 export { reframeDir, reframeSize, reframeTarget, formatReframe, REFRAME_ASPECTS, type ReframeDirOptions, type ReframeResult, type ReframeAspect } from './reframe';
 export { reframeProject, type ReframeOptions, type ReframeReport } from '../model/reframe';
 export { applyBrand, brandsRoot, createBrand, formatBrand, listBrands, readBrand, updateBrand, type BrandKit } from './brand';
+// pedidos do humano no Studio (apontar o que mudar) e a seleção dele: o agente lê, atende e marca como feito
+export { MAX_REQUESTS, readRequests, addRequests, markRequestsDone, readSelection, writeSelection, formatRequests, formatSelection, type AgentRequest, type NewRequest, type HumanSelection, type RequestKind, type RequestStatus } from './requests';
+export { snapshotBeforeWrite, dropIfUnchanged, listHistory, restoreHistory, formatHistory, HISTORY_KEEP, type HistoryEntry } from './history';

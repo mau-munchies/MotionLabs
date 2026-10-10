@@ -6,7 +6,20 @@ import { parseProject } from '../src/model/schema';
 import { HttpError, safeName } from './files';
 
 /** A full-resolution frame from the export page, including unsaved edits and loaded media. */
-export async function captureFrame(baseUrl: string, input: unknown, dir: string, time: unknown) {
+export interface CaptureOverlay {
+  kind: 'layer' | 'region' | 'point';
+  shape?: 'stroke' | 'rect';
+  /** normalizados 0–1 ao quadro */
+  points?: [number, number][];
+  /** número do pedido, desenhado ao lado da marca */
+  n?: number;
+}
+
+/**
+ * `opts.overlay`: desenha a anotação de um pedido do Studio por cima do quadro (só no PNG — nunca no render);
+ * `opts.outPath`: grava ali em vez de `exports/`.
+ */
+export async function captureFrame(baseUrl: string, input: unknown, dir: string, time: unknown, opts: { overlay?: CaptureOverlay; outPath?: string } = {}) {
   const project = parseProject(input);
   normalizeProject(project);
   if (typeof time !== 'number' || !Number.isFinite(time)) throw new HttpError(400, 'Tempo de captura inválido');
@@ -18,14 +31,45 @@ export async function captureFrame(baseUrl: string, input: unknown, dir: string,
   try {
     await page.goto(baseUrl + '/render.html');
     await page.waitForFunction(() => window.__renderReady === true);
-    const url = await page.evaluate(async ({ project, dir, t }) => {
+    const url = await page.evaluate(async ({ project, dir, t, overlay }) => {
       (window as unknown as { __project: unknown }).__project = project;
       await window.__prepare!(project, dir);
       await window.__renderPixels!(t);
-      return document.querySelector('canvas')!.toDataURL('image/png');
-    }, { project, dir, t });
+      const canvas = document.querySelector('canvas')!;
+      if (overlay) {
+        // anotação do humano: contorno claro + traço âmbar, espessura proporcional ao quadro
+        const ctx = canvas.getContext('2d')!;
+        const W = canvas.width, H = canvas.height, u = Math.max(2, Math.round(Math.min(W, H) / 270));
+        const pts = (overlay.points ?? []).map(([x, y]) => [x * W, y * H] as const);
+        let tag: readonly [number, number] | null = pts[0] ?? null;
+        const rect = overlay.kind === 'region' && overlay.shape === 'rect' && pts.length >= 2;
+        if (rect) tag = [Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1])];
+        // (no nested named functions: the tsx loader injects __name helpers that do not exist in the page)
+        for (const [color, mult] of [['#ffffff', 2.6], ['#E5384F', 1.3]] as const) {
+          ctx.save();
+          ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.lineWidth = u * mult;
+          ctx.beginPath();
+          if (rect) ctx.rect(Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1]), Math.abs(pts[1][0] - pts[0][0]), Math.abs(pts[1][1] - pts[0][1]));
+          else if (overlay.kind === 'region') for (let i = 0; i < pts.length; i++) { if (i) ctx.lineTo(pts[i][0], pts[i][1]); else ctx.moveTo(pts[i][0], pts[i][1]); }
+          else if (overlay.kind === 'point' && pts.length) ctx.arc(pts[0][0], pts[0][1], u * 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (tag && overlay.n) {
+          const r = u * 6;
+          const cx = Math.min(W - r, Math.max(r, tag[0])), cy = Math.min(H - r, Math.max(r, tag[1] - (overlay.kind === 'point' ? 0 : r)));
+          ctx.save();
+          ctx.fillStyle = '#E5384F'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = u;
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.font = `700 ${Math.round(r * 1.2)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(String(overlay.n), cx, cy + 1);
+          ctx.restore();
+        }
+      }
+      return canvas.toDataURL('image/png');
+    }, { project, dir, t, overlay: opts.overlay ?? null });
     const id = randomUUID();
-    const outPath = path.join(path.resolve(dir), 'exports', safeName(project.name) + '-quadro-' + frame + '-' + id.slice(0, 8) + '.png');
+    const outPath = opts.outPath ?? path.join(path.resolve(dir), 'exports', safeName(project.name) + '-quadro-' + frame + '-' + id.slice(0, 8) + '.png');
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
     return { id, outPath, width, height, time: t, frame };
