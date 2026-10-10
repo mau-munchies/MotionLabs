@@ -1,4 +1,4 @@
-import { projectMenu, stageTool } from './studioNavigation';
+import { inspectorSection, projectMenu, stageTool } from './studioNavigation';
 import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -23,12 +23,14 @@ test('null + parent, expression, motion path and animated prop survive save → 
   expect(Object.keys((await layers(page)).find((l) => l.type === 'shape')!.keyframes)).toContain('props.width');
 
   // expression: wiggle on rotation
+  await inspectorSection(page, 'Expressões');
   await page.locator('form select[name="path"]').selectOption('rotation');
   await page.locator('form select[name="type"]').selectOption('wiggle');
   await page.getByTestId('add-expression').click();
   await expect(page.getByTestId('expr-rotation-wiggle')).toBeVisible();
 
   // motion path from the current position
+  await inspectorSection(page, 'Trajetória');
   await page.getByTestId('make-motion-path').click();
   await expect(page.getByTestId('motion-path')).toBeVisible();
 

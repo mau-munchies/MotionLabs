@@ -1,4 +1,4 @@
-import { projectMenu } from './studioNavigation';
+import { inspectorSection, projectMenu } from './studioNavigation';
 import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -22,6 +22,7 @@ test('text v2: range selector swept by keyframes, blur/color in phases; save →
   await answerDialogs(page, { prompt: NAME });
   await page.goto('/');
   await page.getByRole('button', { name: '+ Texto', exact: true }).click();
+  await inspectorSection(page, 'Animação de texto');
   await page.getByTestId('anim-selector-only').click();
   let layer = (await st(page)).project.scenes[0].layers[0];
   expect(layer.props.animator.selector.shape).toBe('smooth');
@@ -42,6 +43,7 @@ test('text v2: range selector swept by keyframes, blur/color in phases; save →
   expect(await hash(page)).not.toBe(a);
 
   // add an entrance with blur and a start color
+  await inspectorSection(page, 'Animação de texto');
   await page.getByRole('button', { name: '+ Entrada' }).click();
   await page.getByLabel('De desfoque').fill('0.3');
   await page.getByLabel('De desfoque').press('Enter');

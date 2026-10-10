@@ -42,7 +42,7 @@ function parentCandidates(scene: Scene, layer: Layer): Layer[] {
 export function HierarchyFields({ layer, scene }: { layer: Layer; scene: Scene }) {
   const set = (key: string, fn: (l: Layer) => void) => change(`${layer.id}:${key}`, onLayer(layer.id, fn));
   return (
-    <div className="grid2">
+    <div className="grid2 hierarchy">
       <label className="field" title="A camada passa a seguir a posição, rotação e escala do pai (a opacidade não é herdada). Use uma camada Null como controle.">
         <span className="field-label">Pai</span>
         <select value={layer.parent ?? ''} data-testid="parent-select" onChange={(e) => set('parent', (l) => void (l.parent = e.target.value || null))}>
@@ -170,7 +170,7 @@ export function ExpressionsSection({ layer, scene }: { layer: Layer; scene: Scen
     });
 
   return (
-    <Section title="Expressões">
+    <Section title="Expressões" count={entries.length} right={<button type="button" className="small" aria-label="Adicionar expressão" title="Adicionar expressão"><Icon name="plus" size={14} /></button>}>
       <p className="muted small-text">Movimento procedural e determinístico — sem keyframes. Mesma semente, mesmo resultado.</p>
       {entries.map(({ path, ex, i }) => (
         <div key={`${path}-${i}`} className="expression-card" data-testid={`expr-${path}-${ex.type}`}>

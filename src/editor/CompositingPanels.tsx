@@ -98,7 +98,7 @@ export function EffectsSection({ layer, localT }: { layer: Layer; localT: number
   const list = layer.effects ?? [];
   const edit = (name: string, fn: (e: Effect) => void) => commitLayer(layer.id, (l) => { const e = l.effects?.find((x) => x.name === name); if (e) fn(e); });
   return (
-    <Section title="Efeitos">
+    <Section title="Efeitos" count={list.length} right={<button type="button" className="small" aria-label="Adicionar efeito" title="Adicionar efeito"><Icon name="plus" size={14} /></button>}>
       {list.length === 0 && <p className="muted small-text">Sombra, brilho, bloom, borda luminosa, faixa de luz, desfoque, ajuste de cor, tingir, eco e glitch — aplicados em ordem. Tudo animável.</p>}
       {list.map((fx, i) => {
         const p = `effects.${fx.name}`;
@@ -236,7 +236,7 @@ export function MasksSection({ layer, scene, localT }: { layer: Layer; scene: Sc
   const edit = (name: string, fn: (m: Mask) => void) => commitLayer(layer.id, (l) => { const m = l.masks?.find((x) => x.name === name); if (m) fn(m); });
   const others = scene.layers.filter((l) => l.id !== layer.id);
   return (
-    <Section title="Máscaras e matte">
+    <Section title="Máscaras e matte" count={list.length} right={<button type="button" className="small" aria-label="Adicionar máscara" title="Adicionar máscara"><Icon name="plus" size={14} /></button>}>
       {list.map((m) => {
         const p = `masks.${m.name}`;
         return (

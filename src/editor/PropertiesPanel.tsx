@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   applyPreset,
   applyStagger,
@@ -21,7 +21,7 @@ import { ANIMATOR_PRESETS, DEFAULT_OUT } from '../model/textAnimator';
 import { assets } from '../render/assets';
 import { cursorPosition } from '../render/geometry';
 import { useEditor } from '../state/store';
-import { pickFiles, relinkAsset, ASSET_ACCEPT } from './actions';
+import { pickFiles, relinkAsset, ASSET_ACCEPT, duplicateSelection } from './actions';
 import { EasingEditor } from './EasingEditor';
 import { useAssetsVersion } from './hooks';
 import { propLabel } from './Timeline';
@@ -30,9 +30,12 @@ import { VectorSection } from './VectorPanel';
 import { GraphEditor } from './GraphEditor';
 import { CompSection, ComponentSection, EffectsSection, MasksSection, ProceduralSection, componentFromSelection, precomposeSelection } from './CompositingPanels';
 import { ColorField, NumberField, Section } from './ui';
+import { SectionScope, revealSection } from './ui/Section';
+import { Tabs } from './ui/Tabs';
+import { Menu } from './ui/Menu';
 import { EditPanel } from './EditPanel';
 import { BUNDLED_FONTS, bundledFont } from '../render/bundledFonts';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { TextLiveSection } from './TextLivePanel';
 import { CONTENT } from './contentDefaults';
 
@@ -527,11 +530,40 @@ function KeyframeSection() {
   );
 }
 
+const ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', image: 'image', cursor: 'cursor', null: 'diamond', vector: 'circle', comp: 'film', procedural: 'sparkle', component: 'layers', camera: 'camera', video: 'play', html: 'layers', model: 'cube' };
+const KIND: Record<Layer['type'], string> = { text: 'Texto', shape: 'Forma', image: 'Imagem', cursor: 'Cursor', null: 'Null · controle', vector: 'Vetor', comp: 'Composição', procedural: 'Procedural', component: 'Componente', camera: 'Câmera', video: 'Vídeo', html: 'HTML', model: 'Modelo 3D' };
+const ANIM_SECTIONS = ['Animação de entrada', 'Animação de saída', 'Animação de texto', 'Trajetória', 'Expressões'];
+
+/** Layer identity under the tabs (type icon, name, type description) and the ⋯ menu with the layer-level actions. */
+function InspectorIdentity({ layer }: { layer: Layer }) {
+  const kind = layer.type === 'model' ? `${KIND.model} · ${layer.props.assetId ? 'arquivo' : 'forma pronta'}` : KIND[layer.type];
+  const only = () => useEditor.getState().selectLayers([layer.id]);
+  return (
+    <>
+      <Menu compact label="Mais opções da camada" testId="layer-menu" className="insp-menu" items={[
+        { label: 'Duplicar', icon: 'copy', testId: 'layer-menu-duplicate', onSelect: () => { only(); duplicateSelection(); } },
+        { label: 'Precompor', icon: 'layers', testId: 'layer-menu-precompose', onSelect: () => { only(); void precomposeSelection(); } },
+        { label: 'Criar componente', icon: 'component', testId: 'layer-menu-component', onSelect: () => { only(); void componentFromSelection(); } },
+        { separator: true },
+        { label: 'Excluir', icon: 'trash', danger: true, testId: 'layer-menu-delete', onSelect: () => useEditor.getState().commit((p) => { const hit = findLayer(p, layer.id); if (hit) hit.scene.layers = hit.scene.layers.filter((l) => l.id !== layer.id); }) },
+      ]} />
+      <div className="insp-id" data-testid="layer-identity"><span className="tile"><Icon name={ICON[layer.type]} size={17} /></span><div><b>{layer.name}</b><span className="kind">{kind}</span></div></div>
+    </>
+  );
+}
+
 export function PropertiesPanel() {
   const project = useEditor((s) => s.project);
   const time = useEditor((s) => s.time);
   const selected = useEditor((s) => s.selectedLayerIds);
   useAssetsVersion();
+  const [tab, setTab] = useState('design');
+  // an action that targets a section opens it (and switches to its tab)
+  useEffect(() => {
+    const on = (e: Event) => setTab(ANIM_SECTIONS.includes((e as CustomEvent<string>).detail) ? 'anim' : 'design');
+    window.addEventListener('inspector-reveal', on);
+    return () => window.removeEventListener('inspector-reveal', on);
+  }, []);
   const fps = project.settings.fps;
 
   if (selected.length > 1) {
@@ -569,7 +601,11 @@ export function PropertiesPanel() {
   return (
     <div className="props" data-testid="properties">
       <KeyframeSection />
-
+      <SectionScope.Provider value={layer.type}>
+      <div className="insp">
+      <InspectorIdentity layer={layer} />
+      <Tabs label="Inspector" value={tab} onChange={setTab} items={[
+        { value: 'design', label: 'Design', content: (<>
       <Section title="Camada">
         <label className="field">
           <span className="field-label">Nome</span>
@@ -620,8 +656,6 @@ export function PropertiesPanel() {
       <CompSection layer={layer} localT={localT} />
       <ProceduralSection layer={layer} localT={localT} />
       <ComponentSection layer={layer} localT={localT} />
-      <MotionPathSection layer={layer} localT={localT} />
-      <ExpressionsSection layer={layer} scene={scene} />
       <EffectsSection layer={layer} localT={localT} />
       <MasksSection layer={layer} scene={scene} localT={localT} />
 
@@ -710,7 +744,6 @@ export function PropertiesPanel() {
       )}
 
       {layer.type === 'text' && <TextPathSection layer={layer} localT={localT} />}
-      {layer.type === 'text' && <TextAnimatorSection layer={layer} localT={localT} />}
       {layer.type === 'text' && <TextLiveSection layer={layer} />}
 
       {layer.type === 'shape' && (
@@ -943,12 +976,21 @@ export function PropertiesPanel() {
         </Section>
       )}
 
-      <Section title="Animação de entrada">
-        <PresetEditor key={`${layer.id}-in`} layer={layer} side="in" />
-      </Section>
-      <Section title="Animação de saída">
-        <PresetEditor key={`${layer.id}-out`} layer={layer} side="out" />
-      </Section>
+        </>) },
+        { value: 'anim', label: 'Animação', content: (<>
+          <Section title="Animação de entrada">
+            <PresetEditor key={`${layer.id}-in`} layer={layer} side="in" />
+          </Section>
+          <Section title="Animação de saída">
+            <PresetEditor key={`${layer.id}-out`} layer={layer} side="out" />
+          </Section>
+          {layer.type === 'text' && <TextAnimatorSection layer={layer} localT={localT} />}
+          <MotionPathSection layer={layer} localT={localT} />
+          <ExpressionsSection layer={layer} scene={scene} />
+        </>) },
+      ]} />
+      </div>
+      </SectionScope.Provider>
     </div>
   );
 }

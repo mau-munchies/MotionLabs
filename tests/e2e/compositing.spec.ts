@@ -1,4 +1,4 @@
-import { projectMenu } from './studioNavigation';
+import { inspectorSection, projectMenu } from './studioNavigation';
 import { answerDialogs } from './answerDialogs';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -21,6 +21,7 @@ test('effects, masks, matte, motion blur and precompose through the UI; save →
 
   // drop shadow changes the pixels
   const before = await hash(page);
+  await inspectorSection(page, 'Efeitos');
   await page.locator('.vector-add select').first().selectOption('dropShadow');
   await page.getByTestId('add-effect').click();
   await expect(page.getByTestId('effect-sombra1')).toBeVisible();
@@ -28,6 +29,7 @@ test('effects, masks, matte, motion blur and precompose through the UI; save →
   expect(await hash(page)).not.toBe(before);
 
   // a mask whose width is keyframed
+  await inspectorSection(page, 'Máscaras e matte');
   await page.getByTestId('add-mask').click();
   await page.getByTestId('kf-toggle-masks.mascara1.width').click();
   let s = await st(page);
@@ -101,6 +103,7 @@ test('light effects change the right pixels, deterministically; add blends in li
   const base = await probe();
 
   for (const [type, id] of [['edgeGlow', 'effect-neon1'], ['bloom', 'effect-bloom1'], ['sheen', 'effect-sheen1']] as const) {
+    await inspectorSection(page, 'Efeitos');
     await page.locator('.vector-add select').first().selectOption(type);
     await page.getByTestId('add-effect').click();
     await expect(page.getByTestId(id)).toBeVisible();
