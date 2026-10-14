@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.3.0 — 2026-10-14
+
+**Vídeos melhores e o Studio trabalhando junto com o agente.** Publicada antes da rodada cega 5 (que mede o ganho de
+nota da frente de qualidade): ela fica para a 1.3.x.
+
+### Agente especialista
+- **Diretor** estrutura o vídeo em **Gancho → Prova → Virada → Chamada**; o **crítico** além de apontar trecho parado
+  sugere o que pôr ali; o **montador** roda em Sonnet (mais barato, mesmo loop).
+- **Biblioteca de momentos premiados** (o que tirou 8,5+ às cegas): `reveal-pullback`, `object-through-cuts`,
+  `icon-match-cut`, `bar-to-cta`, `chart-delta-callout`, `hook-question-answer`; tags `momento premiado` e
+  `anúncio mobile` na busca do catálogo.
+
+### Receitas e lint
+- `phone-hand` redesenhada (cores por parâmetro, dedos em cápsula) e app padrão de tela cheia em `phone-frame`/`phone-hand`.
+- Cenas **vivas por padrão**: `testimonial-rich` (push-in, estrelas em onda, selo), `countdown` com "FALTAM N DIAS",
+  `bar-grow` com contador sincronizado à barra, `cta-final` com a marca já no quadro.
+- Lint novo: `thin-after-cover` (quadro pobre depois de cobertura/mergulho), `text-touching` (rótulos grudados),
+  `variable-unknown`/`variable-unused`; `empty-frame` não lê close como fundo; `transition-gap` conta a tela do aparelho.
+
+### Studio
+- **Studio + agente:** recarrega sozinho quando um agente grava o projeto (aviso de conflito se houver alteração não
+  salva); **ponto de restauração por rodada do agente** (lista "Rodadas do agente", MCP `project_history`, CLI
+  `motionlabs history`).
+- **Apontar o que mudar:** pedir sobre uma camada, desenhar ou pôr um pino num ponto e num segundo; até 10 pedidos vão
+  juntos ao agente (MCP `editor_requests`/`editor_selection`, CLI `requests`/`selection`, `--wait` para o agente de
+  plantão); painel mostra "Aguardando o agente" e "Copiar instrução".
+- **Palco profissional:** zoom no cursor (10–800 %), pan, réguas e guias, grade, área segura (zona do Reels/TikTok),
+  ímã com linhas de encaixe, seleção por laço, setas 1/10 px, menu de contexto, alças de escala livre, texto editado no
+  canvas.
+- **Painéis Estrutura | Biblioteca | Revisão:** catálogo visual com prévias e "Adicionar no playhead"; revisão com a
+  nota do crítico, avisos clicáveis e "Copiar para o agente".
+- **Variáveis de projeto** (`{{var.nome}}` em textos, html, cores e imagens), painel próprio, "Transformar em
+  variável" e **variações em lote** por CSV/JSON (`motionlabs variants`, MCP `project_variants`).
+- Barra do topo mostra a versão em execução.
+
 ## 1.2.0 — 2026-10-10
 
 **Studio fase 1 — cara e marca Motionlabs.** Só a interface do editor muda: o motor, o `project.json` e a saída de

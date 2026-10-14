@@ -1,7 +1,7 @@
 {
   "name": "motionlabs",
   "private": true,
-  "version": "1.3.0-dev",
+  "version": "1.3.0",
   "type": "module",
   "scripts": {
     "dev": "node bin/motionlabs.mjs studio",
