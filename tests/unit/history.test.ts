@@ -22,7 +22,8 @@ describe('histórico de rodadas do agente', () => {
   it('writeProject não cria histórico (scripts, testes e modelos ficam de fora)', () => {
     const dir = tmpProject();
     writeProject(dir, { ...readProject(dir), name: 'Outro' });
-    expect(fs.existsSync(path.join(dir, '.motionlabs'))).toBe(false);
+    // a pasta .motionlabs existe (versões lidas/gravadas, rememberVersion), mas sem pontos de restauração
+    expect(fs.existsSync(path.join(dir, '.motionlabs', 'history'))).toBe(false);
   });
 
   it('snapshotBeforeWrite guarda a versão atual com hora e label', () => {

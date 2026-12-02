@@ -15,6 +15,7 @@ import {
   importSvgString,
   projectJsonSchema,
   readProject,
+  assertBaseVersion,
   resolveProjectDir,
   validateProject,
   writeProject,
@@ -43,7 +44,8 @@ import { variableRefs } from '../src/model/variables';
 import { beatCuts, musicAsset, musicPlan, sfxAsset, sfxForTransitions } from '../src/node/audioGen';
 import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
-import { rememberVersion } from '../src/node/projectVersion';
+import { projectVersion, rememberVersion } from '../src/node/projectVersion';
+import { refusalFromError } from './reply';
 import { dropIfUnchanged, formatHistory, listHistory, restoreHistory, snapshotBeforeWrite } from '../src/node/history';
 import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
@@ -55,12 +57,19 @@ const TIME_HELP = 'segundos (2.4) ou "f72" (frames), "b12" (batidas da grade), "
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 const text = (t: string): { content: Content[] } => ({ content: [{ type: 'text', text: t }] });
 const fail = (t: string) => ({ content: [{ type: 'text' as const, text: t }], isError: true });
+/** the `baseVersion` parameter of the tools that write the project */
+const BaseVersion = z.string().regex(/^[0-9a-f]{12}$/).optional().describe('versão lida em project_read; se o projeto mudou depois, a gravação é recusada com o que mudou');
+/** success line of the tools that write: the new version, to pass as baseVersion on the next write */
+const versionLine = (dir: string) => {
+  const v = projectVersion(dir);
+  return v ? `\nversão: ${v}` : '';
+};
 
-async function guard<T>(fn: () => Promise<T> | T): Promise<T | ReturnType<typeof fail>> {
+async function guard<T>(fn: () => Promise<T> | T): Promise<T | ReturnType<typeof refusalFromError>> {
   try {
     return await fn();
   } catch (e) {
-    return fail(`Erro: ${(e as Error).message}`);
+    return refusalFromError(e);
   }
 }
 
@@ -93,13 +102,16 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
     const esc = root.split(/[\\/]/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(sep);
     const re = new RegExp(`${esc}(${sep}[^\\s"'\`)]*)?`, 'gi');
     const scrub = (t: string) => t.replace(re, (m) => rel(m));
-    type Reply = { content?: { type: string; text?: string }[] };
+    type Reply = { content?: { type: string; text?: string }[]; structuredContent?: Record<string, unknown> };
     type Register = (name: string, config: unknown, handler: (...a: unknown[]) => unknown) => unknown;
     const register = server.registerTool.bind(server) as unknown as Register;
     (server as unknown as { registerTool: Register }).registerTool = (name, config, handler) =>
       register(name, config, async (...args: unknown[]) => {
         const r = (await handler(...args)) as Reply;
         for (const c of r?.content ?? []) if (c.type === 'text' && c.text) c.text = scrub(c.text);
+        // refusals repeat the reason in structuredContent: same scrub
+        const sc = r?.structuredContent;
+        if (sc) for (const k of Object.keys(sc)) if (typeof sc[k] === 'string') sc[k] = scrub(sc[k] as string);
         return r;
       });
   }
@@ -444,14 +456,14 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       title: 'Gravar projeto',
       description:
         'Valida e grava o project.json inteiro (substitui o atual). Se houver erros, nada é gravado e a resposta lista cada erro com o caminho exato.',
-      inputSchema: { dir: z.string(), project: z.record(z.string(), z.unknown()).describe('objeto project.json completo') },
+      inputSchema: { dir: z.string(), project: z.record(z.string(), z.unknown()).describe('objeto project.json completo'), baseVersion: BaseVersion },
     },
-    async ({ dir, project }) =>
+    async ({ dir, project, baseVersion }) =>
       guard(() => {
         const r = validateProject(project);
         if (!r.ok) return fail(`Projeto inválido — nada foi gravado:\n${formatIssues(r.issues)}`);
-        const saved = writeProject(dir, r.project);
-        return text(`Gravado em ${place(resolveProjectDir(dir))}\n${describeProject(saved)}`);
+        const saved = writeProject(dir, r.project, { baseVersion });
+        return text(`Gravado em ${place(resolveProjectDir(dir))}\n${describeProject(saved)}${versionLine(dir)}`);
       }),
   );
 
@@ -792,17 +804,19 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         scene: z.number().int().min(0).optional().describe('índice da cena (padrão: a da camada, ou 0)'),
         layer: z.string().optional().describe('id da camada alvo (receitas que animam camada)'),
         at: TimeSpec.optional().describe(`início na cena — ${TIME_HELP}`),
+        baseVersion: BaseVersion,
       },
     },
-    async ({ dir, id, params, scene, layer: target, at }) =>
+    async ({ dir, id, params, scene, layer: target, at, baseVersion }) =>
       guard(() => {
         if (id === 'finish') {
+          if (baseVersion) assertBaseVersion(dir, baseVersion);
           const { project: fp, added } = addStyleFinish(dir, scene !== undefined ? [scene] : undefined);
-          return text(`Acabamento do estilo em ${added.length} cena(s): ${added.map((a) => `cena ${a.scene + 1} (${a.layers.join(', ') || 'nada no estilo'})`).join(' · ')}\n${styleLine(fp)}`);
+          return text(`Acabamento do estilo em ${added.length} cena(s): ${added.map((a) => `cena ${a.scene + 1} (${a.layers.join(', ') || 'nada no estilo'})`).join(' · ')}\n${styleLine(fp)}${versionLine(dir)}`);
         }
         const p = readProject(dir);
         const r = applyRecipe(p, id, params ?? {}, { scene, layer: target, at: timeArg(at, p, 'at') });
-        writeProject(dir, p);
+        writeProject(dir, p, { baseVersion });
         const list = (ls: { id: string; name: string }[]) => ls.map((l) => `${l.name} (${l.id})`).join(', ');
         return text(
           [
@@ -812,6 +826,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
             r.addedNext.length ? `Na próxima cena: ${list(r.addedNext)}` : '',
             ...r.notes.map((n) => `Nota: ${n}`),
             'Revise com render_stills (ou project_lint).',
+            versionLine(dir).trim(),
           ].filter(Boolean).join('\n'),
         );
       }),
@@ -839,13 +854,14 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         color: z.string().optional().describe('transition dip: cor (padrão preto)'),
         next: z.string().optional().describe('transition/cut_on_beat: id do clipe que entra (padrão: o próximo da cena)'),
         division: z.number().int().optional().describe('cut_on_beat: 1 = batida, 2 = meia, 4 = quarto'),
+        baseVersion: BaseVersion,
       },
     },
-    async ({ dir, at, delta, duration, ...req }) =>
+    async ({ dir, at, delta, duration, baseVersion, ...req }) =>
       guard(() => {
         const p = readProject(dir);
-        const r = editProject(dir, { ...req, at: timeArg(at, p, 'at'), delta: timeArg(delta, p, 'delta'), duration: timeArg(duration, p, 'duration') });
-        return text([...r.summary, 'Revise com render_stills (ou project_lint).'].join('\n'));
+        const r = editProject(dir, { ...req, at: timeArg(at, p, 'at'), delta: timeArg(delta, p, 'delta'), duration: timeArg(duration, p, 'duration') }, { baseVersion });
+        return text([...r.summary, 'Revise com render_stills (ou project_lint).', versionLine(dir).trim()].filter(Boolean).join('\n'));
       }),
   );
 

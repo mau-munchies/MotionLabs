@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
+  ConflictError,
   addSvgLayer,
   createProject,
   describeProject,
@@ -15,6 +16,7 @@ import {
   formatIssues,
 } from '../src/node/io';
 import { ComponentDefSchema } from '../src/model/schema';
+import { refusalFromError } from '../mcp/reply';
 // the render engine (Playwright + server) is imported only by the commands that render: the rest start in a fraction
 import { engineWork, stopEngineIfLoaded } from '../src/node/engineState';
 import { analyzeAsset } from '../src/audio/decode';
@@ -79,12 +81,14 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
       --stills saida.png [--aspect 9:16|1:1|16:9] [--every s]   folha do projeto-demo no estilo
   catalog [busca]                biblioteca de motion: receitas prontas (--category entrada|… --energy calma|média|intensa --all)
   apply <pasta> <id>             aplica uma receita e grava (--params '{"duration":0.5}' --scene N --layer <id> --at <s>)
+      --base-version <v>   só grava se o projeto ainda está na versão lida (senão: Recusado (conflict), código 3)
       --dry-run   simula: mostra o resultado e o lint sem gravar nada
       apply <pasta> finish [--scene N]   o acabamento do estilo/marca (grão, papel, light leaks…) por cima das cenas
   edit <pasta> <operação>        edição de timeline e grava: split (--layer --at <s da cena>), delete (--layer [--no-ripple]),
                                  close_gap (--at <s> [--scene N]), slip (--layer --delta <s do clipe>),
                                  transition (--layer [--next <id>] --kind crossfade|dip|whip|cut [--duration s] [--color hex]),
                                  cut_on_beat (--layer [--next <id>] [--division 1|2|4])
+                                 --base-version <v>: só grava se o projeto ainda está na versão lida (senão: Recusado, código 3)
   svg <pasta> <arquivo.svg>      importa o SVG como camada vetorial editável (centralizada no quadro)
       --fit 800x600 --scene 0 --x <px> --y <px> --name <nome>
   lottie export <pasta> [saida.json|.lottie|.zip]   exporta para Lottie; lista o que não mapeia
@@ -132,6 +136,7 @@ async function main() {
       json: { type: 'boolean', default: false },
       wait: { type: 'boolean', default: false },
       timeout: { type: 'string' },
+      'base-version': { type: 'string' },
       http: { type: 'boolean', default: false },
       host: { type: 'string' },
       token: { type: 'string' },
@@ -586,7 +591,7 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       const r = editProject(dir, {
         op: op as (typeof EDIT_OPS)[number], layer: o.layer, at: timeArg(o.at, p, '--at'), scene: num(o.scene), ripple: !o['no-ripple'], delta: timeArg(o.delta, p, '--delta'),
         kind: o.kind as never, duration: timeArg(o.duration, p, '--duration'), color: o.color, next: o.next, division: num(o.division),
-      });
+      }, { baseVersion: baseVersionArg(o['base-version']) });
       out(json, r.summary.join('\n'), { summary: r.summary });
       return;
     }
@@ -608,7 +613,7 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       if (id === 'finish') {
         const { applyStyleFinish, styleLine } = await import('../src/node/styleFinish');
         const added = applyStyleFinish(project, o.scene !== undefined ? [num(o.scene)!] : undefined);
-        if (!o['dry-run']) writeProject(dir, project);
+        if (!o['dry-run']) writeProject(dir, project, { baseVersion: baseVersionArg(o['base-version']) });
         out(json, `${o['dry-run'] ? 'Simulação (nada foi gravado): ' : ''}acabamento em ${added.length} cena(s): ${added.map((a) => `cena ${a.scene + 1} (${a.layers.join(', ') || 'nada no estilo'})`).join(' · ')}\n${styleLine(project)}`, { added });
         return;
       }
@@ -616,7 +621,7 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       const r = applyRecipe(project, id, params, { scene: num(o.scene), layer: o.layer, at: timeArg(o.at, project, '--at') });
       // --dry-run: applied in memory only — the summary and the lint of the result, nothing written (QA P3-72)
       const dry = o['dry-run'];
-      if (!dry) writeProject(dir, project);
+      if (!dry) writeProject(dir, project, { baseVersion: baseVersionArg(o['base-version']) });
       const names = (ls: { id: string; name: string }[]) => ls.map((l) => `${l.name} (${l.id})`).join(', ');
       let lintText = '';
       let issues: unknown[] = [];
@@ -1018,6 +1023,12 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
   }
 }
 
+/** `--base-version <v>`: the 12-hex version read before editing; a malformed one is a usage error. */
+function baseVersionArg(v: string | undefined): string | undefined {
+  if (v !== undefined && !/^[0-9a-f]{12}$/.test(v)) throw new UsageError(`--base-version: esperava 12 caracteres hexadecimais (a versão de project_read), veio "${v}"`);
+  return v;
+}
+
 /** Wrong arguments/syntax: the error is followed by the usage of that command (not the whole help). */
 class UsageError extends Error {}
 
@@ -1056,6 +1067,12 @@ main()
     }
   })
   .catch(async (e) => {
+    if (e instanceof ConflictError) {
+      // the project changed after --base-version: nothing was written (exit 3, apart from 1 = other errors)
+      console.error(refusalFromError(e).content[0].text);
+      await stopEngineIfLoaded().catch(() => undefined);
+      process.exit(3);
+    }
     if (e instanceof UsageError) {
       const usage = commandHelp(process.argv[2]);
       console.error(`Erro: ${e.message}\n\n${usage ? `Uso:\n${usage}\n\nTodos os comandos: motionlabs help` : HELP}`);

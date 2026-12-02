@@ -110,9 +110,9 @@ export function editInProject(project: Project, r: EditRequest): string[] {
 }
 
 /** Reads, edits and saves (only if the result validates — writeProject checks it). */
-export function editProject(dirOrFile: string, r: EditRequest): { project: Project; summary: string[] } {
+export function editProject(dirOrFile: string, r: EditRequest, opts: { baseVersion?: string } = {}): { project: Project; summary: string[] } {
   const dir = resolveProjectDir(dirOrFile);
   const project = readProject(dir);
   const summary = editInProject(project, r);
-  return { project: writeProject(dir, project), summary };
+  return { project: writeProject(dir, project, opts), summary };
 }

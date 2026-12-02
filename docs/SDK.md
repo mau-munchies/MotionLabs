@@ -1924,7 +1924,7 @@ readProject(dir).scenes.map((s) => s.name)
 ### writeProject
 Validates and writes a project (from project()) into the folder; assets referenced must have been imported there.
 ```ts
-writeProject(dirOrFile: string, data: unknown): Project
+writeProject(dirOrFile: string, data: unknown, opts: { baseVersion?: string } = {}): Project
 ```
 ```ts
 writeProject(dir, project({ name: 'Lançamento', aspect: '9:16', scenes: [scene('Abertura', 3, [layer.text('Olá', { x: 540, y: 960 })])] }))

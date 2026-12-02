@@ -23,6 +23,8 @@ import { FileLockedError, readTextWithRetry, writeFileAtomic } from './fsRetry';
 import { asSetup, commitReplacement, holdPrevious } from './projectReplace';
 import { getStyle, STYLE_IDS } from '../styles';
 import { resolveVariables } from '../model/variables';
+import { diffProjects, type ProjectChanges } from '../model/projectDiff';
+import { projectVersion, recallVersion, rememberVersion } from './projectVersion';
 
 export interface ValidationIssue {
   path: string;
@@ -584,6 +586,38 @@ export class ProjectError extends Error {
   }
 }
 
+/** O projeto mudou depois da versão que o agente leu (baseVersion): nada foi gravado. */
+export class ConflictError extends ProjectError {
+  constructor(
+    public base: string,
+    public current: string | null,
+    /** o que mudou entre a versão lida e a atual; null se a versão lida não está mais guardada */
+    public changes: ProjectChanges | null,
+  ) {
+    super(
+      `o projeto mudou desde a versão ${base} que você leu (agora ${current ?? 'sem project.json'}) — nada foi gravado` +
+        (changes ? '' : '; a versão que você leu não está mais guardada, então não sei dizer o que mudou'),
+    );
+  }
+}
+
+/** Lança ConflictError se o project.json atual não é a versão `base` (sem gravar nada). */
+export function assertBaseVersion(dirOrFile: string, base: string): void {
+  const dir = resolveProjectDir(dirOrFile);
+  const current = projectVersion(dir);
+  if (current === base) return;
+  let changes: ProjectChanges | null = null;
+  const before = recallVersion(dir, base);
+  if (before && current) {
+    try {
+      changes = diffProjects(before, JSON.parse(fs.readFileSync(path.join(dir, 'project.json'), 'utf8')));
+    } catch {
+      changes = null;
+    }
+  }
+  throw new ConflictError(base, current, changes);
+}
+
 /** JSON Schema (draft 2020-12) of project.json — hand it to any LLM or validator. */
 export function projectJsonSchema(): object {
   // repeated subschemas (layers, vector items, keyframes) as $defs: ~8× smaller for agents' context
@@ -619,10 +653,12 @@ export function readProject(dirOrFile: string): Project {
   return r.project;
 }
 
-export function writeProject(dirOrFile: string, data: unknown): Project {
+/** `baseVersion`: a versão que o agente leu; se o projeto mudou depois, recusa com ConflictError sem gravar. */
+export function writeProject(dirOrFile: string, data: unknown, opts: { baseVersion?: string } = {}): Project {
   const dir = resolveProjectDir(dirOrFile);
   const r = validateProject(data);
   if (!r.ok) throw new ProjectError('Projeto inválido — nada foi gravado', r.issues);
+  if (opts.baseVersion) assertBaseVersion(dir, opts.baseVersion);
   fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
   try {
     // temp file + rename with retries; a lasting lock removes the temp file and explains (QA P3-42 / P3-50)
@@ -633,6 +669,7 @@ export function writeProject(dirOrFile: string, data: unknown): Project {
   }
   // after createProject(overwrite): this is the new project, the previous one is no longer kept aside
   commitReplacement(dir);
+  rememberVersion(dir);
   return r.project;
 }
 
