@@ -5,6 +5,7 @@
  */
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import type { QuestionAbout, QuestionCard } from '../node/questions';
 import type { AgentRequest, RequestKind } from '../node/requests';
 import { findLayer, sceneIndexAt } from '../model/project';
 import { useEditor } from '../state/store';
@@ -23,6 +24,8 @@ export type Draft = Omit<AgentRequest, 'status' | 'createdAt' | 'image' | 'doneA
 interface RequestsState {
   drafts: Draft[];
   sent: AgentRequest[];
+  /** cartões de pergunta do agente ainda abertos (`aberta`) */
+  questions: QuestionCard[];
   mode: AnnotateMode | null;
   panelOpen: boolean;
   sending: boolean;
@@ -30,7 +33,7 @@ interface RequestsState {
   setPanelOpen: (o: boolean) => void;
 }
 export const useRequests = create<RequestsState>((set) => ({
-  drafts: [], sent: [], mode: null, panelOpen: false, sending: false,
+  drafts: [], sent: [], questions: [], mode: null, panelOpen: false, sending: false,
   setMode: (mode) => set({ mode }),
   setPanelOpen: (panelOpen) => set({ panelOpen }),
 }));
@@ -96,15 +99,83 @@ function simplify(pts: [number, number][], max: number): [number, number][] {
   return out;
 }
 
+/** Espelha OPEN_STATUSES de src/node/requests (que puxa node:fs, fora do bundle do navegador): pedidos que ainda pedem trabalho do agente. */
+export const OPEN_STATUSES: AgentRequest['status'][] = ['pendente', 'em_andamento'];
+export const isOpen = (r: Pick<AgentRequest, 'status'>) => OPEN_STATUSES.includes(r.status);
+
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
+
+const json = (body: unknown) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+/** Cartões que já avisaram (toast) nesta pasta: cada cartão avisa uma vez. */
+let seen = { dir: '', ids: new Set<string>() };
 
 export async function refreshSent() {
   const dir = useEditor.getState().savedDir;
-  if (!dir) return useRequests.setState({ sent: [] });
+  if (!dir) return useRequests.setState({ sent: [], questions: [] });
   try {
-    const r = await req<{ requests: AgentRequest[] }>(`/api/requests?dir=${encodeURIComponent(dir)}`);
-    if (useEditor.getState().savedDir === dir) useRequests.setState({ sent: r.requests });
+    const r = await req<{ requests: AgentRequest[]; questions?: QuestionCard[] }>(`/api/requests?dir=${encodeURIComponent(dir)}`);
+    if (useEditor.getState().savedDir !== dir) return;
+    if (R().sending) return; // the send response carries the final list (requests.json lands before its PNGs)
+    const questions = r.questions ?? [];
+    useRequests.setState({ sent: r.requests, questions });
+    if (seen.dir !== dir) seen = { dir, ids: new Set() };
+    const fresh = questions.filter((c) => !seen.ids.has(c.id));
+    fresh.forEach((c) => seen.ids.add(c.id));
+    if (fresh.length) toast('O agente tem uma pergunta', 'info', { label: 'Responder', run: () => useRequests.getState().setPanelOpen(true) });
   } catch { /* the folder may not exist yet */ }
+}
+
+export type CardAnswers = Record<string, { option: number } | { typed: string }>;
+
+/** Responde o cartão aberto (o agente que espera recebe as respostas). */
+export async function answerCard(card: string, answers: CardAnswers): Promise<boolean> {
+  const dir = useEditor.getState().savedDir;
+  if (!dir) return false;
+  try {
+    const r = await req<{ questions: QuestionCard[] }>('/api/questions/answer', json({ dir, card, answers }));
+    useRequests.setState({ questions: r.questions });
+    return true;
+  } catch (e) {
+    toast(`Não foi possível responder: ${(e as Error).message}`, 'error');
+    void refreshSent();
+    return false;
+  }
+}
+
+/** Dispensa o cartão: o agente segue o caminho seguro. */
+export async function dismissCard(card: string): Promise<boolean> {
+  const dir = useEditor.getState().savedDir;
+  if (!dir) return false;
+  try {
+    const r = await req<{ questions: QuestionCard[] }>('/api/questions/dismiss', json({ dir, card }));
+    useRequests.setState({ questions: r.questions });
+    return true;
+  } catch (e) {
+    toast(`Não foi possível dispensar: ${(e as Error).message}`, 'error');
+    void refreshSent();
+    return false;
+  }
+}
+
+/** A pessoa responde ao agente sobre um pedido (o pedido volta a `pendente`). */
+export async function replyToAgent(id: string, text: string): Promise<boolean> {
+  const dir = useEditor.getState().savedDir;
+  if (!dir || !text.trim()) return false;
+  try {
+    const r = await req<{ requests: AgentRequest[] }>('/api/requests/reply', json({ dir, id, text }));
+    useRequests.setState({ sent: r.requests });
+    return true;
+  } catch (e) {
+    toast(`Não foi possível responder: ${(e as Error).message}`, 'error');
+    return false;
+  }
+}
+
+/** Leva o quadro ao trecho a que a pergunta se refere (tempo, início do intervalo ou camada). */
+export function goToAbout(about: QuestionAbout) {
+  if ('layer' in about) goToRequest({ time: useEditor.getState().time, layerId: about.layer });
+  else goToRequest({ time: 'from' in about ? about.from : about.time });
 }
 
 /** Grava os rascunhos na pasta do projeto (pede para salvar antes se for preciso). Devolve os pedidos gravados. */
@@ -178,10 +249,9 @@ export function goToRequest(r: Pick<Draft, 'time' | 'layerId'>) {
   if (r.layerId && findLayer(s.project, r.layerId)) s.selectLayers([r.layerId]);
 }
 
-/** Mantém o Studio em dia: pedidos enviados (relidos ao ganhar foco e a cada ~3 s enquanto houver pendentes) e a seleção publicada. */
+/** Mantém o Studio em dia: pedidos e cartões do agente (relidos ao ganhar foco e a cada ~3 s com a aba visível) e a seleção publicada. */
 export function useAgentSync() {
   const savedDir = useEditor((s) => s.savedDir);
-  const pending = useRequests((s) => s.sent.some((r) => r.status === 'pendente'));
   useEffect(() => {
     void refreshSent();
     const onFocus = () => void refreshSent();
@@ -189,10 +259,10 @@ export function useAgentSync() {
     return () => window.removeEventListener('focus', onFocus);
   }, [savedDir]);
   useEffect(() => {
-    if (!pending) return;
-    const t = setInterval(() => void refreshSent(), 3000);
+    if (!savedDir) return;
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void refreshSent(); }, 3000);
     return () => clearInterval(t);
-  }, [pending, savedDir]);
+  }, [savedDir]);
   // selection → .motionlabs/selection.json (debounced ~300 ms; nothing while the project has no folder)
   useEffect(() => {
     if (!savedDir) return;
