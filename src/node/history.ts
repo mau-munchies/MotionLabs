@@ -163,6 +163,16 @@ export function restoreHistory(dir: string, id: string): { restored: HistoryEntr
   return { restored: entryOf(id, b), undoId };
 }
 
+/** O `project` guardado no ponto `id`, ou null (id inválido, ponto ausente ou corrompido). Nunca lança. */
+export function historyProject(dir: string, id: string): unknown | null {
+  try {
+    if (!ID_RE.test(id)) return null;
+    return readPoint(resolveProjectDir(dir), id);
+  } catch {
+    return null;
+  }
+}
+
 export interface Round {
   /** do mais antigo ao mais novo */
   ids: string[];
