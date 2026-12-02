@@ -61,8 +61,9 @@ local, o áudio não foi ouvido") — arquivo vazio ou só com títulos não val
 
 - No **começo** de cada rodada, copie a seção "Para a BANNED" da `CRITICA.md` para a `## BANNED` do `SPEC.md` (a lista
   só cresce; o crítico não edita o SPEC). Antes de entregar, confira a BANNED inteira nos quadros.
-- Leia a `CRITICA.md`: cada item tem tempo, o que está errado e a correção. Corrija TODOS os itens "bloqueia", depois
-  os "melhora" que couberem. Não "conserte" o que o crítico elogiou.
+- Leia a `CRITICA.md`: cada item tem tempo, o que está errado e a correção. Corrija **todos os P0**, depois os **P1**
+  que couberem; os **P2** só com rodada sobrando. Não "conserte" o que o crítico pôs em "Não mexer". A tabela "Medido vs.
+  olhado" mostra o número que o crítico mediu: confira o mesmo número depois de corrigir (`layer_measure`).
 - Depois de corrigir: `project_review` até `ready` de novo, `render_stills` novo, e responda listando item → o que
   você fez.
 

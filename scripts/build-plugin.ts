@@ -64,6 +64,7 @@ export const TEXT_REWRITES: Record<string, [string | RegExp, string][]> = {
   'motionlabs-critico.md': [
     ['`npx motionlabs stills <pasta> <scratch>/geral.png --every 0.25`', '`render_stills` com `every: 0.25`'],
     ['Rode `npx motionlabs review <pasta>`', 'Rode `project_review`'],
+    [' (CLI: `stills --cuts`)', ''],
   ],
 };
 

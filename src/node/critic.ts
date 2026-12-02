@@ -44,6 +44,45 @@ export interface Critique {
   ready: boolean;
   /** the 3 weakest criteria (score asc), with their first fix */
   weakest: { id: CriterionId; label: string; score: number; fix: string }[];
+  /** the same findings as a to-do list: P0 blocks, P1 improves, P2 polish (the score above does not change) */
+  priorities: PriorityItem[];
+}
+
+export type Priority = 'P0' | 'P1' | 'P2';
+export interface PriorityItem {
+  level: Priority;
+  /** the lint rule, or the criterion id when the finding is an aggregate signal */
+  source: string;
+  time?: number;
+  message: string;
+  fix: string;
+}
+
+/** info-level rules that are polish (P2); any other info does not enter the list */
+const POLISH_RULES = new Set(['dead-zone', 'tween-pace', 'stagger-irregular', 'offscreen-most', 'text-scale', 'crossfade-only', 'off-style']);
+/** warnings that block like an error: a spec number missed, a frame that is the same as the last */
+const BLOCKING_WARN = new Set(['motion-spec', 'uniform-frame']);
+const LEVEL_ORDER: Record<Priority, number> = { P0: 0, P1: 1, P2: 2 };
+
+/** P0/P1/P2 from the lint issues and the critic's signals: no repeat by level + fix, P0 → P2 and by time inside a level */
+function prioritize(issues: LintIssue[], signals: CriticSignal[]): PriorityItem[] {
+  const items: PriorityItem[] = [];
+  for (const i of issues) {
+    const level: Priority | null = i.severity === 'error' || (i.severity === 'warn' && BLOCKING_WARN.has(i.rule)) ? 'P0'
+      : i.severity === 'warn' ? 'P1' : POLISH_RULES.has(i.rule) ? 'P2' : null;
+    if (level) items.push({ level, source: i.rule, time: i.time, message: i.message, fix: i.fix });
+  }
+  for (const s of signals) {
+    const level: Priority = s.strong ? 'P0' : 'P1';
+    const same = items.find((x) => x.fix === s.fix && x.level !== 'P2');
+    // a signal born from an issue only raises that issue's level; the aggregate ones (no issue behind) enter on their own
+    if (same) { if (LEVEL_ORDER[level] < LEVEL_ORDER[same.level]) same.level = level; continue; }
+    items.push({ level, source: s.criterion, message: s.message, fix: s.fix });
+  }
+  const seen = new Set<string>();
+  return items
+    .filter((x) => { const k = `${x.level}|${x.fix}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || (a.time ?? Infinity) - (b.time ?? Infinity));
 }
 
 const GENERIC_DISPLAY = new Set(['inter', 'space grotesk', 'arial', 'helvetica', 'roboto', 'sans-serif', 'system-ui']);
@@ -309,7 +348,7 @@ export function critique(project: Project, issues: LintIssue[]): Critique {
     .sort((a, b) => a.score - b.score)
     .slice(0, 3)
     .map((c) => ({ id: c.id, label: c.label, score: c.score, fix: c.signals.find((s) => s.strong)?.fix ?? c.signals[0].fix }));
-  return { criteria, estimate, ready, weakest };
+  return { criteria, estimate, ready, weakest, priorities: prioritize(issues, signals) };
 }
 
 const n1 = (v: number) => v.toFixed(1).replace('.', ',');
@@ -327,5 +366,12 @@ export function formatCritique(c: Critique): string {
   lines.push('Responda olhando a folha (sim/não + 1 frase); cada "não" é um ponto a corrigir:');
   // only the criteria this video has (n/a ones have no question to answer)
   c.criteria.filter((k) => k.score !== null).forEach((k, i) => lines.push(`  ${i + 1}. ${k.label}: ${k.question}`));
+  const count = (l: Priority) => c.priorities.filter((x) => x.level === l).length;
+  lines.push(`Prioridades: P0 bloqueia ${count('P0')} · P1 melhora ${count('P1')} · P2 polimento ${count('P2')}`);
+  for (const [level, max] of [['P0', 6], ['P1', 6], ['P2', 4]] as [Priority, number][]) {
+    const own = c.priorities.filter((x) => x.level === level);
+    for (const x of own.slice(0, max)) lines.push(`  ${level}${x.time === undefined ? '' : ` ${x.time.toFixed(2)}s`} ${x.source}: ${x.message} → ${x.fix}`);
+    if (own.length > max) lines.push(`  (+${own.length - max})`);
+  }
   return lines.join('\n');
 }

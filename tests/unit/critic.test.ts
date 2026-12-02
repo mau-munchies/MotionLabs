@@ -3,6 +3,7 @@ import { critique, formatCritique, LINT_CEILING } from '../../src/node/critic';
 import { lintProject, finalizeIssues } from '../../src/node/lint';
 import { kf, layer, project, scene } from '../../src/sdk';
 import type { Project } from '../../src/model/schema';
+import type { LintIssue } from '../../src/node/lint';
 
 const W = 1080;
 const H = 1920;
@@ -84,5 +85,43 @@ describe('automatic critic (review)', () => {
     expect(defect.ready).toBe(false);
     // never more than the lint can vouch for (blind round v1.1b: 8.7/8.6 here were 8.0/7.0 for the reviewers)
     expect(c.estimate).toBeLessThanOrEqual(LINT_CEILING);
+  });
+});
+
+describe('critic priorities (P0/P1/P2)', () => {
+  const issue = (rule: string, severity: 'error' | 'warn' | 'info', time = 1) =>
+    ({ rule, severity, path: 'scenes[0]', time, message: rule, fix: `corrija ${rule}` }) as LintIssue;
+
+  it('P0/P1/P2 sem mudar a nota', () => {
+    const p = video();
+    const issues = [issue('layer-error', 'error'), issue('tiny-text', 'warn', 2), issue('tween-pace', 'info', 3)];
+    const c = critique(p, issues);
+    expect(c.priorities.filter((x) => ['layer-error', 'tiny-text', 'tween-pace'].includes(x.source)).map((x) => [x.level, x.source]))
+      .toEqual([['P0', 'layer-error'], ['P1', 'tiny-text'], ['P2', 'tween-pace']]);
+    const text = formatCritique(c);
+    const head = text.slice(0, text.indexOf('\nPrioridades: '));
+    expect(head.split('\n').at(-1)).toMatch(/^  \d+\. /); // o bloco de hoje termina nas perguntas numeradas
+    expect(text).toMatch(/\nPrioridades: P0 bloqueia \d+ · P1 melhora \d+ · P2 polimento \d+/);
+  });
+
+  it('a nota e o texto de hoje não mudam; motion-spec/uniform-frame em warn bloqueiam', () => {
+    const p = video();
+    const base = critique(p, []);
+    const withIssues = critique(p, [issue('motion-spec', 'warn', 2.1), issue('uniform-frame', 'warn', 3), issue('dead-zone', 'warn', 4), issue('dead-zone', 'info', 5)]);
+    expect(withIssues.estimate).toBe(base.estimate);
+    expect(withIssues.priorities.filter((x) => x.source === 'motion-spec' || x.source === 'uniform-frame').map((x) => x.level)).toEqual(['P0', 'P0']);
+    // warn de dead-zone é P1 e o info é P2 (níveis diferentes: os dois ficam)
+    expect(withIssues.priorities.filter((x) => x.source === 'dead-zone').map((x) => x.level)).toEqual(['P1', 'P2']);
+    expect(formatCritique(withIssues)).toContain('  P0 2.10s motion-spec: motion-spec → corrija motion-spec');
+  });
+
+  it('sem repetição por nível + fix, ordem P0 → P2 e por tempo, e (+N) quando passa do limite', () => {
+    const p = video();
+    const many = Array.from({ length: 8 }, (_, i) => ({ ...issue('layer-error', 'error', 8 - i), fix: `corrija ${i}` }) as LintIssue);
+    const c = critique(p, [...many, issue('layer-error', 'error', 20), ...many.slice(0, 1)]);
+    const p0 = c.priorities.filter((x) => x.level === 'P0' && x.source === 'layer-error');
+    expect(new Set(p0.map((x) => x.fix)).size).toBe(p0.length);
+    expect(p0.map((x) => x.time)).toEqual([...p0.map((x) => x.time)].sort((a, b) => (a ?? 0) - (b ?? 0)));
+    expect(formatCritique(c)).toMatch(/\n {2}\(\+\d+\)/);
   });
 });

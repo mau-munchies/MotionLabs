@@ -26,8 +26,8 @@ A nota (7 contra 8,5+) é decidida pela direção e por olhar quadros reais; por
 |---|---|---|
 | 1. Conceito | `motionlabs:motionlabs-diretor` | `STORYLINES.md` (3 histórias, uma ousada, uma escolhida) → `CONCEITO.md` — a ideia escolhida, Gancho → Prova → Virada → Chamada, corte-chave, tabela de cenas com o texto exato, paleta, tipografia, produto, trilha, CTA, riscos → `SPEC.md` — todo adjetivo em número, algo muda a cada 1–2 s, BANNED viva |
 | 2. Montagem | `motionlabs:motionlabs-montador` | o projeto, lint `ready`, folha de quadros, `GAPS.md` (o que ficou aquém, sem enfeite) |
-| 3. Crítica | `motionlabs:motionlabs-critico` | `CRITICA.md` — notas da rubrica com tempos, um preenchimento concreto para cada trecho parado, veredito APROVADO/CORRIGIR |
-| 4. Correção | `motionlabs:motionlabs-montador` (com CRITICA.md) | corrige todo item "bloqueia", lint `ready` de novo |
+| 3. Crítica | `motionlabs:motionlabs-critico` | `CRITICA.md` — P0 (bloqueia) / P1 (melhora) / P2 (polimento) com tempos, um preenchimento concreto para cada trecho parado, a tabela "Medido vs. olhado", veredito APROVADO (zero P0) / CORRIGIR |
+| 4. Correção | `motionlabs:motionlabs-montador` (com CRITICA.md) | corrige todos os P0, depois os P1 que couberem (P2 só com rodada sobrando), lint `ready` de novo |
 | 5. Render | `motionlabs:motionlabs-montador` | o MP4 |
 
 Diretor e crítico rodam em Opus (gosto e julgamento decidem a nota); o montador em Sonnet (segue um contrato escrito).
@@ -40,17 +40,22 @@ Como conduzir:
    (`STORYLINES.md`, a recomendada primeiro, uma delas ousada) e o resumo que ele devolve; se o usuário escolher outra
    ou quiser mudanças, devolva ao diretor. Uma dúvida que muda o vídeo (e só ela) vai ao usuário por `ask_user`.
 3. Chame o **montador** com a pasta ("monte a partir do CONCEITO.md").
-4. Chame o **crítico** com a pasta e o briefing.
-5. Se o veredito for **CORRIGIR**, chame o montador ("corrija a CRITICA.md rodada N") e depois o crítico de novo.
+4. **Passada cega, depois o crítico.** Um subagente não abre outro, então a passada cega é sua (orquestrador): gere
+   `<projeto>/.motionlabs/critica/geral.png` (`render_stills` com `every: 0.25`) e `cortes.png` (`render_stills` com
+   `cuts: true`), chame o **crítico** com `MODO CEGO` e só esses dois caminhos (ele lê só as imagens e devolve o que vê
+   por segundo, sem gravar). Depois chame o crítico normal com a pasta, o briefing e essas notas: elas entram na tabela
+   "Medido vs. olhado" como "olhado (cego)".
+5. Se o veredito for **CORRIGIR** (sobrou P0), chame o montador ("corrija a CRITICA.md rodada N") e repita o passo 4
+   (passada cega incluída).
    **No máximo 3 rodadas**; se ainda não aprovar, renderize assim mesmo e diga os itens abertos.
 6. Com **APROVADO** (ou após a rodada 3), o montador renderiza o MP4. Diga ao usuário: caminho do arquivo, o conceito
-   em uma linha, nota e veredito finais do crítico, itens abertos e substituições (fonte reserva etc.).
+   em uma linha, veredito final do crítico (P0/P1/P2 que sobraram), itens abertos e substituições (fonte reserva etc.).
 
 Ajuste pequeno num vídeo existente (um texto, uma cor, uma duração) dispensa o loop: edite, `project_review` até
 `ready`, olhe os quadros ao redor da mudança, renderize.
 
 **Sem subagentes?** Faça os três trabalhos você mesmo, separados: escreva o CONCEITO.md; monte; depois, olhando só os
-quadros renderizados, escreva a CRITICA.md com a rubrica do guia ("O que derrubou a nota") e seja tão duro quanto um
+quadros renderizados, escreva a CRITICA.md em P0/P1/P2 (meça antes, com `project_review` e `layer_measure`) com a rubrica do guia ("O que derrubou a nota") e seja tão duro quanto um
 cliente que paga.
 
 ## O guia manda usar a CLI (npx) ou o SDK? Use a ferramenta MCP

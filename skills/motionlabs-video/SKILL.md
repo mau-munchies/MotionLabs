@@ -27,8 +27,8 @@ installed by `npx motionlabs setup` in `.claude/agents/`:
 |---|---|---|
 | 1. Concept | `motionlabs-diretor` | `STORYLINES.md` (3 story lines, one bold, one chosen) → `CONCEITO.md` — the chosen idea, Hook → Proof → Turn → Call structure, key cut, scene table with exact copy, palette, type, product, music, CTA, risks → `SPEC.md` — every adjective as a number, a change every 1–2 s, a living BANNED list |
 | 2. Build | `motionlabs-montador` | the project (SDK script), lint `ready`, a stills sheet, `GAPS.md` (what fell short, honestly) |
-| 3. Critique | `motionlabs-critico` | `CRITICA.md` — blind-review rubric scores with timestamps, a concrete fill for every still/sparse stretch, verdict APROVADO/CORRIGIR |
-| 4. Fix | `motionlabs-montador` (with CRITICA.md) | fixes every "bloqueia" item, lint `ready` again |
+| 3. Critique | `motionlabs-critico` | `CRITICA.md` — P0 (blocks) / P1 (improves) / P2 (polish) with timestamps and a concrete fill for every still/sparse stretch, the "Medido vs. olhado" table, verdict APROVADO (zero P0) / CORRIGIR |
+| 4. Fix | `motionlabs-montador` (with CRITICA.md) | fixes every P0, then the P1 that fit (P2 only with a round to spare), lint `ready` again |
 | 5. Render | `motionlabs-montador` | the MP4 |
 
 Models: director and critic run on Opus (taste and judgment decide the score); the builder runs on Sonnet (it is
@@ -42,17 +42,22 @@ How to run it:
    Show the user the 3 story lines (`STORYLINES.md`, the recommended one first, one of them bold) and the summary it
    returns; if the user picks another or wants changes, send that back to the director.
 3. Call **`motionlabs-montador`** with the folder ("build from CONCEITO.md").
-4. Call **`motionlabs-critico`** with the folder and the briefing.
-5. If the verdict is **CORRIGIR**, call the builder again ("fix CRITICA.md round N"), then the critic again.
+4. **Blind pass, then the critic.** A subagent cannot open another, so you (the orchestrator) do the blind pass: render
+   `<project>/.motionlabs/critica/geral.png` (`stills --every 0.25`) and `cortes.png` (`stills --cuts`), call
+   **`motionlabs-critico`** with `MODO CEGO` and only those two paths (it reads just the images and answers what it
+   sees per second, writing nothing). Then call the critic normally with the folder, the briefing and those notes: they
+   enter its "Medido vs. olhado" table as "olhado (cego)".
+5. If the verdict is **CORRIGIR** (any P0 left), call the builder again ("fix CRITICA.md round N"), then repeat step 4
+   (blind pass included).
    **At most 3 critique rounds**; if still not approved, render anyway and tell the user the open items.
 6. When **APROVADO** (or after round 3), have the builder render the MP4. Report to the user: file path, the concept in
-   one line, the critic's final score and verdict, open items, substitutions (fallback fonts, etc.).
+   one line, the critic's final verdict (P0/P1/P2 left), open items, substitutions (fallback fonts, etc.).
 
 Small edits to an existing video (change a text, a color, a duration) don't need the loop: edit, `review` until
 `ready`, look at the frames around the change, render.
 
 **No subagents available** (other hosts, or not installed)? Do the three jobs yourself in this order, and keep them
-separate: write CONCEITO.md first; build; then, looking only at rendered frames, write CRITICA.md with the rubric from
+separate: write CONCEITO.md first; build; then, looking only at rendered frames, write CRITICA.md in P0/P1/P2 (measure with `project_review`/`layer_measure` first) with the rubric from
 `.claude/agents/motionlabs-critico.md` (or the guide's "O que derrubou a nota" table) and be as harsh as a paying client.
 
 ## Rules that prevent most mistakes
