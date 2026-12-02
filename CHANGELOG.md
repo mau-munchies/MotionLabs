@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.4.0 (em andamento)
+## 1.4.0 — 2026-12-03
+
+A 1.4 faz do agente um colega de edição, mede a revisão, acelera o render e leva o motor para dentro do Claude Code:
+- **Agente colega:** gravar junto com a pessoa no mesmo projeto, com versão, recusas explicadas, histórico com autor e desfazer por rodada.
+- **Revisão medida:** `video_check`, `layer_measure`, memória do lint, `motion-spec.json` e crítico em P0/P1/P2: o review confere números, não só opina.
+- **Render:** meta do render, falhas explicadas, reaproveitamento de quadros, rascunho e render assíncrono.
+- **Diretor e conversa:** STORYLINES/SPEC/GAPS verificáveis (`motionlabs direction`) e pedidos com estado e `ask_user` para o agente conversar com a pessoa no Studio.
+- **Plugin do Claude Code:** pacote com MCP, skill e agentes diretor, montador e crítico, `doctor` e teste de fumaça numa cópia limpa.
 
 **O agente como colega de edição.** Plano 1 da 1.4: agente e pessoa gravando no mesmo projeto sem pisar um no outro.
 

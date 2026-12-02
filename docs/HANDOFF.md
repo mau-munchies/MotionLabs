@@ -1,6 +1,6 @@
 # Handoff — Motionlabs
 
-> **Quem continuar: comece por `docs/HANDOFF-V1.4.md`** (estado em 14/10/2026, 1.3.0 publicada, o que ficou em aberto e como continuar).
+> **Quem continuar: comece por `docs/HANDOFF-V1.5.md`** (estado em 03/12/2026, 1.4.0 local, o que ficou em aberto e como lançar).
 > Abaixo, o histórico.
 
 ## Retomada Astra — 10/10/2026: etapa 3 em validação
