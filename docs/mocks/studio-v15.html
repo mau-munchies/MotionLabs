@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lançamento do app — Motionlabs Studio (mock v1.5)</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+  /* mock v1.5 — Studio profissional: o layout de hoje (Estrutura · palco · Inspector · linha do tempo) + os gestos novos.
+     Os números (★1…★10) apontam cada novidade; a legenda fica no rodapé do mock. */
+  .app { display: grid; grid-template-rows: 48px minmax(0, 1fr) 300px; height: 100vh; min-height: 720px; background: var(--shell); }
+  header { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; }
+  .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; }
+  .brand svg { width: 26px; height: 26px; }
+  .pname { display: inline-flex; align-items: center; gap: 4px; height: var(--ctl); padding: 0 6px 0 8px; font: 600 var(--fs-13)/1 var(--font); color: var(--text); background: transparent; border: 0; border-radius: var(--r-md); }
+  .save { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-11); color: var(--muted); }
+  .save .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .spacer { flex: 1; }
+  .hgroup { display: flex; align-items: center; gap: 2px; }
+  .cmdk { display: inline-flex; align-items: center; gap: 8px; height: var(--ctl); min-width: 240px; padding: 0 6px 0 10px; color: var(--muted); background: var(--inset); border: 1px solid var(--border); border-radius: var(--r-md); font: 450 var(--fs-12)/1 var(--font); cursor: pointer; }
+  .cmdk .kbd { margin-left: auto; }
+
+  .main { display: grid; grid-template-columns: 304px minmax(0, 1fr) 280px; gap: var(--gap); padding: 0 var(--gap); min-height: 0; }
+  .card { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .card-h { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px 0 4px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .card-b { overflow: auto; min-height: 0; flex: 1; }
+  .card-h .tab { padding: 0 7px; }
+
+  /* ★ marcadores do mock */
+  .star { position: absolute; z-index: 30; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; font: 700 10px/1 var(--font); color: #fff; background: #E8590C; border-radius: 99px; box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
+  .legend-on .star { display: grid; } body:not(.legend-on) .star { display: none; }
+
+  /* ---------- aba Agente (★1–★3) ---------- */
+  .agent-status { display: flex; align-items: center; gap: 8px; margin: 10px 10px 4px; padding: 8px 10px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-ink); font: 600 var(--fs-12)/1.3 var(--font); }
+  .agent-status small { display: block; font-weight: 450; color: var(--text-2); }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; animation: pulse 1.4s var(--ease) infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+  .group-h { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 6px; font: 600 var(--fs-11)/1 var(--font); color: var(--muted); }
+  .round { margin: 0 8px 6px; border: 1px solid var(--border); border-radius: var(--r-md); }
+  .round-h { display: flex; align-items: center; gap: 6px; padding: 8px 8px 6px 10px; font: 600 var(--fs-12)/1.2 var(--font); white-space: nowrap; }
+  .round-h .muted { font-weight: 450; font-size: var(--fs-11); }
+  .phase { display: flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: var(--fs-11); color: var(--muted); }
+  .phase svg { width: 12px; height: 12px; }
+  .chg { display: grid; grid-template-columns: 18px 34px 1fr auto; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; font-size: var(--fs-12); color: var(--text-2); position: relative; }
+  .chg:hover { background: var(--hover); }
+  .chg .n { font: 600 var(--fs-10)/1 var(--mono); color: var(--muted); }
+  .chg .st { width: 34px; height: 20px; border-radius: 3px; background: var(--stage) center/cover; }
+  .chg .acts { display: flex; gap: 2px; opacity: .0; }
+  .chg:hover .acts, .chg.hot .acts { opacity: 1; }
+  .chg.undone { color: var(--off); text-decoration: line-through; }
+  .wentback { display: flex; align-items: center; gap: 6px; margin: 2px 8px 6px; padding: 5px 10px; font: 600 var(--fs-11)/1 var(--font); color: var(--warn); border-left: 2px solid var(--warn); }
+  .hoverprev { position: absolute; right: 8px; top: 30px; width: 112px; padding: 6px; background: var(--raised); border-radius: var(--r-md); box-shadow: var(--shadow-pop); z-index: 40; font-size: var(--fs-10); color: var(--muted); }
+  .hoverprev .img { aspect-ratio: 9/16; border-radius: 3px; background: url(quadro-celular.jpg) center/cover; filter: saturate(.4) brightness(.9); margin-bottom: 4px; }
+  .req { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; padding: 7px 10px; font-size: var(--fs-12); }
+  .req p { margin: 0; color: var(--text); }
+  .req small { color: var(--muted); font-size: var(--fs-11); }
+  .pin { width: 20px; height: 20px; display: grid; place-items: center; font: 700 10px/1 var(--font); color: var(--on-accent); background: var(--accent); border-radius: 50% 50% 50% 2px; transform: rotate(-45deg); }
+  .pin b { transform: rotate(45deg); }
+  .pin.work { animation: pulse 1.4s var(--ease) infinite; }
+  .pin.done { background: var(--ok); } .pin.no { background: var(--danger); } .pin.open { background: var(--surface); color: var(--accent-ink); box-shadow: inset 0 0 0 2px var(--accent); }
+  .state { font: 600 var(--fs-10)/1 var(--font); padding: 3px 6px; border-radius: 99px; white-space: nowrap; }
+  .state.work { color: var(--accent-ink); background: var(--accent-soft); } .state.done { color: var(--ok); background: color-mix(in oklab, var(--ok) 12%, transparent); } .state.no { color: var(--danger); background: var(--danger-soft); } .state.open { color: var(--muted); background: var(--inset); }
+
+  /* ---------- palco ---------- */
+  .stage-bar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); }
+  .crumb { display: flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+  .tools { display: flex; align-items: center; gap: 1px; margin: 0 auto; padding: 2px; background: var(--inset); border-radius: var(--r-md); }
+  .tools .ibtn { width: 30px; height: 26px; }
+  .tools .sep { width: 1px; height: 16px; background: var(--border-strong); margin: 0 4px; }
+  .stage { flex: 1; min-height: 0; background: var(--stage); position: relative; background-image: radial-gradient(circle, color-mix(in oklab, var(--text) 9%, transparent) 1px, transparent 1.2px); background-size: 16px 16px; }
+  .frame { position: absolute; top: 18px; bottom: 18px; left: 50%; transform: translateX(-50%); aspect-ratio: 9 / 16; border-radius: 3px; box-shadow: 0 10px 40px rgb(0 0 0 / .25); }
+  .frame img { width: 100%; height: 100%; display: block; border-radius: 3px; object-fit: cover; }
+  .safe { position: absolute; inset: 9% 13% 22% 4%; border: 1px dashed color-mix(in oklab, #fff 55%, transparent); border-radius: 2px; pointer-events: none; }
+  .safe span { position: absolute; right: 4px; bottom: 3px; font: 600 9px/1 var(--font); color: #fff; opacity: .8; }
+  .selbox { position: absolute; left: 12%; top: 74%; width: 76%; height: 9%; border: 1.5px solid var(--selection); border-radius: 2px; }
+  .selbox i { position: absolute; width: 7px; height: 7px; background: var(--surface); border: 1.5px solid var(--selection); border-radius: 2px; }
+  .selbox i:nth-child(1) { left: -4px; top: -4px; } .selbox i:nth-child(2) { right: -4px; top: -4px; } .selbox i:nth-child(3) { left: -4px; bottom: -4px; } .selbox i:nth-child(4) { right: -4px; bottom: -4px; }
+  /* ★4 faixa flutuante */
+  .strip { position: absolute; left: 50%; top: calc(74% - 52px); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--raised); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); white-space: nowrap; z-index: 5; }
+  .strip .ibtn { width: 28px; height: 28px; }
+  .strip .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border-radius: var(--r-md); font: 500 var(--fs-12)/1 var(--font); color: var(--text-2); }
+  .strip .chip:hover { background: var(--hover); }
+  .strip .dotc { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+  .strip .ask { color: var(--accent-ink); background: var(--accent-soft); font-weight: 600; }
+  .strip .vsep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
+  /* ★5 cursor do agente + pino no quadro */
+  .agent-cursor { position: absolute; left: 63%; top: 30%; z-index: 6; animation: glide 3.2s var(--ease) infinite alternate; }
+  .agent-cursor svg { width: 18px; height: 18px; fill: var(--accent); stroke: #fff; stroke-width: 1.4; filter: drop-shadow(0 2px 4px rgb(0 0 0 / .3)); }
+  .agent-cursor span { position: absolute; left: 14px; top: 14px; padding: 3px 7px; font: 600 var(--fs-10)/1.2 var(--font); color: var(--on-accent); background: var(--accent); border-radius: 99px; white-space: nowrap; }
+  @keyframes glide { from { transform: translate(-40px, 30px); } to { transform: translate(0, 0); } }
+  @media (prefers-reduced-motion: reduce) { .agent-cursor, .pulse, .pin.work, .landing { animation: none !important; } }
+  .fpin { position: absolute; z-index: 6; }
+  .zoom { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 2px; padding: 2px; background: var(--raised); border-radius: var(--r-md); box-shadow: var(--shadow-pop); }
+  /* ★6 barra do player de editor */
+  .play-bar { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 10px; border-top: 1px solid var(--border); }
+  .play-bar .big { width: 32px; height: 32px; color: var(--text); background: var(--inset); }
+  .time { margin: 0 8px; font: 500 var(--fs-13)/1 var(--mono); font-variant-numeric: tabular-nums; }
+  .time small { color: var(--muted); font-size: var(--fs-11); }
+  .inout { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; font: 500 var(--fs-11)/1 var(--mono); color: var(--accent-ink); background: var(--accent-soft); border-radius: 99px; }
+  .speed { font: 600 var(--fs-11)/1 var(--mono); color: var(--muted); padding: 0 6px; }
+
+  /* inspector */
+  .ins-id { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px; border-bottom: 1px solid var(--border); }
+  .ins-id .tile { width: 30px; height: 30px; display: grid; place-items: center; color: var(--accent-ink); background: var(--accent-soft); border-radius: var(--r-md); }
+  .ins-id b { display: block; font: 600 var(--fs-13)/1.2 var(--font); }
+  .ins-id span { font-size: var(--fs-11); color: var(--muted); }
+
+  /* ---------- linha do tempo (★7–★10) ---------- */
+  .tl { margin: var(--gap); }
+  .tl-h { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); }
+  .tl-h b { font-weight: 600; }
+  .lock { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; font: 600 var(--fs-11)/1 var(--font); color: var(--accent-ink); background: var(--accent-soft); border-radius: 99px; }
+  .lock svg { width: 12px; height: 12px; }
+  .ttools { display: flex; align-items: center; gap: 1px; padding: 2px; background: var(--inset); border-radius: var(--r-md); }
+  .ttools .ibtn { width: 28px; height: 24px; }
+  .slider { width: 90px; height: 4px; border-radius: 99px; background: var(--border-strong); position: relative; }
+  .slider::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 46%; border-radius: inherit; background: var(--accent); }
+  .slider::after { content: ''; position: absolute; left: 46%; top: 50%; width: 12px; height: 12px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1.5px var(--accent), 0 1px 3px rgb(0 0 0 / .2); }
+  .tl-grid { display: grid; grid-template-columns: 190px minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; position: relative; }
+  .tl-names { border-right: 1px solid var(--border); }
+  .tl-names > div, .tl-lanes .lane { height: 34px; display: flex; align-items: center; }
+  .tl-names > div { gap: 8px; padding: 0 12px; color: var(--text-2); }
+  .tl-names > div .i { color: var(--muted); }
+  .tl-names > div.sel { color: var(--text); font-weight: 550; background: var(--accent-soft); }
+  .tl-names > div.audio { height: 46px; }
+  .tl-names .ruler-pad, .tl-lanes .ruler { height: 26px; border-bottom: 1px solid var(--border); }
+  .ruler { display: flex; font: 500 var(--fs-10)/26px var(--mono); color: var(--muted); position: relative; }
+  .ruler span { flex: 1; padding-left: 6px; border-left: 1px solid var(--border); }
+  .tl-lanes { position: relative; }
+  .lane { position: relative; border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
+  .lane.sel { background: color-mix(in oklab, var(--accent) 5%, transparent); }
+  .lane.audio { height: 46px !important; }
+  .clip { position: absolute; top: 4px; height: 26px; border-radius: var(--r-md); background: color-mix(in oklab, var(--text) 9%, var(--surface)); border: 1px solid color-mix(in oklab, var(--text) 18%, transparent); font: 550 var(--fs-10)/24px var(--font); color: var(--text-2); padding: 0 7px; white-space: nowrap; overflow: hidden; display: flex; gap: 6px; }
+  .clip.sel { background: color-mix(in oklab, var(--accent) 18%, var(--surface)); border-color: var(--selection); color: var(--text); }
+  .clip .thumbs { display: flex; gap: 1px; margin-left: -7px; height: 24px; }
+  .clip .thumbs i { width: 14px; height: 24px; background: url(quadro-celular.jpg) center/cover; opacity: .85; }
+  .clip.wave { top: 4px; height: 38px; background: color-mix(in oklab, var(--ok) 12%, var(--surface)); border-color: color-mix(in oklab, var(--ok) 35%, transparent); padding: 0; }
+  .clip.wave svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .clip.wave span { position: relative; padding: 0 7px; line-height: 16px; color: var(--ok); }
+  .clip.landing { border-style: dashed; border-color: var(--accent); background: repeating-linear-gradient(110deg, var(--accent-soft) 0 10px, transparent 10px 20px); color: var(--accent-ink); animation: shine 1.6s linear infinite; background-size: 200% 100%; }
+  @keyframes shine { to { background-position: -40px 0; } }
+  .kf { position: absolute; top: 50%; width: 9px; height: 9px; background: var(--kf); transform: translate(-50%, -50%) rotate(45deg); border-radius: 1.5px; box-shadow: 0 0 0 1.5px var(--surface); z-index: 2; }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--playhead); left: 42%; pointer-events: none; z-index: 8; }
+  .playhead::before { content: ''; position: absolute; top: 4px; left: 50%; width: 11px; height: 14px; transform: translateX(-50%); background: var(--playhead); clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%); border-radius: 2px; }
+  /* in/out */
+  .io { position: absolute; top: 26px; bottom: 0; left: 30%; width: 28%; background: color-mix(in oklab, var(--accent) 6%, transparent); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); pointer-events: none; }
+  .ruler .ioband { position: absolute; left: 30%; width: 28%; top: 18px; height: 6px; background: var(--accent); border-radius: 2px; }
+  /* ★8 trecho pedido (arrastar na régua) */
+  .stretch { position: absolute; top: 26px; bottom: 0; left: 66%; width: 16%; background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--warn) 16%, transparent) 0 6px, transparent 6px 12px); border-left: 1.5px dashed var(--warn); border-right: 1.5px dashed var(--warn); pointer-events: none; }
+  .stretch .pin { position: absolute; top: 4px; left: 50%; margin-left: -10px; background: var(--warn); }
+  /* ★9 vão */
+  .gap { position: absolute; top: 4px; height: 26px; border-radius: var(--r-md); border: 1.5px dashed var(--accent-line); display: grid; place-items: center; color: var(--accent-ink); }
+  .gap .plus { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 13px/1 var(--font); }
+  .gap-pop { position: absolute; z-index: 20; width: 272px; padding: 10px; background: var(--raised); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); }
+  .gap-pop h4 { margin: 0 0 2px; font: 600 var(--fs-12)/1.3 var(--font); }
+  .gap-pop p { margin: 0 0 8px; font-size: var(--fs-11); color: var(--muted); }
+  .gap-pop .qs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .gap-pop .q { height: 24px; padding: 0 8px; font: 500 var(--fs-11)/1 var(--font); color: var(--text-2); background: var(--inset); border: 1px solid var(--border); border-radius: 99px; }
+  .gap-pop .inp { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 9px; border: 1px solid var(--accent-line); border-radius: var(--r-md); color: var(--off); font-size: var(--fs-12); }
+  /* ★10 selo de transição na emenda */
+  .seam { position: absolute; top: 9px; width: 18px; height: 18px; margin-left: -9px; display: grid; place-items: center; border-radius: 5px; background: var(--raised); box-shadow: var(--shadow-pop); color: var(--accent-ink); z-index: 3; }
+  .seam svg { width: 11px; height: 11px; }
+  /* barra do clipe ao passar o mouse */
+  .hoverbar { position: absolute; top: 6px; display: flex; gap: 1px; padding: 2px; background: var(--raised); border-radius: var(--r-md); box-shadow: var(--shadow-pop); z-index: 9; }
+  .hoverbar .ibtn { width: 24px; height: 22px; }
+
+  /* ---------- Ctrl+K e atalhos ---------- */
+  .palette { width: min(560px, 92vw); padding: 0; overflow: hidden; }
+  .palette .q { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-15); }
+  .palette .q svg { color: var(--muted); }
+  .palette .q span { color: var(--text); } .palette .q .caret { width: 1.5px; height: 18px; background: var(--accent); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { to { opacity: 0; } }
+  .palette .grp { padding: 6px; }
+  .palette .grp > div:first-child { padding: 6px 8px 4px; font: 600 var(--fs-11)/1 var(--font); color: var(--muted); }
+  .palette .it { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border-radius: var(--r-md); font-size: var(--fs-13); color: var(--text-2); }
+  .palette .it.on { background: var(--accent-soft); color: var(--text); }
+  .palette .it .kbd { margin-left: auto; }
+  .palette mark { background: none; color: var(--accent-ink); font-weight: 650; }
+  .kb { width: min(880px, 94vw); }
+  .kb h2 { margin: 0 0 4px; }
+  .keys { display: grid; gap: 4px; margin: 14px 0; }
+  .krow { display: flex; gap: 4px; }
+  .key { flex: 1; min-width: 0; height: 40px; padding: 4px 5px; border-radius: 6px; background: var(--inset); border: 1px solid var(--border); font: 600 10px/1 var(--mono); color: var(--muted); display: flex; flex-direction: column; justify-content: space-between; }
+  .key em { font: 500 9px/1.1 var(--font); font-style: normal; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .key.b { background: var(--accent-soft); border-color: var(--accent-line); } .key.b em { color: var(--accent-ink); }
+  .key.edit { box-shadow: 0 0 0 2px var(--accent); } .key.w2 { flex: 2; } .key.w6 { flex: 6; }
+  .conflict { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in oklab, var(--warn) 10%, transparent); color: var(--text-2); font-size: var(--fs-12); }
+  .conflict svg { color: var(--warn); flex-shrink: 0; }
+
+  /* navegação do mock */
+  .mocknav { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 100; display: flex; gap: 4px; padding: 4px; background: #1C1B22; border-radius: 99px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+  .mocknav button { height: 28px; padding: 0 12px; font: 600 11px/1 var(--font); color: #CAC8D3; background: transparent; border: 0; border-radius: 99px; cursor: pointer; }
+  .mocknav button[aria-pressed="true"] { color: #170F2E; background: #A38AFA; }
+  .legend { position: fixed; right: 14px; bottom: 60px; z-index: 99; width: 300px; max-height: 70vh; overflow: auto; padding: 12px 14px; background: var(--raised); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); font-size: var(--fs-12); color: var(--text-2); }
+  .legend h3 { margin: 0 0 8px; font: 650 var(--fs-13)/1.2 var(--font); color: var(--text); }
+  .legend ol { margin: 0; padding-left: 20px; } .legend li { margin-bottom: 6px; } .legend li::marker { color: #E8590C; font-weight: 700; }
+  .legend b { color: var(--text); }
+  body:not(.legend-on) .legend { display: none; }
+</style>
+</head>
+<body class="legend-on">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-blade" viewBox="0 0 24 24"><path d="M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
+  <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M6 3v8a6 6 0 0 0 12 0V3h-4v8a2 2 0 0 1-4 0V3ZM6 7h4M14 7h4"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M3 6h18v12H3ZM7 10h.01M11 10h.01M15 10h.01M7 14h10"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11ZM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M5 19 19 5M19 5h-7M19 5v7"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4Z"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M8 4v16M8 4h6M8 20h6"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M16 4v16M16 4h-6M16 20h-6"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4ZM17 9a4 4 0 0 1 0 6"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/></symbol>
+  <symbol id="i-brand" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.9-.6-1.2-.6-2 0-.8.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-5-4-9-9-9ZM7.5 11h.01M10 7.5h.01M14 7.5h.01"/></symbol>
+</svg>
+
+<div class="app">
+  <header>
+    <a class="brand" href="#" aria-label="Motionlabs Studio — início"><svg aria-hidden="true"><use href="#mark"/></svg><span class="wordmark">motionlabs<span class="tag">Studio</span></span></a>
+    <span class="vr"></span>
+    <button class="pname">Lançamento do app <i data-i="down" data-s="sm"></i></button>
+    <span class="save"><span class="dot"></span>Salvo · v1.5</span>
+    <div class="spacer"></div>
+    <button class="cmdk" data-show="palette" style="position:relative"><i data-i="search" data-s="sm"></i>Buscar ação, camada, projeto…<span class="kbd">Ctrl K</span><span class="star" style="right:-8px;top:-10px">7</span></button>
+    <div class="spacer"></div>
+    <div class="hgroup">
+      <button class="ibtn" aria-label="Desfazer"><i data-i="undo"></i></button>
+      <button class="ibtn" aria-label="Refazer" disabled><i data-i="redo"></i></button>
+      <span class="vr" style="margin: 0 6px"></span>
+      <button class="ibtn" aria-label="Brand Kit" data-tip="Brand Kit"><svg class="i"><use href="#i-brand"/></svg></button>
+      <button class="ibtn" aria-label="Atalhos" data-tip="Atalhos  ?" data-show="keys"><svg class="i"><use href="#i-keyboard"/></svg></button>
+      <button class="ibtn" data-action="theme" aria-label="Tema escuro"><i data-i="moon"></i></button>
+    </div>
+    <button class="btn"><i data-i="capture"></i>Capturar quadro</button>
+    <button class="btn primary"><i data-i="download"></i>Exportar</button>
+  </header>
+
+  <div class="main">
+    <!-- esquerda: aba Agente nova -->
+    <section class="card" aria-label="Estrutura e agente">
+      <span class="star" style="left:286px;top:8px">1</span>
+      <div class="card-h">
+        <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="false">Estrutura</button><button class="tab" role="tab" aria-selected="false">Biblioteca</button><button class="tab" role="tab" aria-selected="false">Revisão</button><button class="tab" role="tab" aria-selected="true">Agente <span class="badge">2</span></button></div>
+      </div>
+      <div class="card-b">
+        <div class="agent-status"><span class="pulse"></span><span>Agente editando · rodada 4<small>“Pedido 2: a legenda entra antes”</small></span></div>
+
+        <div class="group-h">Pedidos <span class="muted">3 abertos de 5</span></div>
+        <div class="req"><span class="pin work"><b>2</b></span><div><p>Legenda entra antes, junto do celular</p><small>Trecho 6,6–8,2 s · Legenda</small></div><span class="state work">fazendo</span></div>
+        <div class="req"><span class="pin open"><b>3</b></span><div><p>Algo aqui entre o gancho e o produto?</p><small>Vão 3,2–4,0 s · faixa 2</small></div><span class="state open">na fila</span></div>
+        <div class="req"><span class="pin done"><b>1</b></span><div><p>Título maior e mais grosso</p><small>Título · 0,4 s</small></div><span class="state done">✓ feito</span></div>
+        <div class="req"><span class="pin no"><b>4</b></span><div><p>Tirar a trilha</p><small>Recusado: “o vídeo é para feed com som; deixei 40 %”</small></div><span class="state no">recusado</span></div>
+
+        <div class="group-h" style="position:relative">Rodadas <span class="star" style="right:10px;top:6px">2</span></div>
+        <div class="round">
+          <div class="round-h">Rodada 4 <span class="muted">· agora</span><div class="spacer"></div><span class="pulse"></span></div>
+          <div class="phase"><i data-i="check" data-s="sm"></i>Leu o projeto · 3 passos</div>
+          <div class="phase"><i data-i="edit" data-s="sm"></i>Escrevendo a timeline…</div>
+          <div class="chg"><span class="n">1</span><span class="st" style="background-image:url(quadro-celular.jpg)"></span><span>Legenda · início 8,2 → 6,6 s</span><span class="acts"></span></div>
+        </div>
+        <div class="round">
+          <div class="round-h">Rodada 3 <span class="muted">· 2 min · 4 mudanças</span><div class="spacer"></div><button class="ibtn sm" aria-label="Desfazer rodada" data-tip="Desfazer a rodada"><i data-i="undo" data-s="sm"></i></button></div>
+          <div class="chg"><span class="n">1</span><span class="st" style="background-image:url(quadro-celular.jpg)"></span><span>Título · tamanho 64 → 88</span><span class="acts"><button class="ibtn sm" aria-label="Mostrar na timeline"><i data-i="eye" data-s="sm"></i></button><button class="ibtn sm" aria-label="Desfazer"><i data-i="undo" data-s="sm"></i></button></span></div>
+          <div class="chg hot"><span class="n">2</span><span class="st" style="background-image:url(quadro-celular.jpg)"></span><span>Celular · giro de entrada</span><span class="acts"><button class="ibtn sm" aria-label="Mostrar"><i data-i="eye" data-s="sm"></i></button><button class="btn sm">Voltar até aqui</button></span>
+            <div class="hoverprev"><div class="img"></div>Como estava depois da mudança 2 · 4,2 s</div>
+          </div>
+          <div class="chg undone"><span class="n">3</span><span class="st" style="background-image:url(quadro-celular.jpg)"></span><span>Brilho do chão · cor</span><span class="acts"><button class="btn sm ghost">Refazer</button></span></div>
+          <div class="chg"><span class="n">4</span><span class="st" style="background-image:url(quadro-celular.jpg)"></span><span>Trilha · volume 100 → 40 %</span><span class="acts"></span></div>
+        </div>
+        <div class="wentback"><i data-i="undo" data-s="sm"></i>Você voltou até a rodada 2 · <a href="#" style="color:inherit">ir para a 3</a></div>
+        <div class="round"><div class="round-h">Rodada 2 <span class="muted">· 9 min · 7 mudanças</span></div></div>
+      </div>
+    </section>
+
+    <!-- palco -->
+    <section class="card center" aria-label="Palco">
+      <div class="stage-bar">
+        <span class="crumb">Produto <span class="muted mono">1080×1920 · 30 fps</span></span>
+        <div class="tools" role="toolbar" aria-label="Criar">
+          <button class="ibtn on" aria-label="Selecionar"><i data-i="cursor"></i></button>
+          <button class="ibtn" aria-label="Texto"><i data-i="text"></i></button>
+          <button class="ibtn" aria-label="Retângulo"><i data-i="rect"></i></button>
+          <button class="ibtn" aria-label="Elipse"><i data-i="circle"></i></button>
+          <button class="ibtn" aria-label="Caneta"><i data-i="edit"></i></button>
+          <button class="ibtn" aria-label="Importar"><i data-i="upload"></i></button>
+          <span class="sep"></span>
+          <button class="ibtn" aria-label="Comentar  C" data-tip="Pino  C"><svg class="i"><use href="#i-pin"/></svg></button>
+          <button class="ibtn" aria-label="Desenhar  D" data-tip="Desenhar  D"><i data-i="vector"></i></button>
+          <button class="ibtn" aria-label="Área segura" data-tip="Área segura: Reels"><i data-i="fit"></i></button>
+        </div>
+        <button class="ibtn" aria-label="Mais"><i data-i="more"></i></button>
+      </div>
+      <div class="stage">
+        <div class="frame">
+          <img src="quadro-celular.jpg" alt="Quadro da cena: celular 3D com a tela do app">
+          <div class="safe"><span>Reels · área segura</span></div>
+          <div class="selbox"><i></i><i></i><i></i><i></i></div>
+          <div class="strip" role="toolbar" aria-label="Edição rápida do texto">
+            <span class="star" style="left:-10px;top:-10px">4</span>
+            <span class="chip"><b style="font-weight:700">Aa</b> Inter 700</span>
+            <span class="chip mono">88</span>
+            <span class="chip"><span class="dotc" style="background:#fff"></span></span>
+            <span class="chip mono">100 %</span>
+            <span class="vsep"></span>
+            <button class="ibtn" aria-label="Apontar para onde mover" data-tip="Arraste até onde deve ir"><svg class="i"><use href="#i-move"/></svg></button>
+            <span class="chip ask"><svg class="i sm"><use href="#i-chat"/></svg>Pedir ao agente…</span>
+          </div>
+          <div class="fpin" style="left:72%;top:58%"><span class="pin work"><b>2</b></span></div>
+        </div>
+        <div class="agent-cursor"><span class="star" style="left:-24px;top:-12px">5</span><svg viewBox="0 0 24 24"><path d="m4 2 15 9-7 1.5L8.5 20Z"/></svg><span>Agente · Legenda</span></div>
+        <div class="zoom"><button class="btn sm ghost">Ajustar</button><button class="btn sm ghost num">38%</button></div>
+      </div>
+      <div class="play-bar">
+        <span class="star" style="left:6px;top:-10px">6</span>
+        <button class="ibtn" aria-label="Início"><i data-i="previous"></i></button>
+        <button class="ibtn" aria-label="Voltar  J" data-tip="J  voltar (2× 4×)"><i data-i="previous"></i></button>
+        <button class="ibtn big" aria-label="Reproduzir  K"><i data-i="play"></i></button>
+        <button class="ibtn" aria-label="Avançar  L" data-tip="L  avançar (2× 4×)"><i data-i="next"></i></button>
+        <span class="speed">1×</span>
+        <span class="time">00:04.18 <small>/ 00:10.00</small></span>
+        <span class="inout"><svg class="i sm"><use href="#i-in"/></svg>3,0 s → 5,8 s<svg class="i sm"><use href="#i-out"/></svg></span>
+        <div class="spacer"></div>
+        <button class="ibtn on" aria-label="Repetir trecho"><i data-i="loop"></i></button>
+        <button class="ibtn" aria-label="Mudo  M"><svg class="i"><use href="#i-vol"/></svg></button>
+        <button class="ibtn" aria-label="Tela cheia  F"><svg class="i"><use href="#i-full"/></svg></button>
+      </div>
+    </section>
+
+    <!-- inspector (igual ao de hoje) -->
+    <section class="card" aria-label="Inspector">
+      <div class="card-h">
+        <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Design</button><button class="tab" role="tab" aria-selected="false">Animação</button></div>
+      </div>
+      <div class="ins-id"><span class="tile"><i data-i="text"></i></span><div><b>Legenda</b><span>Texto · 6,6–10,0 s</span></div></div>
+      <div class="card-b">
+        <div class="sec" data-open="true"><div class="sec-h"><button class="sec-t" aria-expanded="true"><i data-i="down" data-s="sm" class="chev"></i>Texto</button></div>
+          <div class="sec-b">
+            <div class="prow"><label>Fonte</label><span class="field"><span class="grow">Inter</span><i data-i="down" data-s="sm"></i></span><span></span></div>
+            <div class="pair"><label class="nf"><span class="lbl">Tam.</span><input value="88"></label><label class="nf"><span class="lbl">Peso</span><input value="700"></label></div>
+            <div class="prow"><label>Cor</label><span class="field"><span class="swatch" style="background:#fff"></span><span class="grow mono">#FFFFFF</span></span><span></span></div>
+          </div></div>
+        <div class="sec" data-open="true"><div class="sec-h"><button class="sec-t" aria-expanded="true"><i data-i="down" data-s="sm" class="chev"></i>Transformação</button></div>
+          <div class="sec-b">
+            <div class="pair"><label class="nf"><span class="lbl">X</span><input value="540"><span class="unit">px</span></label><label class="nf"><span class="lbl">Y</span><input value="1510"><span class="unit">px</span></label></div>
+            <div class="prow"><label>Opacidade</label><label class="nf"><span class="lbl">%</span><input value="100"></label><button class="kfbtn on" aria-label="Opacidade tem keyframes"><svg viewBox="0 0 24 24"><use href="#i-diamond"/></svg></button></div>
+          </div></div>
+        <div class="empty" style="padding-top:14px"><span class="muted" style="font-size:var(--fs-11)">O Inspector continua aqui. A faixa flutuante só repete o que você mais usa, no próprio elemento.</span></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- linha do tempo -->
+  <section class="card tl" aria-label="Linha do tempo">
+    <div class="tl-h">
+      <b>Linha do tempo</b><span class="badge num">10,0 s</span>
+      <span class="lock" style="position:relative"><svg class="i"><use href="#i-lock"/></svg>Travada enquanto o agente edita<span class="star" style="right:-10px;top:-10px">3</span></span>
+      <div class="spacer"></div>
+      <div class="ttools" role="toolbar" aria-label="Ferramentas da linha do tempo" style="position:relative">
+        <span class="star" style="left:-12px;top:-10px">8</span>
+        <button class="ibtn on" aria-label="Selecionar  V"><i data-i="cursor" data-s="sm"></i></button>
+        <button class="ibtn" aria-label="Lâmina  B" data-tip="Lâmina  B"><svg class="i sm"><use href="#i-blade"/></svg></button>
+        <button class="ibtn on" aria-label="Ímã  N" data-tip="Ímã  N"><svg class="i sm"><use href="#i-magnet"/></svg></button>
+        <button class="ibtn" aria-label="Pedir por trecho  D" data-tip="Arraste na régua para pedir por um trecho  D"><svg class="i sm"><use href="#i-pin"/></svg></button>
+      </div>
+      <span class="muted">Zoom</span><span class="slider" aria-hidden="true"></span>
+      <button class="btn sm" data-tip="Zoom na seleção  Z"><i data-i="fit" data-s="sm"></i>Seleção</button>
+    </div>
+    <div class="tl-grid">
+      <div class="tl-names">
+        <div class="ruler-pad"></div>
+        <div><i data-i="text" data-s="sm"></i>Título</div>
+        <div class="sel"><i data-i="text" data-s="sm"></i>Legenda</div>
+        <div><i data-i="phone" data-s="sm"></i>Celular</div>
+        <div><i data-i="film" data-s="sm"></i>Fundo em vídeo</div>
+        <div class="audio"><i data-i="music" data-s="sm"></i>Trilha · pop-claro</div>
+      </div>
+      <div class="tl-lanes">
+        <div class="ruler"><span>0s</span><span>1s</span><span>2s</span><span>3s</span><span>4s</span><span>5s</span><span>6s</span><span>7s</span><span>8s</span><span>9s</span><span class="ioband"></span></div>
+        <div class="lane"><div class="clip" style="left:2%; width:28%">Título · subir</div><span class="kf" style="left:4%"></span><span class="kf" style="left:12%"></span>
+          <div class="gap" style="left:32%; width:8%"><span class="plus">+</span></div><span class="star" style="left:36%;top:-6px">9</span>
+          <div class="clip" style="left:42%; width:30%">Título · produto</div></div>
+        <div class="lane sel"><div class="clip landing" style="left:66%; width:34%">Legenda · chegando…</div><div class="clip sel" style="left:82%; width:18%; opacity:.35">Legenda (antes)</div></div>
+        <div class="lane"><div class="clip" style="left:20%; width:40%"><span class="thumbs"><i></i><i></i><i></i></span>Celular · tela viva</div><span class="kf" style="left:20%"></span><span class="kf" style="left:32%"></span><span class="kf" style="left:44%"></span>
+          <div class="hoverbar" style="left:calc(60% - 108px)"><button class="ibtn sm" aria-label="Dividir"><svg class="i sm"><use href="#i-blade"/></svg></button><button class="ibtn sm" aria-label="Pedir ao agente"><svg class="i sm"><use href="#i-chat"/></svg></button><button class="ibtn sm" aria-label="Velocidade e fade"><i data-i="settings" data-s="sm"></i></button><button class="ibtn sm" aria-label="Excluir"><i data-i="trash" data-s="sm"></i></button></div></div>
+        <div class="lane"><div class="clip" style="left:0; width:50%"><span class="thumbs"><i></i><i></i><i></i><i></i><i></i><i></i></span>Fundo A</div><div class="clip" style="left:50%; width:50%"><span class="thumbs"><i></i><i></i><i></i><i></i><i></i><i></i></span>Fundo B</div>
+          <span class="seam" style="left:50%" data-tip="Transição: wipe 0,4 s"><i data-i="sparkle"></i></span><span class="star" style="left:52%;top:-6px">10</span></div>
+        <div class="lane audio"><div class="clip wave" style="left:0; width:100%"><svg viewBox="0 0 400 38" preserveAspectRatio="none" aria-hidden="true"><path id="wv" fill="color-mix(in oklab, var(--ok) 45%, transparent)" d=""/></svg><span>pop-claro · 104 bpm · 40 %</span></div></div>
+        <div class="io"></div>
+        <div class="stretch"><span class="pin"><b>2</b></span></div>
+        <div class="playhead" aria-hidden="true"></div>
+        <div class="gap-pop" style="left:31%; top:62px">
+          <h4>O que entra aqui?</h4>
+          <p>Entre “Título · subir” e “Título · produto”, de 3,2 s a 4,0 s na faixa 1, enquanto toca o Celular.</p>
+          <div class="qs"><button class="q">Um título por cima</button><button class="q">Uma legenda</button><button class="q">Um visual atrás</button><button class="q">Uma transição</button></div>
+          <div class="inp">Ou escreva o pedido…<div class="spacer"></div><button class="btn sm primary">Pedir</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Ctrl+K -->
+<div class="scrim" id="palette" hidden>
+  <div class="dialog palette" role="dialog" aria-label="Paleta de comandos">
+    <div class="q"><i data-i="search"></i><span>leg</span><span class="caret"></span></div>
+    <div class="grp"><div>Camadas</div>
+      <div class="it on"><i data-i="text" data-s="sm"></i><span><mark>Leg</mark>enda</span><span class="muted">Produto · 6,6 s</span><span class="kbd">Enter</span></div>
+    </div>
+    <div class="grp"><div>Ações</div>
+      <div class="it"><i data-i="plus" data-s="sm"></i><span>Adicionar <mark>leg</mark>enda no playhead</span></div>
+      <div class="it"><svg class="i sm"><use href="#i-chat"/></svg><span>Pedir ao agente sobre a <mark>Leg</mark>enda</span></div>
+      <div class="it"><i data-i="fit" data-s="sm"></i><span>Área segura: Reels / TikTok / Shorts</span><span class="kbd">Shift S</span></div>
+    </div>
+    <div class="grp"><div>Projetos</div>
+      <div class="it"><i data-i="folder" data-s="sm"></i><span>Lançamento com <mark>leg</mark>endas</span><span class="muted">ontem</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- atalhos remapeáveis -->
+<div class="scrim" id="keys" hidden>
+  <div class="dialog kb" role="dialog" aria-labelledby="kbt">
+    <h2 id="kbt">Atalhos</h2>
+    <p class="muted" style="margin:0">Clique numa tecla para ver ou trocar o que ela faz. As teclas em violeta já têm função.</p>
+    <div class="keys">
+      <div class="krow"><span class="key">Q</span><span class="key">W</span><span class="key b">E<em>elipse</em></span><span class="key b">R<em>retâng.</em></span><span class="key b">T<em>texto</em></span><span class="key">Y</span><span class="key">U</span><span class="key b">I<em>entrada</em></span><span class="key b">O<em>saída</em></span><span class="key b">P<em>caneta</em></span><span class="key b">[<em>sel. antes</em></span><span class="key b">]<em>sel. depois</em></span></div>
+      <div class="krow"><span class="key b">A<em>perguntar</em></span><span class="key b">S<em>área seg.</em></span><span class="key b">D<em>desenhar</em></span><span class="key b">F<em>tela cheia</em></span><span class="key">G</span><span class="key">H</span><span class="key b">J<em>voltar</em></span><span class="key b">K<em>pausa</em></span><span class="key b">L<em>avançar</em></span><span class="key">;</span><span class="key">'</span></div>
+      <div class="krow"><span class="key b">Z<em>zoom sel.</em></span><span class="key">X</span><span class="key b">C<em>pino</em></span><span class="key b">V<em>selecionar</em></span><span class="key b edit">B<em>lâmina</em></span><span class="key b">N<em>ímã</em></span><span class="key b">M<em>mudo</em></span><span class="key">,</span><span class="key">.</span></div>
+      <div class="krow"><span class="key w2">Ctrl</span><span class="key w2">Alt</span><span class="key b w6">Espaço<em>reproduzir</em></span><span class="key w2">Shift</span></div>
+    </div>
+    <div class="conflict"><svg class="i"><use href="#i-alert"/></svg><span><b>B</b> já é “Lâmina”. Usar <b>B</b> para “Pedir por trecho” deixa a Lâmina sem tecla.</span><div class="spacer"></div><button class="btn sm"><svg class="i sm"><use href="#i-swap"/></svg>Trocar</button><button class="btn sm ghost">Cancelar</button></div>
+    <div class="acts" style="margin-top:14px"><button class="btn ghost left">Restaurar padrão</button><button class="btn primary" data-close>Pronto</button></div>
+  </div>
+</div>
+
+<aside class="legend" aria-label="Legenda do mock">
+  <h3>O que muda na v1.5</h3>
+  <ol>
+    <li><b>Aba Agente</b>: pedidos com estado (na fila, fazendo, ✓ feito, recusado com motivo) e o que o agente está fazendo agora.</li>
+    <li><b>Rodadas por fase</b>: cada mudança numerada com miniatura, “Mostrar”, desfazer uma mudança ou “Voltar até aqui”. Passar o mouse mostra como o quadro estava.</li>
+    <li><b>Trava</b>: a timeline fica travada enquanto o agente grava; o clipe novo aparece “chegando”.</li>
+    <li><b>Faixa flutuante</b> no elemento: fonte, tamanho, cor, opacidade, “arraste até onde deve ir” e “Pedir ao agente…”.</li>
+    <li><b>Cursor do agente</b> desliza até o que está editando; o pino do pedido pulsa.</li>
+    <li><b>Player de editor</b>: J/K/L, entrada e saída (I/O) com repetir trecho, mudo (M), tela cheia (F).</li>
+    <li><b>Ctrl+K</b>: busca camadas, ações e projetos.</li>
+    <li><b>Ferramentas da timeline</b>: lâmina (B), ímã (N), pedir por trecho (arrastar na régua), zoom na seleção (Z), miniaturas e forma de onda; barra de ações ao passar o mouse no clipe.</li>
+    <li><b>Vão clicável</b>: “O que entra aqui?” com respostas prontas e o contexto (tempo, faixa, o que toca).</li>
+    <li><b>Selo na emenda</b> entre dois clipes para pedir ou trocar a transição.</li>
+  </ol>
+  <p class="muted" style="margin:10px 0 0">Também na v1.5, sem tela neste mock: <b>Brand Kit</b> (botão de paleta no topo), atalhos remapeáveis (botão de teclado) e gravar gesto para keyframes.</p>
+</aside>
+
+<nav class="mocknav" aria-label="Estados do mock">
+  <button aria-pressed="true" data-nav="main">Editor</button>
+  <button aria-pressed="false" data-nav="palette">Ctrl+K</button>
+  <button aria-pressed="false" data-nav="keys">Atalhos</button>
+  <button aria-pressed="true" data-nav="legend">Legenda ★</button>
+</nav>
+
+<script src="mock.js"></script>
+<script>
+  // forma de onda determinística (sem random)
+  (function () {
+    let d = 'M0 19';
+    for (let x = 0; x <= 400; x += 2) { const a = 4 + 12 * Math.abs(Math.sin(x * 0.11) * Math.cos(x * 0.023)) + 3 * Math.abs(Math.sin(x * 0.7)); d += ` L${x} ${19 - a}`; }
+    for (let x = 400; x >= 0; x -= 2) { const a = 4 + 12 * Math.abs(Math.sin(x * 0.11) * Math.cos(x * 0.023)) + 3 * Math.abs(Math.sin(x * 0.7)); d += ` L${x} ${19 + a}`; }
+    document.getElementById('wv').setAttribute('d', d + 'Z');
+  })();
+  const navs = document.querySelectorAll('[data-nav]');
+  function show(id) {
+    for (const s of ['palette', 'keys']) document.getElementById(s).hidden = s !== id;
+    for (const b of navs) if (b.dataset.nav !== 'legend') b.setAttribute('aria-pressed', String(b.dataset.nav === (id || 'main')));
+  }
+  document.addEventListener('click', (e) => {
+    const n = e.target.closest('[data-nav]');
+    if (n) {
+      if (n.dataset.nav === 'legend') { const on = document.body.classList.toggle('legend-on'); n.setAttribute('aria-pressed', String(on)); }
+      else show(n.dataset.nav === 'main' ? null : n.dataset.nav);
+      return;
+    }
+    const s = e.target.closest('[data-show]'); if (s) show(s.dataset.show);
+    if (e.target.classList.contains('scrim') || e.target.closest('[data-close]')) show(null);
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); show('palette'); }
+    if (e.key === 'Escape') show(null);
+  });
+  const st = new URLSearchParams(location.search).get('estado'); if (st) show(st);
+</script>
+</body>
+</html>
