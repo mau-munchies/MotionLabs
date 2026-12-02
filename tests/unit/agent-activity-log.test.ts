@@ -1,0 +1,90 @@
+// Atividade do agente: fases agrupadas (modelo puro) e o arquivo .motionlabs/activity.jsonl.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { groupPhases, splitSessions, type ActivityEvent, type ActivityKind } from '../../src/model/agentActivity';
+import { ACTIVITY_KEEP, ACTIVITY_MAX, activityFile, appendActivity, readActivity } from '../../src/node/activity';
+import { createProject } from '../../src/node/io';
+
+const T0 = 1_000_000;
+const ev = (kind: ActivityKind, phase: 'start' | 'end', atMs: number, call: string): ActivityEvent => ({
+  at: new Date(T0 + atMs).toISOString(),
+  call,
+  tool: `tool_${kind}`,
+  kind,
+  phase,
+});
+const pair = (kind: ActivityKind, startMs: number, endMs: number, call: string) => [ev(kind, 'start', startMs, call), ev(kind, 'end', endMs, call)];
+
+describe('groupPhases / splitSessions', () => {
+  it('groupPhases junta chamadas seguidas do mesmo kind', () => {
+    const p = groupPhases([...pair('read', 0, 100, 'a'), ...pair('read', 200, 300, 'b'), ...pair('read', 400, 500, 'c'), ...pair('write', 600, 900, 'd')]);
+    expect(p.map((x) => [x.kind, x.label, x.count])).toEqual([
+      ['read', 'Olhou o projeto', 3],
+      ['write', 'Escreveu na timeline', 1],
+    ]);
+    expect(p[0].ms).toBe(500);
+    expect(p[1].ms).toBe(300);
+    expect(p.every((x) => !x.open)).toBe(true);
+  });
+  it('groupPhases não junta através de outro kind e marca a fase aberta', () => {
+    const p = groupPhases([...pair('read', 0, 10, 'a'), ...pair('write', 20, 30, 'b'), ev('read', 'start', 40, 'c')]);
+    expect(p.map((x) => x.kind)).toEqual(['read', 'write', 'read']);
+    expect(p[2].open).toBe(true);
+    expect(p[2].activeLabel).toBe('Olhando o projeto…');
+  });
+  it('render e pergunta têm rótulo próprio; end órfão conta 1', () => {
+    expect(groupPhases(pair('render', 0, 10, 'a'))[0].label).toBe('Renderizou');
+    expect(groupPhases([ev('ask', 'end', 5, 'x')])[0]).toMatchObject({ label: 'Perguntou a você', count: 1 });
+  });
+  it('splitSessions corta em pausa ≥ 120 s', () => {
+    expect(splitSessions([ev('read', 'start', 0, 'a'), ev('read', 'end', 119_999, 'a'), ev('read', 'start', 239_999, 'b')]).map((s) => s.length)).toEqual([2, 1]);
+  });
+});
+
+describe('activity.jsonl', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-act-'));
+    createProject(dir, { name: 'act' });
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const lines = () => fs.readFileSync(activityFile(dir), 'utf8').split('\n').filter(Boolean).length;
+
+  it('appendActivity grava uma linha JSON e readActivity lê na ordem (e filtra por since)', () => {
+    appendActivity(dir, ev('read', 'start', 0, 'a'));
+    appendActivity(dir, ev('read', 'end', 100, 'a'));
+    appendActivity(dir, ev('write', 'start', 200, 'b'));
+    expect(activityFile(dir)).toBe(path.join(dir, '.motionlabs', 'activity.jsonl'));
+    expect(lines()).toBe(3);
+    expect(readActivity(dir).map((e) => [e.call, e.phase])).toEqual([['a', 'start'], ['a', 'end'], ['b', 'start']]);
+    expect(readActivity(dir, T0 + 1).length).toBe(2);
+  });
+  it('passa de 1000 linhas: fica com as últimas 500', () => {
+    expect([ACTIVITY_MAX, ACTIVITY_KEEP]).toEqual([1000, 500]);
+    for (let i = 0; i < 1000; i++) appendActivity(dir, ev('read', 'start', i, `c${i}`));
+    expect(lines()).toBe(1000);
+    appendActivity(dir, ev('read', 'start', 1000, 'c1000'));
+    expect(lines()).toBe(500);
+    expect(readActivity(dir).at(-1)!.call).toBe('c1000');
+  });
+  it('linha corrompida é ignorada', () => {
+    appendActivity(dir, ev('read', 'start', 0, 'a'));
+    fs.appendFileSync(activityFile(dir), 'xx{\n');
+    appendActivity(dir, ev('read', 'end', 1, 'a'));
+    expect(readActivity(dir).length).toBe(2);
+  });
+  it('readActivity sem arquivo devolve lista vazia', () => {
+    expect(readActivity(dir)).toEqual([]);
+  });
+  it('sem project.json não cria nada e não lança', () => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-act-'));
+    try {
+      expect(() => appendActivity(empty, ev('read', 'start', 0, 'a'))).not.toThrow();
+      expect(fs.existsSync(path.join(empty, '.motionlabs'))).toBe(false);
+    } finally {
+      fs.rmSync(empty, { recursive: true, force: true });
+    }
+  });
+});
