@@ -74,10 +74,14 @@ O humano aponta no Studio o que mudar e envia; você lê, responde, atende e mar
 (fora do `project.json`, do render e do `.zip`).
 
 - **Ler (antes de mexer):** MCP `editor_requests { dir }` · CLI `motionlabs requests <pasta>` (`--all` inclui os fechados, `--json` dá o JSON).
-  Cada pedido: `id`, `kind` (`layer` = uma camada · `region` = traço ou retângulo desenhado · `point` = pino num ponto e segundo),
+  Cada pedido: `id`, `kind` (`layer` = uma camada · `region` = traço ou retângulo desenhado · `point` = pino num ponto e segundo ·
+  `range` = trecho da linha do tempo: `from`, `to` em s do filme e `layerIds?` = camadas escolhidas · `gap` = vão vazio numa linha:
+  `from`, `to`, `rowLayerId` = a linha e `before`/`after` = camada que termina onde o vão começa / que começa onde ele termina ·
+  `move` = seta de movimento: `points` = [de, para], 0–1, e `layerId`),
   `text` (o que ele escreveu), `time` (s do projeto), `sceneId/sceneName`, `layerId/layerName`, `region {x,y,w,h}` e `points`
   (**normalizados 0–1** sobre o quadro: multiplique pela largura/altura de `settings`), `shape` (`stroke`/`rect`), `image`
   (PNG do quadro **com a anotação desenhada**: abra-o), `status`, `createdAt`, `note`, a conversa (`thread`) e, se recusado, o motivo.
+  Para trecho e vão, a lista mostra o que toca aquele intervalo (`no trecho: …`), o mesmo de `timeline_query`.
 - **Estados:** `pendente → em_andamento → feito | recusado`. A lista traz os `pendente`; os que você já respondeu e seguem
   abertos (`em_andamento`) vêm à parte, em **"Abertos de antes (para contexto)"** — não refaça o que já respondeu.
 - **Responder (`reply`):** `editor_requests { dir, action: "reply", ids, text }` · `motionlabs requests <pasta> --reply id1,id2 --note "texto"`.

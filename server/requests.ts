@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { answerQuestion, dismissQuestion, readQuestions } from '../src/node/questions';
-import { addRequests, MAX_REQUESTS, readRequests, replyRequests, requestImagePath, writeSelection, type NewRequest } from '../src/node/requests';
+import { addRequests, MAX_REQUESTS, readRequests, replyRequests, requestImagePath, requestProblem, writeSelection, type NewRequest } from '../src/node/requests';
 import { captureFrame, type CaptureOverlay } from './capture';
 import { HttpError, isReadOnlyTemplate } from './files';
 
@@ -22,7 +22,7 @@ function projectDir(v: unknown): string {
 /**
  * Pedidos do humano ao agente e a seleção dele, em `<projeto>/.motionlabs/`:
  *   GET  /api/requests?dir=      → { requests, questions }  (o painel do Studio relê; questions = cartões `aberta`)
- *   POST /api/requests/send      → { dir, project, items } grava requests.json + um PNG por pedido
+ *   POST /api/requests/send      → { dir, project, items } (kind: layer|region|point|range|gap|move) grava requests.json + um PNG por pedido
  *   POST /api/requests/reply     → { dir, id, text } a pessoa responde ao agente (reabre o pedido) → { requests }
  *   POST /api/questions/answer   → { dir, card, answers } responde o cartão → { questions }  (400 se fechado ou inválido)
  *   POST /api/questions/dismiss  → { dir, card } dispensa o cartão → { questions }
@@ -74,6 +74,8 @@ export function registerRequestRoutes(app: Express, opts: { baseUrl: () => strin
     for (const [i, it] of items.entries()) {
       if (!it.text?.trim()) throw new HttpError(400, `O pedido ${i + 1} está sem texto`);
       if (typeof it.time !== 'number' || !Number.isFinite(it.time)) throw new HttpError(400, `O pedido ${i + 1} está sem tempo`);
+      const problem = requestProblem(it);
+      if (problem) throw new HttpError(400, `O pedido ${i + 1}: ${problem}`);
     }
     // requests.json first (it settles the ids), then one PNG per request, named after its id
     const added = addRequests(dir, items, { images: true });

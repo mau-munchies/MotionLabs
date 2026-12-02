@@ -235,4 +235,24 @@ describe('pedidos por trecho, vão e movimento', () => {
     expect(t).toContain('1. [r1] 0:01.0 · trecho ?–?\n   > x');
     expect(t).toContain('2. [r2] 0:02.0\n   > y');
   });
+
+  it('requests.json escrito à mão com tipos errados nos campos novos não derruba a listagem', () => {
+    const dir = tmp();
+    fs.mkdirSync(path.join(dir, '.motionlabs'), { recursive: true });
+    const base = { text: 'x', time: 1, status: 'pendente', createdAt: '2026-12-01T00:00:00Z' };
+    fs.writeFileSync(path.join(dir, '.motionlabs', 'requests.json'), JSON.stringify({ version: 1, requests: [
+      { ...base, id: 'r1', kind: 'range', from: 0.5, to: 1.5, layerIds: 'box' },
+      { ...base, id: 'r2', kind: 'range', from: 0.5, to: 1.5, layerIds: [] },
+      { ...base, id: 'r3', kind: 'range', from: 0.5, to: 1.5, layerIds: [7, null, 'box'] },
+      { ...base, id: 'r4', kind: 'gap', from: 1, to: 2, rowLayerId: 5, before: { a: 1 }, after: 9 },
+      { ...base, id: 'r5', kind: 'move', layerId: 'box' },
+      { ...base, id: 'r6', kind: 'move', layerId: 'box', points: 'oi' },
+      { ...base, id: 'r7', kind: 'move', layerId: 'box', points: [[0.1, 0.2], 'x'] },
+      { ...base, id: 'r8', kind: 'point', points: [[0.1, 'y']] } ] }));
+    let t = '';
+    expect(() => { t = formatRequests(dir, readRequests(dir), { project: film }); }).not.toThrow();
+    expect(t).not.toMatch(/camadas *$/m);
+    expect(t).toContain('[r5] 0:01.0 · mover de ? para ?');
+    expect(t).toContain('[r7] 0:01.0 · mover de (0.10, 0.20) para ?');
+  });
 });

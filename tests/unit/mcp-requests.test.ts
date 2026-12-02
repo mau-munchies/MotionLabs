@@ -77,6 +77,22 @@ describe('MCP editor_requests', () => {
     await close();
   });
 
+  it('list mostra trecho, vão e movimento, com o que toca o trecho (projeto da pasta)', async () => {
+    const { dir } = tmpProject();
+    const { call, close } = await connect();
+    addRequests(dir, [
+      { kind: 'range', text: 'encurtar', time: 1, from: 0.5, to: 1.5 },
+      { kind: 'gap', text: 'um título', time: 2, from: 1.5, to: 2.5, rowLayerId: 'x', after: 'y' },
+      { kind: 'move', text: 'mais à direita', time: 1, layerId: 'x', points: [[0.2, 0.3], [0.7, 0.3]] },
+    ]);
+    const r = await call('editor_requests', { dir });
+    expect(r.text).toContain(' · trecho 0:00.5–0:01.5');
+    expect(r.text).toMatch(/\n {3}no trecho: /);
+    expect(r.text).toContain(' · vão 0:01.5–0:02.5 · linha x · antes de y');
+    expect(r.text).toContain(' · mover de (0.20, 0.30) para (0.70, 0.30)');
+    await close();
+  });
+
   it('modo HTTP: lista sem caminho absoluto', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-mcpreq-root-'));
     roots.push(root);

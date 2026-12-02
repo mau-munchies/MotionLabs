@@ -1322,8 +1322,9 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
     {
       title: 'Pedidos do humano no Studio',
       description:
-        'O que o humano apontou no Studio para você mudar: uma camada, uma região desenhada ou um pino num ponto e num ' +
-        'segundo, cada um com um texto e um PNG do quadro anotado (abra-o). action "list": os pendentes (all: true = todos), ' +
+        'O que o humano apontou no Studio para você mudar: uma camada, uma região desenhada, um pino num ponto, um trecho da ' +
+        'linha do tempo (range: from–to, com o que toca nele), um vão vazio numa linha (gap: from–to, a linha e as vizinhas) ou ' +
+        'uma seta de movimento (move: points de → para), cada um com um texto e um PNG do quadro anotado (abra-o). action "list": os pendentes (all: true = todos), ' +
         'mais, à parte, os que você já respondeu e seguem abertos (para contexto). ' +
         'Ciclo de um pedido: pendente → em_andamento (action "reply" + ids + text: diga o que vai fazer ou pergunte o que falta) → ' +
         'feito (action "done" + ids, + note) ou recusado (action "decline" + ids + reason, motivo obrigatório). ' +

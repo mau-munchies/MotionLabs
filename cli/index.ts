@@ -39,7 +39,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
       --pixels (também renderiza: pops de 1 frame, trechos congelados, flash no corte)
       --off regra1,regra2   --only regra1,regra2   --all (lista também as infos)   --group (agrupado por regra)
   history <pasta>                pontos de restauração (um por gravação de agente, últimos 20) · --restore <id> volta a um deles
-  requests <pasta>               pedidos que o humano apontou no Studio (pendentes; --all também os feitos), com o PNG de cada um
+  requests <pasta>               pedidos que o humano apontou no Studio (camada, região, ponto, trecho, vão, movimento; pendentes; --all também os feitos), com o PNG de cada um
       --wait [--timeout s]          espera chegar um pedido pendente (um agente de plantão roda isto em segundo plano)
       --done id1,id2 [--note texto]   marca como feito (o Studio mostra a nota)
       --reply id1,id2 --note texto     responde (o pedido passa a em andamento; a pessoa vê no Studio)

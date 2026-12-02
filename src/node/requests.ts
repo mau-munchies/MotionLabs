@@ -256,18 +256,22 @@ const mmss = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStar
 export function formatRequest(r: AgentRequest, n: number, dir?: string, project?: Project): string {
   const where = [`${mmss(r.time)}`, r.sceneName ? `cena "${oneLine(r.sceneName)}"` : '', r.layerName ? `camada "${oneLine(r.layerName)}" (${oneLine(r.layerId ?? "")})` : ''].filter(Boolean).join(' · ');
   const t = (x: number | undefined) => (Number.isFinite(x) ? mmss(x!) : '?');
-  const nome = (id: string) => {
+  const nome = (raw: unknown) => {
+    const id = String(raw);
     const l = project ? findLayer(project, id)?.layer : undefined;
     return l ? `"${oneLine(l.name)}" (${oneLine(id)})` : oneLine(id);
   };
-  const xy = (p: [number, number] | undefined) => `(${p?.map((v) => v.toFixed(2)).join(', ')})`;
+  // requests.json can be hand-written: a point that is not [number, number] prints '?' instead of breaking the whole list
+  const xy = (p: unknown) => (Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'number' && Number.isFinite(v)) ? `(${p.map((v: number) => v.toFixed(2)).join(', ')})` : '?');
+  const id = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
   let kind = '';
   if (r.kind === 'point') kind = ` · ponto ${xy(r.points?.[0])}`;
   else if (r.kind === 'region') kind = ` · ${r.shape === 'rect' ? 'retângulo' : 'traço'} ${r.region ? `x ${r.region.x.toFixed(2)} y ${r.region.y.toFixed(2)} l ${r.region.w.toFixed(2)} a ${r.region.h.toFixed(2)}` : ''}`;
-  else if (r.kind === 'range') kind = ` · trecho ${t(r.from)}–${t(r.to)}${r.layerIds ? ` · camadas ${r.layerIds.map(nome).join(', ')}` : ''}`;
+  else if (r.kind === 'range') kind = ` · trecho ${t(r.from)}–${t(r.to)}${Array.isArray(r.layerIds) && r.layerIds.length ? ` · camadas ${r.layerIds.map(nome).join(', ')}` : ''}`;
   else if (r.kind === 'gap') {
-    const between = r.before && r.after ? ` · entre ${nome(r.before)} e ${nome(r.after)}` : r.before ? ` · depois de ${nome(r.before)}` : r.after ? ` · antes de ${nome(r.after)}` : '';
-    kind = ` · vão ${t(r.from)}–${t(r.to)}${r.rowLayerId ? ` · linha ${nome(r.rowLayerId)}` : ''}${between}`;
+    const [before, after, row] = [id(r.before), id(r.after), id(r.rowLayerId)];
+    const between = before && after ? ` · entre ${nome(before)} e ${nome(after)}` : before ? ` · depois de ${nome(before)}` : after ? ` · antes de ${nome(after)}` : '';
+    kind = ` · vão ${t(r.from)}–${t(r.to)}${row ? ` · linha ${nome(row)}` : ''}${between}`;
   } else if (r.kind === 'move') kind = ` · mover de ${xy(r.points?.[0])} para ${xy(r.points?.[1])}`;
   const span = project && (r.kind === 'range' || r.kind === 'gap') && spanOk(r) ? touching(project, r.from!, r.to!) : '';
   const img = r.image ? `\n   quadro: ${dir ? path.join(path.resolve(dir), r.image) : r.image}` : '';
