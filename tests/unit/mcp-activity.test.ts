@@ -5,7 +5,7 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { activityKind, resetSharedEnvelopeState } from '../../mcp/envelope';
+import { activityKind, createEnvelope, resetSharedEnvelopeState } from '../../mcp/envelope';
 import { buildMcpServer } from '../../mcp/server';
 import { createProject, writeProject } from '../../src/node';
 import { readActivity } from '../../src/node/activity';
@@ -125,5 +125,33 @@ describe('atividade no envelope do MCP', () => {
     expect(activityKind('render_wait')).toBe('render');
     expect(activityKind('ask_user')).toBe('ask');
     expect(activityKind('project_lint')).toBe('read');
+  });
+
+  it('dir apontando para o project.json também grava start e end', async () => {
+    const { call, close, dir } = await setup();
+    try {
+      await call('project_read', { dir: path.join(dir, 'project.json') });
+      const ev = readActivity(dir);
+      expect(ev.map((x) => x.phase)).toEqual(['start', 'end']);
+      expect(ev[0].call).toBe(ev[1].call);
+    } finally {
+      await close();
+    }
+  });
+
+  it('handler que lança: end com ok:false e o erro continua subindo', async () => {
+    const { close, dir } = await setup();
+    try {
+      const wrapped = createEnvelope({ place: (a) => a }).wrap('project_read', async () => {
+        throw new Error('boom');
+      });
+      await expect(wrapped({ dir })).rejects.toThrow('boom');
+      const ev = readActivity(dir);
+      expect(ev.map((x) => x.phase)).toEqual(['start', 'end']);
+      expect(ev[1]).toMatchObject({ ok: false, tool: 'project_read' });
+      expect(ev[1].ms).toBeGreaterThanOrEqual(0);
+    } finally {
+      await close();
+    }
   });
 });

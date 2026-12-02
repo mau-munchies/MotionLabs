@@ -10,6 +10,7 @@ import path from 'node:path';
 import type { ProjectChanges } from '../src/model/projectDiff';
 import { appendActivity, type ActivityKind, type ActivityTarget } from '../src/node/activity';
 import { annotateEntry, dropIfUnchanged, snapshotBeforeWrite } from '../src/node/history';
+import { resolveProjectDir } from '../src/node/io';
 import { readRequests } from '../src/node/requests';
 
 export type Handler = (...args: unknown[]) => unknown;
@@ -133,7 +134,7 @@ export function createEnvelope(opts: { place: (abs: string) => string; scope?: s
       const record = (phase: 'start' | 'end', extra: Partial<Parameters<typeof appendActivity>[1]> = {}) => {
         if (dir === null) return;
         try {
-          appendActivity(dir, {
+          appendActivity(resolveProjectDir(dir), {
             at: new Date().toISOString(), call, tool: name, kind, phase,
             ...(argTarget ? { target: argTarget } : {}), ...(requestIds ? { requestIds } : {}), ...extra,
           });
