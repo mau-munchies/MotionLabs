@@ -49,6 +49,7 @@ import { projectVersion, rememberVersion } from '../src/node/projectVersion';
 import { refuse, refusalFromError } from './reply';
 import { createEnvelope } from './envelope';
 import { formatChanges } from '../src/model/projectDiff';
+import { didYouMean } from '../src/model/closest';
 import { formatHistory, formatRounds, listHistory, listRounds, restoreHistory, undoRound } from '../src/node/history';
 import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
@@ -485,7 +486,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         dir: z.string(),
         pixels: z.boolean().default(false).describe('também analisa o render (mais lento: ~1 s por segundo de vídeo)'),
         rules: z
-          .partialRecord(z.enum(LINT_RULES), z.union([z.boolean(), z.enum(['error', 'warn', 'info'])]))
+          .record(z.string(), z.union([z.boolean(), z.enum(['error', 'warn', 'info'])]))
           .optional()
           .describe('desliga (false) ou muda a severidade de regras, ex.: {"tiny-text": false, "overshoot": "info"}'),
         all: z.boolean().default(false).describe('lista também os itens info (por padrão só o resumo)'),
@@ -494,7 +495,9 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
     },
     async ({ dir, pixels, rules, all }) =>
       guard(async () => {
-        const opts = { rules };
+        const unknown = Object.keys(rules ?? {}).find((k) => !(LINT_RULES as readonly string[]).includes(k));
+        if (unknown) return refuse('unknown_name', `regra de lint inexistente: ${unknown}${didYouMean(unknown, [...LINT_RULES])}`, 'regras: project_lint sem rules lista os nomes no relatório');
+        const opts = { rules: rules as Partial<Record<(typeof LINT_RULES)[number], boolean | 'error' | 'warn' | 'info'>> | undefined };
         const issues = finalizeIssues([...lintProject(readProject(dir), { ...opts, dir: resolveProjectDir(dir) }), ...(pixels ? await lintPixels(dir, opts) : [])], opts);
         return text(formatLint(issues, all));
       }),

@@ -2,6 +2,7 @@
  * Editing a saved project (MCP timeline_edit / CLI `motionlabs edit`): one operation from src/sdk/edit.ts, applied to
  * project.json and saved only when the result still validates.
  */
+import { didYouMean } from '../model/closest';
 import type { Layer, Project, Scene } from '../model/schema';
 import { snapToBeat } from '../sdk/audio';
 import { CLIP_TRANSITIONS, EditError, closeGap, cutOnBeat, deleteLayer, nextClip, slipVideo, splitInScene, transition, type ClipTransition } from '../sdk/edit';
@@ -39,7 +40,8 @@ function sceneOf(project: Project, layerId: string): { scene: Scene; si: number;
     const layer = scene.layers.find((l) => l.id === layerId);
     if (layer) return { scene, si, layer };
   }
-  throw new ProjectError(`camada inexistente: ${layerId}`);
+  const all = project.scenes.flatMap((s) => s.layers);
+  throw new ProjectError(`camada inexistente: ${layerId}${didYouMean(layerId, all.flatMap((l) => [l.id, l.name]).filter(Boolean))}`);
 }
 
 const need = <T>(v: T | undefined, what: string): T => {

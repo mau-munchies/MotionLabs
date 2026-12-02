@@ -7,10 +7,14 @@
  * Splitting is exact: each part keeps the keyframes that shape its stretch (up to the first key beyond the cut),
  * re-timed to its own start, so every curve continues unchanged across the cut.
  */
+import { didYouMean } from '../model/closest';
 import { interpolateKeyframes, keyframesFor } from '../model/interpolate';
 import type { Easing, Keyframe, Layer, Scene } from '../model/schema';
 
 const EPS = 1e-6;
+
+/** Ids and names of the scene's layers: what a mistyped layer id is compared against. */
+const layerNames = (scene: Scene) => scene.layers.flatMap((l) => [l.id, l.name]).filter(Boolean);
 /** deep copy that also works on immer drafts (the editor edits inside commit()); layers are plain JSON */
 const plain = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
@@ -124,7 +128,7 @@ export function freeId(base: string, taken: Iterable<string>): string {
 /** Splits layer `id` of a scene at SCENE time `t`, inserting the second part right above the first. */
 export function splitInScene(scene: Scene, id: string, t: number, o: { id?: string; keyId?: (old: string) => string } = {}): { first: Layer; second: Layer } & EditResult {
   const i = scene.layers.findIndex((l) => l.id === id);
-  if (i < 0) throw new EditError(`camada inexistente: ${id}`);
+  if (i < 0) throw new EditError(`camada inexistente: ${id}${didYouMean(id, layerNames(scene))}`);
   const layer = scene.layers[i];
   const r = splitLayer(layer, t - layer.start, { id: o.id ?? freeId(layer.id, scene.layers.map((l) => l.id)), keyId: o.keyId });
   scene.layers.splice(i, 1, r.first, r.second);
@@ -152,7 +156,7 @@ function pull(scene: Scene, from: number, delta: number, shrink: boolean) {
  */
 export function deleteLayer(scene: Scene, id: string, o: { ripple?: boolean; shrinkScene?: boolean } = {}): EditResult {
   const i = scene.layers.findIndex((l) => l.id === id);
-  if (i < 0) throw new EditError(`camada inexistente: ${id}`);
+  if (i < 0) throw new EditError(`camada inexistente: ${id}${didYouMean(id, layerNames(scene))}`);
   const [gone] = scene.layers.splice(i, 1);
   const notes: string[] = [];
   if (o.ripple ?? true) {
@@ -241,7 +245,7 @@ export interface TransitionOptions {
 export function transition(scene: Scene, aId: string, bId: string, o: TransitionOptions = {}): EditResult & { dip?: Layer } {
   const a = scene.layers.find((l) => l.id === aId);
   const b = scene.layers.find((l) => l.id === bId);
-  if (!a || !b) throw new EditError(`camada inexistente: ${!a ? aId : bId}`);
+  if (!a || !b) throw new EditError(`camada inexistente: ${!a ? aId : bId}${didYouMean(!a ? aId : bId, layerNames(scene))}`);
   if (a === b) throw new EditError('escolha duas camadas diferentes');
   const kind = o.kind ?? 'crossfade';
   const d = Math.max(1 / 60, o.duration ?? (kind === 'whip' ? 0.4 : 0.5));
@@ -316,7 +320,7 @@ export function transition(scene: Scene, aId: string, bId: string, o: Transition
 export function cutOnBeat(scene: Scene, aId: string, bId: string, snap: (sceneTime: number) => number): EditResult & { cut: number } {
   const a = scene.layers.find((l) => l.id === aId);
   const b = scene.layers.find((l) => l.id === bId);
-  if (!a || !b) throw new EditError(`camada inexistente: ${!a ? aId : bId}`);
+  if (!a || !b) throw new EditError(`camada inexistente: ${!a ? aId : bId}${didYouMean(!a ? aId : bId, layerNames(scene))}`);
   const cut = r6(snap(a.start + a.duration));
   if (!(cut > a.start + EPS) || !(cut < b.start + b.duration - EPS)) throw new EditError(`a batida mais próxima (${cut} s) fica fora das duas camadas`);
   const shift = cut - b.start;
@@ -398,7 +402,7 @@ export function sequence<T extends Spec>(clips: T[], o: SequenceOptions = {}): T
 export function nextClip(scene: Scene, a: Layer, next?: string): Layer {
   if (next) {
     const b = scene.layers.find((l) => l.id === next);
-    if (!b) throw new EditError(`camada inexistente: ${next}`);
+    if (!b) throw new EditError(`camada inexistente: ${next}${didYouMean(next, layerNames(scene))}`);
     return b;
   }
   const after = scene.layers.filter((l) => l !== a && !spansScene(l, scene) && l.start > a.start + EPS).sort((x, y) => x.start - y.start);

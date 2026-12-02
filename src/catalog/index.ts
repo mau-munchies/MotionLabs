@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { clone, uid } from '../model/project';
+import { didYouMean } from '../model/closest';
 import { valueAt } from '../model/interpolate';
 import { textWidthEm } from '../render/textMetrics';
 import { layerPose } from '../render/geometry';
@@ -220,15 +221,17 @@ function mergeNamed<T extends { name: string }>(existing: T[] | undefined, added
   return out;
 }
 
+const layerCandidates = (layers: Layer[]) => layers.flatMap((l) => [l.id, l.name]).filter(Boolean);
+
 /**
  * Applies a recipe to a project in place. Throws RecipeError with a readable message for unknown ids,
  * bad params or a missing/unsupported target layer. Validate/save with writeProject afterwards.
  */
 export function applyRecipe(project: Project, id: string, rawParams: unknown = {}, o: ApplyOptions = {}): ApplyResult {
   const r = getRecipe(id);
-  if (!r) throw new RecipeError(`receita inexistente: ${id} (use motion_catalog_search)`);
+  if (!r) throw new RecipeError(`receita inexistente: ${id}${didYouMean(id, CATALOG.map((x) => x.id))} (use motion_catalog_search)`);
   // a brand / style fills the color/font params the caller did not give (explicit > brand > style > recipe default)
-  if (o.style && !getStyle(o.style)) throw new RecipeError(`estilo inexistente: ${o.style} (existem: ${STYLE_IDS.join(', ')})`);
+  if (o.style && !getStyle(o.style)) throw new RecipeError(`estilo inexistente: ${o.style}${didYouMean(o.style, [...STYLE_IDS])} (existem: ${STYLE_IDS.join(', ')})`);
   const style = projectStyle(project, o.style);
   const given = (rawParams ?? {}) as Record<string, unknown>;
   const keys = Object.keys((r.params as z.ZodObject).shape);
@@ -270,7 +273,10 @@ export function applyRecipe(project: Project, id: string, rawParams: unknown = {
   let target: Layer | undefined;
   if (o.layer) {
     const found = project.scenes.findIndex((s) => s.layers.some((l) => l.id === o.layer));
-    if (found < 0) throw new RecipeError(`camada inexistente: ${o.layer}`);
+    if (found < 0) {
+      const all = project.scenes.flatMap((s) => s.layers);
+      throw new RecipeError(`camada inexistente: ${o.layer}${didYouMean(o.layer, layerCandidates(all))}`);
+    }
     if (si !== undefined && si !== found) throw new RecipeError(`a camada ${o.layer} está na cena ${found}, não na ${si}`);
     si = found;
     target = project.scenes[found].layers.find((l) => l.id === o.layer);
