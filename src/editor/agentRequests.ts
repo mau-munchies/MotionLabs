@@ -50,12 +50,12 @@ function context() {
   return { time: Math.round(s.time * 1000) / 1000, sceneId: scene?.id, sceneName: scene?.name };
 }
 
-async function askText(title: string, label: string): Promise<string | null> {
-  return dialog.prompt({ title, label, confirmLabel: 'Adicionar', validate: (v) => (v ? undefined : 'Escreva o que o agente deve fazer.') });
+async function askText(title: string, label: string, initialValue?: string): Promise<string | null> {
+  return dialog.prompt({ title, label, initialValue, confirmLabel: 'Adicionar', validate: (v) => (v ? undefined : 'Escreva o que o agente deve fazer.') });
 }
 
 let serial = 0;
-async function addDraft(kind: RequestKind, extra: Partial<Draft>, title: string, label: string): Promise<boolean> {
+async function addDraft(kind: RequestKind, extra: Partial<Draft>, title: string, label: string, initial?: string): Promise<boolean> {
   if (useEditor.getState().compStack.length) {
     toast('Saia da composição aberta antes de apontar um pedido (o agente enxerga o projeto inteiro).', 'info');
     return false;
@@ -65,7 +65,7 @@ async function addDraft(kind: RequestKind, extra: Partial<Draft>, title: string,
     return false;
   }
   const ctx = context();
-  const text = await askText(title, label);
+  const text = await askText(title, label, initial);
   if (!text) return false;
   const id = `rq_${Date.now().toString(36)}${(serial++).toString(36)}`;
   useRequests.setState((s) => ({ drafts: [...s.drafts, { id, kind, text, ...ctx, ...extra }], panelOpen: false }));
@@ -77,6 +77,14 @@ export async function askAboutLayer(layerId: string) {
   const hit = findLayer(useEditor.getState().project, layerId);
   if (!hit) return;
   await addDraft('layer', { layerId, layerName: hit.layer.name }, 'Pedir ao agente sobre a camada', `O que mudar em "${hit.layer.name}"?`);
+}
+
+/** "Apontar para mover": a camada e a seta de `from` a `to` (0–1 sobre o quadro); o texto já vem com uma frase pronta para a pessoa completar. */
+export async function askToMove(layerId: string, from: [number, number], to: [number, number]): Promise<boolean> {
+  const hit = findLayer(useEditor.getState().project, layerId);
+  if (!hit) return false;
+  const nome = hit.layer.name;
+  return addDraft('move', { layerId, layerName: nome, points: [from, to] }, 'Pedir para mover', 'Para onde e como mover?', `Mover “${nome}” para cá`);
 }
 
 /** Termina um desenho (traço/retângulo) ou pino: pergunta o texto e guarda o rascunho. */

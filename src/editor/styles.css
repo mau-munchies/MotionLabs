@@ -868,3 +868,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .palette-item kbd { margin-left: auto; white-space: nowrap; }
 .palette mark { background: none; color: var(--accent-ink); font-weight: 650; }
 .palette-empty { padding: 22px 8px; text-align: center; color: var(--muted); font-size: 12px; }
+
+/* "Apontar para mover" (FloatingStrip): seta do centro da camada até o ponteiro, sobre a área do palco; só enquanto se arrasta. */
+.move-aim { position: absolute; left: 0; top: 0; z-index: 6; overflow: visible; pointer-events: none; }
+.move-aim path { fill: none; stroke: var(--annot); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 8 5; filter: drop-shadow(0 0 1.5px var(--on-annot)); }
+.move-aim circle { fill: var(--annot); stroke: var(--on-annot); stroke-width: 1.5; }

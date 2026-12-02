@@ -45,3 +45,12 @@ export const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
 export const VIDEO_EXTS = ['mp4', 'mov', 'm4v', 'webm'];
 export const mediaFits = (kind: 'image' | 'video', fileName: string): boolean =>
   (kind === 'video' ? VIDEO_EXTS : IMAGE_EXTS).includes(fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase());
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+const unit4 = (n: number) => Math.round(clamp01(n) * 10000) / 10000;
+
+/** "Apontar para mover": origem e destino em px do projeto → 0–1 sobre o quadro, presos em [0, 1], 4 casas. */
+export function moveTarget(from: [number, number], to: [number, number], size: { w: number; h: number }): { from: [number, number]; to: [number, number] } {
+  const n = ([x, y]: [number, number]): [number, number] => [unit4(x / size.w), unit4(y / size.h)];
+  return { from: n(from), to: n(to) };
+}

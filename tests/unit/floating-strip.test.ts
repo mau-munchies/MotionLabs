@@ -1,7 +1,7 @@
 // v1.5 C5: faixa flutuante — campos por tipo e posição em relação à seleção.
 import { describe, expect, it } from 'vitest';
 import { fontFamilies } from '../../src/editor/fontFamilies';
-import { mediaFits, pointsBounds, stripFields, stripPlacement } from '../../src/editor/floatingStripLogic';
+import { mediaFits, moveTarget, pointsBounds, stripFields, stripPlacement } from '../../src/editor/floatingStripLogic';
 import type { Layer } from '../../src/model/schema';
 import { newProject } from '../../src/model/project';
 
@@ -26,6 +26,16 @@ describe('stripPlacement com régua', () => {
     // sem espaço em cima (acima daria 5 < 28): vai para baixo
     expect(stripPlacement({ x: 100, y: 60, w: 200, h: 100 }, strip, area, 20)).toMatchObject({ below: true });
     expect(stripPlacement({ x: 100, y: 60, w: 200, h: 100 }, strip, area, 0)).toMatchObject({ y: 16, below: false });
+  });
+});
+
+describe('moveTarget', () => {
+  it('move: normaliza e prende no quadro', () => {
+    expect(moveTarget([320, 180], [512, 108], { w: 640, h: 360 })).toEqual({ from: [0.5, 0.5], to: [0.8, 0.3] });
+    expect(moveTarget([320, 180], [700, -20], { w: 640, h: 360 }).to).toEqual([1, 0]);
+  });
+  it('4 casas e a origem também presa (camada com o centro fora do quadro)', () => {
+    expect(moveTarget([-50, 400], [1, 1], { w: 640, h: 360 })).toEqual({ from: [0, 1], to: [0.0016, 0.0028] });
   });
 });
 

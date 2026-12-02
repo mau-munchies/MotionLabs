@@ -1,21 +1,21 @@
 // Faixa flutuante (v1.5 C5): edição rápida acima do elemento selecionado no palco. Edita pelo mesmo caminho do Inspector
 // (`setAnimatedValue` no tempo local da camada: vira keyframe se a propriedade já for animada). Nada daqui entra no render.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { findLayer, setAnimatedValue } from '../model/project';
 import { valueAt } from '../model/interpolate';
 import type { Layer } from '../model/schema';
 import { useEditor } from '../state/store';
-import { askAboutLayer, useRequests } from './agentRequests';
+import { askAboutLayer, askToMove, useRequests } from './agentRequests';
 import { importFiles } from './actions';
 import { fontFamilies } from './fontFamilies';
-import { IMAGE_EXTS, mediaFits, pointsBounds, stripFields, stripPlacement, VIDEO_EXTS } from './floatingStripLogic';
+import { IMAGE_EXTS, mediaFits, moveTarget, pointsBounds, stripFields, stripPlacement, VIDEO_EXTS } from './floatingStripLogic';
 import { Icon } from './Icon';
 import { onLayer } from './PropertiesPanel';
 import { NumberField } from './ui';
 import { hex6Of } from './ui/ColorField';
 import { toast } from './ui/Toast';
 import { useViewport } from './viewportStore';
-import { RULER, worldToScreen, type View } from './viewport';
+import { RULER, screenToWorld, worldToScreen, type Pt, type View } from './viewport';
 
 /** A camada selecionada, o tempo local dela e os cantos em px do projeto (`markerCorners` do Preview). */
 export interface StripTarget { layer: Layer; localT: number; corners: [number, number][] }
@@ -51,6 +51,10 @@ export async function replaceLayerMedia(layerId: string, file: File): Promise<bo
   return swapped;
 }
 
+/** Arraste mínimo (px de tela) para valer como "apontar para mover"; menos que isso é um clique. */
+const MOVE_MIN_DRAG = 8;
+const MOVE_HINT = 'Arraste do botão até onde a camada deve ir';
+
 export function FloatingStrip({ view, target }: { view: View; target: StripTarget | null }) {
   const dragging = useEditor((s) => s.gesture !== null);
   const playing = useEditor((s) => s.playing);
@@ -61,6 +65,9 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0, areaW: 0, areaH: 0 });
+  // "apontar para mover": `pt` é o ponteiro em px da área do palco; `start` o ponto de tela onde o botão foi apertado
+  const [aim, setAim] = useState<{ pt: Pt } | null>(null);
+  const start = useRef<Pt>([0, 0]);
 
   const shown = !!target && !dragging && !playing && !pathEditing && !annotating;
   // mede a faixa e a área do palco (o pai) a cada render: a posição depende do tamanho real dos campos
@@ -70,6 +77,16 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
     const next = { w: el.offsetWidth, h: el.offsetHeight, areaW: area.clientWidth, areaH: area.clientHeight };
     setSize((s) => (s.w === next.w && s.h === next.h && s.areaW === next.areaW && s.areaH === next.areaH ? s : next));
   });
+  const aiming = aim !== null;
+  useEffect(() => {
+    if (!shown) setAim(null); // a faixa sumiu no meio do gesto (seleção trocada, reprodução...): a seta não fica pendurada
+  }, [shown]);
+  useEffect(() => {
+    if (!aiming) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setAim(null); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [aiming]);
   if (!shown || !target || target.corners.length < 3) return null;
 
   const { layer, localT } = target;
@@ -87,9 +104,31 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
       </label>
     );
   };
+  const areaPt = (e: React.PointerEvent): Pt => {
+    const r = ref.current!.parentElement!.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const center = (() => { const b = pointsBounds(target.corners); return [b.x + b.w / 2, b.y + b.h / 2] as Pt; })();
+  const aimDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = [e.clientX, e.clientY];
+    setAim({ pt: areaPt(e) });
+  };
+  const aimMove = (e: React.PointerEvent) => { if (aim) setAim({ pt: areaPt(e) }); };
+  const aimUp = (e: React.PointerEvent) => {
+    if (!aim) return; // Esc já cancelou
+    setAim(null);
+    if (Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) < MOVE_MIN_DRAG) { toast(MOVE_HINT, 'info'); return; }
+    const { width, height } = project.settings;
+    const { from, to } = moveTarget(center, screenToWorld(view, areaPt(e)), { w: width, h: height });
+    void askToMove(id, from, to);
+  };
   const families = layer.type === 'text' ? fontFamilies(project) : [];
 
+  const arrowFrom = worldToScreen(view, center);
   return (
+    <>
     <div
       ref={ref}
       className="strip"
@@ -125,8 +164,17 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
       )}
       {fields.length > 0 && <span className="vsep" />}
       <button className="chip" data-testid="strip-move" aria-label="Apontar para onde mover" title="Arraste até onde a camada deve ir"
-        onClick={() => toast('Arraste do botão até onde a camada deve ir', 'info')}><Icon name="arrow" size={14} /></button>
+        onPointerDown={aimDown} onPointerMove={aimMove} onPointerUp={aimUp} onPointerCancel={() => setAim(null)}
+        onClick={(e) => { if (e.detail === 0) toast(MOVE_HINT, 'info'); }}><Icon name="arrow" size={14} /></button>
       <button className="chip ask" data-testid="strip-ask" title="Pedir ao agente sobre esta camada" onClick={() => void askAboutLayer(id)}><Icon name="comment" size={14} />Pedir ao agente…</button>
     </div>
+    {aim && (
+      <svg className="move-aim" data-testid="move-arrow" width={size.areaW} height={size.areaH} aria-hidden>
+        <path d={`M${arrowFrom[0]},${arrowFrom[1]} L${aim.pt[0]},${aim.pt[1]}`} />
+        <circle cx={arrowFrom[0]} cy={arrowFrom[1]} r={4} />
+        <circle cx={aim.pt[0]} cy={aim.pt[1]} r={6} />
+      </svg>
+    )}
+    </>
   );
 }

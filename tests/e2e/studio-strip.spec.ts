@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import fs from 'node:fs';
 import path from 'node:path';
 import { kf, layer, project, scene } from '../../src/sdk';
+import { readRequests } from '../../src/node/requests';
 
 type Win = { __editor: { getState: () => any } };
 const NAME = 'faixa-e2e';
@@ -13,10 +14,11 @@ const assetCount = (page: Page) => page.evaluate(() => (window as unknown as Win
 const select = (page: Page, ids: string[]) => page.evaluate((v) => (window as unknown as Win).__editor.getState().selectLayers(v), ids);
 
 /** Saves a 640x360 project ("Título" text, "Caixa" rect fading in 0→2 s, an image) with the playhead at 1 s and opens it. */
-async function openSaved(page: Page, request: APIRequestContext): Promise<void> {
+async function openSaved(page: Page, request: APIRequestContext): Promise<string> {
   const saved = await request.post('/api/project/save-as', { data: { name: NAME, fromDir: null, project: project({ name: NAME, width: 640, height: 360, scenes: [scene('Cena', 4, [])] }), overwrite: true } });
   expect(saved.ok(), await saved.text()).toBe(true);
   const { dir } = await saved.json() as { dir: string };
+  fs.rmSync(path.join(dir, '.motionlabs'), { recursive: true, force: true }); // a pasta é reaproveitada entre execuções
   const png = fs.readFileSync(IMAGE);
   const up = await request.post(`/api/assets?dir=${encodeURIComponent(dir)}&name=test-image.png`, { data: png, headers: { 'Content-Type': 'application/octet-stream' } });
   expect(up.ok(), await up.text()).toBe(true);
@@ -36,6 +38,7 @@ async function openSaved(page: Page, request: APIRequestContext): Promise<void> 
     s.loadProject(project, dir, dir);
     (window as unknown as Win).__editor.getState().setTime(1);
   }, { dir, project: JSON.parse(JSON.stringify(p)) });
+  return dir;
 }
 
 const strip = (page: Page) => page.getByTestId('floating-strip');
@@ -138,4 +141,52 @@ test('com réguas ligadas a faixa não entra sob elas', async ({ page, request }
   await page.keyboard.press('Shift+R');
   await expect(page.getByTestId('rulers')).toHaveCount(0);
   await expect.poll(async () => (await strip(page).boundingBox())!.x - area.x).toBeCloseTo(8, 0);
+});
+
+/** Segura o botão de mover da faixa e leva o ponteiro a (fx, fy) do quadro (0–1), sem soltar. */
+async function dragFromMove(page: Page, to: [number, number]) {
+  const btn = (await page.getByTestId('strip-move').boundingBox())!;
+  const canvas = (await page.getByTestId('preview-canvas').boundingBox())!;
+  await page.mouse.move(btn.x + btn.width / 2, btn.y + btn.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width * to[0], canvas.y + canvas.height * to[1], { steps: 6 });
+}
+
+test('apontar para mover vira pedido move que o agente lê', async ({ page, request }) => {
+  const dir = await openSaved(page, request);
+  await select(page, ['box']);
+  await dragFromMove(page, [0.8, 0.3]);
+  await expect(page.getByTestId('move-arrow')).toBeVisible();
+  await page.mouse.up();
+  await expect(page.getByTestId('move-arrow')).toHaveCount(0);
+  await expect(page.getByTestId('dialog-input')).toHaveValue('Mover “Caixa” para cá');
+  await page.getByTestId('dialog-ok').click();
+
+  await expect(page.getByTestId('requests-count')).toHaveText('1');
+  await expect(page.locator('.annot .a-move')).toBeVisible();
+  await page.getByTestId('requests-button').click();
+  await page.getByTestId('requests-send').click();
+  await expect.poll(() => readRequests(dir).length).toBe(1);
+  const [r] = readRequests(dir);
+  expect(r).toMatchObject({ kind: 'move', layerId: 'box', layerName: 'Caixa', time: 1, text: 'Mover “Caixa” para cá' });
+  expect(r.points![0][0]).toBeCloseTo(0.5, 2);
+  expect(r.points![0][1]).toBeCloseTo(0.6667, 2);
+  expect(r.points![1][0]).toBeCloseTo(0.8, 2);
+  expect(r.points![1][1]).toBeCloseTo(0.3, 2);
+});
+
+test('apontar para mover: Esc cancela e um clique só ensina o gesto', async ({ page, request }) => {
+  await openSaved(page, request);
+  await select(page, ['box']);
+  await dragFromMove(page, [0.8, 0.3]);
+  await expect(page.getByTestId('move-arrow')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('move-arrow')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.getByTestId('dialog-input')).toHaveCount(0);
+  await expect(page.getByTestId('requests-count')).toHaveCount(0);
+
+  await page.getByTestId('strip-move').click(); // sem arrastar (< 8 px)
+  await expect(page.getByTestId('toast').filter({ hasText: 'Arraste do botão até onde a camada deve ir' })).toBeVisible();
+  await expect(page.getByTestId('dialog-input')).toHaveCount(0);
 });
