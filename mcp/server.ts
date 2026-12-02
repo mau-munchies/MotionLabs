@@ -21,7 +21,7 @@ import {
   validateProject,
   writeProject,
 } from '../src/node/io';
-import { loudnessLine, renderStills, renderVideo, stopEngine } from '../src/node/engine';
+import { loudnessLine, renderStills, renderVideo, reusedLine, stopEngine } from '../src/node/engine';
 import { uniformNotes } from '../src/node/engineState';
 import { checkVideo, formatVideoCheck } from '../src/node/videoCheck';
 import { prepareVideoFrames } from '../src/node/video';
@@ -1087,7 +1087,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
             checked = `\nvideo_check: não rodou (${(e as Error).message.split('\n')[0]})`;
           }
         }
-        return text(`${FORMAT_INFO[format].label}: ${where(r.outPath)}\n${r.width}×${r.height} · ${r.durationSec}s · ${r.frames} frames · render em ${r.seconds.toFixed(1)}s${lufs}${warn}${checked}`);
+        return text(`${FORMAT_INFO[format].label}: ${where(r.outPath)}\n${r.width}×${r.height} · ${r.durationSec}s · ${r.frames} frames · render em ${r.seconds.toFixed(1)}s${lufs}${warn}${checked}${reusedLine(r) ? `\n${reusedLine(r)}` : ''}`);
       }),
   );
 

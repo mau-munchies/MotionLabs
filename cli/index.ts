@@ -110,6 +110,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
                                  png = sequência em .zip (ou pasta, se a saída não terminar em .zip; --transparent
                                  mantém o alfa); gif = otimizado (--fps 15 --width 480 por padrão)
       --concurrency <n>          páginas renderizando em paralelo (padrão: metade dos núcleos, até 4)
+      --no-dedup                 desenha todos os quadros (diagnóstico: por padrão os quadros idênticos ao anterior são só repetidos)
       --no-check                 não roda o check no MP4 que saiu (por padrão o render termina com o resultado dele)
       --force                    renderiza mesmo se nada mudou desde o último render (por padrão ele só avisa que está atualizado)
   check <mp4|pasta>              confere TODOS os quadros do MP4 só com ffmpeg: tela vazia, imagem congelada, trecho sem nada novo,
@@ -224,6 +225,7 @@ async function main() {
       division: { type: 'string' },
       'no-ripple': { type: 'boolean', default: false },
       'no-check': { type: 'boolean', default: false },
+      'no-dedup': { type: 'boolean', default: false },
       start: { type: 'string' },
       end: { type: 'string' },
       render: { type: 'boolean', default: false },
@@ -977,9 +979,9 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
           /* project.json inválido ou meta ilegível: segue e o render diz o que houver */
         }
       }
-      const { loudnessLine, renderVideo } = await import('../src/node/engine');
+      const { loudnessLine, renderVideo, reusedLine } = await import('../src/node/engine');
       const r = await renderVideo(dir, target, json ? undefined : progress, {
-        concurrency: num(o.concurrency), format, transparent: !!o.transparent,
+        concurrency: num(o.concurrency), format, transparent: !!o.transparent, dedup: !o['no-dedup'],
         ...gifOpts,
       });
       if (!json && tty) process.stderr.write('\n');
@@ -998,7 +1000,7 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
           checkedText = `\nvideo_check: não rodou (${(e as Error).message.split('\n')[0]})`;
         }
       }
-      out(json, `${FORMAT_INFO[format].label}: ${r.outPath} (${r.width}×${r.height}, ${r.durationSec}s, ${r.frames} frames, ${r.seconds.toFixed(1)}s)${lufs}${checkedText}`, checked ? { ...r, check: checked } : r);
+      out(json, `${FORMAT_INFO[format].label}: ${r.outPath} (${r.width}×${r.height}, ${r.durationSec}s, ${r.frames} frames, ${r.seconds.toFixed(1)}s)${lufs}${checkedText}${reusedLine(r) ? `\n${reusedLine(r)}` : ''}`, checked ? { ...r, check: checked } : r);
       return;
     }
 

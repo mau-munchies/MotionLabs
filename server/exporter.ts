@@ -13,6 +13,8 @@ import { audioMix, loudnessMeasureArgs, parseLoudnorm, withLoudnorm, type AudioM
 import { activeRegion, peakTime } from '../src/audio/envelope';
 import { FORMAT_INFO, estimateRenderBytes, ffmpegArgs, frameSize, isExportFormat, outputFrameCount, type ExportFormat } from './formats';
 import { classifyRenderFailure, diskPreflight, renderNeedBytes, watchStall, type RenderFailure } from '../src/node/renderFailure';
+import { staticFrameRuns } from '../src/model/staticFrames';
+import { animatedAssetIds } from '../src/node/animatedAssets';
 import { probeDuration, audioFileProblem, analyzeFile, readAnalysis } from '../src/audio/decode';
 
 export type JobState = 'starting' | 'rendering' | 'encoding' | 'done' | 'error' | 'cancelled';
@@ -60,6 +62,21 @@ export interface Job {
   gif?: { fps?: number; width?: number };
   /** file (or folder, for png) being written; removed on failure/cancel */
   partial?: string;
+  /** frames identical to the previous one (staticFrameRuns): the pages skip them and the previous frame is written again */
+  repeats: Set<number>;
+  /** the last frame written to ffmpeg (what a repeated frame writes again) */
+  last?: Buffer;
+}
+
+/** Inclusive `[from, to]` ranges of a set of frame indexes. */
+export function repeatRuns(set: ReadonlySet<number>): [number, number][] {
+  const runs: [number, number][] = [];
+  for (const i of [...set].sort((a, b) => a - b)) {
+    const last = runs[runs.length - 1];
+    if (last && last[1] === i - 1) last[1] = i;
+    else runs.push([i, i]);
+  }
+  return runs;
 }
 
 const jobs = new Map<string, Job>();
@@ -77,6 +94,8 @@ export function publicJob(j: Job) {
     error: j.error,
     failure: j.failure,
     warnings: j.warnings,
+    /** frames written again from the previous one instead of drawn */
+    reused: j.repeats.size,
     format: j.format,
     outPath: j.outPath,
     elapsedSec: ((j.endedAt ?? Date.now()) - j.startedAt) / 1000,
@@ -123,6 +142,23 @@ export interface JobOptions {
   gif?: { fps?: number; width?: number };
   /** seconds without a new frame before the render is called stalled (default 180) */
   stallSec?: number;
+  /** reuse frames that come out identical to the previous one (default true; false = draw every frame) */
+  dedup?: boolean;
+}
+
+/**
+ * Frame indexes to write again instead of drawing. Empty when it is off or when anything looks doubtful: reuse must
+ * never change a pixel, so an error here means "draw everything".
+ */
+function repeatsOf(project: Project, dir: string, opts: JobOptions): Set<number> {
+  const set = new Set<number>();
+  if (opts.dedup === false) return set;
+  try {
+    for (const [from, to] of staticFrameRuns(project, animatedAssetIds(project, dir))) for (let i = from; i <= to; i++) if (i > 0) set.add(i);
+  } catch {
+    set.clear();
+  }
+  return set;
 }
 
 export function createJob(projectData: unknown, dir: string, outPath: string, opts: JobOptions = {}): Job {
@@ -153,6 +189,7 @@ export function createJob(projectData: unknown, dir: string, outPath: string, op
     format,
     transparent: info.alpha === 'always' || (info.alpha === 'optional' && !!opts.transparent),
     ...(opts.gif ? { gif: opts.gif } : {}),
+    repeats: repeatsOf(project, dir, opts),
   };
   if (!info.audio && project.audio?.length) job.warnings.push(`a trilha sonora não vai no ${format.toUpperCase()} (exporte o áudio à parte)`);
   jobs.set(job.id, job);
@@ -208,7 +245,8 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
 
     job.browser = await launchBrowser();
     // one page per worker, each in its own context (separate renderer process → real parallelism)
-    const workers = Math.min(job.concurrency, job.total);
+    // pages only draw the frames that are not repeated
+    const workers = Math.max(1, Math.min(job.concurrency, job.total - job.repeats.size));
     job.workers = workers;
     advance(job, 'rendering');
     const stopWatch = watchStall(
@@ -373,17 +411,24 @@ export function acceptFrame(job: Job, index: number, data: Buffer, ack: () => vo
   if (job.state === 'cancelled' || job.state === 'error') return fail(new Error(job.state));
   if (!Number.isInteger(index) || index < job.frame || index >= job.total || job.pending.has(index))
     return fail(new Error(`frame inválido ou repetido: ${index}`));
+  if (job.repeats.has(index)) return fail(new Error(`quadro repetido não devia vir da página: ${index}`));
   job.pending.set(index, { data, ack });
   job.writing = job.writing.then(async () => {
-    for (let next = job.pending.get(job.frame); next; next = job.pending.get(job.frame)) {
+    // in order: a frame a page sent, or — for a repeated index — the one written just before
+    for (;;) {
+      const sent = job.pending.get(job.frame);
+      const again = !sent && job.repeats.has(job.frame) && job.last ? job.last : undefined;
+      const data = sent?.data ?? again;
+      if (!data) break;
       job.pending.delete(job.frame);
       try {
-        await writeFrame(job, job.frame, next.data);
+        await writeFrame(job, job.frame, data);
       } catch (e) {
         job.pending.clear();
         return fail(e as Error);
       }
-      next.ack();
+      job.last = data;
+      sent?.ack();
     }
     if (job.frame === job.total) job.finish?.();
   });

@@ -83,6 +83,18 @@ export function rgbaToYuv420(rgba: Uint8ClampedArray, w: number, h: number, out:
 
 const MAX_IN_FLIGHT = 3;
 
+/** Waits for every image still decoding and draws again (only when something was still loading: a placeholder never gets reused). */
+async function settleImages(draw: () => void) {
+  for (let n = 0; n < 50; n++) {
+    const loading = [...assets.images.values()].filter((e) => e.status === 'loading');
+    if (!loading.length) return;
+    await Promise.all(loading.map((e) => e.img.decode().then(() => undefined, () => undefined)));
+    await assets.idle();
+    draw();
+  }
+  throw new Error('um asset de imagem não terminou de carregar: o quadro sairia com "Carregando…" e seria repetido');
+}
+
 async function runJob(jobId: string) {
   const input = await (await fetch(`/api/jobs/${jobId}/input`)).json();
   const project = parseProject(input.project);
@@ -122,11 +134,17 @@ async function runJob(jobId: string) {
   const q = new URLSearchParams(location.search);
   const workers = Math.max(1, Number(q.get('workers')) || 1);
   const worker = Math.min(workers - 1, Math.max(0, Number(q.get('worker')) || 0));
+  // frames identical to the previous one are written again by the server: this page does not draw them
+  const skip: [number, number][] = Array.isArray(input.repeats) ? input.repeats : [];
+  const repeated = (i: number) => skip.some(([from, to]) => i >= from && i <= to);
   let sent = 0;
   for (let i = worker; i < total; i += workers) {
+    if (repeated(i)) continue;
     await waitUntil(() => sent - acked < MAX_IN_FLIGHT);
     // video frames load on demand: render again until every frame it needs is decoded
     await renderLoaded(assets, () => renderFrame(project, i / fps, ctx, 1));
+    // a frame that other frames will copy is never drawn with a "Carregando…" placeholder: wait for the image, draw again
+    if (skip.length) await settleImages(() => renderFrame(project, i / fps, ctx, 1));
     const rgba = ctx.getImageData(0, 0, width, height).data;
     const msg = new Uint8Array(4 + (rgbaOut ? width * height * 4 : width * height * 1.5));
     new DataView(msg.buffer).setUint32(0, i, true);
