@@ -26,7 +26,7 @@ Keyframes ficam na camada e o tempo é relativo ao início dela; a cena define o
 - **mesh**: [`encodePng`](#encodepng) · [`mesh`](#mesh)
 - **brand**: [`defineBrand`](#definebrand)
 - **icons**: [`icon`](#icon)
-- **Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo**: [`createProject`](#createproject) · [`importAssets`](#importassets) · [`importSvgString`](#importsvgstring) · [`importGlb`](#importglb) · [`readProject`](#readproject) · [`writeProject`](#writeproject) · [`validateProject`](#validateproject) · [`resolveProjectDir`](#resolveprojectdir) · [`renderStills`](#renderstills) · [`writeStills`](#writestills) · [`renderVideo`](#rendervideo) · [`stopEngine`](#stopengine) · [`vectorLayerFromSvg`](#vectorlayerfromsvg) · [`svgToVectorItems`](#svgtovectoritems) · [`lottieToScene`](#lottietoscene) · [`lottieToLayers`](#lottietolayers) · [`exportLottie`](#exportlottie) · [`projectToLottie`](#projecttolottie) · [`analyzeAsset`](#analyzeasset) · [`readAnalysis`](#readanalysis) · [`synthBeat`](#synthbeat) · [`encodeWav`](#encodewav) · [`musicAsset`](#musicasset) · [`sfxAsset`](#sfxasset) · [`beatCuts`](#beatcuts) · [`sfxForTransitions`](#sfxfortransitions) · [`applyRecipe`](#applyrecipe) · [`searchCatalog`](#searchcatalog) · [`getRecipe`](#getrecipe) · [`reframeDir`](#reframedir) · [`reframeProject`](#reframeproject) · [`createBrand`](#createbrand) · [`applyBrand`](#applybrand) · [`listBrands`](#listbrands) · [`readBrand`](#readbrand) · [`updateBrand`](#updatebrand)
+- **Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo**: [`createProject`](#createproject) · [`importAssets`](#importassets) · [`importSvgString`](#importsvgstring) · [`importGlb`](#importglb) · [`readProject`](#readproject) · [`writeProject`](#writeproject) · [`validateProject`](#validateproject) · [`resolveProjectDir`](#resolveprojectdir) · [`renderStills`](#renderstills) · [`writeStills`](#writestills) · [`renderVideo`](#rendervideo) · [`stopEngine`](#stopengine) · [`vectorLayerFromSvg`](#vectorlayerfromsvg) · [`svgToVectorItems`](#svgtovectoritems) · [`lottieToScene`](#lottietoscene) · [`lottieToLayers`](#lottietolayers) · [`exportLottie`](#exportlottie) · [`projectToLottie`](#projecttolottie) · [`analyzeAsset`](#analyzeasset) · [`readAnalysis`](#readanalysis) · [`synthBeat`](#synthbeat) · [`encodeWav`](#encodewav) · [`musicAsset`](#musicasset) · [`sfxAsset`](#sfxasset) · [`beatCuts`](#beatcuts) · [`sfxForTransitions`](#sfxfortransitions) · [`applyRecipe`](#applyrecipe) · [`searchCatalog`](#searchcatalog) · [`getRecipe`](#getrecipe) · [`reframeDir`](#reframedir) · [`reframeProject`](#reframeproject) · [`checkVideo`](#checkvideo) · [`measureLayer`](#measurelayer) · [`checkMotionSpec`](#checkmotionspec) · [`lintWithMemory`](#lintwithmemory) · [`createBrand`](#createbrand) · [`applyBrand`](#applybrand) · [`listBrands`](#listbrands) · [`readBrand`](#readbrand) · [`updateBrand`](#updatebrand)
 - **Opções**: [`LayerOptions`](#layeroptions) · [`TextOptions`](#textoptions) · [`ShapeOptions`](#shapeoptions) · [`ImageOptions`](#imageoptions) · [`CursorOptions`](#cursoroptions) · [`CameraOptions`](#cameraoptions) · [`NullOptions`](#nulloptions) · [`HtmlOptions`](#htmloptions) · [`ModelOptions`](#modeloptions) · [`VideoOptions`](#videooptions) · [`CompLayerOptions`](#complayeroptions) · [`ProjectOptions`](#projectoptions) · [`DrawOptions`](#drawoptions) · [`GroupTransform`](#grouptransform) · [`ProceduralLayerOptions`](#procedurallayeroptions) · [`ProceduralDefinition`](#proceduraldefinition) · [`ComponentLayerOptions`](#componentlayeroptions) · [`ComponentDefinition`](#componentdefinition) · [`OnBeatsOptions`](#onbeatsoptions) · [`BeatPulseOptions`](#beatpulseoptions) · [`AudioTrackOptions`](#audiotrackoptions) · [`SplitOptions`](#splitoptions) · [`TransitionOptions`](#transitionoptions) · [`SequenceOptions`](#sequenceoptions) · [`StyleTextOptions`](#styletextoptions) · [`IconOptions`](#iconoptions) · [`CreateOptions`](#createoptions) · [`ImportOptions`](#importoptions) · [`SvgImportOptions`](#svgimportoptions) · [`LottieImportOptions`](#lottieimportoptions) · [`LottieExportOptions`](#lottieexportoptions) · [`BeatSynthOptions`](#beatsynthoptions) · [`AnalyzeOptions`](#analyzeoptions) · [`SfxAssetOptions`](#sfxassetoptions) · [`ApplyOptions`](#applyoptions) · [`ReframeDirOptions`](#reframediroptions) · [`ReframeOptions`](#reframeoptions)
 
 ## Projeto, cenas e camadas
@@ -2202,6 +2202,48 @@ const report = reframeProject(p, 1080, 1080); // in memory: fundos cobrem o quad
 { project: p, report };
 ```
 
+### checkVideo
+Checks every frame of an exported MP4 with ffmpeg only (no vision model): `checkVideo(file, { dir?, start?, end? })` → `{ tier: "ok" | "note" | "fix", events: [{ check, tier, at, end?, message, fix }], ran, skipped, loudness?, duration, frames, seconds }`. Checks: vazio (flat-colour frame), congelado (image still > 1.5 s), nada-novo (2.5 s that barely change), salto (1-frame pop outside a cut), jitter (3+ jumps in 0.5 s), flicker, av-offset and loudness (only with sound), cortes (all cuts dry). With `dir` (the project folder) it knows the scene cuts: events fully inside ±0.6 s of a scene start (vazio only up to 1.2 s) drop to "note (transição)", freezes stay "note", and an MP4 older than project.json is flagged. Without `dir` it is strict and says it does not know the cuts. `start`/`end` (s) limit long videos (up to 120 s per call). Throws a pt-BR message when ffmpeg is missing. `formatVideoCheck(result)` prints it; render_video already runs it.
+```ts
+async checkVideo(file: string, o: { dir?: string; start?: number; end?: number } = {}): Promise<VideoCheckResult>
+```
+```ts
+const r = await checkVideo(`${dir}/exports/lancamento.mp4`, { dir }); // dir: knows the cuts and whether the MP4 is stale
+r.tier === 'fix' ? r.events.filter((e) => e.tier === 'fix').map((e) => `${e.at}s ${e.check}: ${e.fix}`) : formatVideoCheck(r);
+```
+
+### measureLayer
+Where a layer is at one film time, from the model and the render's own geometry (parents, scene camera, 3D projection), no pixels and no render: `measureLayer(project, { layer, at })` → `{ scene, layerId, layerName, type, at, localTime, active, box: { x0, y0, x1, y1, w, h, cx, cy }, inside (0–1 of the box in frame), opacity, rotation, color?, font?: { family, weight, size, screenSize, measured } }`. `layer` is an id or a name; `at` is in film seconds. `font.screenSize` is the size after camera zoom and parents; `measured: false` = the font is not bundled and the width is a 0.58 em guess. Throws (pt-BR) when the layer is only in other scenes ("está nas cenas 1, 3"), does not exist (with a suggestion) or only lives inside a composition. `formatMeasure(m)` prints one line.
+```ts
+measureLayer(project: Project, q: { layer: string; at: number }): LayerMeasure
+```
+```ts
+const m = measureLayer(readProject(dir), { layer: 'Título', at: 1.5 });
+{ line: formatMeasure(m), inFrame: m.inside, screenFont: m.font?.screenSize };
+```
+
+### checkMotionSpec
+Checks the director's `motion-spec.json` against a project: `checkMotionSpec(project, spec)` → `[{ id, kind, state: "pass" | "fail" | "unverified", detail, fix?, time? }]`. `spec` is `{ checks: [...] }`, each item with one of `appearsBy { layer, t }`, `before { layer, other }`, `staysInFrame { layer, start?, end? }` or `keepsMoving { start, end, layer?, maxStill? }` (film seconds; layers by id or name; "on screen" = opacity > 0.5 and at least 50% of the box in frame). "unverified" = what the JSON cannot show (a layer inside a composition or component, what a procedural draws). Read and validate the file with `parseMotionSpec(JSON.parse(text))`; lintProject already reads `<dir>/motion-spec.json` and turns failures into the `motion-spec` rule.
+```ts
+checkMotionSpec(project: Project, spec: MotionSpec, thresholds?: Partial<LintThresholds>): SpecResult[]
+```
+```ts
+const parsed = parseMotionSpec({ checks: [{ id: 'logo-cedo', appearsBy: { layer: 'Logo', t: 1.5 } }, { keepsMoving: { start: 0, end: 10, maxStill: 1 } }] });
+'spec' in parsed ? checkMotionSpec(readProject(dir), parsed.spec).map((r) => `${r.id}: ${r.state} — ${r.detail}`) : parsed.error;
+```
+
+### lintWithMemory
+Compares a lint run with the previous one of the same tool and saves the new state in `<dir>/.motionlabs/lint-last.json` (`"review"` → review-last.json): `lintWithMemory(dir, project, issues, scope, lint, tool = "lint")` → `{ previous: "none" | "other-scope" | "unreadable" | "ok", added, unchanged, resolved: [{ rule, count, targets }], round: { added, before } | null }`. `scope = lintScope({ rules, pixels })` — a different scope means no comparison; `lint(project)` re-runs the lint on the project as it was at the start of the agent's last round (project_history) to say how many warnings the round added. Never throws. `formatLintDelta(delta)` prints "Desde a última checagem: …" + "RESOLVED rule: n [targets]"; `formatLintGrouped` prints the report grouped by rule. Used by project_lint, project_review and the CLI.
+```ts
+lintWithMemory(dir: string, project: Project, issues: LintIssue[], scope: string, lint: (p: Project) => LintIssue[], tool: LintTool = 'lint'): LintDelta
+```
+```ts
+const p = readProject(dir);
+const lint = (x: typeof p) => finalizeIssues(lintProject(x, { dir }), {});
+const issues = lint(p);
+formatLintDelta(lintWithMemory(dir, p, issues, lintScope({}), lint));
+```
+
 ### createBrand
 Creates (or with `overwrite` replaces) a kit from a definition whose file paths are relative to `from` (default: the current folder — or the folder of the definition file). The files are copied into the kit.
 ```ts
@@ -2930,4 +2972,82 @@ Inclui também tudo de [`ReframeOptions`](#reframeoptions).
 | opção | tipo | descrição |
 |---|---|---|
 | `scenes` | `{ scene: string` |  |
+
+### VideoCheckResult
+
+| opção | tipo | descrição |
+|---|---|---|
+| `file` | `string` |  |
+| `duration` | `number` | segundos analisados |
+| `frames` | `number` |  |
+| `seconds` | `number` | quanto levou a análise |
+| `tier` | `Tier` |  |
+| `events` | `VideoEvent[]` |  |
+| `ran` | `VideoCheckName[]` |  |
+| `skipped` | `{ check: VideoCheckName \| 'atual'` |  |
+| `loudness?` | `{ lufs: number \| null` |  |
+
+### LayerMeasure
+
+| opção | tipo | descrição |
+|---|---|---|
+| `scene` | `number` | índice da cena (0 = primeira) |
+| `sceneName` | `string` |  |
+| `layerId` | `string` |  |
+| `layerName` | `string` |  |
+| `type` | `string` |  |
+| `at` | `number` | segundos do filme |
+| `localTime` | `number` | segundos dentro da cena (at − início da cena) |
+| `active` | `boolean` | a camada está no ar nesse instante (visível e dentro da sua janela) |
+| `box` | `{ x0: number` | a caixa no quadro, em px (já com pais, câmera e projeção 3D) |
+| `inside` | `number` | fração da caixa que está dentro do quadro (0 a 1) |
+| `opacity` | `number` |  |
+| `rotation` | `number` | graus, na tela (pais e câmera incluídos) |
+| `color?` | `string` |  |
+| `font?` | `{ family: string` |  |
+
+### LintIssue
+
+| opção | tipo | descrição |
+|---|---|---|
+| `rule` | `LintRule` |  |
+| `severity` | `Severity` |  |
+| `path` | `string` | where: `scenes[1].layers[3]`, optionally followed by the property (`.keyframes["x"]`) |
+| `layer?` | `string` | layer name, for humans |
+| `time?` | `number` | project time in seconds |
+| `message` | `string` |  |
+| `fix` | `string` | concrete suggestion |
+
+### LintThresholds
+
+| opção | tipo | descrição |
+|---|---|---|
+| `overshoot` | `number` | overshoot above this fraction of the change is reported as info (0.02 = 2%) |
+| `overshootWarn` | `number` | …and as a warning above this one (pops from zero stay info). The guide's lively spring 200/12/1 is ~23%. |
+| `simultaneous` | `number` | this many layers starting to move on the same frame of a scene |
+| `longHold` | `number` | seconds without any visual change (outside the final hold) |
+| `finalHold` | `number` | seconds of stillness wanted at the end of the video |
+| `readBase` | `number` | reading time = readBase + readPerChar × characters |
+| `readPerChar` | `number` |  |
+| `readSlack` | `number` | shortfalls up to this many seconds are tolerated |
+| `safeMargin` | `number` | safe-area margin, fraction of each frame dimension |
+| `cornerZone` | `number` | corner zone, fraction of each frame dimension |
+| `tinyPortrait` | `number` | minimum font size as a fraction of the frame height: portrait / landscape-or-square |
+| `tinyLandscape` | `number` |  |
+| `contrast` | `number` | minimum WCAG contrast ratio for text |
+| `charWidth` | `number` | text width estimate for fonts that are not bundled (bundled ones are measured): average glyph width / font size |
+| `heavyBlur` | `number` | blur-like radius (px) considered heavy on a large layer |
+| `largeLayer` | `number` | "large layer": fraction of the frame area |
+| `motionBlurLayers` | `number` | this many motion-blurred layers (at 8+ samples) is a heavy render |
+| `pacingSalience` | `number` | pacing: below this salience (≈ fraction of the frame changing) the frame reads as still |
+
+### LintDelta
+
+| opção | tipo | descrição |
+|---|---|---|
+| `previous` | `'none' \| 'other-scope' \| 'unreadable' \| 'ok'` |  |
+| `added` | `string[]` |  |
+| `unchanged` | `string[]` |  |
+| `resolved` | `{ rule: string` |  |
+| `round` | `{ added: number` |  |
 

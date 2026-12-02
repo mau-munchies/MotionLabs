@@ -54,6 +54,30 @@
 - **BANNED viva:** o crítico escreve "Para a BANNED" na `CRITICA.md`; o montador copia para o SPEC e confere nos quadros a cada rodada.
 - Agentes diretor, montador e crítico (e as cópias do plugin) atualizados. Lista de nomes proibidos por hash em `src/node/forbiddenWords.ts`.
 
+### Revisão medida (C)
+- **Memória do lint por ferramenta** (`<projeto>/.motionlabs/lint-last.json` e `review-last.json`): `project_lint`/`project_review` dizem
+  quantos problemas são novos, inalterados ou `RESOLVED <regra>: N [alvos]` e quanto a **última rodada** do agente acrescentou;
+  `group: true` / `--group` agrupa o relatório por regra. SDK: `lintWithMemory`, `lintScope`, `formatLintDelta`, `formatLintGrouped`.
+- **Regras novas do lint:** `film-silent`, `dead-zone`, `tween-pace`, `offscreen-most`, `stagger-irregular` (info; os limiares nascem como
+  info até medir falsos positivos), `camera` (warn: mais de 2 movimentos, easing de mola, duas câmeras) e `uniform-frame` (só no review).
+- **`motion-spec.json`** (opcional, na pasta do projeto): `appearsBy`, `before`, `staysInFrame`, `keepsMoving` conferidos pela regra `motion-spec`
+  (warn por item que falha; "em cena" = opacidade > 0,5 e ≥ 50 % da caixa no quadro). SDK `checkMotionSpec`/`parseMotionSpec`. O schema do
+  projeto não muda.
+- **`video_check`** (MCP) · `motionlabs check` (CLI) · `checkVideo` (SDK): confere todos os quadros do MP4 só com ffmpeg — `vazio`, `congelado`,
+  `nada-novo`, `salto`, `jitter`, `flicker`, `av-offset`, `loudness`, `cortes` — com veredito `ok | note | fix`. `render_video`/`render` já o rodam
+  e mostram só o veredito e até 3 `fix` (`check: false` / `--no-check` pulam). Com o projeto conhecido, a **zona de transição** (±0,6 s do início de
+  cada cena; `vazio` só até 1,2 s) rebaixa jitter/salto/vazio a nota e as pausas (`congelado`, `nada-novo`) viram nota.
+- **`layer_measure`** (MCP) · `motionlabs measure` (CLI) · `measureLayer` (SDK): caixa, % no quadro, opacidade, cor e fonte (tamanho na tela) de uma
+  camada num instante do filme, sem render.
+- **Quadro uniforme e tira nos cortes:** o `render_stills` avisa quadros quase de uma cor só; `cuts: true` / `--cuts` mostra uma tira de −0,3 s a +0,5 s
+  em volta de cada corte; o `review` acusa `uniform-frame` (warn longe do corte, info perto).
+- **Checagens `pass`/`fail`/`unverified` no review:** "nenhum problema" só vale para o que rodou — o que não pôde rodar (sem MP4, camada dentro de
+  composição, html não medido) é listado com o motivo; `--no-video` / `video: false` pulam o `video_check` do review.
+- **Crítico em P0/P1/P2** (a nota não muda): P0 bloqueia (erros, `motion-spec`, `uniform-frame`, sinal forte), P1 melhora, P2 polimento. Agente crítico com a
+  tabela *Medido vs. olhado*, a **passada cega** e a tira nos cortes.
+- Guia: referência nova `revisao`; `lint` ganha as regras novas e a seção `motion-spec.json`; as instruções do MCP terminam em
+  `render_video (leia o video_check)`.
+
 ## 1.3.0 — 2026-10-14
 
 **Vídeos melhores e o Studio trabalhando junto com o agente.** Publicada antes da rodada cega 5 (que mede o ganho de

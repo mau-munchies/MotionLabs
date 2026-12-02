@@ -2,6 +2,7 @@
 
 > Referência do guia para agentes. O núcleo (`docs/AGENT_GUIDE.md`, `motionlabs guide`, MCP `motion_guide`) traz o
 > fluxo obrigatório, as regras de qualidade e o formato essencial — leia-o antes. Leia esta referência quando for entender um aviso do lint/review, ajustar limiares ou desligar regras — a tabela completa.
+> A revisão com números (memória do lint, `motion-spec.json`, `video_check`, `layer_measure`, P0/P1/P2) está em `revisao`.
 > Abrir: `motionlabs guide lint` · MCP `motion_guide { "ref": "lint" }` · `docs/guide/lint.md`.
 
 ## Lint de motion (`project_lint` / `motionlabs lint <pasta> [--pixels] [--json] [--all]`)
@@ -73,6 +74,7 @@ não entra em leitura/tamanho e só gera `info` de enquadramento e contraste. "M
 | `offscreen-most` | (info) a caixa da camada fica totalmente fora do quadro em mais de 50% do tempo em que está visível (opacidade > 0,05, amostras a cada 0,1 s) | traga para dentro (x/y) ou apague a camada esquecida |
 | `stagger-irregular` | (info) 3+ camadas da mesma cena cujo 1º segmento anima os mesmos caminhos com a mesma duração (±0,05 s) e cujos inícios cabem em < 4× a duração, mas os vãos entre os inícios se desviam > 30% da média | a mensagem dá os inícios regulares (`comece em 0.00, 0.17, 0.33, 0.50 s`) |
 | `camera` | (warn) mais de 2 movimentos numa câmera (segmentos acima do ruído — x/y ≥ 2 px, scale ≥ 0,005, rotação ≥ 0,5°, `props.*` ≥ 1 —, unidos quando se sobrepõem ou distam < 0,1 s); easing `spring`/`back`/`elastic`/`bounce` num segmento da câmera; duas câmeras visíveis ativas ao mesmo tempo (só a primeira da lista vale) | 1–2 movimentos por plano; `expoOut` nos pousos, `easeInOut` no reposicionamento; uma câmera por vez |
+| `motion-spec` | (warn por item que falha; error se o arquivo é inválido) item de `motion-spec.json` não cumprido: `appearsBy` (camada em cena só depois de `t`), `before` (entra depois da outra), `staysInFrame` (caixa sai do quadro), `keepsMoving` (vão parado > `maxStill`); camada inexistente também falha. `path: motion-spec.json#<id>`; veja a seção *motion-spec.json* abaixo | a mensagem dá o instante e a folga: `pouse "X" até 1.40 (folga 0.10 s): start/delay menores`; ou corrija o item do arquivo |
 | `text-scale` | (info, vertical) o maior texto da cena ocupa < 45% da largura no auge | 60–80% da largura em tipografia cinética |
 | `never-visible` | procedural com `params.delay` ≥ duração × speed da camada (ex.: `chart.bars`) — nunca aparece | diminua o delay ou alongue a camada |
 | `reading-time` *(alterada)* | palavra única numa sequência de ≥ 3 palavras únicas seguidas vira **info**, e a correção sugerida é repetir a palavra/ideia no próximo beat — nunca alongar | — |
@@ -80,6 +82,23 @@ não entra em leitura/tamanho e só gera `info` de enquadramento e contraste. "M
 
 Receitas do catálogo isoladas não passam por `pacing`/`empty-frame` (são peças); as receitas de **cena inteira**
 passam por `pacing` sozinhas (testado).
+
+## motion-spec.json: o que o diretor pediu, conferido
+
+Arquivo **opcional** `<pasta>/motion-spec.json` (fora do `project.json`; o schema do projeto não muda). O lint o lê sozinho e cada item
+que falha vira um `warn` da regra `motion-spec`; o `review` lista um `motion-spec "<id>"` por item como `pass`, `fail` ou `unverified`. Arquivo
+malformado: um `error` com o campo (`checks[0].appearsBy.t: falta`). Tempos em **segundos do filme**; camadas por id ou nome. Cada item leva `id?`,
+`why?` e **uma só** destas chaves (até 50 itens):
+
+| campo | pede |
+|---|---|
+| `appearsBy { layer, t }` | a camada está **em cena** até `t` |
+| `before { layer, other }` | a camada entra antes da outra |
+| `staysInFrame { layer, start?, end? }` | a caixa não sai do quadro (até 2 px é dentro, até 8 px toca a borda); padrão: enquanto a camada está ativa |
+| `keepsMoving { start, end, layer?, maxStill = 1 }` | nenhum vão parado maior que `maxStill` s em `[start, end]` (da camada, ou do filme como o `pacing` o pesa) |
+
+**Em cena** (`onScreen`) = opacidade **> 0,5** e **≥ 50 % da caixa** dentro do quadro (texto: letras já entradas). `unverified`: camada dentro de
+composição ou componente, ou conteúdo de procedural (o JSON não mostra). Exemplo e detalhes em `revisao`; `rules: {"motion-spec": false}` desliga.
 
 ## Checagens do review: passou, falhou, NÃO rodou
 
@@ -104,4 +123,4 @@ O lint e o `review` olham o projeto; o `video_check` (MCP `video_check {dir|file
 
 Veredito: `ok` · `note` (olhe, pode ser de propósito) · `fix` (corrija e exporte de novo). Cada linha traz o instante (`3.20–5.00s`), o motivo e o que fazer.
 
-**Zona de transição.** Com o projeto conhecido (`render_video`, `render`, ou `dir` no `video_check`), uma janela de ±0,6 s em volta do início de cada cena é zona de transição: whip, glitch e cobertura mexem na imagem de propósito, então `jitter`, `salto` e `vazio` ali saem só como `note` com "(transição)". Também com o projeto conhecido, `congelado` e `nada-novo` ficam em `note` (segurar um quadro é decisão de ritmo, e o lint já cobre as pausas). Um MP4 solto (`file` sem `dir`) mantém o rigor total, e o `video_check` sem `dir` avisa que não sabe onde ficam os cortes. Com `dir`, um MP4 mais velho que o `project.json` vira `note` ("rode render_video").
+**Zona de transição.** Com o projeto conhecido (`render_video`, `render`, ou `dir` no `video_check`), uma janela de ±0,6 s em volta do início de cada cena é zona de transição: whip, glitch e cobertura mexem na imagem de propósito, então `jitter`, `salto` e `vazio` ali saem só como `note` com "(transição)". **Só rebaixa evento INTEIRO dentro da zona**, e `vazio` só até **1,2 s**: uma tela vazia que começa no corte e segue por segundos continua `fix`. Também com o projeto conhecido, `congelado` e `nada-novo` ficam em `note` (segurar um quadro é decisão de ritmo, e o lint já cobre as pausas). Um MP4 solto (`file` sem `dir`) mantém o rigor total, e o `video_check` sem `dir` avisa que não sabe onde ficam os cortes. Com `dir`, um MP4 mais velho que o `project.json` vira `note` ("rode render_video").

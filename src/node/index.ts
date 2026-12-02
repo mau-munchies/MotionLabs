@@ -67,3 +67,6 @@ export { parseMotionSpec, MotionSpecSchema, SpecCheckSchema, type MotionSpec, ty
 export { analyzeContinuity, checkVideo, formatVideoCheck, measureLoudness, probeStreams, readGrayFrames, type GrayFrames, type Tier, type VideoCheckName, type VideoCheckResult, type VideoEvent } from './videoCheck';
 // layer_measure: caixa, cor e fonte de uma camada em t, pelo avaliador de geometria (sem pixels)
 export { formatMeasure, measureLayer, type LayerMeasure } from './measure';
+// lint com memória: o que é novo, inalterado ou RESOLVED desde a checagem anterior (<projeto>/.motionlabs/lint-last.json)
+export { finalizeIssues, formatLint, lintProject, type LintIssue } from './lint';
+export { formatLintDelta, formatLintGrouped, lintScope, lintWithMemory, type LintDelta, type LintTool } from './lintMemory';

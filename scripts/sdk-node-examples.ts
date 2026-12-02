@@ -5,11 +5,34 @@ import {
   lottieToScene, project, projectToLottie, readAnalysis, readProject, renderStills, renderVideo, resolveProjectDir, scene,
   searchCatalog, stopEngine, svgToVectorItems, synthBeat, validateProject, vectorLayerFromSvg, writeProject, writeStills,
   reframeDir, reframeProject, createBrand, applyBrand, listBrands, readBrand, updateBrand, musicAsset, sfxAsset, beatCuts, sfxForTransitions,
+  checkVideo, formatVideoCheck, measureLayer, formatMeasure, checkMotionSpec, parseMotionSpec, lintWithMemory, lintScope, formatLintDelta, lintProject, finalizeIssues,
 } from '../src/node';
 
 const dir = 'videos/lancamento.motion';
 
 export const NODE_EXAMPLES: Record<string, () => unknown> = {
+  // the exported MP4, every frame, ffmpeg only: read the verdict (ok | note | fix) before delivering
+  'checkVideo': async () => {
+    const r = await checkVideo(`${dir}/exports/lancamento.mp4`, { dir }); // dir: knows the cuts and whether the MP4 is stale
+    return r.tier === 'fix' ? r.events.filter((e) => e.tier === 'fix').map((e) => `${e.at}s ${e.check}: ${e.fix}`) : formatVideoCheck(r);
+  },
+  // where is the layer at 1.5 s of the FILM, and how big does it look on screen?
+  'measureLayer': () => {
+    const m = measureLayer(readProject(dir), { layer: 'Título', at: 1.5 });
+    return { line: formatMeasure(m), inFrame: m.inside, screenFont: m.font?.screenSize };
+  },
+  // what the director asked for (motion-spec.json), item by item: pass | fail | unverified
+  'checkMotionSpec': () => {
+    const parsed = parseMotionSpec({ checks: [{ id: 'logo-cedo', appearsBy: { layer: 'Logo', t: 1.5 } }, { keepsMoving: { start: 0, end: 10, maxStill: 1 } }] });
+    return 'spec' in parsed ? checkMotionSpec(readProject(dir), parsed.spec).map((r) => `${r.id}: ${r.state} — ${r.detail}`) : parsed.error;
+  },
+  // what is new, unchanged or RESOLVED since the last lint of this folder (saved in .motionlabs/lint-last.json)
+  'lintWithMemory': () => {
+    const p = readProject(dir);
+    const lint = (x: typeof p) => finalizeIssues(lintProject(x, { dir }), {});
+    const issues = lint(p);
+    return formatLintDelta(lintWithMemory(dir, p, issues, lintScope({}), lint));
+  },
   // a client's brand, once: copied into <projects>/_brands/minha-marca/ (paths relative to `from`)
   'createBrand': () => createBrand({ id: 'minha-marca', name: 'Minha Marca', base: 'premium-suave', palette: { signature: '#2F4C34', accent: '#FBC751' },
     files: { logo: 'marca/logo.svg' }, tone: 'Leve e simpática.' }, { from: '.' }),
