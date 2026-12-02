@@ -20,6 +20,8 @@ import { activeOverrides } from './shortcutPrefs';
 import { askAboutLayer, useRequests } from './agentRequests';
 import { toast } from './ui/Toast';
 import { SHORTCUTS_EVENT } from './ShortcutsDialog';
+import { PALETTE_EVENT } from './CommandPalette';
+import { SurfacesHost } from './SurfacesHost';
 import { useSoundtrack } from './soundtrack';
 import { LibraryPanel } from './LibraryPanel';
 import { ReviewPanel } from './ReviewPanel';
@@ -197,7 +199,7 @@ export function App() {
           break;
         case 'palette':
           e.preventDefault();
-          window.dispatchEvent(new CustomEvent('motionlabs:palette'));
+          window.dispatchEvent(new CustomEvent(PALETTE_EVENT));
           break;
         case 'ask-agent':
           e.preventDefault();
@@ -270,6 +272,7 @@ export function App() {
       </div>
       <PanelBoundary name="Linha do tempo"><Timeline /></PanelBoundary>
       {dragOver && <div className="drop-overlay">Solte para importar (PNG, JPG, WebP, SVG, fontes)</div>}
+      <SurfacesHost />
     </div>
   );
 }
