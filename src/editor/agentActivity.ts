@@ -67,7 +67,7 @@ type Derived = Pick<ActivityState, 'agentState' | 'target' | 'lastAt' | 'phases'
 function derive(events: ActivityEvent[], now: number): Derived {
   const d = deriveAgentState(events, now);
   const session = d.sessionOpen ? splitSessions(events, SESSION_GAP_MS).at(-1) ?? [] : [];
-  return { agentState: d.state, target: d.target, lastAt: d.lastAt, sessionOpen: d.sessionOpen, phases: groupPhases(session), cursor: cursorTarget(events, now) };
+  return { agentState: d.state, target: d.target, lastAt: d.lastAt, sessionOpen: d.sessionOpen, phases: groupPhases(session, now), cursor: cursorTarget(events, now) };
 }
 
 /** Liga a trava do editor enquanto o agente grava; o "Destravar" do humano vale até a sessão fechar. */

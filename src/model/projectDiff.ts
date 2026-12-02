@@ -124,7 +124,8 @@ export function diffProjects(before: unknown, after: unknown): ProjectChanges {
   };
 }
 
-const LABEL: Record<ChangeKind, string> = {
+/** o que cada tipo de mudança diz, em linguagem de gente (listagem do agente e aba Agente) */
+export const KIND_LABEL: Record<ChangeKind, string> = {
   added: 'adicionada',
   removed: 'removida',
   moved: 'movida',
@@ -136,7 +137,7 @@ const LABEL: Record<ChangeKind, string> = {
 };
 
 function lineOf(c: LayerChange): string {
-  const what = c.kinds.map((k) => LABEL[k]).join(', ');
+  const what = c.kinds.map((k) => KIND_LABEL[k]).join(', ');
   if (c.layerId === undefined && c.layerName === undefined) return `cena "${c.scene}": ${what}`;
   const layer = c.layerName ? `"${c.layerName}"` : '';
   const id = c.layerId !== undefined ? `(${c.layerId})` : '';

@@ -2,6 +2,7 @@
 import './agent.css';
 import { useAgentActivity, resolveLayerId } from './agentActivity';
 import { isOpen, useRequests } from './agentRequests';
+import { AgentRounds } from './AgentRounds';
 import { QuestionCardView, SentRow } from './RequestsUI';
 import { useEditor } from '../state/store';
 import type { AgentState } from '../model/agentActivity';
@@ -57,7 +58,7 @@ export function AgentTab() {
           </details>
         );
       })}
-      {/* rodadas: Task 10 */}
+      <AgentRounds />
     </div>
   );
 }
@@ -65,5 +66,6 @@ export function AgentTab() {
 /** Contagem na aba: pedidos abertos + perguntas abertas; nada quando 0. */
 export function AgentTabBadge() {
   const n = useRequests((s) => s.sent.filter(isOpen).length + s.questions.length);
-  return n > 0 ? <i className="count-badge" data-testid="left-tab-agent-badge">{n}</i> : null;
+  // aria-hidden: o nome acessível da aba continua "Agente" (a contagem é um enfeite visual)
+  return n > 0 ? <i className="count-badge tab-badge" aria-hidden="true" data-testid="left-tab-agent-badge">{n}</i> : null;
 }

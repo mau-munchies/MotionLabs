@@ -66,7 +66,8 @@ async function pullFromDisk(): Promise<boolean> {
   return adopt(res.project);
 }
 
-function adopt(project: Project): boolean {
+/** Coloca um projeto lido do disco no editor como um passo do desfazer local (Ctrl+Z); `false` se nada mudou de fato. */
+export function adopt(project: Project): boolean {
   if (S().compStack.length) S().exitComp(true);
   if (JSON.stringify(S().project) === JSON.stringify(project)) return false; // só a formatação mudou
   S().replaceProject(project);
@@ -153,6 +154,13 @@ export async function restoreEntry(id: string): Promise<boolean> {
   return true;
 }
 
+/** Quem quer saber quando o project.json muda por fora (a lista de rodadas da aba Agente). */
+const changedListeners = new Set<() => void>();
+export function onWatchChanged(fn: () => void): () => void {
+  changedListeners.add(fn);
+  return () => { changedListeners.delete(fn); };
+}
+
 /** Conecta ao vigia do servidor para a pasta aberta; reconecta sozinho. Devolve a função que desconecta. */
 export function connectWatch(dir: string, onChange: () => void, onActivity?: (events: ActivityEvent[]) => void): () => void {
   let ws: WebSocket | null = null;
@@ -164,7 +172,10 @@ export function connectWatch(dir: string, onChange: () => void, onActivity?: (ev
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(String(ev.data));
-        if (msg.type === 'changed') onChange();
+        if (msg.type === 'changed') {
+          onChange();
+          changedListeners.forEach((fn) => fn());
+        }
         else if (msg.type === 'activity' && Array.isArray(msg.events)) onActivity?.(msg.events);
       } catch {
         /* mensagem desconhecida */

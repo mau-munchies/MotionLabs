@@ -762,7 +762,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* biblioteca e revisão (B4): abas do painel esquerdo */
 .left-tabs { margin: 8px 8px 4px; }
-.left-tabs [role="tab"] { font-size: 11px; padding: 5px 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.left-tabs [role="tab"] { flex: 1 1 auto; font-size: 11px; padding: 5px 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib, .rev { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 14px; min-width: 0; }
 .lib-filters { display: flex; flex-direction: column; gap: 6px; }
 .lib-search { display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--inset); color: var(--muted); }

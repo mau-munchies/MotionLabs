@@ -52,10 +52,12 @@ test('Estrutura continua padrão; badge = pedidos abertos + perguntas abertas', 
   await openSaved(page, dir);
   await expect(page.getByTestId('layers')).toBeVisible();
   await expect(page.getByTestId('left-tab-agent-badge')).toHaveText('3', { timeout: 5_000 });
+  // a contagem é só visual: o nome acessível da aba continua "Agente"
+  await expect(page.getByRole('tab', { name: 'Agente', exact: true })).toBeVisible();
 });
 
 test('status ao vivo e pedidos por estado', async ({ page }) => {
-  const [a, b, c, d] = addRequests(dir, [pointReq('a'), pointReq('b'), pointReq('c'), pointReq('d')]);
+  const [a, b, c, d] = addRequests(dir, [pointReq('Legenda entra antes do celular'), pointReq('b'), pointReq('c'), pointReq('d')]);
   replyRequests(dir, [a.id], 'fazendo'); markRequestsDone(dir, [c.id]); declineRequests(dir, [d.id], 'fora do escopo');
   void b;
   await openSaved(page, dir);
@@ -68,7 +70,7 @@ test('status ao vivo e pedidos por estado', async ({ page }) => {
   appendActivity(dir, ev('write', 'start', 0, 'c1', { target: { layerId: 't1' }, requestIds: [a.id] }));
   await expect(tab.getByTestId('agent-status')).toHaveAttribute('data-state', 'writing');
   await expect(tab.getByTestId('agent-status')).toContainText('Agente editando · Título');
-  await expect(tab.getByTestId('agent-status')).toContainText('a');
+  await expect(tab.getByTestId('agent-status')).toContainText('Legenda entra antes do celular');
   await shots(page, 'agent-tab');
 });
 

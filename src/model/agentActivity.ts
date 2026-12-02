@@ -72,9 +72,10 @@ export const CURSOR_LINGER_MS = 1_500;
 /**
  * Agrupa eventos (em ordem cronológica) em fases: cada `start` abre uma chamada (conta 1) na fase do momento; um `end`
  * fecha a chamada na fase que a abriu (sem abrir fase nova, mesmo com chamadas paralelas intercaladas); um `end` sem
- * `start` conta 1. Fase nova quando o `kind` muda.
+ * `start` conta 1. Fase nova quando o `kind` muda. Com `now`, um `start` sem `end` órfão (mais velho que o limite da
+ * chamada, como em `openCalls`) não deixa a fase aberta: o processo do agente morreu e ninguém vai fechá-la.
  */
-export function groupPhases(events: ActivityEvent[]): ActivityPhase[] {
+export function groupPhases(events: ActivityEvent[], now?: number): ActivityPhase[] {
   interface State {
     phase: ActivityPhase;
     first: number;
@@ -107,7 +108,7 @@ export function groupPhases(events: ActivityEvent[]): ActivityPhase[] {
     }
     owner.set(e.call, current);
     current.phase.count++;
-    if (e.phase === 'start') current.pending.add(e.call);
+    if (e.phase === 'start' && (now === undefined || now - t < orphanLimit(e.kind))) current.pending.add(e.call);
     touch(current, e, t);
   }
   return states.map((s) => ({ ...s.phase, ms: s.last - s.first, open: s.pending.size > 0 }));
@@ -189,6 +190,14 @@ export function cursorTarget(events: ActivityEvent[], now: number): ActivityTarg
   const end = newest(events, (x) => x.phase === 'end' && x.call === e.call);
   const visible = end ? ageOf(end, now) <= CURSOR_LINGER_MS : ageOf(e, now) < orphanLimit(e.kind);
   return visible ? e.target! : null;
+}
+
+/**
+ * A fase conta como em andamento (spinner) só se o agente está ocupado e a última chamada dela não é órfã: `open` vindo
+ * de fora (o servidor agrupa sem `now`) pode ser um `start` velho que ninguém fechou.
+ */
+export function isPhaseOpen(phase: ActivityPhase, now: number, agentBusy: boolean): boolean {
+  return phase.open && agentBusy && now - Date.parse(phase.endAt) < orphanLimit(phase.kind);
 }
 
 /** Junta lotes sem repetir (call + phase; fica o que já estava), em ordem de `at`, só os últimos `ACTIVITY_MEMORY`. */

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { groupPhases, splitSessions, type ActivityEvent, type ActivityKind } from '../../src/model/agentActivity';
+import { groupPhases, isPhaseOpen, ORPHAN_MS, ORPHAN_RENDER_MS, splitSessions, type ActivityEvent, type ActivityKind } from '../../src/model/agentActivity';
 import { ACTIVITY_KEEP, ACTIVITY_MAX, activityFile, appendActivity, readActivity } from '../../src/node/activity';
 import { createProject } from '../../src/node/io';
 
@@ -47,6 +47,22 @@ describe('groupPhases / splitSessions', () => {
   it('render e pergunta têm rótulo próprio; end órfão conta 1', () => {
     expect(groupPhases(pair('render', 0, 10, 'a'))[0].label).toBe('Renderizou');
     expect(groupPhases([ev('ask', 'end', 5, 'x')])[0]).toMatchObject({ label: 'Perguntou a você', count: 1 });
+  });
+  it('com `now`, um start órfão (> 30 s; 15 min no render) não deixa a fase aberta', () => {
+    const start = [ev('write', 'start', 0, 'w')];
+    expect(groupPhases(start)[0].open).toBe(true); // sem `now`: como antes
+    expect(groupPhases(start, T0 + ORPHAN_MS - 1)[0].open).toBe(true);
+    expect(groupPhases(start, T0 + ORPHAN_MS)[0].open).toBe(false);
+    const render = [ev('render', 'start', 0, 'r')];
+    expect(groupPhases(render, T0 + ORPHAN_MS + 1)[0].open).toBe(true);
+    expect(groupPhases(render, T0 + ORPHAN_RENDER_MS)[0].open).toBe(false);
+  });
+  it('isPhaseOpen: aberta só com o agente ocupado e a chamada não órfã', () => {
+    const [phase] = groupPhases([ev('write', 'start', 0, 'w')]);
+    expect(isPhaseOpen(phase, T0 + 1_000, true)).toBe(true);
+    expect(isPhaseOpen(phase, T0 + 1_000, false)).toBe(false); // agente parado: ninguém está escrevendo
+    expect(isPhaseOpen(phase, T0 + ORPHAN_MS, true)).toBe(false); // órfã
+    expect(isPhaseOpen({ ...phase, open: false }, T0 + 1_000, true)).toBe(false);
   });
   it('splitSessions corta em pausa ≥ 120 s', () => {
     expect(splitSessions([ev('read', 'start', 0, 'a'), ev('read', 'end', 119_999, 'a'), ev('read', 'start', 239_999, 'b')]).map((s) => s.length)).toEqual([2, 1]);

@@ -14,4 +14,6 @@ export const CONTENT = {
   glow2: '#B06CFF',
   /** a new vector fill */
   fill: '#FF7A45',
+  /** the grey box standing for an image/video whose file is gone, in a round preview (roundPreview.ts) */
+  missingAsset: '#8a8a8a',
 } as const;
