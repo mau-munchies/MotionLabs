@@ -49,6 +49,25 @@ test('[ e ] selecionam pela agulha; Z dá zoom na seleção', async ({ page }) =
   const tl = (await page.getByTestId('timeline').boundingBox())!;
   await expect.poll(async () => (await page.getByTestId('layer-bar-b').boundingBox())!.width).toBeGreaterThan(0.6 * tl.width);
 });
+
+test('lâmina: clique a até 8 px da borda da cena encaixa fora da barra → não divide e avisa', async ({ page }) => {
+  await open(page, 4, [rect('box', 0, 4)]);
+  await page.keyboard.press('b');
+  const bar = (await page.getByTestId('layer-bar-box').boundingBox())!;
+  await page.mouse.click(bar.x + bar.width - 3, bar.y + bar.height / 2);
+  expect(await layers(page)).toHaveLength(1);
+  expect(await page.evaluate(() => (window as unknown as Win).__editor.getState().status)).toBe('O corte cai na borda da camada: nada foi dividido');
+});
+
+test('lâmina: clique a até 8 px da borda de outra camada encaixa nela, fora da barra → não divide e avisa', async ({ page }) => {
+  await open(page, 4, [rect('a', 0, 1), rect('b', 1, 3)]);
+  await page.keyboard.press('b');
+  const bar = (await page.getByTestId('layer-bar-b').boundingBox())!;
+  await page.mouse.click(bar.x + 3, bar.y + bar.height / 2);   // 3 px depois do início de 'b' = borda de 'a' (1 s)
+  expect(await layers(page)).toHaveLength(2);
+  expect(await page.evaluate(() => (window as unknown as Win).__editor.getState().status)).toBe('O corte cai na borda da camada: nada foi dividido');
+});
+
 test('barra do clipe: Dividir na agulha e Excluir', async ({ page }) => {
   await open(page, 4, [rect('box', 0, 4)]);
   await page.evaluate(() => (window as unknown as Win).__editor.getState().setTime(2));

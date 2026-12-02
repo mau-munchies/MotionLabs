@@ -1,21 +1,43 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
+import { SHORTCUTS_CHANGED_EVENT, effectiveShortcuts, formatCombo } from './shortcuts';
 import { selectionSpan, zoomToRange } from './timelineMath';
 import { useTimelineTools, ZOOM_SELECTION_EVENT } from './timelineTools';
 
 const PAD = 10; // the timeline's left padding (Timeline.tsx)
 
+/** The current key of a shortcut (follows the user's remapping); '' when it has none. */
+function useKeyOf(id: string): string {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const on = () => bump((n) => n + 1);
+    window.addEventListener(SHORTCUTS_CHANGED_EVENT, on);
+    return () => window.removeEventListener(SHORTCUTS_CHANGED_EVENT, on);
+  }, []);
+  const k = effectiveShortcuts().find((x) => x.id === id)?.keys[0];
+  return k ? formatCombo(k) : '';
+}
+
+/** "Lâmina (B)" tooltip text; the accessible name stays the bare label. */
+const tip = (label: string, key: string, extra = '') => `${label}${key ? ` (${key})` : ''}${extra}`;
+
 /** Timeline toolbar: select (V), blade (B), magnet (N) and "zoom to selection" (Z). */
 export function TimelineTools() {
   const tool = useTimelineTools((s) => s.tool);
   const magnet = useTimelineTools((s) => s.magnet);
+  const kSelect = useKeyOf('select');
+  const kBlade = useKeyOf('tool-blade');
+  const kSnap = useKeyOf('tool-snap');
+  const kZoom = useKeyOf('zoom-selection');
 
   // outside "select", Esc goes back to it first (before the global Esc deselects), like the annotation layer
   useEffect(() => {
     if (tool === 'select') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
       e.stopPropagation();
       useTimelineTools.getState().setTool('select');
     };
@@ -28,8 +50,8 @@ export function TimelineTools() {
       <div className="tl-tools" role="toolbar" aria-label="Ferramentas da linha do tempo">
         <button
           className={`icon ${tool === 'select' ? 'on' : ''}`}
-          aria-label="Seleção (V)"
-          title="Seleção (V)"
+          aria-label="Seleção"
+          title={tip('Seleção', kSelect)}
           aria-pressed={tool === 'select'}
           onClick={() => useTimelineTools.getState().setTool('select')}
           data-testid="tool-select"
@@ -38,8 +60,8 @@ export function TimelineTools() {
         </button>
         <button
           className={`icon ${tool === 'blade' ? 'on' : ''}`}
-          aria-label="Lâmina (B)"
-          title="Lâmina (B): clique numa barra para dividir ali; Esc volta"
+          aria-label="Lâmina"
+          title={tip('Lâmina', kBlade, ': clique numa barra para dividir ali; Esc volta')}
           aria-pressed={tool === 'blade'}
           onClick={() => useTimelineTools.getState().setTool('blade')}
           data-testid="tool-blade"
@@ -48,8 +70,8 @@ export function TimelineTools() {
         </button>
         <button
           className={`icon ${magnet ? 'on' : ''}`}
-          aria-label="Ímã (N)"
-          title="Ímã (N): barras, cortes e agulha grudam nas bordas; desligado, só o quadro"
+          aria-label="Ímã"
+          title={tip('Ímã', kSnap, ': barras, cortes e agulha grudam nas bordas; desligado, só o quadro')}
           aria-pressed={magnet}
           onClick={() => useTimelineTools.getState().toggleMagnet()}
           data-testid="tool-snap"
@@ -59,7 +81,8 @@ export function TimelineTools() {
       </div>
       <button
         className="small"
-        title="Zoom na seleção (Z)"
+        aria-label="Zoom na seleção"
+        title={tip('Zoom na seleção', kZoom)}
         onClick={() => window.dispatchEvent(new Event(ZOOM_SELECTION_EVENT))}
         data-testid="zoom-selection"
       >

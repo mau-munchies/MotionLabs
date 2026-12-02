@@ -350,6 +350,7 @@ code { user-select: text; overflow-wrap: anywhere; }
 .tl-tools { display: inline-flex; align-items: center; gap: 2px; }
 .tl-tools button.icon { width: 28px; height: 28px; }
 .timeline[data-tool="blade"] .layer-bar { cursor: crosshair; }
+.timeline[data-tool="blade"] .layer-bar .edge { pointer-events: none; }
 .timeline-hint { margin-left: auto; display: flex; align-items: center; gap: 7px; }
 .tl-scroll { flex: 1; overflow: auto; position: relative; min-height: 0; }
 .tl-content { position: relative; min-height: 100%; }
