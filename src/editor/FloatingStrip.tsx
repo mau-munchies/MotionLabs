@@ -8,41 +8,47 @@ import { useEditor } from '../state/store';
 import { askAboutLayer, useRequests } from './agentRequests';
 import { importFiles } from './actions';
 import { fontFamilies } from './fontFamilies';
-import { pointsBounds, stripFields, stripPlacement } from './floatingStripLogic';
+import { IMAGE_EXTS, mediaFits, pointsBounds, stripFields, stripPlacement, VIDEO_EXTS } from './floatingStripLogic';
 import { Icon } from './Icon';
 import { onLayer } from './PropertiesPanel';
 import { NumberField } from './ui';
 import { hex6Of } from './ui/ColorField';
 import { toast } from './ui/Toast';
-import { worldToScreen, type View } from './viewport';
+import { useViewport } from './viewportStore';
+import { RULER, worldToScreen, type View } from './viewport';
 
 /** A camada selecionada, o tempo local dela e os cantos em px do projeto (`markerCorners` do Preview). */
 export interface StripTarget { layer: Layer; localT: number; corners: [number, number][] }
 
-const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.webp,.svg';
-const VIDEO_ACCEPT = '.mp4,.mov,.m4v,.webm';
+const accept = (exts: string[]) => exts.map((e) => '.' + e).join(',');
+const IMAGE_ACCEPT = accept(IMAGE_EXTS);
+const VIDEO_ACCEPT = accept(VIDEO_EXTS);
 
 /**
  * "Trocar mídia": importa o arquivo (sem criar camada) e aponta a camada para o asset novo, mantendo a largura (a altura
- * segue a proporção do asset novo). Tipo diferente do da camada → aviso e `false`.
+ * segue a proporção do asset novo). Vídeo novo começa do início (`trimIn` 0: o corte do clipe antigo não vale para o novo).
+ * Tipo diferente do da camada → aviso e `false`, conferido ANTES de importar (nada entra no projeto nem no desfazer).
  */
 export async function replaceLayerMedia(layerId: string, file: File): Promise<boolean> {
   const hit = findLayer(useEditor.getState().project, layerId);
   if (!hit || (hit.layer.type !== 'image' && hit.layer.type !== 'video')) return false;
   const kind = hit.layer.type;
+  const wrong = () => toast(kind === 'video' ? 'Esta camada é um vídeo: escolha um arquivo de vídeo.' : 'Esta camada é uma imagem: escolha um arquivo de imagem.', 'info');
+  if (!mediaFits(kind, file.name)) { wrong(); return false; }
   const [asset] = await importFiles([file], { addLayers: false });
   if (!asset) return false; // importFiles já avisou o motivo na barra de status
   const fits = kind === 'video' ? asset.type === 'video' : asset.type === 'image' || asset.type === 'svg';
-  if (!fits) {
-    toast(kind === 'video' ? 'Esta camada é um vídeo: escolha um arquivo de vídeo.' : 'Esta camada é uma imagem: escolha um arquivo de imagem.', 'info');
-    return false;
-  }
+  if (!fits) { wrong(); return false; } // a extensão enganou (o servidor leu outro tipo): o asset já entrou, mas ao menos a camada fica como estava
+  let swapped = false;
   useEditor.getState().commit(onLayer(layerId, (l) => {
     if (l.type !== kind) return;
+    swapped = true;
     l.props.assetId = asset.id;
+    if (l.type === 'video') l.props.trimIn = 0;
     if (asset.width && asset.height) l.props.height = Math.max(1, Math.round((l.props.width * asset.height) / asset.width));
   }));
-  return true;
+  if (!swapped) toast('A camada mudou de tipo enquanto o arquivo entrava: nada foi trocado.', 'info');
+  return swapped;
 }
 
 export function FloatingStrip({ view, target }: { view: View; target: StripTarget | null }) {
@@ -51,6 +57,7 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
   const pathEditing = useEditor((s) => s.pathEdit !== null);
   const annotating = useRequests((s) => s.mode !== null);
   const project = useEditor((s) => s.project);
+  const rulers = useViewport((s) => s.rulers);
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0, areaW: 0, areaH: 0 });
@@ -68,7 +75,7 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
   const { layer, localT } = target;
   const id = layer.id, fps = project.settings.fps;
   const fields = stripFields(layer);
-  const place = stripPlacement(pointsBounds(target.corners.map((p) => worldToScreen(view, p))), { w: size.w, h: size.h }, { w: size.areaW, h: size.areaH });
+  const place = stripPlacement(pointsBounds(target.corners.map((p) => worldToScreen(view, p))), { w: size.w, h: size.h }, { w: size.areaW, h: size.areaH }, rulers ? RULER : 0);
   const edit = (prop: string, v: number | string) => useEditor.getState().commit(onLayer(id, (l) => setAnimatedValue(l, prop, v, localT, fps)), `${id}:${prop}`);
   const num = (prop: string) => Number(valueAt(layer, prop, localT));
   const colorField = (testId: string, title: string) => {

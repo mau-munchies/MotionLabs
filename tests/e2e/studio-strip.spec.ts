@@ -109,3 +109,33 @@ test('perto do topo a faixa vai para baixo', async ({ page, request }) => {
   const sel = (await page.locator('.sel-box').boundingBox())!, bar = (await strip(page).boundingBox())!;
   expect(bar.y).toBeGreaterThanOrEqual(sel.y + sel.height - 0.5);
 });
+
+test('trocar mídia com arquivo do tipo errado: aviso e nada entra no projeto', async ({ page, request }) => {
+  await openSaved(page, request);
+  await select(page, ['img']);
+  const before = (await layerOf(page, 'img')).props.assetId as string;
+  const assets = await assetCount(page);
+  await page.getByTestId('strip-media-input').setInputFiles({ name: 'clipe.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(32) });
+  await expect(page.getByTestId('toast').filter({ hasText: 'Esta camada é uma imagem' })).toBeVisible();
+  expect(await assetCount(page)).toBe(assets);
+  expect((await layerOf(page, 'img')).props.assetId).toBe(before);
+  // nenhum passo de desfazer foi gasto: Ctrl+Z não reverte nada que existia antes (o tamanho da imagem segue o mesmo)
+  const w = (await layerOf(page, 'img')).props.width;
+  await page.keyboard.press('Control+z');
+  expect((await layerOf(page, 'img')).props.width).toBe(w);
+  expect(await assetCount(page)).toBe(assets);
+});
+
+test('com réguas ligadas a faixa não entra sob elas', async ({ page, request }) => {
+  await openSaved(page, request);
+  await page.evaluate(() => (window as unknown as Win).__editor.getState().commit((p: any) => { p.scenes[0].layers.find((l: any) => l.id === 'title').x = -3000; }));
+  await select(page, ['title']);
+  await expect(strip(page)).toBeVisible();
+  const area = (await page.getByTestId('preview-area').boundingBox())!;
+  await expect(page.getByTestId('rulers')).toBeVisible(); // ligadas de fábrica: 20 px de régua + 8 px de folga
+  await expect.poll(async () => (await strip(page).boundingBox())!.x - area.x).toBeCloseTo(28, 0);
+  await page.getByTestId('preview-area').hover();
+  await page.keyboard.press('Shift+R');
+  await expect(page.getByTestId('rulers')).toHaveCount(0);
+  await expect.poll(async () => (await strip(page).boundingBox())!.x - area.x).toBeCloseTo(8, 0);
+});

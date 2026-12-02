@@ -28,12 +28,20 @@ export function pointsBounds(pts: Pt[]): Rect {
 
 /**
  * Canto superior esquerdo da faixa: centrada acima da caixa `b`; sem espaço em cima (`y < STRIP_MARGIN`) vai para
- * baixo, presa para não sair pela borda de baixo. Tudo em px da área (`area`).
+ * baixo, presa para não sair pela borda de baixo. Tudo em px da área (`area`). `inset`: faixa de cima e da esquerda
+ * ocupada por outra coisa (as réguas, quando ligadas): a faixa não entra nela.
  */
-export function stripPlacement(b: Rect, strip: { w: number; h: number }, area: { w: number; h: number }): { x: number; y: number; below: boolean } {
+export function stripPlacement(b: Rect, strip: { w: number; h: number }, area: { w: number; h: number }, inset = 0): { x: number; y: number; below: boolean } {
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-  const x = clamp(b.x + b.w / 2 - strip.w / 2, STRIP_MARGIN, area.w - strip.w - STRIP_MARGIN);
+  const min = STRIP_MARGIN + inset;
+  const x = clamp(b.x + b.w / 2 - strip.w / 2, min, Math.max(min, area.w - strip.w - STRIP_MARGIN));
   const above = b.y - strip.h - STRIP_GAP;
-  if (above >= STRIP_MARGIN) return { x, y: above, below: false };
+  if (above >= min) return { x, y: above, below: false };
   return { x, y: Math.min(b.y + b.h + STRIP_GAP, area.h - strip.h - STRIP_MARGIN), below: true };
 }
+
+/** Extensões que "Trocar mídia" aceita, por tipo de camada (conferidas antes de importar, para não deixar asset órfão). */
+export const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
+export const VIDEO_EXTS = ['mp4', 'mov', 'm4v', 'webm'];
+export const mediaFits = (kind: 'image' | 'video', fileName: string): boolean =>
+  (kind === 'video' ? VIDEO_EXTS : IMAGE_EXTS).includes(fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase());

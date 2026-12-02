@@ -1,7 +1,7 @@
 // v1.5 C5: faixa flutuante — campos por tipo e posição em relação à seleção.
 import { describe, expect, it } from 'vitest';
 import { fontFamilies } from '../../src/editor/fontFamilies';
-import { pointsBounds, stripFields, stripPlacement } from '../../src/editor/floatingStripLogic';
+import { mediaFits, pointsBounds, stripFields, stripPlacement } from '../../src/editor/floatingStripLogic';
 import type { Layer } from '../../src/model/schema';
 import { newProject } from '../../src/model/project';
 
@@ -17,6 +17,27 @@ describe('stripPlacement', () => {
   });
   it('faixa mais larga que a área fica na margem esquerda', () => {
     expect(stripPlacement({ x: 100, y: 200, w: 200, h: 100 }, { w: 400, h: 36 }, { w: 300, h: 700 }).x).toBe(8);
+  });
+});
+
+describe('stripPlacement com régua', () => {
+  it('a faixa não entra sob as réguas (topo e esquerda)', () => {
+    expect(stripPlacement({ x: -100, y: 200, w: 200, h: 100 }, strip, area, 20).x).toBe(28);
+    // sem espaço em cima (acima daria 5 < 28): vai para baixo
+    expect(stripPlacement({ x: 100, y: 60, w: 200, h: 100 }, strip, area, 20)).toMatchObject({ below: true });
+    expect(stripPlacement({ x: 100, y: 60, w: 200, h: 100 }, strip, area, 0)).toMatchObject({ y: 16, below: false });
+  });
+});
+
+describe('mediaFits', () => {
+  it('confere a extensão com o tipo da camada', () => {
+    expect(mediaFits('image', 'foto.PNG')).toBe(true);
+    expect(mediaFits('image', 'logo.svg')).toBe(true);
+    expect(mediaFits('image', 'clipe.mp4')).toBe(false);
+    expect(mediaFits('video', 'clipe.MOV')).toBe(true);
+    expect(mediaFits('video', 'foto.png')).toBe(false);
+    expect(mediaFits('video', 'semextensao')).toBe(false);
+    expect(mediaFits('image', 'fonte.ttf')).toBe(false);
   });
 });
 
