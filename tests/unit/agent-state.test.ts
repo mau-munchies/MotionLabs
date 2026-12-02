@@ -143,6 +143,19 @@ describe('useAgentActivity', () => {
     expect(store().arriving.until).toBe(now + 1_500);
   });
 
+  it('markArriving: escrita de mais de 10 s atrás (gravação sem atividade, ex. CLI) não marca nada', async () => {
+    const { useEditor } = await import('../../src/state/store');
+    useEditor.setState({ project: project({ name: 'p', scenes: [scene('a', 4, [layer.rect({ id: 'r1', width: 1, height: 1 })])] }) });
+    store().ingest([ev('write', 'start', 3_600_000, 'w', { layerId: 'r1' }), ev('write', 'end', 3_599_000, 'w', { layerId: 'r1' })], now);
+    store().markArriving(now);
+    expect(store().arriving.ids).toEqual([]);
+    expect(store().arriving.until).toBe(0);
+    store().reset(null);
+    store().ingest([ev('write', 'start', 9_000, 'w2', { layerId: 'r1' })], now);
+    store().markArriving(now);
+    expect(store().arriving.ids).toEqual(['r1']);
+  });
+
   it('end de escrita 1 s depois do markArriving já não soma', async () => {
     const { useEditor } = await import('../../src/state/store');
     useEditor.setState({ project: project({ name: 'p', scenes: [scene('a', 4, [layer.rect({ id: 'r1', width: 1, height: 1 }), layer.rect({ id: 'r2', width: 1, height: 1 })])] }) });

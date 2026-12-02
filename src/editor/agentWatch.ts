@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { ActivityEvent } from '../model/agentActivity';
 import type { Project } from '../model/schema';
 import { useEditor } from '../state/store';
+import { useAgentActivity } from './agentActivity';
 import { api } from './api';
 import { dialog } from './ui/Dialog';
 import { toast } from './ui/Toast';
@@ -81,6 +82,7 @@ export async function onExternalChange(): Promise<void> {
   }
   try {
     if (await pullFromDisk()) {
+      useAgentActivity.getState().markArriving();
       toast('Projeto atualizado pelo agente', 'info', { label: 'Desfazer rodada', run: () => { void undoRound(); } });
     }
   } catch (e) {

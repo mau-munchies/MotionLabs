@@ -22,6 +22,8 @@ import { api } from './api';
 export const ARRIVING_MS = 1_500;
 /** Um `end` de escrita que chega até isto depois de `markArriving` soma os alvos dele ao mesmo destaque. */
 const ARRIVING_JOIN_MS = 1_000;
+/** `markArriving` só vale para uma escrita desta idade: uma gravação sem atividade (CLI) não acende a camada que o agente tocou há horas. */
+export const ARRIVING_FRESH_MS = 10_000;
 const NO_IDS: string[] = [];
 
 interface ActivityState {
@@ -41,6 +43,7 @@ interface ActivityState {
 }
 
 const EMPTY_ARRIVING = { ids: NO_IDS, until: 0 };
+const EMPTY_DERIVED: Derived = { agentState: 'idle', target: null, lastAt: null, phases: [], sessionOpen: false, cursor: null };
 let lastMarkAt = -Infinity;
 
 /** Layer do projeto a que o alvo se refere: por id; senão por nome (primeiro na cena indicada, depois em qualquer uma). */
@@ -67,6 +70,14 @@ function derive(events: ActivityEvent[], now: number): Derived {
   return { agentState: d.state, target: d.target, lastAt: d.lastAt, sessionOpen: d.sessionOpen, phases: groupPhases(session), cursor: cursorTarget(events, now) };
 }
 
+/** Liga a trava do editor enquanto o agente grava; o "Destravar" do humano vale até a sessão fechar. */
+function syncLock(d: Derived, wasOpen: boolean): void {
+  const ed = useEditor.getState();
+  const want = d.agentState === 'writing' ? 'agent' : null;
+  if (ed.lockedBy !== want) ed.setAgentLock(want);
+  if (wasOpen && !d.sessionOpen) ed.resetUnlock();
+}
+
 /** O tique de 1 s chama isto sem nada novo na maior parte das vezes: só grava (e re-renderiza) se algo mudou. */
 const sameDerived = (a: Derived, b: Derived): boolean =>
   a.agentState === b.agentState && a.lastAt === b.lastAt && a.sessionOpen === b.sessionOpen && JSON.stringify([a.target, a.cursor, a.phases]) === JSON.stringify([b.target, b.cursor, b.phases]);
@@ -85,7 +96,9 @@ export const useAgentActivity = create<ActivityState>((set, get) => ({
   ingest(incoming, now = Date.now()) {
     if (!incoming.length) return;
     const events = mergeEvents(get().events, incoming);
-    const patch: Partial<ActivityState> = { events, ...derive(events, now) };
+    const d = derive(events, now);
+    syncLock(d, get().sessionOpen);
+    const patch: Partial<ActivityState> = { events, ...d };
     if (now - lastMarkAt <= ARRIVING_JOIN_MS) {
       const ids = resolveAll(incoming.filter((e) => e.kind === 'write' && e.phase === 'end').flatMap(writeTargets));
       const { arriving } = get();
@@ -96,16 +109,20 @@ export const useAgentActivity = create<ActivityState>((set, get) => ({
 
   recompute(now = Date.now()) {
     const d = derive(get().events, now);
-    if (!sameDerived(d, get())) set(d);
+    if (sameDerived(d, get())) return;
+    syncLock(d, get().sessionOpen);
+    set(d);
   },
 
   reset(dir) {
     lastMarkAt = -Infinity;
+    syncLock({ ...EMPTY_DERIVED }, get().sessionOpen);
     set({ dir, events: [], agentState: 'idle', target: null, lastAt: null, phases: [], sessionOpen: false, cursor: null, arriving: EMPTY_ARRIVING });
   },
 
   markArriving(now = Date.now()) {
     const write = [...get().events].reverse().find((e) => e.kind === 'write');
+    if (write && Date.parse(write.at) < now - ARRIVING_FRESH_MS) return;
     lastMarkAt = now;
     set({ arriving: { ids: write ? resolveAll(writeTargets(write)) : NO_IDS, until: now + ARRIVING_MS } });
   },

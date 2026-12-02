@@ -1,0 +1,12 @@
+/* Trava da edição enquanto o agente grava e o clipe "chegando" (v1.5 plano A). */
+.timeline-lock { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 3px 4px 3px 9px; border: 1px solid color-mix(in oklab, var(--warn) 45%, var(--border)); border-radius: 999px; background: color-mix(in oklab, var(--warn) 12%, var(--surface)); color: var(--text); font-size: 11px; line-height: 1.3; }
+.timeline-lock > .ui-icon { color: var(--warn); flex-shrink: 0; }
+.timeline-lock button { border-radius: 999px; }
+
+.layer-bar.arriving { border-style: dashed; border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 35%, transparent), 0 0 14px color-mix(in oklab, var(--accent) 55%, transparent); animation: arriving-glow 750ms ease-in-out infinite alternate; }
+@keyframes arriving-glow {
+  from { box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 20%, transparent), 0 0 6px color-mix(in oklab, var(--accent) 30%, transparent); }
+  to { box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 45%, transparent), 0 0 16px color-mix(in oklab, var(--accent) 65%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .layer-bar.arriving { animation: none; } }
+@media (max-width: 760px) { .timeline-lock > span { display: none; } }
