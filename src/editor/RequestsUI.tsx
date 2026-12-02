@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../state/store';
+import type { QuestionCard } from '../node/questions';
 import type { AgentRequest } from '../node/requests';
-import { copyForAgent, copyText, finishAnnotation, formatTime, goToRequest, MAX_DRAFTS, removeDraft, sendRequests, updateDraft, useAgentSync, useRequests, VISIBLE_WINDOW, type AnnotateMode, type Draft } from './agentRequests';
+import { answerCard, copyForAgent, copyText, dismissCard, finishAnnotation, formatTime, goToAbout, goToRequest, isOpen, MAX_DRAFTS, removeDraft, replyToAgent, sendRequests, updateDraft, useAgentSync, useRequests, VISIBLE_WINDOW, type AnnotateMode, type Draft } from './agentRequests';
 import { Icon, type IconName } from './Icon';
 import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
@@ -63,7 +64,7 @@ export function AnnotationLayer({ width, height }: { width: number; height: numb
 
   const shown: { key: string; n?: number; s: Shape; sent: boolean }[] = [
     ...drafts.map((d, i) => ({ key: d.id, n: i + 1, s: d as Shape, sent: false, time: d.time })),
-    ...sent.filter((r) => r.status === 'pendente').map((r) => ({ key: r.id, n: undefined, s: r as Shape, sent: true, time: r.time })),
+    ...sent.filter(isOpen).map((r) => ({ key: r.id, n: undefined, s: r as Shape, sent: true, time: r.time })),
   ].filter((x) => Math.abs(x.time - time) <= VISIBLE_WINDOW && x.s.kind !== 'layer');
   const px = ([x, y]: [number, number]) => `${x * width},${y * height}`;
   const liveShape: Shape | null = live.current ? { kind: live.current.mode === 'pin' ? 'point' : 'region', shape: live.current.mode === 'rect' ? 'rect' : 'stroke', points: live.current.points } : null;
@@ -104,7 +105,8 @@ export function AgentRequestsTools() {
   const mode = useRequests((s) => s.mode);
   const open = useRequests((s) => s.panelOpen);
   const count = useRequests((s) => s.drafts.length);
-  const waiting = useRequests((s) => s.sent.filter((r) => r.status === 'pendente').length);
+  const waiting = useRequests((s) => s.sent.filter(isOpen).length);
+  const asking = useRequests((s) => s.questions.length);
   const anchor = useRef<HTMLButtonElement>(null);
   const set = (m: AnnotateMode) => useRequests.getState().setMode(mode === m ? null : m);
   return <>
@@ -112,7 +114,7 @@ export function AgentRequestsTools() {
     <IconButton icon="rect" aria-label="Apontar: retângulo no quadro" data-testid="annotate-rect" on={mode === 'rect'} onClick={() => set('rect')} />
     <IconButton icon="pin" aria-label="Apontar: pino num ponto e segundo" data-testid="annotate-pin" on={mode === 'pin'} onClick={() => set('pin')} />
     <Button ref={anchor} size="sm" icon="comment" className="req-button" data-testid="requests-button" aria-expanded={open} onClick={() => useRequests.getState().setPanelOpen(!open)}>
-      <span>Pedidos</span>{(count > 0 || waiting > 0) && <i className="req-count" data-testid="requests-count">{count > 0 ? count : waiting}</i>}
+      <span>Pedidos</span>{(count > 0 || waiting > 0) && <i className="req-count" data-testid="requests-count">{count > 0 ? count : waiting}</i>}{asking > 0 && <i className="req-count question" data-testid="question-badge" aria-label="O agente tem uma pergunta">?</i>}
     </Button>
     {open && <Popover anchor={anchor} label="Pedidos ao agente" onClose={() => useRequests.getState().setPanelOpen(false)}><RequestsPanel /></Popover>}
   </>;
@@ -122,11 +124,13 @@ function RequestsPanel() {
   const drafts = useRequests((s) => s.drafts);
   const sent = useRequests((s) => s.sent);
   const sending = useRequests((s) => s.sending);
+  const questions = useRequests((s) => s.questions);
   const savedDir = useEditor((s) => s.savedDir);
-  const pending = sent.filter((r) => r.status === 'pendente');
+  const pending = sent.filter(isOpen);
   const recent = [...sent].reverse().slice(0, 12);
   return (
     <div className="req-panel" data-testid="requests-panel">
+      {questions.map((c) => <QuestionCardView key={c.id} card={c} />)}
       <header><b>Pedidos ao agente</b><span className="count-badge">{drafts.length}/{MAX_DRAFTS}</span></header>
       <p className="req-help">Aponte uma camada (⋯ no inspector), desenhe no quadro ou ponha um pino. O agente lê o que você enviar e marca como feito.</p>
       {drafts.length === 0 && <p className="req-empty">Nenhum pedido novo.</p>}
@@ -154,6 +158,53 @@ function RequestsPanel() {
   );
 }
 
+type Pick1 = { option: number } | { typed: string };
+
+/** O cartão de pergunta do agente: uma resposta por pergunta (uma opção ou texto livre); só envia com todas respondidas. */
+function QuestionCardView({ card }: { card: QuestionCard }) {
+  const [picks, setPicks] = useState<Record<string, Pick1>>({});
+  const [busy, setBusy] = useState(false);
+  const valid = (a?: Pick1) => !!a && ('option' in a || a.typed.trim().length > 0);
+  const ready = card.questions.every((q) => valid(picks[q.id]));
+  const run = async (fn: () => Promise<boolean>) => {
+    setBusy(true);
+    try { await fn(); } finally { setBusy(false); }
+  };
+  return (
+    <section className="question-card" data-testid="question-card" aria-label="Pergunta do agente">
+      <p className="question-title"><Icon name="comment" size={14} /><b>O agente tem uma pergunta</b></p>
+      {card.questions.map((q, i) => {
+        const pick = picks[q.id];
+        return (
+          <div className="question" key={q.id} role="group" aria-label={`Pergunta ${i + 1}`}>
+            <p className="question-text">{i + 1}. {q.text}</p>
+            {q.about && <button className="small question-about" onClick={() => goToAbout(q.about!)}>Ver o trecho</button>}
+            <div className="question-options">
+              {q.options.map((o, j) => (
+                <button key={j} className="question-option" data-testid="question-option" aria-pressed={!!pick && 'option' in pick && pick.option === j}
+                  onClick={() => setPicks((p) => ({ ...p, [q.id]: { option: j } }))}>
+                  <span>{o.label}</span>{o.recommended && <span className="question-rec">recomendada</span>}
+                </button>
+              ))}
+            </div>
+            <input type="text" className="question-other" maxLength={500} placeholder="Outra resposta" aria-label={`Outra resposta para a pergunta ${i + 1}`}
+              value={pick && 'typed' in pick ? pick.typed : ''}
+              onChange={(e) => setPicks((p) => {
+                const next = { ...p };
+                if (e.target.value) next[q.id] = { typed: e.target.value }; else delete next[q.id];
+                return next;
+              })} />
+          </div>
+        );
+      })}
+      <div className="req-actions">
+        <Button size="sm" disabled={busy} data-testid="question-dismiss" onClick={() => void run(() => dismissCard(card.id))}>Dispensar</Button>
+        <Button size="sm" variant="primary" icon="send" disabled={busy || !ready} data-testid="question-send" onClick={() => void run(() => answerCard(card.id, picks))}>Responder</Button>
+      </div>
+    </section>
+  );
+}
+
 function Meta({ r }: { r: Pick<AgentRequest, 'kind' | 'time' | 'sceneName' | 'layerName'> }) {
   return <span className="req-meta"><Icon name={KIND_ICON[r.kind]} size={13} />{KIND_LABEL[r.kind]} · {formatTime(r.time)}{r.sceneName ? ` · ${r.sceneName}` : ''}{r.layerName ? ` · ${r.layerName}` : ''}</span>;
 }
@@ -174,14 +225,35 @@ function DraftRow({ d, n }: { d: Draft; n: number }) {
   );
 }
 
+const STATUS_LABEL: Record<AgentRequest['status'], string> = { pendente: 'pendente', em_andamento: 'em andamento', feito: 'feito', recusado: 'recusado' };
+
 function SentRow({ r }: { r: AgentRequest }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    try { if (await replyToAgent(r.id, text)) setText(''); } finally { setBusy(false); }
+  };
   return (
     <li className={`req-item sent ${r.status}`} data-testid="request-sent" data-status={r.status}>
-      <span className="req-status">{r.status === 'feito' ? <Icon name="check" size={13} /> : null}{r.status}</span>
+      <span className="req-status">{r.status === 'feito' ? <Icon name="check" size={13} /> : null}{STATUS_LABEL[r.status] ?? r.status}</span>
       <div>
         <Meta r={r} />
         <p>{r.text}</p>
+        {!!r.thread?.length && (
+          <ul className="request-thread" data-testid="request-thread">
+            {r.thread.map((m, i) => <li key={i} className={m.author}><b>{m.author === 'agente' ? 'Agente' : 'Você'}</b><span>{m.text}</span></li>)}
+          </ul>
+        )}
+        {r.status === 'recusado' && r.declinedReason && <p className="request-declined" data-testid="request-declined">Recusado: {r.declinedReason}</p>}
         {r.note && <p className="req-note" data-testid="request-note">Agente: {r.note}</p>}
+        {r.status !== 'pendente' && (
+          <div className="request-reply">
+            <input type="text" maxLength={2000} placeholder="Responder ao agente" aria-label="Responder ao agente sobre o pedido" value={text}
+              onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && text.trim() && !busy) void send(); }} />
+            <Button size="sm" icon="send" disabled={busy || !text.trim()} data-testid="request-reply-send" onClick={() => void send()}>Enviar</Button>
+          </div>
+        )}
         <div className="req-row-actions"><button className="small" onClick={() => goToRequest(r)}>Ir até o tempo</button></div>
       </div>
     </li>

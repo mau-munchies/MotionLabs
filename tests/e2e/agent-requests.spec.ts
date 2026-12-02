@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { kf, layer, project, scene } from '../../src/sdk';
-import { markRequestsDone } from '../../src/node/requests';
+import { askUser, waitForAnswer } from '../../src/node/questions';
+import { addRequests, declineRequests, markRequestsDone, readRequests, replyRequests } from '../../src/node/requests';
 import type { EditorState } from '../../src/state/store';
 
 type Win = { __editor: { getState: () => EditorState } };
@@ -22,12 +23,13 @@ async function drag(page: Page, from: [number, number], to: [number, number], vi
   await page.mouse.up();
 }
 
-test('apontar o que mudar: camada, traço, retângulo e pino viram pedidos que o agente lê e marca como feitos', async ({ page, request }) => {
-  const p = project({ name: 'pedidos-e2e', width: 640, height: 360, scenes: [scene('s', 4, [
+/** Salva um projeto com a camada "Caixa" (uma pasta por nome) e o abre no Studio em t = 1 s com a camada selecionada. */
+async function openSaved(page: Page, request: APIRequestContext, name: string): Promise<string> {
+  const p = project({ name, width: 640, height: 360, scenes: [scene('s', 4, [
     layer.rect({ id: 'box', name: 'Caixa', x: 320, y: 180, width: 120, height: 80, color: '#3366ff' }),
   ])] });
   p.scenes[0].layers[0].keyframes.x = [kf(0, 200), kf(3, 400)];
-  const saved = await request.post('/api/project/save-as', { data: { name: 'pedidos-e2e', fromDir: null, project: p, overwrite: true } });
+  const saved = await request.post('/api/project/save-as', { data: { name, fromDir: null, project: p, overwrite: true } });
   expect(saved.ok(), await saved.text()).toBe(true);
   const { dir } = await saved.json() as { dir: string };
   fs.rmSync(path.join(dir, '.motionlabs'), { recursive: true, force: true }); // the folder is reused between runs
@@ -40,6 +42,11 @@ test('apontar o que mudar: camada, traço, retângulo e pino viram pedidos que o
     s.setTime(1);
     s.selectLayers(['box']);
   }, { dir, project: JSON.parse(JSON.stringify(p)) });
+  return dir;
+}
+
+test('apontar o que mudar: camada, traço, retângulo e pino viram pedidos que o agente lê e marca como feitos', async ({ page, request }) => {
+  const dir = await openSaved(page, request, 'pedidos-e2e');
 
   // the studio publishes the selection for the agent (debounced)
   const selectionFile = path.join(dir, '.motionlabs', 'selection.json');
@@ -118,4 +125,54 @@ test('apontar o que mudar: camada, traço, retângulo e pino viram pedidos que o
   expect(refused.status()).toBe(400);
   expect(await refused.text()).toContain('somente leitura');
   expect(fs.existsSync(path.join(tpl, '.motionlabs', 'requests.json'))).toBe(false);
+});
+
+test('pergunta do agente em cartão e pedido como conversa', async ({ page, request }) => {
+  const dir = await openSaved(page, request, 'conversa-e2e');
+  const card = askUser(dir, [{ text: 'Qual final?', options: [{ label: 'CTA com contagem', recommended: true }, { label: 'Logo parado' }], about: { time: 1 } }]);
+  const answered = waitForAnswer(dir, card.id, 30, 200);
+  await expect(page.getByTestId('question-badge')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('toast').filter({ hasText: 'O agente tem uma pergunta' })).toBeVisible();
+  await page.getByTestId('requests-button').click();
+  await expect(page.getByTestId('question-card')).toContainText('recomendada');
+  await expect(page.getByTestId('question-send')).toBeDisabled(); // todas respondidas para enviar
+  await page.getByTestId('question-option').filter({ hasText: 'CTA com contagem' }).click();
+  await expect(page.getByTestId('question-option').filter({ hasText: 'CTA com contagem' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('question-send').click();
+  expect((await answered).answers).toEqual({ q1: { option: 0, label: 'CTA com contagem' } });
+  await expect(page.getByTestId('question-card')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId('question-badge')).toHaveCount(0);
+
+  // a free answer typed in the field; the text is data (never HTML)
+  const c1 = askUser(dir, [{ text: 'Cor do botão?', options: [{ label: 'azul' }, { label: 'verde' }] }]), typed = waitForAnswer(dir, c1.id, 30, 200);
+  await page.getByLabel('Outra resposta para a pergunta 1').fill('<b>laranja</b>', { timeout: 15_000 });
+  await page.getByTestId('question-send').click();
+  expect((await typed).answers).toEqual({ q1: { label: '<b>laranja</b>', typed: true } });
+  await expect(page.getByTestId('question-card')).toHaveCount(0, { timeout: 15_000 });
+
+  const c2 = askUser(dir, [{ text: 'Trilha?', options: [{ label: 'tech' }, { label: 'lofi' }] }]), dismissed = waitForAnswer(dir, c2.id, 30, 200); // 2. dispensado
+  await page.getByTestId('question-dismiss').click({ timeout: 15_000 });
+  expect((await dismissed).status).toBe('dispensada');
+
+  const [a, b] = addRequests(dir, [{ kind: 'layer', text: 'Maior', time: 1, layerId: 'box', layerName: 'Caixa' }, { kind: 'point', text: 'Trocar a fonte', time: 2, points: [[0.5, 0.5]] }]);
+  replyRequests(dir, [a.id], 'Vou aumentar 20 %');
+  declineRequests(dir, [b.id], 'A fonte é do kit da marca');
+  await expect(page.locator('[data-testid="request-sent"][data-status="em_andamento"]')).toContainText('Vou aumentar 20 %', { timeout: 15_000 });
+  await expect(page.locator('[data-testid="request-sent"][data-status="em_andamento"]')).toContainText('em andamento');
+  const declined = page.locator('[data-testid="request-sent"][data-status="recusado"]');
+  await expect(declined.getByTestId('request-declined')).toContainText('A fonte é do kit da marca');
+  await declined.getByLabel('Responder ao agente sobre o pedido').fill('Pode trocar, eu autorizo');
+  await declined.getByTestId('request-reply-send').click();
+  await expect.poll(() => readRequests(dir).find((r) => r.id === b.id)?.status).toBe('pendente');
+  expect(readRequests(dir).find((r) => r.id === b.id)?.thread?.at(-1)).toMatchObject({ author: 'humano', text: 'Pode trocar, eu autorizo' });
+  // reopened: the thread shows both sides and the reply field is gone while it is pendente
+  const reopened = page.locator('[data-testid="request-sent"]').filter({ hasText: 'Trocar a fonte' });
+  await expect(reopened).toHaveAttribute('data-status', 'pendente');
+  await expect(reopened.getByTestId('request-thread')).toContainText('Pode trocar, eu autorizo');
+  await expect(reopened.getByLabel('Responder ao agente sobre o pedido')).toHaveCount(0);
+
+  const c3 = askUser(dir, [{ text: 'x?', options: [{ label: 'a' }, { label: 'b' }] }]);
+  await waitForAnswer(dir, c3.id, 0.2, 50);
+  const late = await request.post('/api/questions/answer', { data: { dir, card: c3.id, answers: { q1: { option: 0 } } } });
+  expect(late.status()).toBe(400);
 });

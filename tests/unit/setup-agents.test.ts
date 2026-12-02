@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AGENT_FILES, setup } from '../../cli/setup';
 import { PACKAGE_ROOT } from '../../cli/paths';
+import { wordHits } from '../../src/node/forbiddenWords';
 
 const frontmatter = (text: string) => {
   const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
@@ -43,5 +44,17 @@ describe('motionlabs setup — skill + specialist subagents', () => {
     // the agent files ship with the npm package
     const pkg = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')) as { files: string[] };
     expect(pkg.files).toContain('agents');
+  });
+
+  // names of competitors and clients never go in the repo: compared by hash (src/node/forbiddenWords.ts), never written here
+  it('no agent file, the skill or the guide reference mentions a competitor or a client', () => {
+    const files = [...AGENT_FILES.map((f) => path.join('agents', f)), path.join('skills', 'motionlabs-video', 'SKILL.md'), path.join('docs', 'guide', 'direcao.md')];
+    for (const f of files) {
+      const abs = path.join(PACKAGE_ROOT, f);
+      expect(fs.existsSync(abs), `${f}: arquivo ausente`).toBe(true);
+      const lines = fs.readFileSync(abs, 'utf8').split(/\r?\n/);
+      const hits = lines.flatMap((l, i) => (wordHits(l).length ? [i + 1] : []));
+      expect(hits, `${f}: linhas com nome proibido`).toEqual([]);
+    }
   });
 });

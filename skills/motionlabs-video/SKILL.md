@@ -25,8 +25,8 @@ installed by `npx motionlabs setup` in `.claude/agents/`:
 
 | step | subagent | output |
 |---|---|---|
-| 1. Concept | `motionlabs-diretor` | `CONCEITO.md` — 3 ideas → 1, Hook → Proof → Turn → Call structure, key cut, scene table with exact copy, palette, type, product, music, CTA, risks |
-| 2. Build | `motionlabs-montador` | the project (SDK script), lint `ready`, a stills sheet |
+| 1. Concept | `motionlabs-diretor` | `STORYLINES.md` (3 story lines, one bold, one chosen) → `CONCEITO.md` — the chosen idea, Hook → Proof → Turn → Call structure, key cut, scene table with exact copy, palette, type, product, music, CTA, risks → `SPEC.md` — every adjective as a number, a change every 1–2 s, a living BANNED list |
+| 2. Build | `motionlabs-montador` | the project (SDK script), lint `ready`, a stills sheet, `GAPS.md` (what fell short, honestly) |
 | 3. Critique | `motionlabs-critico` | `CRITICA.md` — blind-review rubric scores with timestamps, a concrete fill for every still/sparse stretch, verdict APROVADO/CORRIGIR |
 | 4. Fix | `motionlabs-montador` (with CRITICA.md) | fixes every "bloqueia" item, lint `ready` again |
 | 5. Render | `motionlabs-montador` | the MP4 |
@@ -39,7 +39,8 @@ How to run it:
 1. **Briefing**: collect format (9:16, 16:9, 1:1, 4:5), duration, exact copy, brand inputs (hex colors, font files,
    logo/product images, a brand kit or Figma). Ask only what is missing and blocking; otherwise decide sensibly.
 2. Call **`motionlabs-diretor`** with the full briefing and the project folder (default `videos/<slug>.motion`).
-   Show the user the 5-line summary it returns; if the user wants changes, send them back to the director.
+   Show the user the 3 story lines (`STORYLINES.md`, the recommended one first, one of them bold) and the summary it
+   returns; if the user picks another or wants changes, send that back to the director.
 3. Call **`motionlabs-montador`** with the folder ("build from CONCEITO.md").
 4. Call **`motionlabs-critico`** with the folder and the briefing.
 5. If the verdict is **CORRIGIR**, call the builder again ("fix CRITICA.md round N"), then the critic again.

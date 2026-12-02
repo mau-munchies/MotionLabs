@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Express, NextFunction, Request, Response } from 'express';
-import { addRequests, MAX_REQUESTS, readRequests, requestImagePath, writeSelection, type NewRequest } from '../src/node/requests';
+import { answerQuestion, dismissQuestion, readQuestions } from '../src/node/questions';
+import { addRequests, MAX_REQUESTS, readRequests, replyRequests, requestImagePath, writeSelection, type NewRequest } from '../src/node/requests';
 import { captureFrame, type CaptureOverlay } from './capture';
 import { HttpError, isReadOnlyTemplate } from './files';
 
@@ -20,13 +21,47 @@ function projectDir(v: unknown): string {
 
 /**
  * Pedidos do humano ao agente e a seleção dele, em `<projeto>/.motionlabs/`:
- *   GET  /api/requests?dir=      → { requests }  (o painel do Studio relê)
+ *   GET  /api/requests?dir=      → { requests, questions }  (o painel do Studio relê; questions = cartões `aberta`)
  *   POST /api/requests/send      → { dir, project, items } grava requests.json + um PNG por pedido
+ *   POST /api/requests/reply     → { dir, id, text } a pessoa responde ao agente (reabre o pedido) → { requests }
+ *   POST /api/questions/answer   → { dir, card, answers } responde o cartão → { questions }  (400 se fechado ou inválido)
+ *   POST /api/questions/dismiss  → { dir, card } dispensa o cartão → { questions }
  *   POST /api/selection          → { dir, selection } grava selection.json
  */
 export function registerRequestRoutes(app: Express, opts: { baseUrl: () => string }) {
   app.get('/api/requests', h((req, res) => {
-    res.json({ requests: readRequests(projectDir(req.query.dir)) });
+    const dir = projectDir(req.query.dir);
+    res.json({ requests: readRequests(dir), questions: readQuestions(dir, { status: 'aberta' }) });
+  }));
+
+  // the person's text only goes into the thread (data), never executed; the module's message is the 400 body
+  const guarded = <T>(fn: () => T): T => {
+    try {
+      return fn();
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+  };
+
+  app.post('/api/requests/reply', h((req, res) => {
+    const dir = projectDir(req.body?.dir);
+    if (isReadOnlyTemplate(dir)) throw new HttpError(400, 'Modelos prontos são somente leitura');
+    const id = String(req.body?.id ?? '');
+    const { missing } = guarded(() => replyRequests(dir, [id], String(req.body?.text ?? ''), 'humano'));
+    if (missing.length) throw new HttpError(400, `Pedido ${id} não encontrado`);
+    res.json({ requests: readRequests(dir) });
+  }));
+
+  app.post('/api/questions/answer', h((req, res) => {
+    const dir = projectDir(req.body?.dir);
+    guarded(() => answerQuestion(dir, String(req.body?.card ?? ''), req.body?.answers ?? {}));
+    res.json({ questions: readQuestions(dir, { status: 'aberta' }) });
+  }));
+
+  app.post('/api/questions/dismiss', h((req, res) => {
+    const dir = projectDir(req.body?.dir);
+    guarded(() => dismissQuestion(dir, String(req.body?.card ?? '')));
+    res.json({ questions: readQuestions(dir, { status: 'aberta' }) });
   }));
 
   app.post('/api/requests/send', h(async (req, res) => {
