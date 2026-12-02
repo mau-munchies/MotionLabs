@@ -4,11 +4,13 @@
  * quando o navegador é testado.
  */
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { RENDER_CHROME_ARGS } from './chromeArgs';
 
-export type DoctorId = 'node' | 'ffmpeg' | 'ffprobe' | 'browser';
+export type DoctorId = 'node' | 'ffmpeg' | 'ffprobe' | 'dependencies' | 'browser';
 export interface DoctorCheck {
   id: DoctorId;
   ok: boolean;
@@ -36,7 +38,7 @@ function playwrightInstall(): string {
 }
 
 /** O comando que instala `id` no sistema `platform` (win32 → winget, darwin → brew, o resto → apt). */
-export function installHint(id: DoctorId, platform: NodeJS.Platform = process.platform): string {
+export function installHint(id: DoctorId, platform: NodeJS.Platform = process.platform, folder?: string): string {
   const win = platform === 'win32';
   const mac = platform === 'darwin';
   let cmd: string;
@@ -52,6 +54,9 @@ export function installHint(id: DoctorId, platform: NodeJS.Platform = process.pl
     case 'ffprobe':
       cmd = win ? 'winget install --id Gyan.FFmpeg' : mac ? 'brew install ffmpeg' : 'sudo apt install ffmpeg';
       break;
+    case 'dependencies':
+      cmd = 'rode `npm ci --ignore-scripts` em ' + (folder ?? 'a pasta do plugin');
+      break;
     case 'browser':
       cmd = win ? 'winget install Google.Chrome' : mac ? 'brew install --cask google-chrome' : playwrightInstall();
       break;
@@ -66,6 +71,25 @@ export interface DoctorDeps {
   run?: Run;
   /** abre e fecha um navegador headless; devolve o nome do que abriu ou null */
   launchBrowser?: () => Promise<string | null>;
+  /** a pasta do pacote se faltam as dependências dele (o playwright), senão null */
+  missingDependencies?: () => string | null;
+}
+
+/**
+ * Pacote do plugin aberto de uma pasta de marketplace local não passa por `npm ci`: o playwright não resolve.
+ * Devolve a pasta do pacote (a mais próxima, acima deste arquivo, com package.json) nesse caso.
+ */
+function defaultMissingDependencies(): string | null {
+  try {
+    createRequire(import.meta.url).resolve('playwright/package.json');
+    return null;
+  } catch {
+    let dir = path.dirname(fileURLToPath(import.meta.url));
+    for (let d = dir; ; d = path.dirname(d)) {
+      if (fs.existsSync(path.join(d, 'package.json'))) return d;
+      if (path.dirname(d) === d) return dir;
+    }
+  }
 }
 
 const defaultRun: Run = (cmd, args) => {
@@ -114,10 +138,11 @@ export async function doctor(deps: DoctorDeps = {}): Promise<DoctorReport> {
   const nodeVersion = deps.nodeVersion ?? process.versions.node;
   const run = deps.run ?? defaultRun;
   const checks: DoctorCheck[] = [];
+  let folder: string | undefined;
   const add = (id: DoctorId, ok: boolean, need: string, found?: string) => {
     const c: DoctorCheck = { id, ok, need };
     if (found) c.found = found;
-    if (!ok) c.install = installHint(id, platform);
+    if (!ok) c.install = installHint(id, platform, folder);
     checks.push(c);
   };
 
@@ -132,13 +157,25 @@ export async function doctor(deps: DoctorDeps = {}): Promise<DoctorReport> {
     }
     add(id, !!found, `${id} no PATH`, found);
   }
-  let browser: string | null = null;
+  // sem o playwright não dá para testar o navegador: o item que falta é a instalação do pacote, não o Chrome
+  let missing: string | null = null;
   try {
-    browser = await (deps.launchBrowser ?? defaultLaunchBrowser)();
+    missing = (deps.missingDependencies ?? defaultMissingDependencies)();
   } catch {
-    browser = null;
+    missing = null;
   }
-  add('browser', !!browser, 'Chrome, Edge ou o Chromium do Playwright', browser ?? undefined);
+  if (missing) {
+    folder = missing;
+    add('dependencies', false, 'dependências do plugin (playwright) instaladas');
+  } else {
+    let browser: string | null = null;
+    try {
+      browser = await (deps.launchBrowser ?? defaultLaunchBrowser)();
+    } catch {
+      browser = null;
+    }
+    add('browser', !!browser, 'Chrome, Edge ou o Chromium do Playwright', browser ?? undefined);
+  }
 
   return { ok: checks.every((c) => c.ok), platform, checks };
 }

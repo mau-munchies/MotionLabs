@@ -19,4 +19,20 @@ if (indisponiveis.indexOf(comando) !== -1) {
   process.exit(1);
 }
 
-import('../dist/cli/index.mjs');
+// Uma pasta de marketplace local é carregada no lugar, sem `npm ci`: sem o playwright o servidor cairia com um erro
+// obscuro. Só os comandos que renderizam precisam dele (help, doctor, guide… funcionam sem).
+var precisaPlaywright = ['mcp', 'render', 'stills', 'review', 'storyboard'];
+if (precisaPlaywright.indexOf(comando) === -1) {
+  import('../dist/cli/index.mjs');
+} else {
+  import('node:module').then(function (m) {
+    try {
+      m.createRequire(import.meta.url).resolve('playwright/package.json');
+    } catch (e) {
+      var pasta = String(process.argv[1]).replace(/[\\/]bin[\\/][^\\/]*$/, '');
+      process.stderr.write('faltam as dependências do plugin: rode `npm ci --ignore-scripts` em ' + pasta + ' e reabra o Claude Code.\n');
+      process.exit(1);
+    }
+    return import('../dist/cli/index.mjs');
+  });
+}

@@ -1,7 +1,7 @@
 # Motionlabs — Formato do project.json — referência completa
 
 > Referência do guia para agentes. O núcleo (`docs/AGENT_GUIDE.md`, `motionlabs guide`, MCP `motion_guide`) traz o
-> fluxo obrigatório, as regras de qualidade e o formato essencial — leia-o antes. Leia esta referência quando for escrever ou editar o `project.json` à mão: todos os campos, tempo em frames/batidas, caminhos de propriedade para keyframes, expressões, trajetória curva, parenting/null, blend modes.
+> fluxo obrigatório, as regras de qualidade e o formato essencial — leia-o antes. Leia esta referência quando for escrever ou editar o `project.json` à mão: todos os campos, tempo em frames/batidas, caminhos de propriedade para keyframes, expressões, trajetória curva, parenting/null, blend modes, e checar a máquina (`doctor`: Node, ffmpeg, navegador).
 > Abrir: `motionlabs guide projeto` · MCP `motion_guide { "ref": "projeto" }` · `docs/guide/projeto.md`.
 
 ## Formato do `project.json`
@@ -181,3 +181,28 @@ Não é exportado para Lottie (há aviso); use vídeo para preservar o resultado
 Use `multiply` para sombras e texturas sobre fundo claro, `screen`/`add` para brilhos e luz sobre fundo escuro,
 `overlay` para granulado/textura. `add` soma **em luz linear** (como luz de verdade): vermelho + verde = amarelo, três
 luzes RGB se encontram em branco, e tons médios somam sem virar branco chapado (um `lighter` em sRGB estoura bem antes).
+
+## Checar a máquina (`doctor`)
+
+Antes do primeiro render da sessão (e sempre que um render falhar por ffmpeg ou navegador), confira o que o motor precisa:
+MCP `doctor` (só leitura, sem argumentos) ou `motionlabs doctor [--json]` (código 1 se falta algo). Ele checa, nesta ordem:
+
+| item | o que confere |
+|---|---|
+| `node` | Node 20.11 ou mais novo |
+| `ffmpeg` e `ffprobe` | os dois no `PATH` |
+| `browser` | Chrome, Edge ou o Chromium do Playwright abrem de verdade (headless) |
+| `dependencies` | só aparece no pacote do plugin quando falta o `npm ci`: o playwright não resolve, então o navegador nem é testado |
+
+Para cada item que falta, o `doctor` mostra o comando do sistema em que roda:
+
+| sistema | Node | ffmpeg / ffprobe | navegador |
+|---|---|---|---|
+| Windows | `winget install OpenJS.NodeJS.LTS` | `winget install --id Gyan.FFmpeg` | `winget install Google.Chrome` |
+| macOS | `brew install node` | `brew install ffmpeg` | `brew install --cask google-chrome` |
+| Linux | `sudo apt install nodejs npm` (precisa ≥ 20.11; se o apt trouxer versão velha, use nvm) | `sudo apt install ffmpeg` | `playwright install --with-deps chromium` |
+
+Regras para o agente: **o `doctor` nunca instala nada.** Se algo faltar, mostre à pessoa o comando que ele devolveu, peça para
+rodar, fechar e reabrir o Claude Code (ou o terminal, para o `PATH` valer) e **pare** — não tente contornar com outro render
+nem instalar por conta própria. Depois que ela disser que instalou, rode o `doctor` de novo; só avance com tudo `ok`.
+`render_video` sem ffmpeg e `render_stills` sem navegador já recusam com o mesmo comando e apontam o `doctor`.

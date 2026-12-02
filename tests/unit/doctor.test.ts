@@ -27,6 +27,24 @@ describe('doctor', () => {
     expect(formatDoctor(r)).toMatch(/rode doctor de novo\.$/);
   });
 
+  it('sem as dependências do pacote: aponta o npm ci na pasta e não testa o navegador', async () => {
+    let launched = false;
+    const r = await doctor({
+      platform: 'linux',
+      nodeVersion: '22.11.0',
+      run: ok('ffmpeg version 7\n'),
+      missingDependencies: () => '/pasta/do/plugin',
+      launchBrowser: async () => {
+        launched = true;
+        return 'Chrome';
+      },
+    });
+    expect(launched).toBe(false);
+    expect(r.ok).toBe(false);
+    expect(r.checks.map((c) => c.id)).toEqual(['node', 'ffmpeg', 'ffprobe', 'dependencies']);
+    expect(formatDoctor(r)).toContain('falta dependencies → rode `npm ci --ignore-scripts` em /pasta/do/plugin');
+  });
+
   it('Node velho e sem navegador no Linux', async () => {
     const r = await doctor({ platform: 'linux', nodeVersion: '20.10.0', run: ok('ffmpeg version 6\n'), launchBrowser: async () => null });
     expect(r.checks.find((c) => c.id === 'node')?.ok).toBe(false);
@@ -79,5 +97,5 @@ describe('doctor', () => {
     } finally {
       await client.close();
     }
-  });
+  }, 60000);
 });

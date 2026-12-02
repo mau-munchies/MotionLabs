@@ -109,7 +109,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   schema [saida.json]            JSON Schema do project.json
   doctor [--json]                confere Node, ffmpeg/ffprobe e navegador e mostra o comando de instalação do seu
                                  sistema (não instala nada; código 1 se falta algo)
-  guide [nome]                  imprime o guia para agentes: sem nome, o núcleo (leia inteiro); com nome, uma
+  guide [nome]                   imprime o guia para agentes: sem nome, o núcleo (leia inteiro); com nome, uma
                                  referência por tema (texto, composicao, camera-3d, modelo-3d, html, vetor, audio, catalogo, lint…;
                                  "guide lista" mostra todas)
   studio [--projects <pasta>] [--port 5173]   abre o editor visual

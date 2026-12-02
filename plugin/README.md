@@ -11,12 +11,33 @@ crítico trabalham em sequência, e sai um MP4 (anúncio, lançamento, Reels, te
 
 ## Instalar
 
+O caminho normal é pelo GitHub: o Claude Code clona o repositório e roda o `npm ci` sozinho.
+
 ```
 claude plugin marketplace add <dono>/motionlabs-plugin
 claude plugin install motionlabs@motionlabs
 ```
 
 Reabra o Claude Code depois de instalar.
+
+> Ainda não testado de ponta a ponta: este caminho exige que o repositório do pacote exista no GitHub, e criá-lo depende
+> do ok do responsável pelo projeto. O que foi testado é o pacote (`plugin:smoke`, `claude plugin validate --strict`) e a
+> instalação a partir de uma pasta local, abaixo.
+
+## Instalar de uma pasta local (teste)
+
+Uma pasta de marketplace local é carregada no lugar, **sem** `npm ci`: o plugin instala, mas o servidor MCP não sobe por
+faltar o `playwright`. Rode o `npm ci` na pasta antes (ele só baixa o que o `package-lock.json` lista):
+
+```
+cd <pasta-do-pacote> && npm ci --ignore-scripts
+claude plugin marketplace add <pasta-do-pacote> --scope local
+claude plugin install motionlabs@motionlabs --scope local
+```
+
+Sem o `npm ci`, o plugin avisa "faltam as dependências do plugin: rode npm ci --ignore-scripts em <pasta>"; o `doctor`
+dá a mesma indicação (item `dependencies`). Para desfazer: `claude plugin uninstall motionlabs@motionlabs --scope local` e
+`claude plugin marketplace remove motionlabs`.
 
 ## Primeiro vídeo
 
@@ -39,6 +60,8 @@ claude plugin update motionlabs@motionlabs
 - **As ferramentas do Motionlabs não aparecem**: o servidor não subiu. Rode `node --version`; sem Node ou abaixo de
   20.11, instale (`winget install OpenJS.NodeJS.LTS`, `brew install node` ou `sudo apt install nodejs npm`) e reabra o
   Claude Code.
+- **"faltam as dependências do plugin"**: a pasta do plugin não passou pelo `npm ci` (acontece ao instalar de uma pasta
+  local). Rode `npm ci --ignore-scripts` nela e reabra o Claude Code.
 - **Falta ffmpeg ou navegador**: rode o `doctor` e execute o comando que ele mostrar.
 - **`run`, `studio`, `serve` e `setup`**: não existem no plugin; tudo passa pelas ferramentas MCP.
 

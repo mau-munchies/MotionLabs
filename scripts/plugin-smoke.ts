@@ -2,7 +2,8 @@
 //   npm run plugin:smoke -- [pasta-do-pacote]        (padrão: ../Motionlabs-plugin)
 // Imprime uma linha por etapa, com o tempo, e sai com 1 na primeira falha. A pasta temporária é apagada no fim.
 //   A. cópia limpa do pacote em os.tmpdir() (sem node_modules em nenhum ancestral) + `npm ci` como o Claude Code faz;
-//   B. sem ferramentas de dev: `help` sem recompilar, e vite/tsx/react não resolvem a partir do pacote;
+//   B. sem ferramentas de dev: `help` sem recompilar, e vite/tsx/react não resolvem a partir do pacote; sem node_modules
+//      (pasta de marketplace local, sem `npm ci`) o `mcp` explica que falta o `npm ci` e o `doctor` reporta o mesmo item;
 //   C. MCP do pacote por stdio: ferramentas, doctor, project_create/write, render_stills, render_video de 2 s;
 //   D. sem ffmpeg no PATH: render_video recusa com o comando de instalação e o doctor aponta a falta.
 import { spawnSync } from 'node:child_process';
@@ -22,6 +23,8 @@ const tmp = path.join(fs.realpathSync(os.tmpdir()), `ml-plugin-smoke-${Date.now(
 const pkg = path.join(tmp, 'pkg');
 const work = path.join(tmp, 'trabalho');
 const clients: Client[] = [];
+/** stderr de cada servidor MCP que subimos: o pipe precisa ser lido (senão o filho pode travar) e é ele que explica uma falha */
+const serverErr: string[] = [];
 
 class Falha extends Error {}
 const fail = (msg: string): never => {
@@ -52,6 +55,10 @@ function cleanEnv(pathOverride?: string): Record<string, string> {
 
 async function connect(env: Record<string, string>): Promise<Client> {
   const transport = new StdioClientTransport({ command: process.execPath, args: [path.join(pkg, 'bin', 'motionlabs.mjs'), 'mcp'], cwd: work, env, stderr: 'pipe' });
+  const idx = serverErr.push('') - 1;
+  transport.stderr?.on('data', (d: Buffer) => {
+    serverErr[idx] = (serverErr[idx] + d.toString('utf8')).slice(-4000);
+  });
   const client = new Client({ name: 'plugin-smoke', version: '1.0.0' });
   clients.push(client);
   await client.connect(transport);
@@ -120,6 +127,20 @@ async function main() {
     const r = spawnSync(process.execPath, [path.join(bare, 'bin', 'motionlabs.mjs'), '--help'], { cwd: work, encoding: 'utf8', env: cleanEnv() });
     check(r.status === 0, `--help sem node_modules saiu com ${r.status}: ${r.stderr}`);
     check(/motionlabs/i.test(r.stdout), 'help não imprimiu o uso');
+    fs.rmSync(bare, { recursive: true, force: true });
+  });
+
+  await step('B4 sem node_modules: mcp e doctor dizem para rodar npm ci', () => {
+    const bare = path.join(tmp, 'sem-dependencias');
+    fs.cpSync(pkg, bare, { recursive: true, filter: (p) => path.basename(p) !== 'node_modules' });
+    const run = (cmd: string) => spawnSync(process.execPath, [path.join(bare, 'bin', 'motionlabs.mjs'), cmd], { cwd: work, encoding: 'utf8', env: cleanEnv(), timeout: 60_000 });
+    const mcp = run('mcp');
+    check(mcp.status === 1, `mcp sem dependências saiu com ${mcp.status} (esperado 1): ${mcp.stderr}`);
+    check(/faltam as dependências do plugin: rode `npm ci --ignore-scripts` em /.test(mcp.stderr) && mcp.stderr.includes(bare), `mensagem do mcp sem o npm ci e a pasta:\n${mcp.stderr}`);
+    check(!/Cannot find package/.test(mcp.stderr), `o mcp ainda mostra o erro obscuro:\n${mcp.stderr}`);
+    const doc = run('doctor');
+    check(doc.status === 1, `doctor sem dependências saiu com ${doc.status} (esperado 1):\n${doc.stdout}${doc.stderr}`);
+    check(/falta dependencies → rode `npm ci --ignore-scripts` em /.test(doc.stdout) && doc.stdout.includes(bare), `doctor sem o item de dependências:\n${doc.stdout}${doc.stderr}`);
     fs.rmSync(bare, { recursive: true, force: true });
   });
 
@@ -192,6 +213,8 @@ try {
   await main();
 } catch (e) {
   console.error(`\nFALHOU: ${e instanceof Error ? e.message : e}`);
+  const err = serverErr.map((t) => t.trim()).filter(Boolean).join('\n---\n');
+  if (err) console.error(`\nstderr do servidor MCP:\n${err}`);
   code = 1;
 } finally {
   for (const c of clients) await c.close().catch(() => undefined);
