@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   RenderError,
@@ -7,9 +8,13 @@ import {
   renderNeedBytes,
   watchStall,
 } from '../../src/node/renderFailure';
+import { installHint } from '../../src/node/doctor';
 import { estimateRenderBytes } from '../../server/formats';
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('falhas de render classificadas', () => {
   it('classifica erros de fs e stderr do ffmpeg', () => {
@@ -29,7 +34,7 @@ describe('falhas de render classificadas', () => {
     expect(c('o processo não pode acessar o arquivo: The process cannot access, being used by another process').code).toBe('file_locked');
     expect(c('EPERM: x', { code: 'EPERM' }).code).toBe('no_permission');
     expect(c('ffmpeg não foi encontrado no PATH.\nInstale com: x')).toMatchObject({ code: 'ffmpeg_missing', phrase: 'ffmpeg não foi encontrado no PATH.' });
-    expect(c('ffmpeg não foi encontrado no PATH.').action).toContain('Gyan.FFmpeg');
+    expect(c('ffmpeg não foi encontrado no PATH.').action).toBe(installHint('ffmpeg'));
     expect(c('x', { log: 'Encoder libvpx-vp9 not found' }).code).toBe('encoder_missing');
     expect(c("ENOENT: no such file or directory, open 'a.png'", { code: 'ENOENT' })).toMatchObject({ code: 'missing_file', phrase: 'um arquivo que o render usa sumiu' });
     expect(c('Não foi possível abrir um Chromium headless.\nx').code).toBe('browser_missing');
@@ -71,7 +76,7 @@ describe('estimativa e checagem de disco', () => {
       .toThrow('espaço insuficiente em C:/x: o render precisa de ~171 MB e há 100 MB livres');
     expect(() => diskPreflight('C:/x/v.mp4', 179_083_264, () => 200 * 2 ** 20)).not.toThrow();
     expect(() => diskPreflight('C:/x/v.mp4', 179_083_264, () => null)).not.toThrow();
-    try { diskPreflight('C:/x/v.mp4', 179_083_264, () => 1); } catch (e) { expect((e as { code?: string }).code).toBe('ENOSPC'); }
+    expect(() => diskPreflight('C:/x/v.mp4', 179_083_264, () => 1)).toThrow(expect.objectContaining({ code: 'ENOSPC' }));
     expect(classifyRenderFailure({ message: 'espaço insuficiente em C:/x: …', code: 'ENOSPC' }).phrase).toMatch(/^espaço insuficiente/);
   });
 
@@ -82,9 +87,12 @@ describe('estimativa e checagem de disco', () => {
     expect(estimateRenderBytes('gif', s)).toBeLessThan(estimateRenderBytes('mp4', s));
   });
 
-  it('freeBytes acha o ancestral que existe (número positivo)', () => {
+  it('freeBytes acha o ancestral que existe e devolve null se statfs falha', () => {
     expect(freeBytes(process.cwd() + '/nao/existe/ainda')).toBeGreaterThan(0);
-    expect(freeBytes('\0')).toBeNull();
+    vi.spyOn(fs, 'statfsSync').mockImplementation(() => {
+      throw new Error('boom');
+    });
+    expect(freeBytes(process.cwd())).toBeNull();
   });
 });
 

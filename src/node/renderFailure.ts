@@ -43,7 +43,7 @@ export function classifyRenderFailure(e: { message: string; code?: string; log?:
       'libere espaço nesse disco ou passe out numa pasta de outro disco (o arquivo parcial foi apagado)',
     );
   }
-  if (code === 'EBUSY' || has(/\bEBUSY\b|resource busy or locked|being used by another process/i) || ((code === 'EPERM' || has(/\bEPERM\b/)) && /rename/.test(text))) {
+  if (code === 'EBUSY' || has(/\bEBUSY\b|resource busy or locked|being used by another process/i) || ((code === 'EPERM' || has(/\bEPERM\b/)) && /rename/.test(msg))) {
     return make('file_locked', 'o arquivo de saída está aberto em outro programa (player, editor, antivírus)', 'feche o arquivo e renderize de novo, ou passe outro out');
   }
   if (code === 'EACCES' || code === 'EPERM' || has(/\bEACCES\b|\bEPERM\b|Permission denied|operation not permitted/i)) {
