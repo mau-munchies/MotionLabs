@@ -1,6 +1,7 @@
 // O Studio acompanha o project.json do projeto salvo que está aberto: quando um agente (MCP/CLI) grava por fora, o
 // editor recarrega — ou, se há alterações não salvas, avisa e deixa o humano escolher. Nada se perde em silêncio.
 import { create } from 'zustand';
+import type { ActivityEvent } from '../model/agentActivity';
 import type { Project } from '../model/schema';
 import { useEditor } from '../state/store';
 import { api } from './api';
@@ -151,7 +152,7 @@ export async function restoreEntry(id: string): Promise<boolean> {
 }
 
 /** Conecta ao vigia do servidor para a pasta aberta; reconecta sozinho. Devolve a função que desconecta. */
-export function connectWatch(dir: string, onChange: () => void): () => void {
+export function connectWatch(dir: string, onChange: () => void, onActivity?: (events: ActivityEvent[]) => void): () => void {
   let ws: WebSocket | null = null;
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -160,7 +161,9 @@ export function connectWatch(dir: string, onChange: () => void): () => void {
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/watch?dir=${encodeURIComponent(dir)}`);
     ws.onmessage = (ev) => {
       try {
-        if (JSON.parse(String(ev.data)).type === 'changed') onChange();
+        const msg = JSON.parse(String(ev.data));
+        if (msg.type === 'changed') onChange();
+        else if (msg.type === 'activity' && Array.isArray(msg.events)) onActivity?.(msg.events);
       } catch {
         /* mensagem desconhecida */
       }

@@ -125,3 +125,82 @@ export function splitSessions(events: ActivityEvent[], gapMs: number = SESSION_G
   }
   return sessions;
 }
+
+// ---------- Estado do agente (derivado dos eventos; `now` sempre vem de fora) ----------
+
+export type AgentState = 'idle' | 'reading' | 'writing' | 'rendering';
+
+/** Quantos eventos o Studio guarda em memória. */
+export const ACTIVITY_MEMORY = 500;
+
+const ageOf = (e: ActivityEvent, now: number): number => now - Date.parse(e.at);
+const orphanLimit = (kind: ActivityKind): number => (kind === 'render' ? ORPHAN_RENDER_MS : ORPHAN_MS);
+
+/** Estado que cada `kind` produz; pergunta ao humano conta como leitura. */
+const STATE_OF: Record<ActivityKind, Exclude<AgentState, 'idle'>> = { read: 'reading', ask: 'reading', render: 'rendering', write: 'writing' };
+const STRENGTH: Record<AgentState, number> = { idle: 0, reading: 1, rendering: 2, writing: 3 };
+
+/**
+ * Chamadas em andamento: `start` sem `end` (o end pode vir antes na lista), com idade menor que 30 s (15 min se `render`) —
+ * passado disso a chamada é tratada como órfã (o processo do agente morreu). Um `end` sem `start` (project_create) nunca abre nada.
+ */
+export function openCalls(events: ActivityEvent[], now: number): ActivityEvent[] {
+  const ended = new Set<string>();
+  for (const e of events) if (e.phase === 'end') ended.add(e.call);
+  return events.filter((e) => e.phase === 'start' && !ended.has(e.call) && ageOf(e, now) < orphanLimit(e.kind));
+}
+
+/** O evento mais novo (empate: o que vem depois na lista) que passa em `keep`. */
+function newest(events: ActivityEvent[], keep: (e: ActivityEvent) => boolean = () => true): ActivityEvent | null {
+  let best: ActivityEvent | null = null;
+  let bestAt = -Infinity;
+  for (const e of events) {
+    if (!keep(e)) continue;
+    const t = Date.parse(e.at);
+    if (t >= bestAt) {
+      best = e;
+      bestAt = t;
+    }
+  }
+  return best;
+}
+
+export function deriveAgentState(events: ActivityEvent[], now: number): { state: AgentState; target: ActivityTarget | null; lastAt: number | null; sessionOpen: boolean } {
+  const last = newest(events);
+  const lastAt = last ? Date.parse(last.at) : null;
+  let state: AgentState = 'idle';
+  for (const e of openCalls(events, now)) if (STRENGTH[STATE_OF[e.kind]] > STRENGTH[state]) state = STATE_OF[e.kind];
+  if (state === 'idle' && last && ageOf(last, now) < IDLE_AFTER_MS) state = STATE_OF[last.kind];
+  return {
+    state,
+    target: newest(events, (e) => !!e.target)?.target ?? null,
+    lastAt,
+    sessionOpen: lastAt !== null && now - lastAt < SESSION_GAP_MS,
+  };
+}
+
+/**
+ * Onde o cursor do agente aparece: a camada do evento mais novo com `target.layerId`, enquanto a chamada dele está aberta
+ * ou até 1,5 s depois do `end`; senão `null`.
+ */
+export function cursorTarget(events: ActivityEvent[], now: number): ActivityTarget | null {
+  const e = newest(events, (x) => !!x.target?.layerId);
+  if (!e) return null;
+  const end = newest(events, (x) => x.phase === 'end' && x.call === e.call);
+  const visible = end ? ageOf(end, now) <= CURSOR_LINGER_MS : ageOf(e, now) < orphanLimit(e.kind);
+  return visible ? e.target! : null;
+}
+
+/** Junta lotes sem repetir (call + phase; fica o que já estava), em ordem de `at`, só os últimos `ACTIVITY_MEMORY`. */
+export function mergeEvents(a: ActivityEvent[], b: ActivityEvent[]): ActivityEvent[] {
+  const seen = new Set<string>();
+  const out: ActivityEvent[] = [];
+  for (const e of [...a, ...b]) {
+    const key = `${e.call}\u0000${e.phase}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(e);
+  }
+  out.sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
+  return out.length > ACTIVITY_MEMORY ? out.slice(-ACTIVITY_MEMORY) : out;
+}
