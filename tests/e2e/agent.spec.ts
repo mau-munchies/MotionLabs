@@ -277,3 +277,14 @@ test('MCP: components — list, preview an inline definition, add with an instan
   }
   expect(cliJson('validate', dir)).toEqual({ ok: true });
 });
+
+test('CLI render: grava o meta; repetido sem mudança não renderiza; --force refaz', async () => {
+  test.setTimeout(240_000);
+  const dir = path.join(tmp(), 'meta.motion');
+  cliJson('init', dir, '--aspect', '16:9', '--duration', '1');
+  const out = path.join(dir, 'exports', 'v.mp4'); expect(cliJson('render', dir, out).outPath).toBe(out);
+  expect(fs.readdirSync(path.join(dir, '.motionlabs', 'renders')).filter((f) => f.endsWith('.meta.json'))).toHaveLength(1);
+  const t0 = Date.now(); expect(cliJson('render', dir, out)).toMatchObject({ upToDate: true, outPath: out, status: 'done' });
+  expect(Date.now() - t0).toBeLessThan(15_000); // sem abrir navegador
+  expect(cli('render', dir, out, '--force')).toContain('MP4 (H.264):');
+});

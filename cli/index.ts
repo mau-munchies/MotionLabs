@@ -111,6 +111,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
                                  mantém o alfa); gif = otimizado (--fps 15 --width 480 por padrão)
       --concurrency <n>          páginas renderizando em paralelo (padrão: metade dos núcleos, até 4)
       --no-check                 não roda o check no MP4 que saiu (por padrão o render termina com o resultado dele)
+      --force                    renderiza mesmo se nada mudou desde o último render (por padrão ele só avisa que está atualizado)
   check <mp4|pasta>              confere TODOS os quadros do MP4 só com ffmpeg: tela vazia, imagem congelada, trecho sem nada novo,
                                  saltos, tremidas, fundo que pisca, som fora de lugar e volume — ok | note | fix, com o instante
       --dir <pasta>              (com um .mp4) o projeto: confere os cortes de cena e se o MP4 ainda vale
@@ -959,10 +960,27 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       if (args[1] && format !== 'png' && path.extname(args[1]).toLowerCase() !== FORMAT_INFO[format].ext) {
         console.error(`Aviso: o formato ${format} grava ${FORMAT_INFO[format].ext}, mas a saída termina em ${path.extname(args[1]) || '(sem extensão)'} — use --format ou ajuste a extensão.`);
       }
+      // nada mudou desde o último render deste arquivo: não abre navegador nem ffmpeg (--force refaz)
+      const info = FORMAT_INFO[format];
+      const gifOpts = format === 'gif' ? { gif: { fps: num(o.fps), width: num(o.width) } } : {};
+      if (!o.force) {
+        try {
+          const { renderStatus } = await import('../src/node/renderMeta');
+          const st = renderStatus(dir, path.resolve(target), {
+            format, transparent: info.alpha === 'always' || (info.alpha === 'optional' && !!o.transparent), ...gifOpts,
+          });
+          if (st.state === 'current' && st.meta) {
+            out(json, `Já está renderizado e atualizado: ${path.resolve(target)} (nada mudou desde o último render; --force refaz)`, { upToDate: true, outPath: path.resolve(target), ...st.meta });
+            return;
+          }
+        } catch {
+          /* project.json inválido ou meta ilegível: segue e o render diz o que houver */
+        }
+      }
       const { loudnessLine, renderVideo } = await import('../src/node/engine');
       const r = await renderVideo(dir, target, json ? undefined : progress, {
         concurrency: num(o.concurrency), format, transparent: !!o.transparent,
-        ...(format === 'gif' ? { gif: { fps: num(o.fps), width: num(o.width) } } : {}),
+        ...gifOpts,
       });
       if (!json && tty) process.stderr.write('\n');
       if (!json) for (const w of r.warnings) console.error(`Aviso: ${w}`);

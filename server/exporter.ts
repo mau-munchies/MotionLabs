@@ -11,7 +11,8 @@ import { parseProject, type Project } from '../src/model/schema';
 import AdmZip from 'adm-zip';
 import { audioMix, loudnessMeasureArgs, parseLoudnorm, withLoudnorm, type AudioMix } from '../src/audio/mix';
 import { activeRegion, peakTime } from '../src/audio/envelope';
-import { FORMAT_INFO, ffmpegArgs, frameSize, isExportFormat, outputFrameCount, type ExportFormat } from './formats';
+import { FORMAT_INFO, estimateRenderBytes, ffmpegArgs, frameSize, isExportFormat, outputFrameCount, type ExportFormat } from './formats';
+import { classifyRenderFailure, diskPreflight, renderNeedBytes, watchStall, type RenderFailure } from '../src/node/renderFailure';
 import { probeDuration, audioFileProblem, analyzeFile, readAnalysis } from '../src/audio/decode';
 
 export type JobState = 'starting' | 'rendering' | 'encoding' | 'done' | 'error' | 'cancelled';
@@ -25,6 +26,12 @@ export interface Job {
   frame: number;
   total: number;
   error?: string;
+  /** errno of the failure (ENOSPC, EBUSY…), when it came from the file system */
+  errorCode?: string;
+  /** the failure explained (code, reason, what to do) */
+  failure?: RenderFailure;
+  /** seconds without a new frame before the render is called stalled */
+  stallSec: number;
   startedAt: number;
   ffmpeg?: ChildProcessWithoutNullStreams;
   browser?: Browser;
@@ -68,6 +75,7 @@ export function publicJob(j: Job) {
     frame: j.frame,
     total: j.total,
     error: j.error,
+    failure: j.failure,
     warnings: j.warnings,
     format: j.format,
     outPath: j.outPath,
@@ -113,6 +121,8 @@ export interface JobOptions {
   /** png only (the alpha formats are always transparent) */
   transparent?: boolean;
   gif?: { fps?: number; width?: number };
+  /** seconds without a new frame before the render is called stalled (default 180) */
+  stallSec?: number;
 }
 
 export function createJob(projectData: unknown, dir: string, outPath: string, opts: JobOptions = {}): Job {
@@ -132,6 +142,7 @@ export function createJob(projectData: unknown, dir: string, outPath: string, op
     frame: 0,
     total: Math.max(1, Math.round(durationSec * fps)),
     startedAt: Date.now(),
+    stallSec: opts.stallSec ?? 180,
     ffmpegLog: '',
     concurrency: Math.max(1, Math.min(16, Math.round(opts.concurrency ?? defaultConcurrency()))),
     pending: new Map(),
@@ -155,6 +166,7 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
     if (!ff.ok) throw new Error(ffmpegMissingMessage(job.dir));
     const { width, height, fps } = job.project.settings;
     fs.mkdirSync(path.dirname(job.outPath), { recursive: true });
+    diskPreflight(job.outPath, renderNeedBytes(estimateRenderBytes(job.format, { width, height, fps, durationSec: job.project.settings.durationSec, gif: job.gif })));
     const info = FORMAT_INFO[job.format];
     // png: frames go to a folder, zipped (or renamed) at the end; the rest: one partial file
     const sequence = job.format === 'png';
@@ -199,18 +211,27 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
     const workers = Math.min(job.concurrency, job.total);
     job.workers = workers;
     advance(job, 'rendering');
-    await Promise.all(
-      Array.from({ length: workers }, async (_, k) => {
-        const context = await job.browser!.newContext({ viewport: { width: 640, height: 360 } });
-        const page = await context.newPage();
-        page.on('pageerror', (e) => {
-          if (e.stack?.includes('@vite/client')) return; // dev-server noise, not a render failure
-          job.finish?.(new Error(`Erro na página de render: ${e.message}`));
-        });
-        await page.goto(`${baseUrl}/render.html?job=${job.id}&worker=${k}&workers=${workers}`);
-      }),
+    const stopWatch = watchStall(
+      () => job.frame,
+      job.stallSec * 1000,
+      () => job.finish?.(new Error(`travou: nenhum quadro novo em ${job.stallSec} s (parou no quadro ${job.frame}/${job.total})`)),
     );
-    await finished;
+    try {
+      await Promise.all(
+        Array.from({ length: workers }, async (_, k) => {
+          const context = await job.browser!.newContext({ viewport: { width: 640, height: 360 } });
+          const page = await context.newPage();
+          page.on('pageerror', (e) => {
+            if (e.stack?.includes('@vite/client')) return; // dev-server noise, not a render failure
+            job.finish?.(new Error(`Erro na página de render: ${e.message}`));
+          });
+          await page.goto(`${baseUrl}/render.html?job=${job.id}&worker=${k}&workers=${workers}`);
+        }),
+      );
+      await finished;
+    } finally {
+      stopWatch();
+    }
 
     advance(job, 'encoding');
     await job.browser.close().catch(() => undefined);
@@ -243,6 +264,8 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
     if (job.state !== 'cancelled') {
       job.state = 'error';
       job.error = (e as Error).message;
+      job.errorCode = (e as NodeJS.ErrnoException).code;
+      job.failure = classifyRenderFailure({ message: job.error, code: job.errorCode, log: job.ffmpegLog });
     }
     job.endedAt = Date.now();
     await cleanup(job);
