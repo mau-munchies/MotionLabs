@@ -42,6 +42,10 @@ export const startEngine = () => engineCall(async () => (await engine()).startEn
 export const stopEngine = () => stopEngineIfLoaded();
 export { stillTimes, type StillsOptions } from './engineState';
 export type { StillsResult, RenderResult } from './engine';
+// o export em dia: o meta de cada render (`.motionlabs/renders/`) e a impressão digital do projeto, falhas classificadas e a linha de reaproveitamento
+export { renderStatus, renderFingerprint, lastRenderMeta, type RenderMeta, type RenderOpts, type RenderState } from './renderMeta';
+export { classifyRenderFailure, RenderError, type RenderFailCode, type RenderFailure } from './renderFailure';
+export { reusedLine } from './reusedLine';
 import { engineCall, stopEngineIfLoaded } from './engineState';
 export * from '../sdk';
 export { ensureVideoFrames, prepareVideoFrames, probeVideo, videoFrameFile } from './video';

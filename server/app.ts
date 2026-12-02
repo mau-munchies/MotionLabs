@@ -6,7 +6,7 @@ import type { Server } from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { WebSocketServer } from 'ws';
-import { cancelJob, createJob, ffmpegAvailable, getJob, publicJob, runJob, acceptFrame } from './exporter';
+import { cancelJob, createJob, ffmpegAvailable, getJob, publicJob, runJob, acceptFrame, repeatRuns } from './exporter';
 import { FORMAT_INFO, isExportFormat, type ExportFormat } from './formats';
 import { randomUUID } from 'node:crypto';
 import { readLottieFile } from '../src/node/dotLottie';
@@ -228,7 +228,7 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
       ? path.resolve(req.body.outPath)
       : path.join(exportsDir(), `${safeName(project?.name ?? 'video')}-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}${FORMAT_INFO[isExportFormat(req.body.format) ? (req.body.format as ExportFormat) : 'mp4'].ext}`);
     const format = req.body.format ?? 'mp4';
-    const job = createJob(project, dir, outPath, { format, transparent: !!req.body.transparent, gif: req.body.gif });
+    const job = createJob(project, dir, outPath, { format, transparent: !!req.body.transparent, gif: req.body.gif, dedup: req.body.dedup !== false, draft: req.body.draft === true });
     runJob(job, opts.baseUrl()).catch((e) => console.error('export failed:', e));
     res.json(publicJob(job));
   }));
@@ -248,7 +248,9 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
   app.get('/api/jobs/:id/input', h((req, res) => {
     const job = jobOr404(String(req.params.id));
     // pixels: what the page sends per frame; transparent: skip the background (alpha formats, png with alpha)
-    res.json({ project: job.project, dir: job.dir, pixels: FORMAT_INFO[job.format].pixels, transparent: job.transparent });
+    // repeats: frame ranges identical to the previous one — the page skips them (the server writes the previous frame again)
+    // width/height/scale: the size of the frames to send (a draft is smaller than the project: renderFrame draws at that scale)
+    res.json({ project: job.project, dir: job.dir, pixels: FORMAT_INFO[job.format].pixels, transparent: job.transparent, repeats: repeatRuns(job.repeats), width: job.size.width, height: job.size.height, scale: job.scale });
   }));
   app.post('/api/jobs/:id/done', h((req, res) => {
     const job = jobOr404(String(req.params.id));

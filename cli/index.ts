@@ -116,7 +116,10 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
                                  png = sequência em .zip (ou pasta, se a saída não terminar em .zip; --transparent
                                  mantém o alfa); gif = otimizado (--fps 15 --width 480 por padrão)
       --concurrency <n>          páginas renderizando em paralelo (padrão: metade dos núcleos, até 4)
+      --draft                    rascunho: metade da resolução e do fps, encode rápido, só mp4 (grava <nome>.draft.mp4 ao lado do final)
+      --no-dedup                 desenha todos os quadros (diagnóstico: por padrão os quadros idênticos ao anterior são só repetidos)
       --no-check                 não roda o check no MP4 que saiu (por padrão o render termina com o resultado dele)
+      --force                    renderiza mesmo se nada mudou desde o último render (por padrão ele só avisa que está atualizado)
   check <mp4|pasta>              confere TODOS os quadros do MP4 só com ffmpeg: tela vazia, imagem congelada, trecho sem nada novo,
                                  saltos, tremidas, fundo que pisca, som fora de lugar e volume — ok | note | fix, com o instante
       --dir <pasta>              (com um .mp4) o projeto: confere os cortes de cena e se o MP4 ainda vale
@@ -231,6 +234,8 @@ async function main() {
       division: { type: 'string' },
       'no-ripple': { type: 'boolean', default: false },
       'no-check': { type: 'boolean', default: false },
+      'no-dedup': { type: 'boolean', default: false },
+      draft: { type: 'boolean', default: false },
       start: { type: 'string' },
       end: { type: 'string' },
       render: { type: 'boolean', default: false },
@@ -1034,8 +1039,6 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
 
     case 'render': {
       const dir = resolveProjectDir(need(0, 'a pasta do projeto'));
-      const fmt = isExportFormat(o.format) ? o.format : 'mp4';
-      const target = args[1] ?? path.join(dir, 'exports', `${path.basename(dir).replace(/\.motion$/, '')}${fmt === 'png' ? '-png' : ''}${FORMAT_INFO[fmt].ext}`);
       // a terminal gets a live counter; a pipe or log file gets one line every 10% (no wall of \r)
       const tty = process.stderr.isTTY;
       let lastStep = -1;
@@ -1054,10 +1057,34 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       if (args[1] && format !== 'png' && path.extname(args[1]).toLowerCase() !== FORMAT_INFO[format].ext) {
         console.error(`Aviso: o formato ${format} grava ${FORMAT_INFO[format].ext}, mas a saída termina em ${path.extname(args[1]) || '(sem extensão)'} — use --format ou ajuste a extensão.`);
       }
-      const { loudnessLine, renderVideo } = await import('../src/node/engine');
+      // --draft: metade da resolução e do fps, encode rápido — só mp4, e por padrão grava ao lado do final (<nome>.draft.mp4)
+      if (o.draft && format !== 'mp4') {
+        console.error('Recusado: draft só sai em mp4');
+        process.exitCode = 2;
+        return;
+      }
+      const target = args[1] ?? path.join(dir, 'exports', `${path.basename(dir).replace(/\.motion$/, '')}${format === 'png' ? '-png' : o.draft ? '.draft' : ''}${FORMAT_INFO[format].ext}`);
+      // nada mudou desde o último render deste arquivo: não abre navegador nem ffmpeg (--force refaz)
+      const info = FORMAT_INFO[format];
+      const gifOpts = format === 'gif' ? { gif: { fps: num(o.fps), width: num(o.width) } } : {};
+      if (!o.force) {
+        try {
+          const { renderStatus } = await import('../src/node/renderMeta');
+          const st = renderStatus(dir, path.resolve(target), {
+            format, transparent: info.alpha === 'always' || (info.alpha === 'optional' && !!o.transparent), draft: !!o.draft, ...gifOpts,
+          });
+          if (st.state === 'current' && st.meta) {
+            out(json, `Já está renderizado e atualizado: ${path.resolve(target)} (nada mudou desde o último render; --force refaz)`, { upToDate: true, outPath: path.resolve(target), ...st.meta });
+            return;
+          }
+        } catch {
+          /* project.json inválido ou meta ilegível: segue e o render diz o que houver */
+        }
+      }
+      const { loudnessLine, renderVideo, reusedLine } = await import('../src/node/engine');
       const r = await renderVideo(dir, target, json ? undefined : progress, {
-        concurrency: num(o.concurrency), format, transparent: !!o.transparent,
-        ...(format === 'gif' ? { gif: { fps: num(o.fps), width: num(o.width) } } : {}),
+        concurrency: num(o.concurrency), format, transparent: !!o.transparent, dedup: !o['no-dedup'], draft: !!o.draft,
+        ...gifOpts,
       });
       if (!json && tty) process.stderr.write('\n');
       if (!json) for (const w of r.warnings) console.error(`Aviso: ${w}`);
@@ -1075,7 +1102,7 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
           checkedText = `\nvideo_check: não rodou (${(e as Error).message.split('\n')[0]})`;
         }
       }
-      out(json, `${FORMAT_INFO[format].label}: ${r.outPath} (${r.width}×${r.height}, ${r.durationSec}s, ${r.frames} frames, ${r.seconds.toFixed(1)}s)${lufs}${checkedText}`, checked ? { ...r, check: checked } : r);
+      out(json, `${FORMAT_INFO[format].label}: ${r.outPath} (${r.width}×${r.height}, ${r.durationSec}s, ${r.frames} frames, ${r.seconds.toFixed(1)}s)${lufs}${checkedText}${reusedLine(r) ? `\n${reusedLine(r)}` : ''}`, checked ? { ...r, check: checked } : r);
       return;
     }
 

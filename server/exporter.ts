@@ -11,7 +11,10 @@ import { parseProject, type Project } from '../src/model/schema';
 import AdmZip from 'adm-zip';
 import { audioMix, loudnessMeasureArgs, parseLoudnorm, withLoudnorm, type AudioMix } from '../src/audio/mix';
 import { activeRegion, peakTime } from '../src/audio/envelope';
-import { FORMAT_INFO, ffmpegArgs, frameSize, isExportFormat, outputFrameCount, type ExportFormat } from './formats';
+import { FORMAT_INFO, draftSettings, estimateRenderBytes, ffmpegArgs, frameSize, isExportFormat, outputFrameCount, type ExportFormat } from './formats';
+import { classifyRenderFailure, diskPreflight, renderNeedBytes, stallSeconds, watchStall, type RenderFailure } from '../src/node/renderFailure';
+import { staticFrameRuns } from '../src/model/staticFrames';
+import { animatedAssetIds } from '../src/node/animatedAssets';
 import { probeDuration, audioFileProblem, analyzeFile, readAnalysis } from '../src/audio/decode';
 
 export type JobState = 'starting' | 'rendering' | 'encoding' | 'done' | 'error' | 'cancelled';
@@ -25,6 +28,12 @@ export interface Job {
   frame: number;
   total: number;
   error?: string;
+  /** errno of the failure (ENOSPC, EBUSY…), when it came from the file system */
+  errorCode?: string;
+  /** the failure explained (code, reason, what to do) */
+  failure?: RenderFailure;
+  /** seconds without a new frame before the render is called stalled */
+  stallSec: number;
   startedAt: number;
   ffmpeg?: ChildProcessWithoutNullStreams;
   browser?: Browser;
@@ -51,8 +60,29 @@ export interface Job {
   format: ExportFormat;
   transparent: boolean;
   gif?: { fps?: number; width?: number };
+  /** the draft preset (mp4): half the resolution, reduced fps, fast encode */
+  draft: boolean;
+  /** size of the frames the pages send and the file holds (the project's, or the draft's) */
+  size: { width: number; height: number };
+  /** renderFrame scale of those frames (1, or the draft's) */
+  scale: number;
   /** file (or folder, for png) being written; removed on failure/cancel */
   partial?: string;
+  /** frames identical to the previous one (staticFrameRuns): the pages skip them and the previous frame is written again */
+  repeats: Set<number>;
+  /** the last frame written to ffmpeg (what a repeated frame writes again) */
+  last?: Buffer;
+}
+
+/** Inclusive `[from, to]` ranges of a set of frame indexes. */
+export function repeatRuns(set: ReadonlySet<number>): [number, number][] {
+  const runs: [number, number][] = [];
+  for (const i of [...set].sort((a, b) => a - b)) {
+    const last = runs[runs.length - 1];
+    if (last && last[1] === i - 1) last[1] = i;
+    else runs.push([i, i]);
+  }
+  return runs;
 }
 
 const jobs = new Map<string, Job>();
@@ -68,7 +98,10 @@ export function publicJob(j: Job) {
     frame: j.frame,
     total: j.total,
     error: j.error,
+    failure: j.failure,
     warnings: j.warnings,
+    /** frames written again from the previous one instead of drawn */
+    reused: j.repeats.size,
     format: j.format,
     outPath: j.outPath,
     elapsedSec: ((j.endedAt ?? Date.now()) - j.startedAt) / 1000,
@@ -113,6 +146,27 @@ export interface JobOptions {
   /** png only (the alpha formats are always transparent) */
   transparent?: boolean;
   gif?: { fps?: number; width?: number };
+  /** seconds without a new frame before the render is called stalled (default 180; env MOTIONLABS_STALL_SEC) */
+  stallSec?: number;
+  /** reuse frames that come out identical to the previous one (default true; false = draw every frame) */
+  dedup?: boolean;
+  /** rascunho: só mp4 — metade da resolução, fps reduzido, encode rápido */
+  draft?: boolean;
+}
+
+/**
+ * Frame indexes to write again instead of drawing. Empty when it is off or when anything looks doubtful: reuse must
+ * never change a pixel, so an error here means "draw everything".
+ */
+function repeatsOf(project: Project, dir: string, opts: JobOptions): Set<number> {
+  const set = new Set<number>();
+  if (opts.dedup === false) return set;
+  try {
+    for (const [from, to] of staticFrameRuns(project, animatedAssetIds(project, dir))) for (let i = from; i <= to; i++) if (i > 0) set.add(i);
+  } catch {
+    set.clear();
+  }
+  return set;
 }
 
 export function createJob(projectData: unknown, dir: string, outPath: string, opts: JobOptions = {}): Job {
@@ -123,6 +177,10 @@ export function createJob(projectData: unknown, dir: string, outPath: string, op
   normalizeProject(project); // durations are derived from the scenes; never trust the client's copy
   const { width, height, fps, durationSec } = project.settings;
   if (width % 2 || height % 2) throw new Error('Largura e altura precisam ser números pares para exportar H.264.');
+  if (opts.draft && format !== 'mp4') throw new Error('draft só sai em mp4');
+  // the draft's frame rate replaces the project's in the job's copy (frames, repeats and the page all follow it)
+  const d = opts.draft ? draftSettings({ width, height, fps }) : null;
+  if (d) project.settings.fps = d.fps;
   const job: Job = {
     id: randomUUID(),
     project,
@@ -130,8 +188,9 @@ export function createJob(projectData: unknown, dir: string, outPath: string, op
     outPath: path.resolve(outPath),
     state: 'starting',
     frame: 0,
-    total: Math.max(1, Math.round(durationSec * fps)),
+    total: Math.max(1, Math.round(durationSec * project.settings.fps)),
     startedAt: Date.now(),
+    stallSec: opts.stallSec ?? stallSeconds(),
     ffmpegLog: '',
     concurrency: Math.max(1, Math.min(16, Math.round(opts.concurrency ?? defaultConcurrency()))),
     pending: new Map(),
@@ -142,6 +201,10 @@ export function createJob(projectData: unknown, dir: string, outPath: string, op
     format,
     transparent: info.alpha === 'always' || (info.alpha === 'optional' && !!opts.transparent),
     ...(opts.gif ? { gif: opts.gif } : {}),
+    draft: !!d,
+    size: d ? { width: d.width, height: d.height } : { width, height },
+    scale: d ? d.scale : 1,
+    repeats: repeatsOf(project, dir, opts),
   };
   if (!info.audio && project.audio?.length) job.warnings.push(`a trilha sonora não vai no ${format.toUpperCase()} (exporte o áudio à parte)`);
   jobs.set(job.id, job);
@@ -153,8 +216,10 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
   try {
     const ff = ffmpegAvailable();
     if (!ff.ok) throw new Error(ffmpegMissingMessage(job.dir));
-    const { width, height, fps } = job.project.settings;
+    const { fps } = job.project.settings;
+    const { width, height } = job.size;
     fs.mkdirSync(path.dirname(job.outPath), { recursive: true });
+    diskPreflight(job.outPath, renderNeedBytes(estimateRenderBytes(job.format, { width, height, fps, durationSec: job.project.settings.durationSec, gif: job.gif, draft: job.draft })));
     const info = FORMAT_INFO[job.format];
     // png: frames go to a folder, zipped (or renamed) at the end; the rest: one partial file
     const sequence = job.format === 'png';
@@ -179,7 +244,7 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
       for (const e of mix.envelopes) fs.writeFileSync(e.file, Buffer.from(e.data.buffer, e.data.byteOffset, e.data.byteLength));
     }
     if (mix && info.audio && job.project.settings.loudness != null) mix = normalizeLoudness(job, mix, job.project.settings.loudness);
-    const settings = { width, height, fps, durationSec: job.project.settings.durationSec, transparent: job.transparent, gif: job.gif };
+    const settings = { width, height, fps, durationSec: job.project.settings.durationSec, transparent: job.transparent, gif: job.gif, draft: job.draft };
     job.ffmpeg = spawn('ffmpeg', ffmpegArgs(job.format, settings, info.audio ? mix : null, sequence ? path.join(partial, 'frame_%05d.png') : partial));
     job.ffmpeg.stderr.on('data', (d) => (job.ffmpegLog += d.toString()));
     const ffExit = new Promise<number>((res) => job.ffmpeg!.on('close', (code) => res(code ?? -1)));
@@ -196,21 +261,31 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
 
     job.browser = await launchBrowser();
     // one page per worker, each in its own context (separate renderer process → real parallelism)
-    const workers = Math.min(job.concurrency, job.total);
+    // pages only draw the frames that are not repeated
+    const workers = Math.max(1, Math.min(job.concurrency, job.total - job.repeats.size));
     job.workers = workers;
     advance(job, 'rendering');
-    await Promise.all(
-      Array.from({ length: workers }, async (_, k) => {
-        const context = await job.browser!.newContext({ viewport: { width: 640, height: 360 } });
-        const page = await context.newPage();
-        page.on('pageerror', (e) => {
-          if (e.stack?.includes('@vite/client')) return; // dev-server noise, not a render failure
-          job.finish?.(new Error(`Erro na página de render: ${e.message}`));
-        });
-        await page.goto(`${baseUrl}/render.html?job=${job.id}&worker=${k}&workers=${workers}`);
-      }),
+    const stopWatch = watchStall(
+      () => job.frame,
+      job.stallSec * 1000,
+      () => job.finish?.(new Error(`travou: nenhum quadro novo em ${job.stallSec} s (parou no quadro ${job.frame}/${job.total})`)),
     );
-    await finished;
+    try {
+      await Promise.all(
+        Array.from({ length: workers }, async (_, k) => {
+          const context = await job.browser!.newContext({ viewport: { width: 640, height: 360 } });
+          const page = await context.newPage();
+          page.on('pageerror', (e) => {
+            if (e.stack?.includes('@vite/client')) return; // dev-server noise, not a render failure
+            job.finish?.(new Error(`Erro na página de render: ${e.message}`));
+          });
+          await page.goto(`${baseUrl}/render.html?job=${job.id}&worker=${k}&workers=${workers}`);
+        }),
+      );
+      await finished;
+    } finally {
+      stopWatch();
+    }
 
     advance(job, 'encoding');
     await job.browser.close().catch(() => undefined);
@@ -243,6 +318,8 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
     if (job.state !== 'cancelled') {
       job.state = 'error';
       job.error = (e as Error).message;
+      job.errorCode = (e as NodeJS.ErrnoException).code;
+      job.failure = classifyRenderFailure({ message: job.error, code: job.errorCode, log: job.ffmpegLog });
     }
     job.endedAt = Date.now();
     await cleanup(job);
@@ -337,8 +414,7 @@ async function cleanup(job: Job) {
 }
 
 export function frameBytes(job: Job) {
-  const { width, height } = job.project.settings;
-  return frameSize(job.format, width, height);
+  return frameSize(job.format, job.size.width, job.size.height);
 }
 
 /**
@@ -350,17 +426,24 @@ export function acceptFrame(job: Job, index: number, data: Buffer, ack: () => vo
   if (job.state === 'cancelled' || job.state === 'error') return fail(new Error(job.state));
   if (!Number.isInteger(index) || index < job.frame || index >= job.total || job.pending.has(index))
     return fail(new Error(`frame inválido ou repetido: ${index}`));
+  if (job.repeats.has(index)) return fail(new Error(`quadro repetido não devia vir da página: ${index}`));
   job.pending.set(index, { data, ack });
   job.writing = job.writing.then(async () => {
-    for (let next = job.pending.get(job.frame); next; next = job.pending.get(job.frame)) {
+    // in order: a frame a page sent, or — for a repeated index — the one written just before
+    for (;;) {
+      const sent = job.pending.get(job.frame);
+      const again = !sent && job.repeats.has(job.frame) && job.last ? job.last : undefined;
+      const data = sent?.data ?? again;
+      if (!data) break;
       job.pending.delete(job.frame);
       try {
-        await writeFrame(job, job.frame, next.data);
+        await writeFrame(job, job.frame, data);
       } catch (e) {
         job.pending.clear();
         return fail(e as Error);
       }
-      next.ack();
+      job.last = data;
+      sent?.ack();
     }
     if (job.frame === job.total) job.finish?.();
   });

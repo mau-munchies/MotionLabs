@@ -78,6 +78,29 @@
 - Guia: referência nova `revisao`; `lint` ganha as regras novas e a seção `motion-spec.json`; as instruções do MCP terminam em
   `render_video (leia o video_check)`.
 
+### Render (E)
+- **Vídeo em dia:** todo render grava um meta em `<projeto>/.motionlabs/renders/` com a impressão digital (projeto, assets,
+  opções, motor). `render_video` e `motionlabs render` respondem "já estava renderizado e atualizado" sem abrir navegador nem
+  ffmpeg; `force: true` / `--force` refaz. `project_read` termina com `último export: … atualizado | desatualizado`. SDK:
+  `renderStatus`, `renderFingerprint`, `lastRenderMeta`.
+- **Render longo no MCP:** `render_video` roda em segundo plano; `wait_seconds` devolve o job (`Renderizando (job …)`) e a
+  nova ferramenta `render_wait {job}` espera mais, com progresso (`notifications/progress` quando o cliente pede). O mesmo
+  render pedido de novo entra no job em curso em vez de começar outro.
+- **Falhas com motivo e ação:** `Render falhou (<code>): …` + `→ o que fazer` para disco cheio, arquivo preso, sem permissão,
+  ffmpeg/codificador/navegador faltando, áudio ilegível, arquivo sumido, erro de página, travamento e cancelamento
+  (`RenderError`, `classifyRenderFailure`). O disco da saída é conferido antes de renderizar e o arquivo parcial é apagado.
+  O vigia de travamento (180 s sem quadro novo) ajusta-se com `MOTIONLABS_STALL_SEC`.
+- **Rascunho:** `--draft` / `draft: true` — meia resolução, meio fps, encode rápido, só mp4, em `<nome>.draft.mp4`
+  (nunca sobre o final).
+- **Trechos parados:** o export repete o quadro anterior quando nada pode ter mudado (decidido pela estrutura do projeto,
+  sem olhar pixels; vídeo, procedural, html, comp, expressão e animador de texto sempre desenham) e diz
+  `quadros reaproveitados: N de M`. O MP4 sai idêntico (conferido byte a byte nas duas medições abaixo). `--no-dedup` / `dedup: false` desenha tudo.
+  Medido (1080×1920, 4 núcleos): um título de 10 s que segura 9 s — 6,6 s com reaproveitamento (280 de 300 quadros) contra 24,0 s
+  com `--no-dedup`; `projects/components-demo.motion` (6 s, 4 de 180 quadros parados) — 17,1 s contra 17,8 s: em
+  peças sem pausas o ganho é praticamente nulo.
+- Guia: nova referência `render` (`motionlabs guide render`); montador usa `draft` antes do final e `render_wait` em vez de
+  repetir o render. `docs/SDK.md` ganha `renderStatus` e `renderFingerprint`.
+
 ## 1.3.0 — 2026-10-14
 
 **Vídeos melhores e o Studio trabalhando junto com o agente.** Publicada antes da rodada cega 5 (que mede o ganho de

@@ -10,6 +10,8 @@ import { RENDER_CHROME_ARGS } from './chromeArgs';
 import { DOCTOR_POINTER, installHint } from './doctor';
 import { outputVideo } from '../../server/formats';
 import { readProject, resolveProjectDir } from './io';
+import { classifyRenderFailure, RenderError } from './renderFailure';
+import { renderFingerprint, writeRenderMeta, type RenderOpts } from './renderMeta';
 import { renderBundle } from './renderBundle';
 import { engineState, engineWork, stillTimes, type StillsOptions } from './engineState';
 
@@ -107,11 +109,17 @@ export interface RenderResult {
   width: number;
   height: number;
   seconds: number;
+  /** frames written again from the previous one instead of drawn (static stretches, identical by construction); 0 when nothing repeats or with dedup: false */
+  reused: number;
+  /** frames the export decides one by one (the project's fps × duration): what `reused` is counted against */
+  sourceFrames: number;
   /** non-fatal problems, e.g. a soundtrack clip left out of the mix */
   warnings: string[];
   /** settings.loudness: target, the mix before and the exported file after (LUFS, integrated) */
   loudness?: { target: number; before: number; after: number | null };
 }
+
+export { reusedLine } from './reusedLine';
 
 /** "Loudness: −14 LUFS (mix −21.3 → arquivo −14.1)" — the line the CLI and MCP print after a render */
 export function loudnessLine(l: NonNullable<RenderResult['loudness']>): string {
@@ -126,24 +134,50 @@ async function renderVideoImpl(
   opts: JobOptions = {},
 ): Promise<RenderResult> {
   const dir = resolveProjectDir(dirOrFile);
-  if (!ffmpegAvailable().ok) throw new Error(ffmpegMissingMessage(dir));
+  if (!ffmpegAvailable().ok) throw new RenderError(classifyRenderFailure({ message: ffmpegMissingMessage(dir) }));
   const project = readProject(dir);
   const engine = await startEngine();
   const job = createJob(project, dir, path.resolve(outPath), opts);
   const started = Date.now();
+  const { fps, durationSec } = job.project.settings;
+  const file = outputVideo(job.format, { ...job.project.settings, ...job.size, gif: job.gif });
+  const { width, height } = job.size; // meta: the frames' size (the project's, or the draft's)
+  // the meta is informative: a project the fingerprint cannot read just goes without one
+  const renderOpts: RenderOpts = { format: job.format, transparent: job.transparent, gif: job.gif, draft: job.draft };
+  let fingerprint: string | null = null;
+  try {
+    fingerprint = renderFingerprint(dir, renderOpts);
+  } catch {
+    /* project.json invalid: the render itself will say so */
+  }
+  const base = { out: job.outPath, fingerprint: fingerprint ?? '', opts: renderOpts, width, height, fps, durationSec, frames: file.frames, startedAt: started };
+  const meta = (m: Parameters<typeof writeRenderMeta>[1]) => void (fingerprint !== null && writeRenderMeta(dir, m));
+  meta({ ...base, status: 'rendering' });
   const timer = onProgress ? setInterval(() => onProgress(job.frame, job.total, job.state), 400) : null;
   try {
     await runJob(job, engine.baseUrl);
   } finally {
     if (timer) clearInterval(timer);
   }
-  if (job.state !== 'done') throw new Error(`Render falhou: ${job.error ?? job.state}`);
+  const seconds = (Date.now() - started) / 1000;
+  if (job.state !== 'done') {
+    const failure = job.failure ?? classifyRenderFailure({ message: job.error ?? job.state, code: job.errorCode, log: job.ffmpegLog });
+    meta({ ...base, status: 'error', finishedAt: Date.now(), seconds, failure: { code: failure.code, phrase: failure.phrase, action: failure.action } });
+    throw new RenderError(failure);
+  }
   onProgress?.(job.total, job.total, 'done');
   // the file's own size and frames (a GIF is scaled down and has its own fps — QA P3-69)
-  const { durationSec } = job.project.settings;
-  const file = outputVideo(job.format, { ...job.project.settings, gif: job.gif });
+  const reused = job.repeats.size;
+  let bytes: number | null = null;
+  try {
+    const st = fs.statSync(job.outPath);
+    bytes = st.isDirectory() ? null : st.size;
+  } catch {
+    /* gone already */
+  }
+  meta({ ...base, status: 'done', finishedAt: Date.now(), seconds, bytes, reused: reused > 0 });
   return {
-    outPath: job.outPath, frames: file.frames, durationSec, width: file.width, height: file.height, seconds: (Date.now() - started) / 1000, warnings: job.warnings,
+    outPath: job.outPath, frames: file.frames, durationSec, width: file.width, height: file.height, seconds, reused, sourceFrames: job.total, warnings: job.warnings,
     ...(job.loudness ? { loudness: job.loudness } : {}),
   };
 }

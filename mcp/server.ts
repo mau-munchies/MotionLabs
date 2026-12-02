@@ -21,7 +21,7 @@ import {
   validateProject,
   writeProject,
 } from '../src/node/io';
-import { loudnessLine, renderStills, renderVideo, stopEngine } from '../src/node/engine';
+import { loudnessLine, renderStills, renderVideo, reusedLine, stopEngine } from '../src/node/engine';
 import { uniformNotes } from '../src/node/engineState';
 import { checkVideo, formatVideoCheck, formatVideoCheckBrief } from '../src/node/videoCheck';
 import { prepareVideoFrames } from '../src/node/video';
@@ -29,7 +29,7 @@ import { formatReview, reviewProject } from '../src/node/review';
 import { formatLintDelta, formatLintGrouped, lintScope, lintWithMemory } from '../src/node/lintMemory';
 import { directionSummary } from '../src/node/direction';
 import { formatStoryboard, storyboardProject } from '../src/node/storyboard';
-import { EXPORT_FORMATS, FORMAT_INFO } from '../server/formats';
+import { EXPORT_FORMATS, FORMAT_INFO, type ExportFormat } from '../server/formats';
 import { ComponentDefSchema, ParamSpecSchema } from '../src/model/schema';
 import { addComponent, formatComponents, listComponents, previewComponent } from '../src/node/component';
 import { addProcedural, formatProcedurals, formatTest, listProcedurals, testProcedural } from '../src/node/procedural';
@@ -50,7 +50,10 @@ import { beatCuts, musicAsset, musicPlan, sfxAsset, sfxForTransitions } from '..
 import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
 import { projectVersion, rememberVersion } from '../src/node/projectVersion';
-import { refuse, refusalFromError } from './reply';
+import { refuse, refuseRender, refusalFromError } from './reply';
+import { RenderBusyError, getTicket, runningTicket, startOrJoin, waitTicket, type RenderProgress, type RenderTicket } from './renderJobs';
+import { RenderError } from '../src/node/renderFailure';
+import { formatRenderLine, lastRenderMeta, renderStatus, type RenderOpts } from '../src/node/renderMeta';
 import { createEnvelope } from './envelope';
 import { doctor, formatDoctor } from '../src/node/doctor';
 import { formatChanges } from '../src/model/projectDiff';
@@ -167,7 +170,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       description:
         'Sem ref: o NÚCLEO do guia — fluxo obrigatório, regras de qualidade, direção de arte, formato essencial do project.json, ' +
         'receitas por tipo de cena e o índice de referências. Leia inteiro antes do primeiro vídeo. Com ref: uma referência ' +
-        'por tema (projeto, texto, composicao, camera-3d, modelo-3d, html, vetor, video, audio, componentes, procedurais, catalogo, lint, revisao, lottie, http, studio-agente).',
+        'por tema (projeto, texto, composicao, camera-3d, modelo-3d, html, vetor, video, audio, componentes, procedurais, catalogo, lint, revisao, lottie, http, studio-agente, render).',
       inputSchema: { ref: z.string().optional().describe('nome de uma referência do índice do núcleo (ex.: "texto"); vazio = o núcleo') },
       annotations: { readOnlyHint: true },
     },
@@ -465,7 +468,15 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       guard(() => {
         const p = readProject(dir);
         const version = rememberVersion(dir);
-        return text(`${describeProject(p)}\n\n${JSON.stringify(p)}${version ? `\nversão: ${version} (passe baseVersion ao gravar)` : ''}`);
+        // o último export (atualizado? desatualizado?) vem ANTES da linha de versão, que fica sempre por último
+        let renderLine = '';
+        try {
+          const m = lastRenderMeta(dir);
+          if (m) renderLine = `\n${formatRenderLine(m, renderStatus(dir, m.out, m.opts).state, where)}`;
+        } catch {
+          /* project.json inválido ou meta ilegível: sem a linha */
+        }
+        return text(`${describeProject(p)}\n\n${JSON.stringify(p)}${renderLine}${version ? `\nversão: ${version} (passe baseVersion ao gravar)` : ''}`);
       }),
   );
 
@@ -1083,7 +1094,10 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         'Exporta o vídeo. format: mp4 (H.264, padrão, com trilha), webm-alpha (VP9 com transparência), mov-alpha (ProRes 4444 com transparência), ' +
         'png (sequência PNG num .zip — ou numa pasta se out não termina em .zip; transparent: true deixa o fundo transparente) ou gif ' +
         '(gifFps/gifWidth, padrão 15 fps e 480 px). Os formatos com transparência ignoram settings.background; GIF e PNG saem sem áudio. ' +
-        'Leva ~3 s por segundo de vídeo em 1080p. Retorna o caminho do arquivo.',
+        'Leva ~3 s por segundo de vídeo em 1080p. draft: true faz um rascunho (mp4, metade da resolução e do fps) para conferir o ritmo antes do final. ' +
+        'É idempotente: se o vídeo já está renderizado e atualizado (nada mudou desde o último render) responde na hora, e force: true refaz; ' +
+        'o mesmo render em curso é aproveitado em vez de repetido. Sem wait_seconds espera o render inteiro; com wait_seconds, se não terminar a tempo, ' +
+        'devolve o job (status "rendering") e você continua com render_wait. Retorna o caminho do arquivo.',
       inputSchema: {
         dir: z.string(),
         out: z.string().optional().describe('padrão: <pasta>/exports/<nome>.<extensão do formato>'),
@@ -1092,26 +1106,141 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         gifFps: z.number().int().min(1).max(50).optional().describe('gif: quadros por segundo (padrão 15)'),
         gifWidth: z.number().int().min(16).max(3840).optional().describe('gif: largura em px (padrão 480)'),
         check: z.boolean().optional().describe('roda o video_check no MP4 (padrão: sim)'),
+        draft: z.boolean().optional().describe('rascunho rápido: meia resolução, metade do fps, só mp4; sai em <nome>.draft.mp4'),
+        force: z.boolean().optional().describe('renderiza mesmo se o vídeo já estiver atualizado'),
+        wait_seconds: z.number().int().min(0).max(3600).optional().describe('quanto esperar; sem ele espera tudo. Ao estourar devolve o job: continue com render_wait'),
       },
     },
-    async ({ dir, out, format, transparent, gifFps, gifWidth, check }) =>
+    async ({ dir, out, format, transparent, gifFps, gifWidth, check, draft, force, wait_seconds }, extra) =>
       guard(async () => {
+        if (draft && format !== 'mp4') return refuse('invalid', 'draft só sai em mp4', 'tire draft ou use format mp4');
         const abs = resolveProjectDir(dir);
-        const target = out ?? path.join(abs, 'exports', `${path.basename(abs).replace(/\.motion$/, '')}${FORMAT_INFO[format].ext}`);
+        const target = path.resolve(out ?? path.join(abs, 'exports', `${path.basename(abs).replace(/\.motion$/, '')}${draft ? '.draft' : ''}${FORMAT_INFO[format].ext}`));
         const gif = gifFps || gifWidth ? { fps: gifFps, width: gifWidth } : undefined;
-        const r = await renderVideo(abs, target, undefined, { format, transparent, gif });
-        const warn = r.warnings?.length ? `\nAvisos:\n${r.warnings.map((w) => `- ${w}`).join('\n')}` : '';
-        const lufs = r.loudness ? `\n${loudnessLine(r.loudness)}` : '';
-        // mp4: confere todos os quadros do arquivo que saiu (video_check); check: false pula
-        let checked = '';
-        if (format === 'mp4' && check !== false) {
+        // as mesmas opções que o motor grava no meta: o estado e a impressão digital batem com os do render
+        const alpha = FORMAT_INFO[format].alpha;
+        const renderOpts: RenderOpts = {
+          format, transparent: alpha === 'always' || (alpha === 'optional' && !!transparent), draft: !!draft, ...(format === 'gif' ? { gif: { fps: gifFps, width: gifWidth } } : {}),
+        };
+        // project.json inválido: sem impressão digital o render roda e diz o que há de errado
+        let fingerprint = 'sem-impressao';
+        try {
+          const st = renderStatus(abs, target, renderOpts);
+          fingerprint = st.fingerprint;
+          if (st.state === 'current' && st.meta && !force && !runningTicket(`${fingerprint}|${target}`)) {
+            const m = st.meta;
+            return text(
+              `${FORMAT_INFO[format].label}: ${where(target)}\n${m.width}×${m.height} · ${m.durationSec}s · ${m.frames} frames · render em ${(m.seconds ?? 0).toFixed(1)}s` +
+                '\nJá estava renderizado e atualizado: nada mudou desde o último render — nada foi refeito (force: true refaz).',
+            );
+          }
+        } catch {
+          /* segue: o render diz o que houver */
+        }
+        let started: ReturnType<typeof startOrJoin>;
+        try {
+          started = startOrJoin(`${fingerprint}|${target}`, target, (onProgress) =>
+            renderVideo(abs, target, onProgress, { format, transparent, gif, ...(draft ? { draft: true } : {}) }),
+          );
+        } catch (e) {
+          if (!(e instanceof RenderBusyError)) throw e;
+          const id = e.ticket.id;
+          return refuse(
+            'conflict',
+            `já há um render em curso para ${where(target)} com outra versão do projeto (job ${id})`,
+            `espere com render_wait {"job":"${id}"} ou passe outro out`,
+          );
+        }
+        const { ticket, joined } = started;
+        if (!joined) ticket.info = { abs, format, check: check !== false, draft: !!draft } satisfies RenderJobInfo;
+        const outcome = await waitTicket(ticket, wait_seconds, progressNotifier(extra));
+        return renderReply(ticket, outcome, joined, { abs, format, check: check !== false, draft: !!draft });
+      }),
+  );
+
+  const checkedLines = new WeakMap<RenderTicket, string>();
+  /** O que a resposta de um job precisa lembrar de quem o iniciou. */
+  type RenderJobInfo = { abs: string; format: ExportFormat; check: boolean; draft: boolean };
+
+  /** Resposta de render_video / render_wait: job ainda renderizando, falha classificada ou o texto de sucesso de sempre. */
+  async function renderReply(ticket: RenderTicket, outcome: 'done' | 'timeout', joined: boolean, info: RenderJobInfo) {
+    if (outcome === 'timeout') {
+      const p = ticket.progress;
+      const elapsedSec = Math.round((Date.now() - ticket.startedAt) / 1000);
+      return {
+        ...text(
+          `Renderizando (job ${ticket.id}): ${p.frame}/${p.total} quadros · ${p.state} · ${elapsedSec} s.\n` +
+            `Já está renderizando — não repita render_video; chame render_wait {"job":"${ticket.id}"}`,
+        ),
+        structuredContent: { status: 'rendering', job: ticket.id, frame: p.frame, total: p.total, state: p.state, elapsedSec },
+      };
+    }
+    if (ticket.error !== undefined) return ticket.error instanceof RenderError ? refuseRender(ticket.error.failure) : refusalFromError(ticket.error);
+    const r = ticket.result!;
+    const { format } = info;
+    const warn = r.warnings?.length ? `\nAvisos:\n${r.warnings.map((w) => `- ${w}`).join('\n')}` : '';
+    const lufs = r.loudness ? `\n${loudnessLine(r.loudness)}` : '';
+    // mp4: confere todos os quadros do arquivo que saiu (video_check); check: false pula; o rascunho não precisa
+    let checked = '';
+    if (format === 'mp4' && info.check) {
+      if (info.draft) checked = '\nvideo_check: pulado no rascunho';
+      else {
+        // quem consulta o mesmo job de novo (render_wait depois do fim) não refaz a conferência
+        const memo = checkedLines.get(ticket);
+        if (memo !== undefined) checked = memo;
+        else {
           try {
-            checked = `\n${formatVideoCheckBrief(await checkVideo(r.outPath, { dir: abs }))}`;
+            checked = `\n${formatVideoCheckBrief(await checkVideo(r.outPath, { dir: info.abs }))}`;
           } catch (e) {
             checked = `\nvideo_check: não rodou (${(e as Error).message.split('\n')[0]})`;
           }
+          checkedLines.set(ticket, checked);
         }
-        return text(`${FORMAT_INFO[format].label}: ${where(r.outPath)}\n${r.width}×${r.height} · ${r.durationSec}s · ${r.frames} frames · render em ${r.seconds.toFixed(1)}s${lufs}${warn}${checked}`);
+      }
+    }
+    const reused = reusedLine(r) ? `\n${reusedLine(r)}` : '';
+    const again = joined ? '\n(este render já estava em curso e foi aproveitado)' : '';
+    return text(`${FORMAT_INFO[format].label}: ${where(r.outPath)}\n${r.width}×${r.height} · ${r.durationSec}s · ${r.frames} frames · render em ${r.seconds.toFixed(1)}s${lufs}${warn}${checked}${reused}${again}`);
+  }
+
+  /** Com progressToken na chamada, devolve quem manda `notifications/progress`; sem ele, nada. */
+  function progressNotifier(extra: {
+    _meta?: { progressToken?: string | number };
+    sendNotification: (n: { method: 'notifications/progress'; params: { progressToken: string | number; progress: number; total?: number; message?: string } }) => Promise<void>;
+  }): ((p: RenderProgress) => void) | undefined {
+    const progressToken = extra?._meta?.progressToken;
+    if (progressToken === undefined) return undefined;
+    return (p) => {
+      extra.sendNotification({ method: 'notifications/progress', params: { progressToken, progress: p.frame, total: p.total, message: `${p.state} ${p.frame}/${p.total}` } }).catch(() => undefined);
+    };
+  }
+
+  server.registerTool(
+    'render_wait',
+    {
+      title: 'Esperar o render',
+      description:
+        'Espera um render em andamento (o job que render_video devolveu com wait_seconds) por até wait_seconds (padrão 30, máx. 45) e responde como ' +
+        'render_video: o resultado quando terminou, ou o progresso de novo se ainda renderiza — chame render_wait outra vez, sem refazer o render_video. ' +
+        'O job some 10 min depois de terminar; aí render_video com os mesmos argumentos responde na hora se o vídeo está pronto e atualizado.',
+      inputSchema: {
+        job: z.string().describe('o id do job (ex.: "r1a2b3c4d") que render_video devolveu'),
+        wait_seconds: z.number().int().min(0).max(45).default(30).describe('quanto esperar nesta chamada (0 a 45 s)'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ job, wait_seconds }, extra) =>
+      guard(async () => {
+        const ticket = getTicket(job);
+        if (!ticket) {
+          return refuse(
+            'not_found',
+            `job ${job} não existe (o servidor reiniciou ou ele terminou há mais de 10 min)`,
+            'chame render_video com os mesmos argumentos: se o vídeo estiver pronto e atualizado, ele responde na hora',
+          );
+        }
+        const outcome = await waitTicket(ticket, wait_seconds, progressNotifier(extra));
+        return renderReply(ticket, outcome, false, ticket.info as RenderJobInfo);
       }),
   );
 

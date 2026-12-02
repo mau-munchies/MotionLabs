@@ -42,6 +42,16 @@ export interface EncodeSettings {
   /** png only: keep the alpha channel (the other formats decide by themselves) */
   transparent: boolean;
   gif?: { fps?: number; width?: number };
+  /** mp4 only: the draft preset (faster, smaller encode: crf 28, veryfast) */
+  draft?: boolean;
+}
+
+/** The draft preset: half the resolution (even sides), half the fps (at least 12, never more than the project's). */
+export function draftSettings(s: { width: number; height: number; fps: number }): { width: number; height: number; fps: number; scale: number } {
+  const width = 2 * Math.round(s.width / 4);
+  const scale = width / s.width;
+  const height = 2 * Math.round((s.height * scale) / 2);
+  return { width, height, fps: Math.min(s.fps, Math.max(12, Math.round(s.fps / 2))), scale };
 }
 
 const BT709_TAGS = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
@@ -71,7 +81,7 @@ export function ffmpegArgs(format: ExportFormat, s: EncodeSettings, mix: AudioMi
     case 'mp4':
       return [
         '-y', '-loglevel', 'error', ...input, ...audioIn,
-        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', '-preset', 'medium', ...BT709_TAGS,
+        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...(s.draft ? ['-crf', '28', '-preset', 'veryfast'] : ['-crf', '16', '-preset', 'medium']), ...BT709_TAGS,
         ...audioOut('aac'), '-movflags', '+faststart', out,
       ];
     case 'webm-alpha':
@@ -116,4 +126,16 @@ export function outputVideo(format: ExportFormat, s: Pick<EncodeSettings, 'width
   const width = gifWidth(s);
   const height = Math.max(2, Math.round((s.height * width) / s.width / 2) * 2);
   return { width, height, fps: gifFps(s), frames: outputFrameCount(format, s) };
+}
+
+const BYTES_PER_PIXEL: Record<ExportFormat, number> = { mp4: 0.12, 'webm-alpha': 0.15, 'mov-alpha': 1.2, png: 3, gif: 0.3 };
+
+/** Rough size of the output, to check the disk before rendering (png: the folder and the zip coexist; draft mp4 is lighter). */
+export function estimateRenderBytes(
+  format: ExportFormat,
+  s: Pick<EncodeSettings, 'width' | 'height' | 'fps' | 'durationSec' | 'gif'> & { draft?: boolean },
+): number {
+  const o = outputVideo(format, s);
+  const bpp = format === 'mp4' && s.draft ? 0.04 : BYTES_PER_PIXEL[format];
+  return Math.round(o.width * o.height * o.frames * bpp);
 }
