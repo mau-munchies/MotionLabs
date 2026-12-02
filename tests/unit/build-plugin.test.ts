@@ -67,6 +67,7 @@ describe('build-plugin', () => {
       expect(json('.claude-plugin', 'marketplace.json')).toMatchObject({
         name: 'motionlabs',
         owner: { name: expect.any(String) },
+        metadata: { description: expect.any(String) },
         plugins: [{ name: 'motionlabs', source: './' }],
       });
       expect(json('.mcp.json').mcpServers.motionlabs.args).toEqual(['${CLAUDE_PLUGIN_ROOT}/bin/motionlabs.mjs', 'mcp']);

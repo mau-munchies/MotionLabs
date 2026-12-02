@@ -219,6 +219,7 @@ export async function buildPlugin(opts: { out: string; skipRender?: boolean }): 
   putJson(out, '.claude-plugin/marketplace.json', {
     name: PLUGIN,
     owner: { name: 'Motionlabs' },
+    metadata: { description: DESCRIPTION },
     plugins: [{ name: PLUGIN, source: './', description: DESCRIPTION, version }],
   });
   putJson(out, '.mcp.json', {
