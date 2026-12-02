@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { waveformPeaks, waveformPointCount } from '../../src/audio/analyze';
 import { loadWaveform } from '../../src/editor/waveformClient';
 import type { Asset } from '../../src/model/schema';
-import { readOrBuildWaveform, waveformCachePath } from '../../src/node/waveform';
+import { readOrBuildWaveform, readOrBuildWaveformAsync, waveformCachePath } from '../../src/node/waveform';
 
 describe('forma de onda', () => {
   it('picos: máximo absoluto por faixa, normalizado e com 3 casas', () => {
@@ -48,5 +48,22 @@ describe('forma de onda', () => {
     expect(await loadWaveform('/api/waveform?x=1', get)).toBeNull();
     expect(await loadWaveform('/api/waveform?x=1', get)).toBeNull();
     expect(calls).toBe(1);
+  });
+
+  it('versão assíncrona: pedidos juntos decodificam uma vez e o cache vale para os seguintes', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-wave-'));
+    fs.mkdirSync(path.join(dir, 'assets'));
+    fs.writeFileSync(path.join(dir, 'assets', 'bbbbbbbbbbbb-voz.wav'), 'x');
+    const asset = { id: 'as_2', type: 'audio', originalName: 'voz.wav', relativePath: 'assets/bbbbbbbbbbbb-voz.wav', hash: 'b'.repeat(32) } as Asset;
+    let calls = 0;
+    const decode = async () => {
+      calls++;
+      return Float32Array.from([0, 1, 0, -0.5]);
+    };
+    const [a, b] = await Promise.all([readOrBuildWaveformAsync(dir, asset, decode), readOrBuildWaveformAsync(dir, asset, decode)]);
+    expect(a).toEqual(b);
+    expect(await readOrBuildWaveformAsync(dir, asset, decode)).toEqual(a);
+    expect(calls).toBe(1);
+    await expect(readOrBuildWaveformAsync(dir, { ...asset, relativePath: 'assets/../x.wav' }, decode)).rejects.toThrow(/asset/);
   });
 });

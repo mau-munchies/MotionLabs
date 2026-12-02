@@ -1,25 +1,28 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import type { AudioClip } from '../model/schema';
 import { useEditor } from '../state/store';
-import { peakSlice } from './timelineMath';
+import { peakSlice, waveformColumns } from './timelineMath';
 import { loadWaveform, waveformUrl, type WaveformData } from './waveformClient';
 
 /** the drawing is laid out for widths in steps of this many px, so zooming does not redraw it on every pixel */
 const WIDTH_STEP = 32;
 /** inner height of the bar (px), as the SVG viewBox */
 const H = 20;
+const stepped = (width: number) => Math.max(WIDTH_STEP, Math.round(width / WIDTH_STEP) * WIDTH_STEP);
 
 /**
- * Waveform behind the name of a soundtrack bar: one mirrored vertical bar per 2 px column, from the peaks of the part
- * of the file the clip plays (`offset`, `length` seconds). Nothing is drawn until the peaks arrive, or when they fail.
+ * Waveform behind the name of a soundtrack bar: one mirrored vertical bar per column (2 px, at most one per peak), drawn
+ * as a single path, from the peaks of the part of the file the clip plays (`offset`, `length` seconds). Nothing is drawn until the peaks arrive, or when they fail.
  */
-export const Waveform = memo(function Waveform({ clip, length, width }: { clip: AudioClip; length: number; width: number }) {
+export const Waveform = memo(Waveform_, (a, b) => a.clip === b.clip && a.length === b.length && stepped(a.width) === stepped(b.width));
+
+function Waveform_({ clip, length, width }: { clip: AudioClip; length: number; width: number }) {
   const workDir = useEditor((s) => s.workDir);
   const assetId = clip.assetId;
   const asset = useEditor((s) => s.project.assets.find((a) => a.id === assetId));
   const hash = asset?.hash;
   const offset = clip.offset;
-  const w = Math.max(WIDTH_STEP, Math.round(width / WIDTH_STEP) * WIDTH_STEP);
+  const w = stepped(width);
   const [data, setData] = useState<WaveformData | null>(null);
 
   useEffect(() => {
@@ -33,16 +36,24 @@ export const Waveform = memo(function Waveform({ clip, length, width }: { clip: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workDir, assetId, hash]);
 
-  if (!data) return null;
-  const columns = Math.max(1, Math.floor(w / 2));
-  const cols = peakSlice(data.peaks, data.duration, offset, length, columns);
-  return (
-    <svg className="waveform" data-testid="waveform" data-points={columns} viewBox={`0 0 ${columns * 2} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-      {cols.map((p, i) => {
-        if (p <= 0) return null;
+  // the slice and the path only change with the data, the part of the file or the (stepped) number of columns
+  const shape = useMemo(() => {
+    if (!data) return null;
+    const columns = waveformColumns(w, data.peaks.length, data.duration, length);
+    const d = peakSlice(data.peaks, data.duration, offset, length, columns)
+      .map((p, i) => {
+        if (p <= 0) return '';
         const h = Math.max(1, p * H);
-        return <rect key={i} x={i * 2} y={(H - h) / 2} width={1.2} height={h} />;
-      })}
+        return `M${i * 2} ${Math.round(((H - h) / 2) * 10) / 10}h1.2v${Math.round(h * 10) / 10}h-1.2z`;
+      })
+      .join('');
+    return { columns, d };
+  }, [data, w, offset, length]);
+
+  if (!shape) return null;
+  return (
+    <svg className="waveform" data-testid="waveform" data-points={shape.columns} viewBox={`0 0 ${shape.columns * 2} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={shape.d} />
     </svg>
   );
-});
+}

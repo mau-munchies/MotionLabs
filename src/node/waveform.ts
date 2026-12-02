@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { waveformPeaks, waveformPointCount } from '../audio/analyze';
-import { ANALYSIS_RATE, decodeAudio } from '../audio/decode';
+import { ANALYSIS_RATE, decodeAudio, decodeAudioAsync } from '../audio/decode';
 import type { Asset } from '../model/schema';
 import { assetFile } from './assetPath';
 import { writeFileAtomic } from './fsRetry';
@@ -30,15 +30,52 @@ function readCache(file: string): Waveform | null {
   }
 }
 
-export function readOrBuildWaveform(dir: string, asset: Asset, decode: (file: string) => Float32Array = (f) => decodeAudio(f)): Waveform {
+function buildWaveform(samples: Float32Array): Waveform {
+  const duration = samples.length / ANALYSIS_RATE;
+  return { version: 1, duration, peaks: waveformPeaks(samples, waveformPointCount(duration)) };
+}
+
+function storeWaveform(cache: string, wave: Waveform): void {
+  fs.mkdirSync(path.dirname(cache), { recursive: true });
+  writeFileAtomic(cache, JSON.stringify(wave));
+}
+
+function audioFileOf(dir: string, asset: Asset): string {
   if (asset.type !== 'audio') throw new Error(`o asset ${asset.id} não é de áudio`);
+  return assetFile(dir, asset.relativePath);
+}
+
+export function readOrBuildWaveform(dir: string, asset: Asset, decode: (file: string) => Float32Array = (f) => decodeAudio(f)): Waveform {
+  const file = audioFileOf(dir, asset);
   const cache = waveformCachePath(dir, asset);
   const hit = readCache(cache);
   if (hit) return hit;
-  const samples = decode(assetFile(dir, asset.relativePath));
-  const duration = samples.length / ANALYSIS_RATE;
-  const wave: Waveform = { version: 1, duration, peaks: waveformPeaks(samples, waveformPointCount(duration)) };
-  fs.mkdirSync(path.dirname(cache), { recursive: true });
-  writeFileAtomic(cache, JSON.stringify(wave));
+  const wave = buildWaveform(decode(file));
+  storeWaveform(cache, wave);
   return wave;
+}
+
+/** Same as readOrBuildWaveform with the decoding off the event loop; the cache is looked up first, and concurrent requests share one decode. */
+const building = new Map<string, Promise<Waveform>>();
+export function readOrBuildWaveformAsync(dir: string, asset: Asset, decode: (file: string) => Promise<Float32Array> = (f) => decodeAudioAsync(f)): Promise<Waveform> {
+  try {
+    const file = audioFileOf(dir, asset);
+    const cache = waveformCachePath(dir, asset);
+    const hit = readCache(cache);
+    if (hit) return Promise.resolve(hit);
+    let job = building.get(cache);
+    if (!job) {
+      job = decode(file)
+        .then((samples) => {
+          const wave = buildWaveform(samples);
+          storeWaveform(cache, wave);
+          return wave;
+        })
+        .finally(() => building.delete(cache));
+      building.set(cache, job);
+    }
+    return job;
+  } catch (e) {
+    return Promise.reject(e);
+  }
 }

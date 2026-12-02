@@ -98,6 +98,15 @@ export function zoomToRange(from: number, to: number, avail: number): { pps: num
 }
 
 /**
+ * How many waveform columns a bar `widthPx` wide gets: one per 2 px, but never more than the peaks its `len` seconds
+ * cover (a column narrower than a peak shows nothing new) — so a very wide bar at high zoom stays at ≤ 2000 columns.
+ */
+export function waveformColumns(widthPx: number, peakCount: number, duration: number, len: number): number {
+  const inRange = duration > 0 ? Math.ceil((len / duration) * peakCount) : 0;
+  return Math.max(1, Math.min(Math.floor(widthPx / 2), inRange));
+}
+
+/**
  * Waveform columns for the part of a file shown by a bar: per column the largest peak in its slice of
  * `[offset, offset + len)` seconds (the peaks spread evenly over `duration`); past the end of the file it is 0.
  */

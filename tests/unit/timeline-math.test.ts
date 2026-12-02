@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  edgeTargets, layersEndingBefore, layersStartingAfter, peakSlice, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
+  edgeTargets, layersEndingBefore, layersStartingAfter, peakSlice, waveformColumns, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
 } from '../../src/editor/timelineMath';
 import { bladeCut } from '../../src/editor/timelineActions';
 import { normalizeProject } from '../../src/model/project';
@@ -74,5 +74,12 @@ describe('timeline math', () => {
     expect(peakSlice(peaks, 4, 0, 4, 2)).toEqual([0.5, 1]);
     expect(peakSlice(peaks, 4, 1, 2, 2)).toEqual([0.5, 1]);
     expect(peakSlice(peaks, 4, 3, 2, 2)).toEqual([0.2, 0]);
+  });
+  it('colunas da forma de onda: 2 px cada, nunca mais que os picos do trecho (barra larga demais não vira dezenas de milhares)', () => {
+    expect(waveformColumns(100, 2000, 180, 180)).toBe(50);
+    expect(waveformColumns(54000, 2000, 180, 180)).toBe(2000);
+    expect(waveformColumns(1800, 2000, 180, 3)).toBe(34);
+    expect(waveformColumns(0, 2000, 180, 3)).toBe(1);
+    expect(waveformColumns(500, 0, 180, 3)).toBe(1);
   });
 });
