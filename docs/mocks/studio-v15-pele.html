@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio v1.5 · pele nova (mock)</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+/* Mock "pele" da v1.5: o esqueleto e o movimento medidos no estudo do concorrente (layout em colunas com a linha do tempo
+   em largura total, painéis de raio 20, palco escuro com o player por cima), com as NOSSAS cores (tokens.css) e Inter.
+   Spec: docs/superpowers/specs/2026-12-02-v15-pele-design.md. Os tokens novos abaixo são a proposta para src/editor. */
+
+/* ---------- tokens novos (geometria e movimento) ---------- */
+:root {
+  --r-panel: 20px; --r-ctl: 8px; --r-pop: 10px; --r-strip: 14px; --r-pill: 999px;
+  --hdr-h: 44px; --surface-pt: 14px; --surface-px: 22px; --panel-gap: 14px; --rail-w: 44px;
+  --left-w: clamp(280px, 34vw, 400px); --right-w: clamp(264px, 20vw, 320px);
+  --tl-h: clamp(160px, calc((100vh - 84px) * .4 - 41px), 420px);
+  --tl-bar-h: 40px; --tl-ruler-h: 24px; --tl-row-h: 48px; --tl-label-w: 232px; --tl-inset: 3px; --tl-band-h: 16px; --tl-clip-r: 8px;
+  --stage-pad: 14px;
+
+  --dur-tip: 100ms; --dur-press: 120ms; --dur-hover: 150ms; --dur-open: 120ms; --dur-close: 90ms; --dur-expand: 160ms;
+  --dur-pop: 140ms; --dur-dialog: 200ms; --dur-dialog-out: 140ms; --dur-toast: 160ms; --dur-grid: 160ms; --dur-fold: 200ms;
+  --dur-zoom: 220ms; --dur-clip: 60ms; --dur-bar: 200ms; --dur-rise: 200ms; --dur-glide: 900ms; --dur-leave: 700ms; --stagger: 40ms;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);      /* padrão (quint) */
+  --ease-expo: cubic-bezier(.23, 1, .32, 1);     /* entradas: diálogo, pílulas, dobra */
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);   /* barra do player, gavetas */
+  --ease-io: cubic-bezier(.4, 0, .2, 1);         /* colunas da grade */
+  --ease-in: cubic-bezier(.4, 0, 1, 1);          /* saídas */
+  --ease-cubic: cubic-bezier(.33, 1, .68, 1);    /* zoom da linha do tempo */
+}
+:root, .scheme-light, .scheme-dark {
+  --shadow-card: 0 1px 2px light-dark(rgb(28 27 34 / .06), rgb(0 0 0 / .4)), 0 10px 30px light-dark(rgb(28 27 34 / .06), rgb(0 0 0 / .28));
+  --shadow-pop: 0 0 0 1px light-dark(rgb(28 27 34 / .07), rgb(255 255 255 / .1)), 0 2px 4px light-dark(rgb(28 27 34 / .06), rgb(0 0 0 / .2)), 0 12px 32px -6px light-dark(rgb(28 27 34 / .18), rgb(0 0 0 / .8));
+  --shadow-stage: 0 20px 60px light-dark(rgb(12 12 15 / .25), rgb(0 0 0 / .5));
+  --ring-line: inset 0 0 0 1px var(--border);
+  --clip-bg: color-mix(in oklab, var(--text) 7%, var(--surface));
+  --clip-band: color-mix(in oklab, var(--text) 13%, var(--surface));
+  --clip-media-band: #0C0C0F;
+  --audio: light-dark(#237A5A, #7BDCB5); /* já existe em src/editor/styles.css; o tokens.css do mock não tinha */
+  --row-line: color-mix(in oklab, var(--text) 6%, transparent);
+  --tick: color-mix(in oklab, var(--text) 10%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-tip: 0ms; --dur-press: 0ms; --dur-hover: 0ms; --dur-pop: 0ms; --dur-dialog: 0ms; --dur-dialog-out: 0ms; --dur-toast: 0ms; --dur-grid: 0ms;
+    --dur-fold: 0ms; --dur-zoom: 0ms; --dur-clip: 0ms; --dur-bar: 0ms; --dur-rise: 0ms; --dur-glide: 0ms; --dur-leave: 0ms; --stagger: 0ms; }
+  .pulse, .ping, .shine, .landing { animation: none !important; }
+}
+
+body { font-size: var(--fs-12); }
+.app { display: grid; grid-template-rows: var(--hdr-h) minmax(0, 1fr); height: 100vh; min-height: 640px; background: var(--shell); }
+button { font-family: inherit; }
+.ibtn, .btn { border-radius: var(--r-ctl); }
+.ibtn:active, .btn:active, .pbtn:active { transform: scale(.96); transition-duration: var(--dur-press); }
+.spacer { flex: 1; }
+
+/* ---------- cabeçalho 44 px ---------- */
+.hdr { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 var(--surface-px); }
+.hdr .l, .hdr .r { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.hdr .r { justify-content: flex-end; }
+.mark { width: 24px; height: 24px; flex-shrink: 0; }
+.pname { display: inline-flex; align-items: center; gap: 4px; height: 28px; margin-left: 6px; padding: 0 6px 0 8px; font: 600 var(--fs-13)/1 var(--font); color: var(--text); background: transparent; border: 0; border-radius: var(--r-ctl); cursor: pointer; transition: background var(--dur-hover) var(--ease-out); }
+.pname:hover { background: var(--hover); }
+.pname .i { color: var(--muted); }
+.save { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: var(--fs-11); color: var(--muted); white-space: nowrap; }
+.save i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.cmdk { display: inline-flex; align-items: center; gap: 8px; width: clamp(220px, 26vw, 360px); height: 30px; padding: 0 5px 0 10px; color: var(--muted); background: var(--surface); border: 0; box-shadow: var(--ring-line); border-radius: var(--r-pill); font: 450 var(--fs-12)/1 var(--font); cursor: pointer; transition: box-shadow var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }
+.cmdk:hover { color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.cmdk .kbd { margin-left: auto; border-radius: var(--r-pill); }
+.vr { margin: 0 6px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; font: 600 var(--fs-12)/1 var(--font); border-radius: var(--r-pill); border: 0; cursor: pointer; white-space: nowrap; transition: background var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.pill:active { transform: scale(.96); }
+.pill.ghost { color: var(--text); background: transparent; box-shadow: var(--ring-line); }
+.pill.ghost:hover { background: var(--hover); }
+.pill.primary { color: var(--on-accent); background: var(--accent); box-shadow: var(--shadow-primary); }
+.pill.primary:hover { background: var(--accent-hover); }
+
+/* ---------- superfície: colunas + linha do tempo em largura total ---------- */
+.surface { display: grid; min-height: 0; gap: var(--panel-gap); padding: var(--surface-pt) var(--surface-px) var(--surface-pt);
+  grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-w); grid-template-rows: minmax(0, 1fr) var(--tl-h);
+  transition: grid-template-columns var(--dur-grid) var(--ease-io); }
+.surface.left-folded { grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--right-w); }
+html.resizing .surface { transition: none; }
+.panel { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border-radius: var(--r-panel); box-shadow: var(--ring-line), var(--shadow-card); }
+.ph { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 8px 0 10px; flex-shrink: 0; }
+.pb { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.tl { grid-column: 1 / -1; }
+
+/* segmentado em trilho (pílula ativa invertida) */
+.rail-seg { position: relative; display: inline-flex; gap: 0; padding: 3px; background: color-mix(in oklab, var(--text) 5%, transparent); border-radius: 12px; min-width: 0; }
+.rail-seg .ind { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 9px; background: var(--text); transition: transform var(--dur-expand) var(--ease-out), width var(--dur-expand) var(--ease-out); }
+.rail-seg button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; font: 550 var(--fs-12)/1 var(--font); color: var(--muted); background: transparent; border: 0; border-radius: 9px; cursor: pointer; white-space: nowrap; transition: color var(--dur-expand) var(--ease-out); }
+.rail-seg button:hover { color: var(--text); }
+.rail-seg button[aria-selected="true"] { color: var(--surface); }
+.rail-seg .badge { height: 16px; padding: 0 5px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); }
+.rail-seg button[aria-selected="true"] .badge { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* ---------- coluna esquerda (Estrutura · Biblioteca · Revisão · Agente) ---------- */
+.left .ph { padding-right: 6px; }
+.left .rail { display: none; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; }
+.surface.left-folded .left .ph, .surface.left-folded .left .pb, .surface.left-folded .left .composer { display: none; }
+.surface.left-folded .left .rail { display: flex; }
+.rail .ibtn { position: relative; }
+.rail .ibtn[aria-selected="true"] { color: var(--text); background: var(--hover); }
+.rail .dot { position: absolute; top: -3px; right: -3px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 99px; font: 700 9px/14px var(--font); background: var(--accent); color: var(--on-accent); }
+.pane { padding: 2px 12px 14px; }
+.pane[hidden] { display: none; }
+.pane.enter { animation: group-in var(--dur-open) var(--ease-out) both; }
+@keyframes group-in { from { opacity: 0; transform: translateY(-4px); } }
+
+.status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-ink); font: 600 var(--fs-13)/1.3 var(--font); }
+.status small { display: block; font: 450 var(--fs-11)/1.4 var(--font); color: var(--text-2); }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; animation: pulse 1.6s ease-out infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 50%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.gh { display: flex; align-items: center; gap: 6px; padding: 14px 2px 6px; font: 600 var(--fs-11)/1 var(--font); color: var(--muted); }
+.gh .n { font-weight: 500; }
+.gh button { margin-left: auto; }
+.q { padding: 12px; border-radius: 14px; background: var(--inset); box-shadow: var(--ring-line); }
+.q p { margin: 0 0 8px; font: 600 var(--fs-13)/1.35 var(--font); }
+.q .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.q .opt { height: 26px; padding: 0 10px; font: 500 var(--fs-12)/1 var(--font); color: var(--text); background: var(--surface); border: 0; box-shadow: var(--ring-line); border-radius: var(--r-pill); cursor: pointer; transition: box-shadow var(--dur-hover) var(--ease-out); }
+.q .opt:hover { box-shadow: inset 0 0 0 1px var(--accent-line); }
+.q .opt.rec { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-ink); }
+.req { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 6px; border-radius: 10px; font-size: var(--fs-13); transition: background var(--dur-hover) var(--ease-out); }
+.req:hover { background: var(--hover); }
+.req p { margin: 0; line-height: 1.35; }
+.req small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-11); }
+.pin { width: 20px; height: 20px; display: grid; place-items: center; font: 700 10px/1 var(--font); color: var(--on-accent); background: var(--accent); border-radius: 50% 50% 50% 2px; transform: rotate(-45deg); transition: transform var(--dur-hover) var(--ease-out); }
+.pin b { transform: rotate(45deg); }
+.pin.done { background: var(--ok); } .pin.no { background: var(--danger); } .pin.open { background: var(--surface); color: var(--accent-ink); box-shadow: inset 0 0 0 2px var(--accent); }
+.req:hover .pin { transform: rotate(-45deg) scale(1.2); }
+.ping { position: relative; }
+.ping::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: ping 1.4s cubic-bezier(0, 0, .2, 1) infinite; z-index: -1; }
+@keyframes ping { 75%, 100% { opacity: 0; transform: scale(2); } }
+.state { font: 600 var(--fs-10)/1 var(--font); padding: 4px 7px; border-radius: 99px; white-space: nowrap; }
+.state.work { color: var(--accent-ink); background: var(--accent-soft); } .state.open { color: var(--muted); background: var(--inset); }
+.collapsed-row { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px; border-radius: 10px; color: var(--text-2); font-size: var(--fs-12); cursor: pointer; }
+.collapsed-row:hover { background: var(--hover); }
+.collapsed-row .i { color: var(--muted); }
+.round { margin-top: 6px; padding: 4px 0 6px; border-radius: 14px; box-shadow: var(--ring-line); }
+.round-h { display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px 12px; font: 600 var(--fs-13)/1.2 var(--font); white-space: nowrap; }
+.round-h .muted { font: 450 var(--fs-11)/1 var(--font); }
+.phase { display: flex; align-items: center; gap: 7px; padding: 4px 12px; font-size: var(--fs-12); color: var(--muted); }
+.phase .i { width: 13px; height: 13px; }
+.shine { background: linear-gradient(90deg, var(--muted) 0%, var(--text) 50%, var(--muted) 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 1.8s linear infinite; }
+@keyframes shine { to { background-position: -200% 0; } }
+.chg { position: relative; display: grid; grid-template-columns: 16px 36px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 8px 5px 12px; font-size: var(--fs-12); color: var(--text-2); transition: background var(--dur-hover) var(--ease-out); }
+.chg:hover, .chg.hot { background: var(--hover); }
+.chg .hoverprev { opacity: 0; transform: translateY(2px) scale(.98); pointer-events: none; transition: opacity var(--dur-close) var(--ease-in), transform var(--dur-close) var(--ease-in); }
+.chg:hover .hoverprev, .chg.show-prev .hoverprev { opacity: 1; transform: none; transition: opacity var(--dur-pop) ease-out var(--dur-hold, 200ms), transform var(--dur-pop) ease-out var(--dur-hold, 200ms); }
+.chg .n { font: 600 var(--fs-10)/1 var(--mono); color: var(--muted); }
+.chg .st { width: 36px; height: 22px; border-radius: 4px; background: #0C0C0F url(quadro-celular.jpg) center 70% / cover; }
+.chg .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chg .acts { display: flex; gap: 2px; opacity: 0; transition: opacity var(--dur-hover) var(--ease-out); }
+.chg:hover .acts, .chg.hot .acts { opacity: 1; }
+.chg.undone .t { color: var(--off); text-decoration: line-through; }
+.chg.enter { animation: rise-in var(--dur-rise) var(--ease-expo) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+@keyframes rise-in { from { opacity: 0; transform: translateY(4px); } }
+.hoverprev { position: absolute; right: 8px; bottom: calc(100% + 4px); width: 96px; padding: 6px; background: var(--raised); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); z-index: 40; font-size: var(--fs-10); color: var(--muted); }
+.hoverprev .img { aspect-ratio: 9 / 16; margin-bottom: 4px; border-radius: 4px; background: url(quadro-celular.jpg) center / cover; filter: saturate(.5); }
+.wentback { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 6px 10px; font: 600 var(--fs-11)/1.2 var(--font); color: var(--warn); border-left: 2px solid var(--warn); }
+.composer { flex-shrink: 0; margin: 0 10px 10px; padding: 8px 8px 8px 12px; display: flex; align-items: center; gap: 8px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong), var(--shadow-card); color: var(--muted); font-size: var(--fs-13); transition: box-shadow var(--dur-hover) var(--ease-out); }
+.composer:hover { box-shadow: inset 0 0 0 1px var(--accent-line), var(--shadow-card); }
+.composer .send { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 0; color: var(--on-accent); background: var(--accent); cursor: pointer; }
+
+/* Estrutura */
+.scenes { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.scene { flex: 0 0 92px; padding: 5px; border-radius: 12px; box-shadow: var(--ring-line); font-size: var(--fs-11); color: var(--text-2); cursor: pointer; transition: box-shadow var(--dur-hover) var(--ease-out); }
+.scene .th { aspect-ratio: 16 / 10; margin-bottom: 5px; border-radius: 7px; background: #0C0C0F url(quadro-celular.jpg) center / cover; }
+.scene.on { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); font-weight: 600; }
+.lrow { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 10px; font-size: var(--fs-12); color: var(--text-2); cursor: pointer; transition: background var(--dur-hover) var(--ease-out); }
+.lrow:hover { background: var(--hover); }
+.lrow .i { color: var(--muted); }
+.lrow small { margin-left: auto; color: var(--muted); font: 500 var(--fs-10)/1 var(--mono); }
+.lrow.sel { color: var(--text); font-weight: 600; background: var(--accent-soft); }
+.lrow.sel .i { color: var(--accent-ink); }
+.lib-card { display: flex; gap: 10px; align-items: center; padding: 6px; border-radius: 12px; box-shadow: var(--ring-line); margin-bottom: 6px; font-size: var(--fs-12); }
+.lib-card .th { width: 48px; height: 48px; border-radius: 8px; background: #0C0C0F url(quadro-celular.jpg) center / cover; flex-shrink: 0; }
+.lib-card small { display: block; color: var(--muted); font-size: var(--fs-11); }
+.score { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--inset); }
+.score b { font: 700 28px/1 var(--font); letter-spacing: -.02em; }
+
+/* ---------- palco (sempre escuro) com o player por cima ---------- */
+.film { padding: var(--stage-pad); background: var(--stage); box-shadow: var(--shadow-stage); color: var(--text); }
+.stage { position: relative; flex: 1; min-height: 0; border-radius: 8px; overflow: hidden; container-type: inline-size; }
+@container (max-width: 760px) { .crumb .mono { display: none; } }
+@container (max-width: 560px) { .tooldock .tbtn:nth-child(n+5):not(.on) { display: none; } }
+.glass { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px; background: color-mix(in oklab, #0C0C0F 86%, transparent); backdrop-filter: blur(12px); box-shadow: 0 4px 14px rgb(0 0 0 / .3), inset 0 0 0 1px rgb(255 255 255 / .06); }
+.crumb { position: absolute; left: 0; top: 0; height: 30px; padding: 4px 10px 4px 4px; gap: 6px; border-radius: 15px; font-size: var(--fs-12); color: rgb(255 255 255 / .62); white-space: nowrap; animation: crumb-in 180ms var(--ease-drawer) both; }
+.crumb .back { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; }
+.crumb b { color: #fff; font-weight: 600; }
+@keyframes crumb-in { from { opacity: 0; transform: translateY(-4px); } }
+.tooldock { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
+.tbtn { position: relative; display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; color: rgb(255 255 255 / .8); background: transparent; border: 0; border-radius: 9px; cursor: pointer; transition: background var(--dur-hover) ease-out, color var(--dur-hover) ease-out, transform var(--dur-hover) ease-out; }
+.tbtn:hover { background: rgb(255 255 255 / .1); color: #fff; }
+.tbtn:active { transform: scale(.96); }
+.tbtn.on { color: var(--on-accent); background: var(--accent); }
+.tsep { width: 1px; height: 16px; margin: 0 4px; background: rgb(255 255 255 / .14); }
+.zchip { position: absolute; right: 0; top: 0; height: 30px; padding: 0 4px 0 10px; gap: 6px; font: 500 var(--fs-11)/1 var(--font); color: rgb(255 255 255 / .75); border-radius: 15px; }
+.zchip button { height: 22px; padding: 0 8px; font: 600 var(--fs-11)/1 var(--font); color: #fff; background: rgb(255 255 255 / .12); border: 0; border-radius: 11px; cursor: pointer; }
+.frame { position: absolute; top: 44px; bottom: 76px; left: 50%; transform: translateX(-50%); aspect-ratio: 9 / 16; border-radius: 3px; box-shadow: 0 10px 40px rgb(0 0 0 / .45); }
+.frame img { width: 100%; height: 100%; display: block; border-radius: 3px; object-fit: cover; }
+.safe { position: absolute; inset: 9% 13% 22% 4%; border: 1px dashed rgb(255 255 255 / .5); border-radius: 2px; pointer-events: none; }
+.selbox { position: absolute; left: 12%; top: 74%; width: 76%; height: 9%; border: 1.5px solid var(--selection); border-radius: 2px; opacity: 0; transition: opacity var(--dur-open) var(--ease-out); }
+.selbox i { position: absolute; width: 7px; height: 7px; background: #fff; border: 1.5px solid var(--selection); border-radius: 2px; }
+.selbox i:nth-child(1) { left: -4px; top: -4px; } .selbox i:nth-child(2) { right: -4px; top: -4px; } .selbox i:nth-child(3) { left: -4px; bottom: -4px; } .selbox i:nth-child(4) { right: -4px; bottom: -4px; }
+.is-selected .selbox { opacity: 1; }
+/* faixa flutuante: 44 px, raio 14, sobe 4 px; os itens entram em cascata de 40 ms */
+.strip { position: absolute; left: 50%; top: calc(74% - 54px); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 6px; background: var(--raised); border-radius: var(--r-strip); box-shadow: var(--shadow-pop); white-space: nowrap; z-index: 5; opacity: 0; pointer-events: none; transition: opacity var(--dur-close) var(--ease-in); }
+.is-selected .strip { opacity: 1; pointer-events: auto; transition: opacity var(--dur-rise) var(--ease-expo); }
+.strip > * { opacity: 0; transform: translateY(4px); transition: opacity var(--dur-close) var(--ease-in), transform var(--dur-close) var(--ease-in); }
+.is-selected .strip > * { opacity: 1; transform: none; transition: opacity var(--dur-rise) var(--ease-expo), transform var(--dur-rise) var(--ease-expo); transition-delay: calc(var(--i, 0) * var(--stagger)); }
+.strip .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border-radius: 10px; font: 500 var(--fs-12)/1 var(--font); color: var(--text-2); cursor: pointer; transition: background var(--dur-hover) var(--ease-out); }
+.strip .chip:hover { background: var(--hover); }
+.strip .dotc { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); }
+.strip .ask { color: var(--accent-ink); background: var(--accent-soft); font-weight: 600; }
+.strip .vsep { width: 1px; height: 20px; background: var(--border); margin: 0 3px; }
+.strip .ibtn { width: 32px; height: 32px; border-radius: 10px; }
+.fpin { position: absolute; z-index: 6; }
+.agent-cursor { position: absolute; left: 0; top: 0; z-index: 7; transform: translate(var(--cx, 210px), var(--cy, 150px)); transition: transform var(--dur-glide) var(--ease-out), opacity var(--dur-hover) ease-out; }
+.agent-cursor svg { width: 18px; height: 18px; fill: var(--accent); stroke: #fff; stroke-width: 1.4; filter: drop-shadow(0 2px 4px rgb(0 0 0 / .35)); }
+.agent-cursor span { position: absolute; left: 14px; top: 15px; padding: 4px 8px; font: 600 var(--fs-10)/1.2 var(--font); color: var(--on-accent); background: var(--accent); border-radius: 99px; white-space: nowrap; }
+.agent-cursor.leaving { transition-duration: var(--dur-leave), var(--dur-leave); opacity: 0; }
+/* barra do player sobre o palco */
+.pbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 10px 6px; background: linear-gradient(0deg, rgb(8 8 10 / .9) 0, rgb(8 8 10 / .72) 55%, transparent 100%); transition: opacity var(--dur-bar) var(--ease-drawer), transform var(--dur-bar) var(--ease-drawer); }
+.scrub { position: relative; height: 14px; display: flex; align-items: center; cursor: pointer; }
+.scrub .track { position: relative; flex: 1; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .18); transform-origin: 50%; transition: transform var(--dur-hover) ease-out; }
+.scrub:hover .track, .scrub.is-hover .track { transform: scaleY(1.5); }
+.scrub .played { position: absolute; left: 0; top: 0; bottom: 0; width: 42%; border-radius: inherit; background: #fff; }
+.scrub .ioband { position: absolute; left: 30%; width: 28%; top: -3px; bottom: -3px; border-radius: 3px; background: color-mix(in oklab, var(--accent) 45%, transparent); box-shadow: inset 2px 0 var(--accent), inset -2px 0 var(--accent); }
+.scrub .mk { position: absolute; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--warn); }
+.scrub .knob { position: absolute; left: 42%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); transform: scale(0); transition: transform var(--dur-hover) var(--ease-out); }
+.scrub:hover .knob, .scrub.is-hover .knob { transform: scale(1); }
+.prow { display: flex; align-items: center; gap: 2px; height: 36px; color: #fff; }
+.pbtn { position: relative; display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; color: rgb(255 255 255 / .85); background: transparent; border: 0; border-radius: var(--r-ctl); cursor: pointer; font: 600 var(--fs-11)/1 var(--mono); transition: background var(--dur-hover) ease-out, transform var(--dur-hover) ease-out; }
+.pbtn:hover { background: rgb(255 255 255 / .12); color: #fff; }
+.pbtn.on { color: var(--accent); background: color-mix(in oklab, var(--accent) 18%, transparent); }
+.pbtn.big { width: 32px; height: 32px; border-radius: 50%; color: #0C0C0F; background: #fff; }
+.ptime { margin: 0 8px; font: 500 var(--fs-12)/1 var(--mono); color: #fff; font-variant-numeric: tabular-nums; }
+.ptime small { color: rgb(255 255 255 / .55); }
+.inout { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; font: 500 var(--fs-11)/1 var(--mono); color: #fff; background: color-mix(in oklab, var(--accent) 30%, transparent); border-radius: 99px; }
+.pfps { margin-right: 6px; font: 500 var(--fs-11)/1 var(--mono); color: rgb(255 255 255 / .55); }
+/* dica flutuante com tecla (100 ms) */
+.ftip { position: absolute; bottom: calc(100% + 8px); left: 50%; display: flex; align-items: center; gap: 6px; padding: 4px 8px; font: 500 var(--fs-12)/1.2 var(--font); color: #1C1B22; background: #FFFFFF; border-radius: 8px; box-shadow: 0 4px 14px rgb(0 0 0 / .3); white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 2px) scale(.98); transition: opacity var(--dur-tip) ease-out, transform var(--dur-tip) ease-out; }
+.ftip kbd { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; font: 600 10px/1 var(--font); color: #676574; background: #F2F2F5; border: 1px solid rgb(28 27 34 / .08); border-radius: 5px; }
+.pbtn:hover .ftip, .tbtn:hover .ftip, .show-ftip .ftip { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.tooldock .ftip { bottom: auto; top: calc(100% + 8px); }
+
+/* ---------- Inspector ---------- */
+.ins-id { display: flex; align-items: center; gap: 10px; padding: 4px 12px 12px; }
+.ins-id .tile { width: 32px; height: 32px; display: grid; place-items: center; color: var(--accent-ink); background: var(--accent-soft); border-radius: 10px; flex-shrink: 0; }
+.ins-id b { display: block; font: 600 var(--fs-13)/1.2 var(--font); }
+.ins-id span { font-size: var(--fs-11); color: var(--muted); }
+.ins-id .ibtn { margin-left: auto; }
+.sec { border-bottom: 0; border-top: 1px solid var(--border); }
+.sec-h { height: 40px; padding: 0 8px 0 4px; }
+.sec-h:hover { background: transparent; }
+.sec-t { font-size: var(--fs-12); }
+.sec-sum { margin-left: auto; font: 500 var(--fs-11)/1 var(--mono); color: var(--muted); opacity: 0; transition: opacity var(--dur-hover) var(--ease-out); white-space: nowrap; }
+.sec[data-open="false"] .sec-sum { opacity: 1; }
+.sec .sec-b, .sec[data-open="false"] .sec-b { display: grid; grid-template-rows: 1fr; gap: 0; padding: 0; transition: grid-template-rows var(--dur-fold) var(--ease-expo); }
+.sec[data-open="false"] .sec-b { grid-template-rows: 0fr; }
+.sec-in { min-height: 0; overflow: hidden; display: grid; gap: 8px; padding: 0 12px 14px; }
+.sec[data-open="false"] .sec-in { visibility: hidden; transition: visibility 0s var(--dur-fold); }
+.nf, .field { border-radius: var(--r-ctl); }
+.rec { display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; border-radius: var(--r-pill); border: 0; box-shadow: var(--ring-line); background: transparent; color: var(--text); font: 550 var(--fs-12)/1 var(--font); cursor: pointer; }
+.rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+.ins-foot { flex-shrink: 0; padding: 10px; border-top: 1px solid var(--border); }
+.ins-foot .pill { width: 100%; justify-content: center; color: var(--accent-ink); background: var(--accent-soft); }
+.ins-foot .pill .kbd { margin-left: 4px; background: var(--surface); }
+
+/* ---------- linha do tempo ---------- */
+.tlbar { display: flex; align-items: center; gap: 8px; height: var(--tl-bar-h); padding: 0 8px 0 14px; flex-shrink: 0; border-bottom: 1px solid var(--row-line); }
+.tlbar b { font: 600 var(--fs-13)/1 var(--font); }
+.lock { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 10px; font: 600 var(--fs-11)/1 var(--font); color: var(--accent-ink); background: var(--accent-soft); border-radius: 99px; }
+.lock button { height: 20px; padding: 0 8px; font: 600 var(--fs-10)/1 var(--font); color: var(--accent-ink); background: var(--surface); border: 0; border-radius: 99px; cursor: pointer; }
+.tools { display: inline-flex; gap: 0; padding: 3px; background: color-mix(in oklab, var(--text) 5%, transparent); border-radius: 12px; }
+.tools .ibtn { width: 30px; height: 26px; border-radius: 9px; }
+.tools .ibtn.on { color: var(--surface); background: var(--text); }
+.zoom { display: inline-flex; align-items: center; gap: 2px; }
+.slider { width: 96px; height: 4px; margin: 0 6px; border-radius: 99px; background: var(--border-strong); position: relative; }
+.slider::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--zv, 30%); border-radius: inherit; background: var(--text-2); transition: width var(--dur-zoom) var(--ease-cubic); }
+.slider::after { content: ''; position: absolute; left: var(--zv, 30%); top: 50%; width: 12px; height: 12px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong), 0 1px 3px rgb(0 0 0 / .2); transition: left var(--dur-zoom) var(--ease-cubic); }
+.tlscroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); }
+.tlgrid { display: grid; grid-template-columns: var(--tl-label-w) minmax(0, 1fr); }
+.labels { border-right: 1px solid var(--row-line); }
+.labels .rpad { height: var(--tl-ruler-h); border-bottom: 1px solid var(--row-line); display: flex; align-items: center; padding: 0 14px; font: 600 var(--fs-10)/1 var(--font); color: var(--muted); letter-spacing: .02em; }
+.lab { display: flex; align-items: center; gap: 8px; height: var(--tl-row-h); padding: 0 8px 0 14px; border-bottom: 1px solid var(--row-line); color: var(--text-2); font-size: var(--fs-12); transition: background var(--dur-hover) var(--ease-out); }
+.lab .i { color: var(--muted); }
+.lab small { display: block; color: var(--muted); font-size: var(--fs-10); }
+.lab .tog { margin-left: auto; display: flex; gap: 0; opacity: 0; transition: opacity var(--dur-hover) var(--ease-out); }
+.lab:hover .tog { opacity: 1; }
+.lab.sel { color: var(--text); font-weight: 600; background: var(--accent-soft); }
+.lab.sel .i { color: var(--accent-ink); }
+.view { position: relative; overflow: hidden; }
+.inner { position: relative; width: calc(var(--z, 1) * 100%); transform: translateX(calc(var(--tx, 0px) * -1)); transition: width var(--dur-zoom) var(--ease-cubic), transform var(--dur-zoom) var(--ease-cubic); }
+.ruler { position: relative; height: var(--tl-ruler-h); border-bottom: 1px solid color-mix(in oklab, var(--text) 16%, transparent); cursor: ew-resize; }
+.ruler .tk { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--tick); }
+.ruler .tk span { position: absolute; left: 5px; top: 7px; font: 500 var(--fs-10)/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ruler .sub { position: absolute; bottom: 0; height: 5px; border-left: 1px solid var(--tick); }
+.ruler .ioband { position: absolute; bottom: 2px; height: 5px; left: 30%; width: 28%; border-radius: 2px; background: var(--accent); }
+.row { position: relative; height: var(--tl-row-h); border-bottom: 1px solid var(--row-line); background-image: linear-gradient(90deg, var(--tick) 1px, transparent 1px); background-size: 10% 100%; }
+.row.sel { background-color: color-mix(in oklab, var(--accent) 4%, transparent); }
+/* clipe: faixa de nome de 16 px + corpo; lavagem de hover 60 ms; anel de seleção de 2 px */
+.clip { position: absolute; top: var(--tl-inset); bottom: var(--tl-inset); border-radius: var(--tl-clip-r); background: var(--clip-bg); box-shadow: inset 0 1px 0 rgb(255 255 255 / .05), 0 1px 2px rgb(0 0 0 / .08); overflow: hidden; cursor: grab; transition: background-color var(--dur-clip) ease-out; }
+.clip::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--text); opacity: 0; pointer-events: none; transition: opacity var(--dur-clip) ease-out; z-index: 3; }
+.clip:hover::after, .clip.is-hover::after { opacity: .06; }
+.clip.sel::after { opacity: 1; background: transparent; box-shadow: inset 0 0 0 2px var(--selection), inset 0 0 0 3px color-mix(in oklab, var(--surface) 90%, transparent); }
+.clip .band { display: flex; align-items: center; gap: 5px; height: var(--tl-band-h); padding: 0 7px; background: var(--clip-band); font: 600 var(--fs-10)/var(--tl-band-h) var(--font); color: var(--text); white-space: nowrap; overflow: hidden; }
+.clip .band span { overflow: hidden; text-overflow: ellipsis; }
+.clip .body { position: absolute; left: 0; right: 0; top: var(--tl-band-h); bottom: 0; display: flex; align-items: flex-start; padding-top: 5px !important; padding: 0 7px; font: 500 var(--fs-11)/1 var(--font); color: var(--muted); white-space: nowrap; overflow: hidden; }
+.clip.media { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 12%, transparent), 0 1px 2px rgb(0 0 0 / .08); }
+.clip.media .band { background: var(--clip-media-band); color: #fff; }
+.clip.media .body { padding: 0 !important; gap: 1px; background: #0C0C0F; align-items: stretch; }
+.clip.media .body i { flex: 0 0 auto; width: 46px; height: 100%; background: url(quadro-celular.jpg) center 35% / 140% auto; opacity: .9; }
+.clip .hd { position: absolute; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: currentColor; color: var(--text-2); opacity: 0; transition: opacity var(--dur-press) ease-out; z-index: 4; }
+.clip .hd.s { left: 3px; } .clip .hd.e { right: 3px; }
+.clip:hover .hd, .clip.is-hover .hd, .clip.sel .hd { opacity: .7; }
+.clip.audio { background: color-mix(in oklab, var(--audio) 14%, var(--surface)); }
+.clip.audio .band { background: transparent; color: var(--audio); position: relative; z-index: 2; }
+.clip.audio svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.clip.audio svg path { fill: color-mix(in oklab, var(--audio) 45%, transparent); }
+.clip.landing { background: repeating-linear-gradient(110deg, var(--accent-soft) 0 10px, transparent 10px 20px) 0 0 / 200% 100%, var(--surface); box-shadow: inset 0 0 0 1.5px var(--accent); animation: march 1.6s linear infinite; }
+.clip.landing .band { background: transparent; color: var(--accent-ink); }
+@keyframes march { to { background-position: -40px 0, 0 0; } }
+.kf { position: absolute; bottom: 3px; width: 8px; height: 8px; margin-left: -4px; background: var(--kf); transform: rotate(45deg); border-radius: 1.5px; box-shadow: 0 0 0 1.5px var(--surface); z-index: 5; pointer-events: none; }
+.playhead { position: absolute; top: 0; bottom: 0; left: 42%; width: 1.5px; margin-left: -.75px; background: var(--playhead); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 12%, transparent); pointer-events: none; z-index: 8; }
+.playhead::before { content: ''; position: absolute; top: 3px; left: 50%; width: 11px; height: 14px; transform: translateX(-50%); background: var(--playhead); clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%); border-radius: 2px; }
+.io { position: absolute; top: var(--tl-ruler-h); bottom: 0; left: 30%; width: 28%; background: color-mix(in oklab, var(--accent) 5%, transparent); border-left: 1.5px solid var(--accent); border-right: 1.5px solid var(--accent); pointer-events: none; }
+.stretch { position: absolute; top: var(--tl-ruler-h); bottom: 0; left: 66%; width: 16%; background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--warn) 14%, transparent) 0 6px, transparent 6px 12px); border-left: 1.5px dashed var(--warn); border-right: 1.5px dashed var(--warn); pointer-events: none; z-index: 6; }
+.stretch .pin { position: absolute; top: -21px; left: 50%; margin-left: -10px; background: var(--warn); }
+.gap { position: absolute; top: var(--tl-inset); bottom: var(--tl-inset); border-radius: var(--tl-clip-r); display: grid; place-items: center; cursor: pointer; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow var(--dur-hover) var(--ease-out), background var(--dur-hover) var(--ease-out); }
+.gap .plus { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 14px/1 var(--font); opacity: 0; transform: scale(.6); transition: opacity var(--dur-hover) var(--ease-out), transform var(--dur-hover) var(--ease-out); }
+.gap:hover, .gap.is-hover { box-shadow: inset 0 0 0 1.5px var(--accent-line); background: color-mix(in oklab, var(--accent) 5%, transparent); }
+.gap:hover .plus, .gap.is-hover .plus { opacity: 1; transform: none; }
+.seam { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: grid; place-items: center; border: 0; border-radius: 7px; background: var(--raised); box-shadow: var(--shadow-pop); color: var(--accent-ink); z-index: 7; cursor: pointer; transition: transform var(--dur-hover) var(--ease-out); }
+.seam:hover { transform: scale(1.12); }
+.seam svg { width: 12px; height: 12px; }
+.hoverbar { position: absolute; top: -2px; display: flex; gap: 1px; padding: 2px; background: var(--raised); border-radius: 9px; box-shadow: var(--shadow-pop); z-index: 9; opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity var(--dur-close) var(--ease-in), transform var(--dur-close) var(--ease-in); }
+.hoverbar .ibtn { width: 26px; height: 24px; border-radius: 7px; }
+.row:has(.clip.is-hover) .hoverbar, .row:has(.clip:hover) .hoverbar, .hoverbar:hover { opacity: 1; transform: none; pointer-events: auto; transition: opacity var(--dur-rise) var(--ease-expo), transform var(--dur-rise) var(--ease-expo); }
+
+/* popover (140 ms: opacidade, 2 px, escala .98) */
+.pop { position: absolute; z-index: 20; width: 288px; padding: 12px; background: var(--raised); border-radius: var(--r-strip); box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(2px) scale(.98); transform-origin: top left; pointer-events: none; transition: opacity var(--dur-close) var(--ease-in), transform var(--dur-close) var(--ease-in); }
+.pop.open { opacity: 1; transform: none; pointer-events: auto; transition: opacity var(--dur-pop) ease-out, transform var(--dur-pop) ease-out; }
+.pop h4 { margin: 0 0 3px; font: 600 var(--fs-13)/1.3 var(--font); }
+.pop p { margin: 0 0 10px; font-size: var(--fs-11); line-height: 1.45; color: var(--muted); }
+.pop .qs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+.pop .qq { height: 26px; padding: 0 10px; font: 500 var(--fs-11)/1 var(--font); color: var(--text-2); background: var(--surface); border: 0; box-shadow: var(--ring-line); border-radius: 99px; cursor: pointer; }
+.pop .qq:hover { box-shadow: inset 0 0 0 1px var(--accent-line); color: var(--text); }
+.pop .inp { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 4px 0 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--accent-line); color: var(--off); font-size: var(--fs-12); }
+
+/* ---------- toasts (160 ms) e diálogos (200 / 140 ms) ---------- */
+.toasts { left: 50%; bottom: 74px; transform: translateX(-50%); justify-items: center; }
+.toast { border-radius: 14px; animation: toast-in var(--dur-toast) ease-out both; }
+.toast.out { animation: toast-out var(--dur-toast) ease-in forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+.scrim { background: rgb(0 0 0 / .3); backdrop-filter: none; animation: fade-in 150ms ease-out both; }
+.scrim.closing { animation: fade-out var(--dur-dialog-out) ease-in forwards; }
+.scrim.closing .dialog { animation: dlg-out var(--dur-dialog-out) ease-in forwards; }
+@keyframes fade-out { to { opacity: 0; } }
+.dialog { border-radius: var(--r-panel); padding: 16px; animation: dlg-in var(--dur-dialog) var(--ease-expo) both; }
+@keyframes dlg-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes dlg-out { to { opacity: 0; transform: scale(.96); } }
+.palette { width: min(580px, 92vw); padding: 0; overflow: hidden; align-self: start; margin-top: 12vh; }
+.palette .qbox { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: var(--fs-15); }
+.palette .qbox .caret { width: 1.5px; height: 18px; margin-left: -8px; background: var(--accent); animation: blink 1s steps(2) infinite; }
+@keyframes blink { to { opacity: 0; } }
+.palette .grp { padding: 6px 8px; }
+.palette .grp > div:first-child { padding: 8px 8px 4px; font: 600 var(--fs-11)/1 var(--font); color: var(--muted); }
+.palette .it { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 10px; font-size: var(--fs-13); color: var(--text-2); animation: rise-in var(--dur-rise) var(--ease-expo) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+.palette .it.on { background: var(--hover); color: var(--text); }
+.palette .it .kbd { margin-left: auto; }
+.palette .it .muted { margin-left: auto; font-size: var(--fs-11); }
+.palette mark { background: none; color: var(--accent-ink); font-weight: 650; }
+.kb { width: min(880px, 94vw); }
+.kb h2 { margin: 0 0 4px; }
+.keys { display: grid; gap: 4px; margin: 14px 0; }
+.krow { display: flex; gap: 4px; }
+.key { flex: 1; min-width: 0; height: 42px; padding: 5px 6px; border-radius: 8px; background: var(--inset); box-shadow: var(--ring-line); font: 600 10px/1 var(--mono); color: var(--muted); display: flex; flex-direction: column; justify-content: space-between; }
+.key em { font: 500 9px/1.1 var(--font); font-style: normal; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key.b { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); } .key.b em { color: var(--accent-ink); }
+.key.edit { box-shadow: inset 0 0 0 2px var(--accent); } .key.w2 { flex: 2; } .key.w6 { flex: 6; }
+.conflict { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in oklab, var(--warn) 10%, transparent); color: var(--text-2); font-size: var(--fs-12); }
+.conflict .i { color: var(--warn); flex-shrink: 0; }
+
+/* ---------- só do mock ---------- */
+.mocknav { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 100; display: flex; gap: 4px; padding: 4px; background: #1C1B22; border-radius: 99px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+.mocknav button { height: 28px; padding: 0 12px; font: 600 11px/1 var(--font); color: #CAC8D3; background: transparent; border: 0; border-radius: 99px; cursor: pointer; }
+.mocknav button[aria-pressed="true"] { color: #170F2E; background: #A38AFA; }
+.cap { position: fixed; right: 22px; top: 52px; z-index: 101; width: 300px; padding: 10px 12px; background: #1C1B22; color: #EDECF2; border-radius: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); font-size: 12px; }
+.cap[hidden] { display: none; }
+.cap b { display: block; font-size: 13px; margin-bottom: 3px; }
+.cap span { color: #A09DAD; font: 500 11px/1.4 var(--mono); }
+.cap .bar { height: 2px; margin-top: 8px; border-radius: 2px; background: #3B3B45; overflow: hidden; }
+.cap .bar i { display: block; height: 100%; width: 0; background: #A38AFA; }
+.star { position: absolute; z-index: 30; display: none; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; font: 700 10px/1 var(--font); color: #fff; background: #E8590C; border-radius: 99px; box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
+.legend-on .star { display: grid; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-blade" viewBox="0 0 24 24"><path d="M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
+  <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M6 3v8a6 6 0 0 0 12 0V3h-4v8a2 2 0 0 1-4 0V3ZM6 7h4M14 7h4"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M3 6h18v12H3ZM7 10h.01M11 10h.01M15 10h.01M7 14h10"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11ZM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M5 19 19 5M19 5h-7M19 5v7"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4Z"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M8 4v16M8 4h6M8 20h6"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M16 4v16M16 4h-6M16 20h-6"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4ZM17 9a4 4 0 0 1 0 6"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/></symbol>
+  <symbol id="i-brand" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.9-.6-1.2-.6-2 0-.8.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-5-4-9-9-9ZM7.5 11h.01M10 7.5h.01M14 7.5h.01"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24"><path d="M4 4h16v16H4ZM9 4v16"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><path d="m12 3 1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4ZM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8Z"/></symbol>
+  <symbol id="i-zin" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14ZM20 20l-4-4M8 11h6M11 8v6"/></symbol>
+  <symbol id="i-zout" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14ZM20 20l-4-4M8 11h6"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="hdr">
+    <div class="l">
+      <svg class="mark" aria-hidden="true"><use href="#mark"/></svg>
+      <button class="pname" aria-label="Menu do projeto">Lançamento do app <i data-i="down" data-s="sm"></i></button>
+      <span class="save"><i></i>Salvo</span>
+    </div>
+    <button class="cmdk" data-open="palette" style="position:relative"><i data-i="search" data-s="sm"></i>Buscar camada, ação, projeto…<span class="kbd">Ctrl K</span><span class="star" style="right:-8px;top:-10px">7</span></button>
+    <div class="r">
+      <button class="ibtn" aria-label="Desfazer"><i data-i="undo"></i></button>
+      <button class="ibtn" aria-label="Refazer" disabled><i data-i="redo"></i></button>
+      <span class="vr"></span>
+      <button class="ibtn" aria-label="Brand Kit"><svg class="i"><use href="#i-brand"/></svg></button>
+      <button class="ibtn" aria-label="Atalhos" data-open="keys"><svg class="i"><use href="#i-keyboard"/></svg></button>
+      <button class="ibtn" data-action="theme" aria-label="Tema escuro"><i data-i="moon"></i></button>
+      <span class="vr"></span>
+      <button class="pill ghost" data-ptoast="Quadro capturado|Copiado como PNG · 4,2 s"><i data-i="capture" data-s="sm"></i>Capturar quadro</button>
+      <button class="pill primary"><i data-i="download" data-s="sm"></i>Exportar</button>
+    </div>
+  </header>
+
+  <main class="surface" id="surface">
+    <!-- coluna esquerda: o lugar da conversa no estudo; aqui, as quatro abas -->
+    <section class="panel left" aria-label="Estrutura e agente">
+      <div class="ph">
+        <div class="rail-seg" role="tablist" aria-label="Painel esquerdo" id="ltabs">
+          <span class="ind" aria-hidden="true"></span>
+          <button role="tab" data-tab="estrutura" aria-selected="false">Estrutura</button>
+          <button role="tab" data-tab="biblioteca" aria-selected="false">Biblioteca</button>
+          <button role="tab" data-tab="revisao" aria-selected="false">Revisão</button>
+          <button role="tab" data-tab="agente" aria-selected="true">Agente <span class="badge">3</span></button>
+        </div>
+        <div class="spacer"></div>
+        <button class="ibtn" aria-label="Recolher painel  Ctrl+\" data-fold><svg class="i"><use href="#i-side"/></svg></button>
+        <span class="star" style="right:44px;top:12px">1</span>
+      </div>
+      <div class="rail">
+        <button class="ibtn" aria-label="Abrir painel  Ctrl+\" data-fold><svg class="i"><use href="#i-side"/></svg></button>
+        <span class="vr" style="width:18px;height:1px;margin:4px 0"></span>
+        <button class="ibtn" data-tab="estrutura" aria-label="Estrutura"><i data-i="layers"></i></button>
+        <button class="ibtn" data-tab="biblioteca" aria-label="Biblioteca"><i data-i="film"></i></button>
+        <button class="ibtn" data-tab="revisao" aria-label="Revisão"><i data-i="check"></i></button>
+        <button class="ibtn" data-tab="agente" aria-label="Agente" aria-selected="true"><svg class="i"><use href="#i-agent"/></svg><span class="dot">3</span></button>
+      </div>
+      <div class="pb">
+        <div class="pane" data-pane="agente">
+          <div class="status"><span class="pulse"></span><span>Agente editando · Legenda<small>Rodada 4 · escrevendo a linha do tempo há 12 s</small></span></div>
+          <div class="gh">Pergunta do agente</div>
+          <div class="q"><p>A trilha deve baixar sob a narração?</p><div class="opts"><button class="opt rec">Sim, −12 dB · recomendado</button><button class="opt">Não</button><button class="opt">Outra…</button></div></div>
+          <div class="gh">Pedidos <span class="n">· 2 abertos</span></div>
+          <div class="req"><span class="pin ping"><b>2</b></span><div><p>Legenda entra antes, junto do celular</p><small>Trecho 6,6–8,2 s · Legenda</small></div><span class="state work">fazendo</span></div>
+          <div class="req"><span class="pin open"><b>3</b></span><div><p>Algo aqui entre o gancho e o produto?</p><small>Vão 3,2–4,0 s · Título</small></div><span class="state open">na fila</span></div>
+          <div class="collapsed-row"><i data-i="chevron" data-s="sm"></i>Feitos <span class="muted">· 1</span><span class="spacer"></span><span class="pin done" style="transform:rotate(-45deg) scale(.8)"><b>1</b></span></div>
+          <div class="collapsed-row"><i data-i="chevron" data-s="sm"></i>Recusados <span class="muted">· 1</span><span class="spacer"></span><span class="pin no" style="transform:rotate(-45deg) scale(.8)"><b>4</b></span></div>
+          <div class="gh">Rodadas<span class="star" style="position:static;margin-left:6px">2</span></div>
+          <div class="round" id="round4">
+            <div class="round-h">Rodada 4 <span class="muted">· agora</span><div class="spacer"></div><span class="pulse"></span></div>
+            <div class="phase"><i data-i="check" data-s="sm"></i>Olhou o projeto · 3 passos · 4 s</div>
+            <div class="phase"><i data-i="edit" data-s="sm"></i><span class="shine">Escrevendo a linha do tempo…</span></div>
+            <div class="chg"><span class="n">1</span><span class="st"></span><span class="t">Legenda · início 8,2 → 6,6 s</span><span class="acts"></span></div>
+          </div>
+          <div class="round">
+            <div class="round-h">Rodada 3 <span class="muted">· 2 min · 4 mudanças</span><div class="spacer"></div><button class="ibtn sm" aria-label="Desfazer a rodada"><i data-i="undo" data-s="sm"></i></button></div>
+            <div class="chg"><span class="n">1</span><span class="st"></span><span class="t">Título · tamanho 64 → 88</span><span class="acts"><button class="ibtn sm" aria-label="Mostrar"><i data-i="eye" data-s="sm"></i></button><button class="ibtn sm" aria-label="Desfazer"><i data-i="undo" data-s="sm"></i></button></span></div>
+            <div class="chg hot"><span class="n">2</span><span class="st"></span><span class="t">Celular · giro de entrada</span><span class="acts"><button class="ibtn sm" aria-label="Mostrar"><i data-i="eye" data-s="sm"></i></button><button class="btn sm">Voltar até aqui</button></span><div class="hoverprev"><div class="img"></div>Depois da mudança 2 · 4,2 s</div></div>
+            <div class="chg undone"><span class="n">3</span><span class="st"></span><span class="t">Brilho do chão · cor</span><span class="acts" style="opacity:1"><button class="btn sm ghost">Refazer</button></span></div>
+            <div class="chg"><span class="n">4</span><span class="st"></span><span class="t">Trilha · volume 100 → 40 %</span><span class="acts"></span></div>
+          </div>
+          <div class="wentback"><i data-i="undo" data-s="sm"></i>Você voltou até a rodada 2 · ir para a 3</div>
+        </div>
+        <div class="pane" data-pane="estrutura" hidden>
+          <div class="gh">Cenas <span class="n">· 3</span><button class="ibtn sm" aria-label="Nova cena"><i data-i="plus" data-s="sm"></i></button></div>
+          <div class="scenes"><div class="scene">1 · Gancho<div class="th" style="background-position:center 20%"></div></div><div class="scene on"><div class="th"></div>2 · Produto</div><div class="scene"><div class="th" style="background-position:center 90%"></div>3 · Chamada</div></div>
+          <div class="gh">Camadas <span class="n">· 5</span><button class="ibtn sm" aria-label="Nova camada"><i data-i="plus" data-s="sm"></i></button></div>
+          <div class="lrow"><i data-i="text" data-s="sm"></i>Título<small>0,0–7,2</small></div>
+          <div class="lrow sel"><i data-i="text" data-s="sm"></i>Legenda<small>6,6–10,0</small></div>
+          <div class="lrow"><i data-i="phone" data-s="sm"></i>Celular<small>2,0–6,0</small></div>
+          <div class="lrow"><i data-i="film" data-s="sm"></i>Fundo em vídeo<small>0,0–10,0</small></div>
+          <div class="lrow"><i data-i="music" data-s="sm"></i>Trilha · pop-claro<small>0,0–10,0</small></div>
+          <div class="gh">Recursos <span class="n">· 4</span></div>
+          <div class="lrow"><i data-i="image" data-s="sm"></i>quadro-celular.jpg<small>1,2 MB</small></div>
+        </div>
+        <div class="pane" data-pane="biblioteca" hidden>
+          <div class="field" style="margin:8px 0 10px"><i data-i="search" data-s="sm"></i><span class="grow muted">Buscar receitas, componentes…</span></div>
+          <div class="lib-card"><span class="th"></span><div><b>Título que sobe</b><small>Receita · 0,6 s · texto</small></div></div>
+          <div class="lib-card"><span class="th" style="background-position:center 20%"></span><div><b>Lower-third</b><small>Componente · 3 campos</small></div></div>
+          <div class="lib-card"><span class="th" style="background-position:center 90%"></span><div><b>Chamada final</b><small>Cena · 2,5 s</small></div></div>
+        </div>
+        <div class="pane" data-pane="revisao" hidden>
+          <div class="score" style="margin-top:8px"><b>8,4</b><div><b style="font-size:13px">Quase lá</b><br><span class="muted">2 avisos · 0 erros</span></div></div>
+          <div class="gh">Avisos</div>
+          <div class="req"><i data-i="alert" data-s="sm" style="color:var(--warn)"></i><div><p>Legenda fica 0,9 s na tela</p><small>Tempo de leitura pede 1,6 s</small></div><span></span></div>
+          <div class="req"><i data-i="alert" data-s="sm" style="color:var(--warn)"></i><div><p>Celular encosta na área segura</p><small>Reels · 12 px à direita</small></div><span></span></div>
+        </div>
+      </div>
+      <div class="composer"><i data-i="edit" data-s="sm"></i><span>Peça uma mudança… <span class="kbd">@</span> camada</span><span class="spacer"></span><button class="send" aria-label="Enviar pedido"><svg class="i sm"><use href="#i-send"/></svg></button></div>
+    </section>
+
+    <!-- palco: sempre escuro; ferramentas e player flutuam sobre ele -->
+    <section class="panel film scheme-dark" aria-label="Palco">
+      <div class="stage is-selected" id="stage">
+        <div class="frame" id="frame">
+          <img src="quadro-celular.jpg" alt="Quadro da cena: celular com a tela do app">
+          <div class="safe"></div>
+          <div class="selbox"><i></i><i></i><i></i><i></i></div>
+          <div class="strip" role="toolbar" aria-label="Edição rápida do texto" id="strip">
+            <span class="chip" style="--i:0"><b style="font-weight:700">Aa</b> Inter 700</span>
+            <span class="chip mono" style="--i:1">88</span>
+            <span class="chip" style="--i:2"><span class="dotc" style="background:#fff"></span></span>
+            <span class="chip mono" style="--i:3">100 %</span>
+            <span class="vsep" style="--i:4"></span>
+            <button class="ibtn" style="--i:5" aria-label="Apontar para onde mover"><svg class="i"><use href="#i-move"/></svg></button>
+            <span class="chip ask" style="--i:6"><svg class="i sm"><use href="#i-chat"/></svg>Pedir ao agente…</span>
+            <span class="star" style="left:-10px;top:-10px;opacity:1;transform:none">4</span>
+          </div>
+          <div class="fpin" style="left:72%;top:58%"><span class="pin ping"><b>2</b></span></div>
+        </div>
+        <div class="agent-cursor" id="cursor"><svg viewBox="0 0 24 24"><path d="m4 2 15 9-7 1.5L8.5 20Z"/></svg><span>Agente · Legenda</span><span class="star" style="left:-22px;top:-12px">5</span></div>
+        <div class="crumb glass"><span class="back"><svg class="i sm"><use href="#i-back"/></svg></span><b>Produto</b><span class="mono">1080×1920 · 30 fps</span></div>
+        <div class="tooldock glass" role="toolbar" aria-label="Ferramentas do palco">
+          <button class="tbtn on" aria-label="Selecionar"><i data-i="cursor" data-s="sm"></i><span class="ftip">Selecionar <kbd>V</kbd></span></button>
+          <button class="tbtn" aria-label="Texto"><i data-i="text" data-s="sm"></i><span class="ftip">Texto <kbd>T</kbd></span></button>
+          <button class="tbtn" aria-label="Retângulo"><i data-i="rect" data-s="sm"></i><span class="ftip">Retângulo <kbd>R</kbd></span></button>
+          <button class="tbtn" aria-label="Elipse"><i data-i="circle" data-s="sm"></i><span class="ftip">Elipse <kbd>E</kbd></span></button>
+          <button class="tbtn" aria-label="Caneta"><i data-i="vector" data-s="sm"></i><span class="ftip">Caneta <kbd>P</kbd></span></button>
+          <button class="tbtn" aria-label="Importar"><i data-i="upload" data-s="sm"></i><span class="ftip">Importar</span></button>
+          <span class="tsep"></span>
+          <button class="tbtn" aria-label="Pino"><svg class="i sm"><use href="#i-pin"/></svg><span class="ftip">Pino <kbd>C</kbd></span></button>
+          <button class="tbtn" aria-label="Desenhar"><i data-i="edit" data-s="sm"></i><span class="ftip">Desenhar <kbd>D</kbd></span></button>
+          <button class="tbtn" aria-label="Perguntar"><svg class="i sm"><use href="#i-chat"/></svg><span class="ftip">Perguntar <kbd>A</kbd></span></button>
+          <button class="tbtn on" aria-label="Área segura"><i data-i="fit" data-s="sm"></i><span class="ftip">Área segura: Reels</span></button>
+        </div>
+        <div class="zchip glass">38 %<button>Ajustar</button></div>
+        <div class="pbar" id="pbar">
+          <div class="scrub" id="scrub"><div class="track"><span class="ioband"></span><span class="played"></span><span class="mk" style="left:74%"></span><span class="knob"></span></div></div>
+          <div class="prow">
+            <button class="pbtn" aria-label="Voltar  J"><i data-i="previous" data-s="sm"></i><span class="ftip">Voltar <kbd>J</kbd></span></button>
+            <button class="pbtn big" aria-label="Reproduzir" id="playbtn"><i data-i="play" data-s="sm"></i><span class="ftip">Reproduzir <kbd>Espaço</kbd></span></button>
+            <button class="pbtn" aria-label="Avançar  L"><i data-i="next" data-s="sm"></i><span class="ftip">Avançar <kbd>L</kbd></span></button>
+            <span class="ptime">00:04.18 <small>/ 00:10.00</small></span>
+            <span class="inout"><svg class="i sm"><use href="#i-in"/></svg>3,0 → 5,8 s<svg class="i sm"><use href="#i-out"/></svg></span>
+            <span class="spacer"></span>
+            <span class="pfps" data-testid="preview-fps">30 fps</span>
+            <button class="pbtn" aria-label="Velocidade">1×</button>
+            <button class="pbtn on" aria-label="Repetir trecho"><i data-i="loop" data-s="sm"></i><span class="ftip">Repetir trecho <kbd>Shift L</kbd></span></button>
+            <button class="pbtn" aria-label="Mudo"><svg class="i sm"><use href="#i-vol"/></svg><span class="ftip">Mudo <kbd>M</kbd></span></button>
+            <button class="pbtn" aria-label="Qualidade" data-testid="preview-quality">100 %</button>
+            <button class="pbtn" aria-label="Tela cheia"><svg class="i sm"><use href="#i-full"/></svg><span class="ftip">Tela cheia <kbd>F</kbd></span></button>
+          </div>
+          <span class="star" style="left:4px;top:4px">6</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Inspector -->
+    <section class="panel right" aria-label="Inspector">
+      <div class="ph">
+        <div class="rail-seg" role="tablist" aria-label="Inspector" id="itabs"><span class="ind" aria-hidden="true"></span><button role="tab" aria-selected="true">Design</button><button role="tab" aria-selected="false">Animação</button></div>
+        <div class="spacer"></div><button class="ibtn" aria-label="Mais"><i data-i="more"></i></button>
+      </div>
+      <div class="ins-id"><span class="tile"><i data-i="text"></i></span><div><b>Legenda</b><span>Texto · 6,6–10,0 s</span></div><button class="ibtn sm" aria-label="Limpar seleção"><i data-i="close" data-s="sm"></i></button></div>
+      <div class="pb">
+        <div class="sec" data-open="true"><div class="sec-h"><button class="sec-t" aria-expanded="true"><i data-i="down" data-s="sm" class="chev"></i>Texto</button><span class="sec-sum">Inter 700 · 88</span></div>
+          <div class="sec-b"><div class="sec-in">
+            <div class="prow" style="display:grid"><label>Fonte</label><span class="field"><span class="grow">Inter</span><i data-i="down" data-s="sm"></i></span><span></span></div>
+            <div class="pair"><label class="nf"><span class="lbl">Tam.</span><input value="88"></label><label class="nf"><span class="lbl">Peso</span><input value="700"></label></div>
+            <div class="prow" style="display:grid"><label>Cor</label><span class="field"><span class="swatch" style="background:#fff"></span><span class="grow mono">#FFFFFF</span></span><span></span></div>
+          </div></div></div>
+        <div class="sec" data-open="true"><div class="sec-h"><button class="sec-t" aria-expanded="true"><i data-i="down" data-s="sm" class="chev"></i>Transformação</button><span class="sec-sum">540, 1510 · 0°</span></div>
+          <div class="sec-b"><div class="sec-in">
+            <div class="pair"><label class="nf"><span class="lbl">X</span><input value="540"><span class="unit">px</span></label><label class="nf"><span class="lbl">Y</span><input value="1510"><span class="unit">px</span></label></div>
+            <div class="prow" style="display:grid"><label>Opacidade</label><label class="nf"><span class="lbl">%</span><input value="100"></label><button class="kfbtn on" aria-label="Opacidade tem keyframes"><svg viewBox="0 0 24 24"><use href="#i-diamond"/></svg></button></div>
+            <button class="rec"><i></i>Gravar movimento <span class="kbd">R</span></button>
+          </div></div></div>
+        <div class="sec" data-open="false" id="sec-look"><div class="sec-h"><button class="sec-t" aria-expanded="false"><i data-i="down" data-s="sm" class="chev"></i>Aparência</button><span class="sec-sum">100 % · sem sombra</span></div>
+          <div class="sec-b"><div class="sec-in">
+            <div class="prow" style="display:grid"><label>Sombra</label><span class="field"><span class="grow">Nenhuma</span><i data-i="down" data-s="sm"></i></span><span></span></div>
+            <div class="prow" style="display:grid"><label>Mistura</label><span class="field"><span class="grow">Normal</span><i data-i="down" data-s="sm"></i></span><span></span></div>
+          </div></div></div>
+        <div class="sec" data-open="false"><div class="sec-h"><button class="sec-t" aria-expanded="false"><i data-i="down" data-s="sm" class="chev"></i>Efeitos</button><span class="sec-sum">nenhum</span></div>
+          <div class="sec-b"><div class="sec-in"><span class="muted">Sem efeitos.</span></div></div></div>
+      </div>
+      <div class="ins-foot"><button class="pill"><svg class="i sm"><use href="#i-chat"/></svg>Perguntar ao agente sobre a Legenda<span class="kbd">A</span></button></div>
+    </section>
+
+    <!-- linha do tempo em largura total -->
+    <section class="panel tl" aria-label="Linha do tempo">
+      <div class="tlbar">
+        <b>Linha do tempo</b><span class="badge num">10,0 s</span>
+        <span class="lock" style="position:relative"><span class="pulse"></span>Travada enquanto o agente edita<button>Destravar</button><span class="star" style="right:-10px;top:-10px">3</span></span>
+        <div class="spacer"></div>
+        <div class="tools" role="toolbar" aria-label="Ferramentas da linha do tempo" style="position:relative">
+          <button class="ibtn on" aria-label="Selecionar  V"><i data-i="cursor" data-s="sm"></i></button>
+          <button class="ibtn" aria-label="Lâmina  B"><svg class="i sm"><use href="#i-blade"/></svg></button>
+          <button class="ibtn on" aria-label="Ímã  N"><svg class="i sm"><use href="#i-magnet"/></svg></button>
+          <button class="ibtn" aria-label="Pedir por trecho  D"><svg class="i sm"><use href="#i-pin"/></svg></button>
+          <span class="star" style="left:-12px;top:-10px">8</span>
+        </div>
+        <span class="vr"></span>
+        <div class="zoom"><button class="ibtn sm" aria-label="Menos zoom"><svg class="i sm"><use href="#i-zout"/></svg></button><span class="slider" id="zslider"></span><button class="ibtn sm" aria-label="Mais zoom"><svg class="i sm"><use href="#i-zin"/></svg></button></div>
+        <button class="btn sm" data-zoom style="border-radius:var(--r-pill)"><i data-i="fit" data-s="sm"></i>Seleção <span class="kbd">Z</span></button>
+      </div>
+      <div class="tlscroll">
+        <div class="tlgrid">
+          <div class="labels">
+            <div class="rpad">CENA 2 · PRODUTO</div>
+            <div class="lab"><i data-i="text" data-s="sm"></i><span>Título<small>Texto · 2 trechos</small></span><span class="tog"><button class="ibtn sm" aria-label="Ocultar"><i data-i="eye" data-s="sm"></i></button><button class="ibtn sm" aria-label="Travar"><i data-i="lock" data-s="sm"></i></button></span></div>
+            <div class="lab sel" id="lab-leg"><i data-i="text" data-s="sm"></i><span>Legenda<small>Texto</small></span><span class="tog"><button class="ibtn sm" aria-label="Ocultar"><i data-i="eye" data-s="sm"></i></button></span></div>
+            <div class="lab"><i data-i="phone" data-s="sm"></i><span>Celular<small>Imagem · 3 keyframes</small></span></div>
+            <div class="lab"><i data-i="film" data-s="sm"></i><span>Fundo em vídeo<small>Vídeo · 2 clipes</small></span></div>
+            <div class="lab"><i data-i="music" data-s="sm"></i><span>Trilha · pop-claro<small>Áudio · 104 bpm</small></span></div>
+          </div>
+          <div class="view">
+            <div class="inner" id="inner">
+              <div class="ruler" id="ruler"><span class="ioband"></span></div>
+              <div class="row">
+                <div class="clip" style="left:2%;width:28%"><div class="band"><span>Título · subir</span></div><div class="body">LANCE SEU APP</div><span class="hd s"></span><span class="hd e"></span><span class="kf" style="left:8%"></span><span class="kf" style="left:36%"></span></div>
+                <div class="gap is-hover" id="gap" style="left:31%;width:9%"><span class="plus">+</span></div><span class="star" style="left:35%;top:-6px">9</span>
+                <div class="clip" style="left:41%;width:31%"><div class="band"><span>Título · produto</span></div><div class="body">EM 3 TOQUES</div><span class="hd s"></span><span class="hd e"></span></div>
+              </div>
+              <div class="row sel">
+                <div class="clip landing" style="left:66%;width:34%"><div class="band"><span>Legenda · chegando…</span></div><div class="body" style="color:var(--accent-ink)">Baixe agora · grátis</div></div>
+                <div class="clip sel" id="clip-leg" style="left:82%;width:18%;opacity:.45"><div class="band"><span>Legenda (antes)</span></div><div class="body">Baixe agora</div></div>
+              </div>
+              <div class="row" id="row-cel">
+                <div class="clip media is-hover" id="clip-cel" style="left:20%;width:40%"><div class="band"><span>Celular · tela viva</span></div><div class="body"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="hd s" style="color:#fff"></span><span class="hd e" style="color:#fff"></span><span class="kf" style="left:4%"></span><span class="kf" style="left:34%"></span><span class="kf" style="left:64%"></span></div>
+                <div class="hoverbar" style="left:calc(60% - 118px)"><button class="ibtn sm" aria-label="Dividir"><svg class="i sm"><use href="#i-blade"/></svg></button><button class="ibtn sm" aria-label="Pedir ao agente"><svg class="i sm"><use href="#i-chat"/></svg></button><button class="ibtn sm" aria-label="Transição"><i data-i="sparkle" data-s="sm"></i></button><button class="ibtn sm" aria-label="Excluir"><i data-i="trash" data-s="sm"></i></button></div>
+              </div>
+              <div class="row">
+                <div class="clip media" style="left:0;width:50%"><div class="band"><span>Fundo A</span></div><div class="body"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+                <div class="clip media" style="left:50%;width:50%"><div class="band"><span>Fundo B</span></div><div class="body"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+                <button class="seam" style="left:50%" aria-label="Transição na emenda"><i data-i="sparkle"></i></button><span class="star" style="left:52%;top:-6px">10</span>
+              </div>
+              <div class="row">
+                <div class="clip audio" style="left:0;width:100%"><svg viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true"><path id="wv" d=""/></svg><div class="band"><span>pop-claro · 104 bpm · 40 %</span></div></div>
+              </div>
+              <div class="io"></div>
+              <div class="stretch"><span class="pin"><b>2</b></span></div>
+              <div class="playhead" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pop" id="gappop" style="left:calc(var(--tl-label-w) + 22%);top:96px">
+        <h4>O que entra aqui?</h4>
+        <p>Entre “Título · subir” e “Título · produto”, de 3,2 a 4,0 s na linha Título, enquanto toca o Celular.</p>
+        <div class="qs"><button class="qq">Um título por cima</button><button class="qq">Uma legenda</button><button class="qq">Um visual atrás</button><button class="qq">Uma transição</button></div>
+        <div class="inp">Ou escreva o pedido…<div class="spacer"></div><button class="pill primary" style="height:26px;padding:0 12px">Pedir</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Ctrl+K -->
+<div class="scrim" id="palette" hidden>
+  <div class="dialog palette" role="dialog" aria-label="Paleta de comandos">
+    <div class="qbox"><i data-i="search"></i><span>leg</span><span class="caret"></span></div>
+    <div class="grp"><div>Camadas</div>
+      <div class="it on" style="--i:0"><i data-i="text" data-s="sm"></i><span><mark>Leg</mark>enda</span><span class="muted">Produto · 6,6 s</span><span class="kbd">Enter</span></div>
+    </div>
+    <div class="grp"><div>Ações</div>
+      <div class="it" style="--i:1"><i data-i="plus" data-s="sm"></i><span>Adicionar <mark>leg</mark>enda na agulha</span></div>
+      <div class="it" style="--i:2"><svg class="i sm"><use href="#i-chat"/></svg><span>Pedir ao agente sobre a <mark>Leg</mark>enda</span><span class="kbd">A</span></div>
+      <div class="it" style="--i:3"><i data-i="fit" data-s="sm"></i><span>Área segura: Reels / TikTok / Shorts</span><span class="kbd">Shift S</span></div>
+    </div>
+    <div class="grp"><div>Projetos</div>
+      <div class="it" style="--i:4"><i data-i="folder" data-s="sm"></i><span>Lançamento com <mark>leg</mark>endas</span><span class="muted">ontem</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- atalhos -->
+<div class="scrim" id="keys" hidden>
+  <div class="dialog kb" role="dialog" aria-labelledby="kbt">
+    <h2 id="kbt">Atalhos</h2>
+    <p class="muted" style="margin:0">Clique numa tecla para ver ou trocar o que ela faz. As teclas em violeta já têm função.</p>
+    <div class="keys">
+      <div class="krow"><span class="key">Q</span><span class="key">W</span><span class="key b">E<em>elipse</em></span><span class="key b">R<em>retâng.</em></span><span class="key b">T<em>texto</em></span><span class="key">Y</span><span class="key">U</span><span class="key b">I<em>entrada</em></span><span class="key b">O<em>saída</em></span><span class="key b">P<em>caneta</em></span><span class="key b">[<em>sel. antes</em></span><span class="key b">]<em>sel. depois</em></span></div>
+      <div class="krow"><span class="key b">A<em>perguntar</em></span><span class="key b">S<em>dividir</em></span><span class="key b">D<em>desenhar</em></span><span class="key b">F<em>tela cheia</em></span><span class="key">G</span><span class="key">H</span><span class="key b">J<em>voltar</em></span><span class="key b">K<em>pausa</em></span><span class="key b">L<em>avançar</em></span><span class="key">;</span><span class="key">'</span></div>
+      <div class="krow"><span class="key b">Z<em>zoom sel.</em></span><span class="key">X</span><span class="key b">C<em>pino</em></span><span class="key b">V<em>selecionar</em></span><span class="key b edit">B<em>lâmina</em></span><span class="key b">N<em>ímã</em></span><span class="key b">M<em>mudo</em></span><span class="key">,</span><span class="key">.</span></div>
+      <div class="krow"><span class="key w2">Ctrl</span><span class="key w2">Alt</span><span class="key b w6">Espaço<em>reproduzir</em></span><span class="key w2">Shift</span></div>
+    </div>
+    <div class="conflict"><i data-i="alert"></i><span><b>B</b> já é “Lâmina”. Usar <b>B</b> para “Pedir por trecho” deixa a Lâmina sem tecla.</span><div class="spacer"></div><button class="btn sm"><svg class="i sm"><use href="#i-swap"/></svg>Trocar</button><button class="btn sm ghost">Cancelar</button></div>
+    <div class="acts" style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px"><button class="btn ghost" style="margin-right:auto">Restaurar padrão</button><button class="pill primary" data-dismiss>Pronto</button></div>
+  </div>
+</div>
+
+<div class="cap" id="cap" hidden><b id="capT">—</b><span id="capS"></span><div class="bar"><i id="capBar"></i></div></div>
+
+<nav class="mocknav" aria-label="Estados do mock">
+  <button aria-pressed="true" data-nav="editor">Editor</button>
+  <button aria-pressed="false" data-nav="movimento">▶ Movimento</button>
+  <button aria-pressed="false" data-nav="palette">Ctrl+K</button>
+  <button aria-pressed="false" data-nav="keys">Atalhos</button>
+  <button aria-pressed="false" data-nav="legend">Legenda ★</button>
+</nav>
+
+<script src="mock.js"></script>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 400) : ms));
+
+// forma de onda e régua determinísticas (sem random)
+(function () {
+  const f = (x) => 5 + 13 * Math.abs(Math.sin(x * 0.11) * Math.cos(x * 0.023)) + 3 * Math.abs(Math.sin(x * 0.7));
+  let d = 'M0 26';
+  for (let x = 0; x <= 400; x += 2) d += ` L${x} ${26 - f(x) * .8}`;
+  for (let x = 400; x >= 0; x -= 2) d += ` L${x} ${26 + f(x) * .8}`;
+  $('#wv').setAttribute('d', d + 'Z');
+  const r = $('#ruler');
+  for (let s = 0; s < 10; s++) {
+    r.insertAdjacentHTML('beforeend', `<span class="tk" style="left:${s * 10}%"><span>${s}s</span></span>`);
+    for (let k = 1; k < 4; k++) r.insertAdjacentHTML('beforeend', `<span class="sub" style="left:${s * 10 + k * 2.5}%"></span>`);
+  }
+})();
+
+// trilho segmentado: a pílula invertida desliza até a aba ativa
+function placeInd(seg) {
+  const on = seg.querySelector('[aria-selected="true"]'), ind = seg.querySelector('.ind');
+  if (!on || !ind) return;
+  ind.style.width = on.offsetWidth + 'px';
+  ind.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+function setTab(name) {
+  const seg = $('#ltabs');
+  for (const b of $$('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  for (const p of $$('[data-pane]')) {
+    const on = p.dataset.pane === name;
+    if (on && p.hidden) { p.hidden = false; p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
+    if (!on) p.hidden = true;
+  }
+  placeInd(seg);
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab]'); if (t) setTab(t.dataset.tab);
+  const it = e.target.closest('#itabs button'); if (it) { for (const b of $$('#itabs button')) b.setAttribute('aria-selected', String(b === it)); placeInd($('#itabs')); }
+  if (e.target.closest('[data-fold]')) toggleLeft();
+  const g = e.target.closest('#gap'); if (g) { $('#gappop').classList.toggle('open'); return; }
+  if (!e.target.closest('#gappop')) $('#gappop').classList.remove('open');
+  const z = e.target.closest('[data-zoom]'); if (z) zoomSel();
+  const o = e.target.closest('[data-open]'); if (o) openScrim(o.dataset.open);
+  if (e.target.closest('[data-dismiss]') || e.target.classList.contains('scrim')) closeScrims();
+  const pt = e.target.closest('[data-ptoast]'); if (pt) ptoast(pt.dataset.ptoast);
+  const fr = e.target.closest('#frame img'); if (fr) $('#stage').classList.toggle('is-selected');
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openScrim('palette'); }
+  if ((e.ctrlKey || e.metaKey) && e.key === '\\') { e.preventDefault(); toggleLeft(); }
+  if (e.key === 'Escape') closeScrims();
+  if (e.key.toLowerCase() === 'z' && !e.ctrlKey && !e.target.closest('input')) zoomSel();
+});
+for (const seg of $$('.rail-seg')) placeInd(seg);
+document.fonts?.ready.then(() => $$('.rail-seg').forEach(placeInd));
+addEventListener('resize', () => { document.documentElement.classList.add('resizing'); $$('.rail-seg').forEach(placeInd); clearTimeout(window.__rz); window.__rz = setTimeout(() => document.documentElement.classList.remove('resizing'), 150); });
+
+function toggleLeft(force) {
+  const s = $('#surface');
+  s.classList.toggle('left-folded', force);
+  s.addEventListener('transitionend', () => { $$('.rail-seg').forEach(placeInd); cursorAt(...targetCursor()); }, { once: true });
+  setTimeout(() => cursorAt(...targetCursor()), reduce ? 0 : 220);
+}
+function zoomSel(back) {
+  const inner = $('#inner'), on = back ?? inner.style.getPropertyValue('--z') === '';
+  if (on) { // zoom na seleção: une os intervalos do Celular (2–6 s) com folga de 24 px
+    const vw = $('.view').clientWidth, z = vw / ((0.40 * vw) + 48), tx = 0.20 * vw * z - 24;
+    inner.style.setProperty('--z', z.toFixed(3)); inner.style.setProperty('--tx', tx.toFixed(1) + 'px'); $('#zslider').style.setProperty('--zv', '72%');
+  } else { inner.style.removeProperty('--z'); inner.style.removeProperty('--tx'); $('#zslider').style.removeProperty('--zv'); }
+}
+function openScrim(id) {
+  closeScrims(true);
+  const s = $('#' + id); s.hidden = false; s.classList.remove('closing');
+  for (const it of $$('.it', s)) { it.style.animation = 'none'; void it.offsetWidth; it.style.animation = ''; }
+  for (const b of $$('[data-nav]')) if (b.dataset.nav !== 'legend') b.setAttribute('aria-pressed', String(b.dataset.nav === id));
+}
+function closeScrims(now) {
+  for (const s of $$('.scrim:not([hidden])')) {
+    if (now) { s.hidden = true; continue; }
+    s.classList.add('closing');
+    setTimeout(() => { s.hidden = true; s.classList.remove('closing'); }, reduce ? 0 : 140);
+  }
+}
+function ptoast(msg) {
+  let box = $('.toasts');
+  if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); document.body.append(box); }
+  const [t, s] = msg.split('|');
+  const el = document.createElement('div');
+  el.className = 'toast ok';
+  el.innerHTML = `<span class="ti"><svg class="i"><use href="#i-check"/></svg></span><span class="tx"><b>${t}</b>${s ? `<span>${s}</span>` : ''}</span><button class="btn sm">Desfazer</button>`;
+  box.append(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 170); }, 1600);
+}
+
+// ---------- estado "movimento": toca as animações da interface em sequência ----------
+const cursorAt = (x, y) => { const c = $('#cursor'); c.style.setProperty('--cx', x + 'px'); c.style.setProperty('--cy', y + 'px'); };
+function targetCursor() { const st = $('#stage').getBoundingClientRect(), fr = $('#frame').getBoundingClientRect(); return [fr.left - st.left + fr.width * .5, fr.top - st.top + fr.height * .78]; }
+const STEPS = [
+  { t: 'Coluna recolhe e abre', s: 'grid-template-columns · 160 ms · ease-in-out (.4,0,.2,1) · trilho de 44 px', run: async () => { toggleLeft(true); await sleep(900); toggleLeft(false); } },
+  { t: 'Troca de aba', s: 'pílula desliza 160 ms (.22,1,.36,1) · conteúdo entra 120 ms, 4 px', run: async () => { setTab('estrutura'); await sleep(1000); setTab('agente'); } },
+  { t: 'Seleção no quadro', s: 'caixa 120 ms · faixa sobe 4 px em 200 ms (.23,1,.32,1) · itens em cascata de 40 ms', run: async () => { $('#stage').classList.remove('is-selected'); $('#clip-leg').classList.remove('sel'); await sleep(600); $('#stage').classList.add('is-selected'); $('#clip-leg').classList.add('sel'); } },
+  { t: 'Mouse sobre o clipe', s: 'lavagem 60 ms · alças 120 ms · barra de ações sobe em 200 ms', run: async () => { $('#clip-cel').classList.remove('is-hover'); await sleep(500); $('#clip-cel').classList.add('is-hover'); } },
+  { t: 'Barra do player', s: 'trilho cresce 1,5× em 150 ms · dica com tecla em 100 ms · apertar = escala .96', run: async () => { $('#scrub').classList.add('is-hover'); await sleep(500); $('#playbtn').parentElement.classList.add('show-ftip'); $('#playbtn').style.transform = 'scale(.96)'; await sleep(140); $('#playbtn').style.transform = ''; await sleep(900); $('#scrub').classList.remove('is-hover'); $('#playbtn').parentElement.classList.remove('show-ftip'); } },
+  { t: 'Popover do vão', s: 'abre 140 ms (opacidade, 2 px, escala .98) · fecha 90 ms ease-in', run: async () => { $('#gappop').classList.add('open'); await sleep(1300); $('#gappop').classList.remove('open'); } },
+  { t: 'Seção do Inspector', s: 'grid-template-rows 0fr→1fr · 200 ms (.23,1,.32,1) · resumo some', run: async () => { const s = $('#sec-look'); s.dataset.open = 'true'; await sleep(1100); s.dataset.open = 'false'; } },
+  { t: 'Zoom na seleção (Z)', s: '220 ms · cúbico de saída · a âncora fica parada; Ajustar volta', run: async () => { zoomSel(true); await sleep(1300); zoomSel(false); } },
+  { t: 'Agente chega', s: 'cursor desliza 900 ms · sai 700 ms · pino pulsa · linha nova entra 200 ms', run: async () => {
+      const c = $('#cursor'); c.classList.add('leaving'); await sleep(700); c.style.transition = 'none'; cursorAt(-40, 40); void c.offsetWidth; c.style.transition = ''; c.classList.remove('leaving');
+      const [x, y] = targetCursor(); cursorAt(x, y); await sleep(600);
+      const r = $('#round4'); r.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); await sleep(300); const row = document.createElement('div'); row.className = 'chg enter'; row.innerHTML = '<span class="n">2</span><span class="st"></span><span class="t">Legenda · peso 600 → 700</span><span class="acts"></span>'; r.append(row);
+      await sleep(1100); row.remove(); $('.left .pb').scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); } },
+  { t: 'Prévia da mudança', s: 'espera 200 ms parado · abre 140 ms · mostra o quadro de como estava', run: async () => { const c = $('.chg.hot'); c.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); await sleep(400); c.classList.add('show-prev'); await sleep(1500); c.classList.remove('show-prev'); $('.left .pb').scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); await sleep(300); } },
+  { t: 'Aviso (toast)', s: 'entra 160 ms ease-out, 8 px · sai 160 ms ease-in', run: async () => { ptoast('Quadro capturado|Copiado como PNG · 4,2 s'); await sleep(2000); } },
+  { t: 'Ctrl+K', s: 'fundo 150 ms · caixa 200 ms de .96 · itens em cascata de 40 ms · fecha 140 ms', run: async () => { openScrim('palette'); await sleep(1400); closeScrims(); await sleep(200); } },
+];
+let playing = 0;
+async function playDemo() {
+  const id = ++playing; $('#cap').hidden = false;
+  for (let i = 0; playing === id; i = (i + 1) % STEPS.length) {
+    const st = STEPS[i];
+    $('#capT').textContent = `${i + 1}/${STEPS.length} · ${st.t}`; $('#capS').textContent = st.s;
+    const bar = $('#capBar'); bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth; bar.style.transition = 'width 2.2s linear'; bar.style.width = '100%';
+    await st.run(); await sleep(700);
+  }
+}
+window.demoStep = async (i) => { playing++; $('#cap').hidden = false; $('#capT').textContent = `${i + 1}/${STEPS.length} · ${STEPS[i].t}`; $('#capS').textContent = STEPS[i].s; await STEPS[i].run(); };
+
+for (const b of $$('[data-nav]')) b.addEventListener('click', () => {
+  const n = b.dataset.nav;
+  if (n === 'legend') { b.setAttribute('aria-pressed', String(document.body.classList.toggle('legend-on'))); return; }
+  for (const x of $$('[data-nav]')) if (x.dataset.nav !== 'legend') x.setAttribute('aria-pressed', String(x === b));
+  if (n === 'movimento') { closeScrims(true); playDemo(); return; }
+  playing++; $('#cap').hidden = true;
+  if (n === 'editor') closeScrims(); else openScrim(n);
+});
+cursorAt(...targetCursor());
+addEventListener('load', () => cursorAt(...targetCursor()));
+const q = new URLSearchParams(location.search);
+const est = q.get('estado');
+if (q.get('aba')) setTab(q.get('aba'));
+if (q.has('legenda')) document.body.classList.add('legend-on');
+if (est === 'recolhido') toggleLeft(true);
+if (est === 'palette' || est === 'keys') openScrim(est);
+if (est === 'movimento') { $('[data-nav="movimento"]').click(); }
+</script>
+</body>
+</html>
