@@ -20,6 +20,18 @@
 - Guia (`studio-agente`, `projeto`) e agente montador atualizados; as instruções do MCP pedem `baseVersion` em toda gravação.
 - Teste da CLI (`--base-version` velha) não depende mais do aviso "recompilando a CLI".
 
+### Plugin do Claude Code
+- **Pacote do plugin** (`npm run plugin:build -- --out <pasta>`): marketplace + plugin com o MCP, a skill `motionlabs-video` e os
+  agentes diretor, montador e crítico, sem código-fonte (CLI, página de render e runner de procedurais já compilados; o
+  `npm ci` do Claude Code só traz o playwright). `npm run plugin:smoke` confere o pacote numa cópia limpa (npm ci a frio,
+  MCP, render de 2 s, sem ffmpeg, sem dependências) e `claude plugin validate --strict` passa sem avisos.
+- **`doctor`** (CLI `motionlabs doctor [--json]` e MCP `doctor`, só leitura): confere Node ≥ 20.11, ffmpeg/ffprobe e um
+  navegador e mostra o comando de instalação do sistema (winget, brew ou apt); nunca instala nada. As recusas de ffmpeg e de
+  navegador passam a trazer o mesmo comando e apontar o `doctor`. O guia manda rodá-lo antes do primeiro render da sessão.
+- Pacote aberto de uma pasta de marketplace local (sem `npm ci`): o lançador explica "faltam as dependências do plugin: rode
+  `npm ci --ignore-scripts` em <pasta>" em vez do erro obscuro do playwright, e o `doctor` reporta o item `dependencies`.
+- A instalação pelo GitHub (clone + `npm ci` do Claude Code) ainda não foi testada de ponta a ponta: exige criar o repositório.
+
 ## 1.3.0 — 2026-10-14
 
 **Vídeos melhores e o Studio trabalhando junto com o agente.** Publicada antes da rodada cega 5 (que mede o ganho de

@@ -25,13 +25,30 @@ rodadas) → MP4. Basta pedir "faça um vídeo de …" no Claude Code depois do 
   componentes, áudio) e `motionlabs/node` (arquivos, assets, render). Referência gerada do código: [`docs/SDK.md`](docs/SDK.md).
 - **CLI** (`npx motionlabs help`): `init`, `assets`, `validate`, `lint`, `review`, `info`, `stills`, `render`, `run`,
   `styles`, `brand`, `reframe`, `catalog`, `apply`, `edit`, `component`, `procedural`, `audio`, `svg`, `lottie`, `presets`,
-  `schema`, `guide`, `studio`, `serve`, `mcp`, `setup`, `connect`.
+  `schema`, `doctor`, `guide`, `studio`, `serve`, `mcp`, `setup`, `connect`.
 - **MCP** (`npx motionlabs mcp`, stdio; `--http` com token e pasta confinada): 32 ferramentas — criar/gravar/validar,
   `project_lint`, `project_review` (validar + lint + crítico automático + folha de contato numa chamada),
   `project_storyboard`, `render_stills`, `render_video`, estilos prontos (`style_list`/`style_get`), kits de marca (`brand_kit_*`),
   `project_reframe`, catálogo de motion,
   edição de timeline, componentes, procedurais, vetor a partir de SVG…
 - **Contrato**: [`docs/project.schema.json`](docs/project.schema.json) · **Integração**: [`docs/INTEGRATION.md`](docs/INTEGRATION.md)
+
+## Plugin do Claude Code
+
+Para quem só quer pedir vídeos no Claude Code, sem clonar este repositório: o motor também sai como um plugin pronto
+(MCP, skill `motionlabs-video` e os agentes diretor, montador e crítico, sem código-fonte). O pacote é gerado numa pasta
+fora do repositório e conferido antes de qualquer publicação:
+
+```bash
+npm run plugin:build -- --out ../Motionlabs-plugin      # gera o pacote (a pasta precisa estar vazia ou ser de um build anterior)
+npm run plugin:smoke -- ../Motionlabs-plugin            # npm ci a frio, MCP, render de 2 s, sem ffmpeg e sem dependências
+claude plugin validate --strict ../Motionlabs-plugin
+```
+
+O guia do plugin (instalar pelo GitHub ou de uma pasta local, `doctor`, problemas comuns) é [`plugin/README.md`](plugin/README.md).
+Publicar o pacote (criar o repositório no GitHub) é uma decisão à parte e ainda não foi feita; por isso o caminho de
+instalação pelo GitHub não foi testado de ponta a ponta. `motionlabs doctor` confere Node, ffmpeg e navegador e mostra o
+comando de instalação do seu sistema (não instala nada).
 
 ## Instalar e rodar
 

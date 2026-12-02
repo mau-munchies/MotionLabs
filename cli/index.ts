@@ -115,6 +115,8 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
       --start <s> --end <s>      só esse trecho (até 120 s por chamada)
   run <script.ts|.js> [args]     roda um script do SDK (TypeScript sem instalar nada)
   schema [saida.json]            JSON Schema do project.json
+  doctor [--json]                confere Node, ffmpeg/ffprobe e navegador e mostra o comando de instalação do seu
+                                 sistema (não instala nada; código 1 se falta algo)
   guide [nome]                   imprime o guia para agentes: sem nome, o núcleo (leia inteiro); com nome, uma
                                  referência por tema (texto, composicao, camera-3d, modelo-3d, html, vetor, audio, catalogo, lint…;
                                  "guide lista" mostra todas)
@@ -1002,6 +1004,14 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
         fs.writeFileSync(args[0], schema);
         out(json, `JSON Schema salvo em ${path.resolve(args[0])}`, { outPath: path.resolve(args[0]) });
       } else process.stdout.write(schema + '\n');
+      return;
+    }
+
+    case 'doctor': {
+      const { doctor, formatDoctor } = await import('../src/node/doctor');
+      const r = await doctor();
+      out(json, formatDoctor(r), r);
+      if (!r.ok) process.exitCode = 1;
       return;
     }
 

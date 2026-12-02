@@ -4,6 +4,7 @@
  *   import { createProject, importAssets, writeProject, renderStills, renderVideo } from 'motionlabs/node';
  */
 export * from './io';
+export { doctor, formatDoctor, installHint, type DoctorCheck, type DoctorId, type DoctorReport } from './doctor';
 export { svgToVectorItems, vectorLayerFromSvg } from './svgImport';
 export type { SvgImportOptions } from './svgImport';
 export { lottieToLayers, lottieToScene } from './lottieImport';

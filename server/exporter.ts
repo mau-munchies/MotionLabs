@@ -6,6 +6,7 @@ import path from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { normalizeProject } from '../src/model/project';
 import { RENDER_CHROME_ARGS } from '../src/node/chromeArgs';
+import { DOCTOR_POINTER, installHint } from '../src/node/doctor';
 import { parseProject, type Project } from '../src/model/schema';
 import AdmZip from 'adm-zip';
 import { audioMix, loudnessMeasureArgs, parseLoudnorm, withLoudnorm, type AudioMix } from '../src/audio/mix';
@@ -84,12 +85,8 @@ export function ffmpegAvailable(): { ok: boolean; version?: string } {
   return { ok: false };
 }
 
-export function ffmpegMissingMessage(dir: string) {
-  return [
-    'ffmpeg não foi encontrado no PATH.',
-    'Instale com: winget install --id Gyan.FFmpeg  (depois feche e reabra o terminal)',
-    `Para renderizar este projeto salvo pela linha de comando: npm run render -- "${dir}" "saida.mp4"`,
-  ].join('\n');
+export function ffmpegMissingMessage(_dir: string, platform: NodeJS.Platform = process.platform) {
+  return ['ffmpeg não foi encontrado no PATH.', `Instale com: ${installHint('ffmpeg', platform)}`, DOCTOR_POINTER].join('\n');
 }
 
 async function launchBrowser(): Promise<Browser> {
@@ -101,7 +98,7 @@ async function launchBrowser(): Promise<Browser> {
       errors.push((e as Error).message.split('\n')[0]);
     }
   }
-  throw new Error(`Não foi possível abrir um Chromium headless.\n${errors.join('\n')}\nRode: npx playwright install chromium`);
+  throw new Error(`Não foi possível abrir um Chromium headless.\n${errors.join('\n')}\nInstale um navegador: ${installHint('browser')}\n${DOCTOR_POINTER}`);
 }
 
 /** Default parallel render pages: half the cores (the other half encodes/draws), at most 4. */

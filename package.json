@@ -13,7 +13,9 @@
     "mcp": "node bin/motionlabs.mjs mcp",
     "schema": "node bin/motionlabs.mjs schema docs/project.schema.json",
     "prepare": "node scripts/build-cli.mjs",
-    "build:cli": "node scripts/build-cli.mjs"
+    "build:cli": "node scripts/build-cli.mjs",
+    "plugin:build": "node bin/motionlabs.mjs run scripts/build-plugin.ts",
+    "plugin:smoke": "node bin/motionlabs.mjs run scripts/plugin-smoke.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

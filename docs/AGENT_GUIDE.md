@@ -44,6 +44,7 @@ grade dão erro dizendo como criá-la (`motionlabs audio analyze --set-beat`). N
    valor por coisa, igual em todas as cenas.
    Se o humano usa o Studio, leia `editor_requests` antes de mexer (pedidos apontados por ele) e marque como feito ao terminar; enquanto ele trabalha, fique de plantão com `motionlabs requests <pasta> --wait` em segundo plano (referência `studio-agente`).
 3. **Crie o projeto** (`project_create` / `motionlabs init`) e **importe assets** (`asset_import` / `motionlabs assets`). Guarde os ids retornados.
+   Antes do primeiro render da sessão, rode `doctor` (MCP; CLI `motionlabs doctor`); se faltar algo, mostre o comando e pare (referência `projeto`).
 4. **Monte o projeto inteiro** e grave (`project_write` / `writeProject`). Erros voltam com o caminho exato (`scenes[2].layers[0].props.fontSize`). Cada gravação cria um ponto de restauração (`project_history`) e o Studio aberto recarrega.
    Leia com `project_read`, grave com `baseVersion`; em `Recusado (conflict)` leia de novo e preserve o que a pessoa mudou (referência `studio-agente`).
    **Preencha `settings.hook`** com os nomes das camadas que mostram o que o briefing pede no gancho:
@@ -505,7 +506,7 @@ ou o arquivo `docs/guide/<nome>.md`. A referência completa do SDK (cada funçã
 
 | nome | leia quando… |
 |---|---|
-| `projeto` | escrever ou editar o `project.json` à mão: todos os campos, tempo em frames/batidas, tempo do filme × da cena (`timeline_query`), caminhos de propriedade para keyframes, expressões, trajetória curva, parenting/null, blend modes |
+| `projeto` | escrever ou editar o `project.json` à mão: todos os campos, tempo em frames/batidas, tempo do filme × da cena (`timeline_query`), caminhos de propriedade para keyframes, expressões, trajetória curva, parenting/null, blend modes, e checar a máquina (`doctor`: Node, ffmpeg, navegador) |
 | `texto` | animar texto: letra/palavra/linha com defasagem, seletor (janela AE), texto rico (`spans`), digitação com cursor, scramble, troca de palavra, `box: "ink"`, texto em curva |
 | `composicao` | usar efeitos (blur, glow, sombra, glitch…), luz (`bloom`, `edgeGlow`, `sheen`), máscaras, mattes, motion blur, precomps/time remap, gradação de cor/LUT |
 | `camera-3d` | inclinar painéis em perspectiva (`rotationX/Y`, `z`), usar câmera 2D/3D (push-in, órbita, dolly) ou parallax |

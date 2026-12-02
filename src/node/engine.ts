@@ -7,6 +7,7 @@ import { chromium, type Browser } from 'playwright';
 import { createApp } from '../../server/app';
 import { createJob, ffmpegAvailable, ffmpegMissingMessage, runJob, type Job, type JobOptions } from '../../server/exporter';
 import { RENDER_CHROME_ARGS } from './chromeArgs';
+import { DOCTOR_POINTER, installHint } from './doctor';
 import { outputVideo } from '../../server/formats';
 import { readProject, resolveProjectDir } from './io';
 import { renderBundle } from './renderBundle';
@@ -84,7 +85,7 @@ export async function getBrowser(): Promise<Browser> {
         }
       }
       browserP = null;
-      throw new Error(`Não foi possível abrir um Chromium headless.\n${errors.join('\n')}\nRode: npx playwright install chromium`);
+      throw new Error(`Não foi possível abrir um Chromium headless.\n${errors.join('\n')}\nInstale um navegador: ${installHint('browser')}\n${DOCTOR_POINTER}`);
     })();
   }
   return browserP;

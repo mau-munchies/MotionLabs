@@ -49,6 +49,7 @@ import { addStyleFinish, styleLine } from '../src/node/styleFinish';
 import { projectVersion, rememberVersion } from '../src/node/projectVersion';
 import { refuse, refusalFromError } from './reply';
 import { createEnvelope } from './envelope';
+import { doctor, formatDoctor } from '../src/node/doctor';
 import { formatChanges } from '../src/model/projectDiff';
 import { didYouMean } from '../src/model/closest';
 import { formatTimelineQuery, timelineQuery } from '../src/model/timelineQuery';
@@ -99,7 +100,8 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         'Fluxo: project_create → asset_import → project_write (projeto inteiro) → project_lint (corrija os avisos) → ' +
         'render_stills (revise as imagens e corrija) → render_video. ' +
         'Grave sempre com baseVersion (versão do project_read). ' +
-        'Antes de animar à mão, procure uma receita pronta: motion_catalog_search → motion_apply.',
+        'Antes de animar à mão, procure uma receita pronta: motion_catalog_search → motion_apply. ' +
+        'Se faltar ffmpeg ou navegador, rode doctor.',
     },
   );
 
@@ -133,6 +135,24 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
     const inner = server.registerTool.bind(server) as unknown as Register;
     (server as unknown as { registerTool: Register }).registerTool = (name, config, handler) => inner(name, config, envelope.wrap(name, handler));
   }
+
+  server.registerTool(
+    'doctor',
+    {
+      title: 'Conferir a máquina',
+      description:
+        'Confere o que o render precisa (Node, ffmpeg/ffprobe e um navegador) e, para o que faltar, devolve o comando de ' +
+        'instalação do sistema da pessoa. Não instala nada: mostre o comando e peça para ela rodar. Use quando um render ' +
+        'falhar por ffmpeg ou navegador, ou antes do primeiro vídeo.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () =>
+      guard(async () => {
+        const r = await doctor();
+        return { ...text(formatDoctor(r)), structuredContent: { ...r } };
+      }),
+  );
 
   server.registerTool(
     'motion_guide',
