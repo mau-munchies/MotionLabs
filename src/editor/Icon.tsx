@@ -61,6 +61,8 @@ const paths = {
   pin: 'M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11ZM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
   comment: 'M4 4h16v12h-9l-5 4v-4H4Z',
   send: 'm3 11 18-8-8 18-2-8Z',
+  markIn: 'M8 4v16M8 4h6M8 20h6',
+  markOut: 'M16 4v16M16 4h-6M16 20h-6',
 } as const;
 
 export type IconName = keyof typeof paths;

@@ -44,6 +44,13 @@ describe('relógio', () => {
     expect(advanceClock({ ...base, loop: true, range, t0: 3.05, elapsed: 0.1, direction: -1, rate: 1 })).toEqual({ t: 5.8 - 1 / 30, stop: false, wrapped: true });
     expect(advanceClock({ ...base, range, t0: 5.7, elapsed: 0.2, direction: 1, rate: 1 }).t).toBeCloseTo(5.9, 9);
   });
+  it('trecho menor que um quadro é ignorado: o relógio não dá a volta a cada tick', () => {
+    const degenerate = { from: 0, to: 0 };
+    expect(advanceClock({ ...base, loop: true, range: degenerate, t0: 1, elapsed: 0.1, direction: 1, rate: 1 })).toEqual({ t: 1.1, stop: false, wrapped: false });
+    expect(advanceClock({ ...base, loop: true, range: { from: 4, to: 4 + 1 / 60 }, t0: 5, elapsed: 0.1, direction: -1, rate: 1 }).wrapped).toBe(false);
+    expect(enterRange(2, 1, degenerate, true, 30)).toBe(2);
+    expect(enterRange(2, -1, { from: 7, to: 7 }, true, 30)).toBe(2);
+  });
   it('começa dentro do trecho quando repete', () => {
     const range = { from: 3, to: 5.8 };
     expect(enterRange(1, 1, range, true, 30)).toBe(3);
@@ -75,6 +82,18 @@ describe('entrada e saída', () => {
     expect(loadInOut('D:/p', 10)).toEqual({ inPoint: null, outPoint: null });
     delete g.localStorage;
     expect(loadInOut('D:/p', 10)).toEqual({ inPoint: null, outPoint: null });
+  });
+  it('par invertido, valores negativos e JSON que não é objeto não quebram', () => {
+    const mem = new Map<string, string>();
+    const g = globalThis as unknown as { localStorage?: unknown };
+    g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    const load = (raw: string) => { mem.set(inOutKey('D:/q'), raw); return loadInOut('D:/q', 10); };
+    expect(load('{"inPoint":5,"outPoint":3}')).toEqual({ inPoint: 5, outPoint: null });
+    expect(load('{"inPoint":-1,"outPoint":-2}')).toEqual({ inPoint: null, outPoint: null });
+    expect(load('{"inPoint":-1,"outPoint":4}')).toEqual({ inPoint: null, outPoint: 4 });
+    expect(load('null')).toEqual({ inPoint: null, outPoint: null });
+    expect(load('5')).toEqual({ inPoint: null, outPoint: null });
+    delete g.localStorage;
   });
 });
 describe('pausar volta a 1× para frente na hora', () => {

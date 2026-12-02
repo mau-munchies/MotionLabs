@@ -1,4 +1,4 @@
-import { jkl } from './player';
+import { clearIn, clearOut, jkl, markInAtPlayhead, markOutAtPlayhead } from './player';
 
 /**
  * Atalhos de player/linha do tempo que não moram no switch do App. true = tratou (o App faz preventDefault e retorna).
@@ -14,6 +14,18 @@ export function runProShortcut(id: string): boolean {
       return true;
     case 'play-forward':
       jkl('L');
+      return true;
+    case 'mark-in':
+      markInAtPlayhead();
+      return true;
+    case 'mark-out':
+      markOutAtPlayhead();
+      return true;
+    case 'clear-in':
+      clearIn();
+      return true;
+    case 'clear-out':
+      clearOut();
       return true;
     default:
       return false;

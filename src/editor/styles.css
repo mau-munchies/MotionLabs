@@ -325,6 +325,12 @@ code { user-select: text; overflow-wrap: anywhere; }
 .preview-fps.slow { color: var(--danger); }
 .preview-quality { display: flex; align-items: center; gap: 6px; margin-left: 10px; font-size: 11px; white-space: nowrap; }
 .preview-quality select { font-size: 11px; padding: 2px 4px; }
+.inout { display: inline-flex; align-items: center; gap: 4px; height: 24px; margin-left: 10px; padding: 0 4px 0 8px; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--accent-ink); background: var(--accent-soft); border-radius: 99px; }
+.inout-clear { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; color: inherit; background: transparent; border: 0; border-radius: 99px; cursor: pointer; }
+.inout-clear:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+/* trecho marcado (I/O): faixa na régua e bordas que descem pela linha do tempo */
+.io-band { position: absolute; bottom: 0; height: 6px; background: var(--accent); border-radius: 2px 2px 0 0; pointer-events: none; }
+.tl-io { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); pointer-events: none; z-index: 1; }
 .timecode .muted { margin-left: 6px; font-weight: 400; font-size: 9px; }
 .playback .status { margin-left: auto; color: var(--muted); font-size: 10px; max-width: 32%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

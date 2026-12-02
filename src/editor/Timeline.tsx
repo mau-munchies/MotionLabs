@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { snapTime } from '../audio/beat';
+import { InOutOverlay, InOutRulerBand } from './TimelineOverlays';
 import { BeatMagnetToggle, BeatOverlay, isBeatMagnetOn, RulerBeats, SoundtrackRow } from './BeatLines';
 import { findLayer, sceneIndexAt, snapToFrame, totalDuration } from '../model/project';
 import { type Layer, type Project } from '../model/schema';
@@ -441,6 +442,7 @@ export function Timeline() {
                 </div>
               ))}
               <RulerBeats x={x} pps={pps} total={total} />
+              <InOutRulerBand x={x} />
             </div>
           </div>
 
@@ -620,6 +622,7 @@ export function Timeline() {
           })}
 
           <BeatOverlay left={(t) => namesWidth + x(t)} pps={pps} total={total} />
+          <InOutOverlay left={(t) => namesWidth + x(t)} />
           <div className="playhead" style={{ left: namesWidth + x(time) }} />
         </div>
       </div>

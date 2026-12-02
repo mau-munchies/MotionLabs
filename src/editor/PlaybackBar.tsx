@@ -1,8 +1,8 @@
-import { frameCount } from '../model/project';
+import { frameCount, totalDuration } from '../model/project';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
-import { setPlayback, togglePlay } from './player';
-import { ForwardButton, ReverseButton, SpeedLabel } from './PlayerControls';
+import { activeRange, setPlayback, togglePlay, usePlayer } from './player';
+import { ForwardButton, InOutChip, ReverseButton, SpeedLabel, useInOutPersistence } from './PlayerControls';
 import { QUALITY_LABELS, setPreviewQuality, usePreviewPerf, type PreviewQuality } from './previewPerf';
 
 export function formatTime(t: number) {
@@ -19,6 +19,9 @@ export function PlaybackBar() {
   const status = useEditor((s) => s.status);
   const { setTime, setPlaying, setLoop } = useEditor.getState();
   const perf = usePreviewPerf();
+  useInOutPersistence();
+  const hasRange = usePlayer((p) => activeRange(p, totalDuration(project)) !== null);
+  const loopTitle = hasRange ? 'Repetir só o trecho (entrada → saída)' : 'Repetir em loop';
   const fps = project.settings.fps;
   const frame = Math.round(time * fps);
   const step = (d: number) => {
@@ -47,10 +50,11 @@ export function PlaybackBar() {
       >
         <Icon name="replay" size={15} />
       </button>
-      <button className={`icon ${loop ? 'on' : ''}`} title="Repetir em loop" aria-pressed={loop} onClick={() => setLoop(!loop)}><Icon name="loop" size={15} /></button>
+      <button className={`icon ${loop ? 'on' : ''}`} title={loopTitle} aria-pressed={loop} onClick={() => setLoop(!loop)}><Icon name="loop" size={15} /></button>
       <div className="timecode" data-testid="timecode">
         {formatTime(time)} <span className="muted">· frame {frame} / {frameCount(project)}</span>
       </div>
+      <InOutChip />
       {playing && perf.fps !== null && (
         <span
           className={`preview-fps ${perf.fps < fps * 0.85 ? 'slow' : ''}`}

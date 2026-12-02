@@ -1,7 +1,9 @@
 import { useEditor } from '../state/store';
+import { totalDuration } from '../model/project';
+import { formatSec } from '../model/timeRange';
 import { Icon } from './Icon';
-import { jkl, usePlayer } from './player';
-import { useEffect, useState } from 'react';
+import { activeRange, clearIn, clearOut, jkl, loadInOut, saveInOut, usePlayer } from './player';
+import { useEffect, useRef, useState } from 'react';
 import { SHORTCUTS_CHANGED_EVENT, effectiveShortcuts, formatCombo } from './shortcuts';
 
 /** A tecla atual do atalho (respeita o que o usuário remapeou); some da dica se estiver sem tecla. */
@@ -44,4 +46,38 @@ export function SpeedLabel() {
       {direction < 0 ? '-' : ''}{rate}×
     </span>
   );
+}
+
+/** Mostra o trecho marcado (entrada → saída) e limpa as duas pontas; some sem trecho. */
+export function InOutChip() {
+  const inPoint = usePlayer((p) => p.inPoint);
+  const outPoint = usePlayer((p) => p.outPoint);
+  const end = useEditor((s) => totalDuration(s.project));
+  const range = activeRange({ inPoint, outPoint }, end);
+  if (!range) return null;
+  return (
+    <span className="inout" data-testid="inout" title="Trecho marcado: I marca a entrada, O a saída; Alt+I / Alt+O limpam">
+      <Icon name="markIn" size={12} />
+      {formatSec(range.from)} → {formatSec(range.to)}
+      <Icon name="markOut" size={12} />
+      <button className="inout-clear" aria-label="Limpar entrada e saída" onClick={() => { clearIn(); clearOut(); }}>
+        <Icon name="close" size={10} />
+      </button>
+    </span>
+  );
+}
+
+/** Entrada/saída são lembradas por projeto salvo (localStorage), nunca no project.json. */
+export function useInOutPersistence() {
+  const savedDir = useEditor((s) => s.savedDir);
+  const inPoint = usePlayer((p) => p.inPoint);
+  const outPoint = usePlayer((p) => p.outPoint);
+  const loadedFor = useRef<string | null>(null);
+  useEffect(() => {
+    loadedFor.current = savedDir;
+    usePlayer.setState(savedDir ? loadInOut(savedDir, totalDuration(useEditor.getState().project)) : { inPoint: null, outPoint: null });
+  }, [savedDir]);
+  useEffect(() => {
+    if (savedDir && loadedFor.current === savedDir) saveInOut(savedDir, { inPoint, outPoint });
+  }, [savedDir, inPoint, outPoint]);
 }

@@ -3,6 +3,7 @@
  * e comanda o `playing` do editor, mas não toca em DOM nem em requestAnimationFrame — quem toca (playbackClock) só soma o tempo decorrido.
  */
 import { create } from 'zustand';
+import { snapToFrame } from '../model/project';
 import { useEditor } from '../state/store';
 
 export type Speed = 1 | 2 | 4;
@@ -37,11 +38,17 @@ export interface ClockInput {
   t0: number; elapsed: number; direction: 1 | -1; rate: number; end: number; fps: number; loop: boolean; range: Span | null;
 }
 
+/** Um trecho menor que um quadro não pode repetir (daria a volta a cada tick): vale como "sem trecho". */
+function usableRange(range: Span | null, fps: number): Span | null {
+  return range && range.to - range.from >= 1 / fps ? range : null;
+}
+
 /** Onde o relógio está depois de `elapsed` segundos a partir de `t0`. O trecho só vale com repetição ligada. */
 export function advanceClock(i: ClockInput): { t: number; stop: boolean; wrapped: boolean } {
   const frame = 1 / i.fps;
-  const lo = i.loop && i.range ? i.range.from : 0;
-  const hi = i.loop && i.range ? i.range.to : i.end;
+  const range = usableRange(i.range, i.fps);
+  const lo = i.loop && range ? range.from : 0;
+  const hi = i.loop && range ? range.to : i.end;
   const t = i.t0 + i.direction * i.rate * i.elapsed;
   if (i.direction > 0 && t >= hi - frame / 2) return i.loop ? { t: lo, stop: false, wrapped: true } : { t: hi, stop: true, wrapped: false };
   if (i.direction < 0 && t <= lo) return i.loop ? { t: hi - frame, stop: false, wrapped: true } : { t: lo, stop: true, wrapped: false };
@@ -49,7 +56,8 @@ export function advanceClock(i: ClockInput): { t: number; stop: boolean; wrapped
 }
 
 /** Ao dar play com repetição de trecho, quem está fora do trecho entra por uma ponta. */
-export function enterRange(t: number, direction: 1 | -1, range: Span | null, loop: boolean, fps: number): number {
+export function enterRange(t: number, direction: 1 | -1, span: Span | null, loop: boolean, fps: number): number {
+  const range = usableRange(span, fps);
   if (!loop || !range) return t;
   const frame = 1 / fps;
   if (t >= range.from && t < range.to - frame / 2) return t;
@@ -97,6 +105,22 @@ export function loadInOut(dir: string, duration: number): InOut {
   } catch {
     return empty;
   }
+}
+
+/** Marca entrada/saída no quadro sob a cabeça (guardadas no `usePlayer`; quem lembra por projeto é a PlaybackBar). */
+export function markInAtPlayhead(): void {
+  const { time, project } = useEditor.getState();
+  usePlayer.setState(markIn(usePlayer.getState(), snapToFrame(time, project.settings.fps)));
+}
+export function markOutAtPlayhead(): void {
+  const { time, project } = useEditor.getState();
+  usePlayer.setState(markOut(usePlayer.getState(), snapToFrame(time, project.settings.fps)));
+}
+export function clearIn(): void {
+  usePlayer.setState({ inPoint: null });
+}
+export function clearOut(): void {
+  usePlayer.setState({ outPoint: null });
 }
 
 /** Liga/desliga a reprodução já voltando a 1× para frente — não espera o próximo tick do relógio, senão dois Espaços seguidos retomam de ré. */
