@@ -79,3 +79,22 @@ não entra em leitura/tamanho e só gera `info` de enquadramento e contraste. "M
 
 Receitas do catálogo isoladas não passam por `pacing`/`empty-frame` (são peças); as receitas de **cena inteira**
 passam por `pacing` sozinhas (testado).
+
+## video_check: o MP4 que saiu (todos os quadros, só com ffmpeg)
+
+O lint e o `review` olham o projeto; o `video_check` (MCP `video_check {dir|file, start?, end?}` · CLI `motionlabs check <mp4|pasta> [--dir pasta] [--start s --end s] [--json]`) olha o arquivo. `render_video` e `motionlabs render` já o rodam no MP4 e acrescentam o veredito ao fim da resposta; `check: false` (MCP) / `--no-check` (CLI) pulam. Sem modelo de visão: leva bem menos de 1 s por segundo de vídeo, até 120 s por chamada (use `start`/`end` em vídeo longo).
+
+| verificação | o que acusa | nível |
+|---|---|---|
+| `vazio` | quadro de cor chapada (≥ 99,5% dos pixels a ±6 níveis da mediana) | `fix` a partir de 0,3 s, senão `note` |
+| `congelado` | imagem sem mudar por mais de 1,5 s (no fim do vídeo: nota de 1,5 a 3,5 s) | `fix` |
+| `nada-novo` | 2,5 s em que a imagem mal sai do lugar mas ainda mexe | `note`; `fix` se somar ≥ 4 s |
+| `salto` | o quadro muda muito mais que o ritmo ao redor, fora de um corte de cena: pop de 1 quadro | `fix`; salto que não volta, `note` |
+| `jitter` | 3 ou mais saltos em 0,5 s (a imagem treme) | `fix` |
+| `flicker` | o fundo parado pisca por um instante | `note`, ou `fix` se forte |
+| `av-offset`, `loudness` | som e imagem começam/terminam juntos; pico real > −1 dBTP (`fix`); volume fora de −20…−9 LUFS ou a > 1,5 do `settings.loudness` (`note`) | só com som |
+| `cortes` | 3 ou mais cortes de cena e todos secos (só com a pasta do projeto) | `note` |
+
+Veredito: `ok` · `note` (olhe, pode ser de propósito) · `fix` (corrija e exporte de novo). Cada linha traz o instante (`3.20–5.00s`), o motivo e o que fazer.
+
+**Zona de transição.** Com o projeto conhecido (`render_video`, `render`, ou `dir` no `video_check`), uma janela de ±0,6 s em volta do início de cada cena é zona de transição: whip, glitch e cobertura mexem na imagem de propósito, então `jitter`, `salto` e `vazio` ali saem só como `note` com "(transição)". Também com o projeto conhecido, `congelado` e `nada-novo` ficam em `note` (segurar um quadro é decisão de ritmo, e o lint já cobre as pausas). Um MP4 solto (`file` sem `dir`) mantém o rigor total, e o `video_check` sem `dir` avisa que não sabe onde ficam os cortes. Com `dir`, um MP4 mais velho que o `project.json` vira `note` ("rode render_video").

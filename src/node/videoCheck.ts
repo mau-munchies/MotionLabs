@@ -36,6 +36,10 @@ export interface GrayFrames {
 // ---------- continuidade (puro) ----------
 
 const EPS = 1e-9;
+/** zona de transição em volta do início de cada cena (s): ali a imagem muda de propósito */
+const TRANSITION_RADIUS = 0.6;
+/** um salto só vira `fix` com esta mudança média de brilho (0-255) entre os dois quadros: pops de um elemento pequeno (partícula, brilho num texto) ficam em nota */
+const MIN_FIX_JUMP = 8;
 const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
 const secs = (x: number) => x.toFixed(1);
 
@@ -93,8 +97,14 @@ type Raw = VideoEvent & { a: number; b: number };
 /**
  * Procura problemas de continuidade nos quadros (cinza, já reduzidos). `cuts`: instantes (s, do filme) dos cortes de cena —
  * um degrau ali é corte seco, não defeito. `start`: instante do 1º quadro (soma aos tempos dos eventos).
+ * Com o projeto conhecido: `zones` (início de cada cena, s) abre uma zona de transição de ±`zoneRadius` (0,6 s) em que
+ * jitter, salto e vazio viram só nota "(transição)" — whip, glitch e cobertura mexem na imagem de propósito — e
+ * `capHolds` limita congelado e nada-novo a nota (segurar um quadro é decisão de ritmo; o lint do projeto já cobre).
  */
-export function analyzeContinuity(g: GrayFrames, o: { cuts?: number[]; start?: number } = {}): VideoEvent[] {
+export function analyzeContinuity(
+  g: GrayFrames,
+  o: { cuts?: number[]; start?: number; zones?: number[]; zoneRadius?: number; capHolds?: boolean } = {},
+): VideoEvent[] {
   const { fps, frames: f } = g;
   const n = f.length;
   if (!n || !(fps > 0)) return [];
@@ -191,7 +201,7 @@ export function analyzeContinuity(g: GrayFrames, o: { cuts?: number[]; start?: n
     loose.push(i);
     if (pop) {
       consumed.add(i + 1);
-      saltos.push(mk('salto', 'fix', i, i, 'um quadro destoa dos vizinhos (pop de 1 quadro)',
+      saltos.push(mk('salto', c[i] >= MIN_FIX_JUMP ? 'fix' : 'note', i, i, 'um quadro destoa dos vizinhos (pop de 1 quadro)',
         'uma camada que aparece e some em 1 quadro, ou um keyframe fora do lugar: confira opacidade e posição nesse instante'));
     } else {
       saltos.push(mk('salto', 'note', i, i, 'a imagem salta de um quadro para o outro sem ser um corte de cena',
@@ -209,8 +219,9 @@ export function analyzeContinuity(g: GrayFrames, o: { cuts?: number[]; start?: n
     }
   }
   for (const r of jitterSpan) {
-    const count = loose.filter((x) => x >= r.a && x <= r.b).length;
-    events.push(mk('jitter', 'fix', r.a, r.b, `${count} saltos em ${secs((r.b - r.a + 1) / fps)} s: a imagem treme`,
+    const inside = loose.filter((x) => x >= r.a && x <= r.b);
+    const count = inside.length;
+    events.push(mk('jitter', inside.filter((x) => c[x] >= MIN_FIX_JUMP).length >= 3 ? 'fix' : 'note', r.a, r.b, `${count} saltos em ${secs((r.b - r.a + 1) / fps)} s: a imagem treme`,
       'troque os keyframes soltos por um movimento contínuo com easing (ou tire o tremor que não é de propósito)'));
   }
   for (const s of mergeEvents(saltos)) if (!jitterSpan.some((r) => s.a >= r.a && s.b <= r.b)) events.push(s);
@@ -272,6 +283,16 @@ export function analyzeContinuity(g: GrayFrames, o: { cuts?: number[]; start?: n
         'confira luz, grão ou overlay com opacidade variando nesse instante e deixe o fundo constante'));
     }
     events.push(...mergeEvents(flick));
+  }
+
+  const radius = o.zoneRadius ?? TRANSITION_RADIUS;
+  const inZone = (e: VideoEvent) => (o.zones ?? []).some((z) => e.at <= z + radius + EPS && (e.end ?? e.at) >= z - radius - EPS);
+  for (const e of events) {
+    if ((e.check === 'salto' || e.check === 'jitter' || e.check === 'vazio') && inZone(e)) {
+      e.tier = 'note';
+      e.message += ' (transição)';
+    }
+    if (o.capHolds && (e.check === 'congelado' || e.check === 'nada-novo') && e.tier === 'fix') e.tier = 'note';
   }
 
   return events
@@ -390,7 +411,8 @@ export async function checkVideo(file: string, o: { dir?: string; start?: number
   const ran: VideoCheckName[] = ['vazio', 'congelado', 'nada-novo', 'salto', 'jitter', 'flicker'];
   const skipped: VideoCheckResult['skipped'] = [];
   const cuts = project ? project.scenes.slice(1).map((s) => s.start) : undefined;
-  const events = analyzeContinuity(gray, { cuts, start });
+  // projeto conhecido: transições (±0,6 s do início de cada cena) e pausas só viram nota; MP4 solto mantém o rigor
+  const events = analyzeContinuity(gray, { cuts, start, ...(project ? { zones: project.scenes.map((s) => s.start), capHolds: true } : {}) });
   if (cuts) ran.push('cortes');
   else skipped.push({ check: 'cortes', why: 'sem o projeto não sei onde ficam os cortes' });
 

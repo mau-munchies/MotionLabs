@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,6 +49,12 @@ describe('analyzeContinuity', () => {
     const step = ramp(30).map((x, k) => (k >= 15 ? solid(150 + k) : x));
     expect(only(analyzeContinuity(g(step), { cuts: [1.5] }), 'salto')).toEqual([]);
     expect(only(analyzeContinuity(g(step)), 'salto')).toEqual([expect.objectContaining({ tier: 'note', at: 1.5 })]);
+  });
+
+  it('pop fraco (< 8 níveis de brilho, um elemento pequeno) é só note', () => {
+    const f = ramp(30);
+    f[15] = solid(50 + 15 + 6);
+    expect(only(analyzeContinuity(g(f)), 'salto')).toEqual([expect.objectContaining({ tier: 'note', at: 1.5 })]);
   });
 
   it('congelado > 1,5 s no meio = fix com início e fim', () => {
@@ -137,7 +143,7 @@ describe('formatVideoCheck', () => {
   });
 });
 
-describe('video_check (MCP)', () => {
+describe('video_check (MCP)', { timeout: 120_000 }, () => {
   async function connect() {
     const server = buildMcpServer();
     const [a, b] = InMemoryTransport.createLinkedPair();
@@ -197,7 +203,7 @@ describe('video_check (MCP)', () => {
   });
 });
 
-describe('checkVideo (ffmpeg)', () => {
+describe('checkVideo (ffmpeg)', { timeout: 120_000 }, () => {
   it.skipIf(!ff)('MP4 real: 2 s pretos viram vazio; som medido; cortes sem projeto não rodam', async () => {
     const file = path.join(tmp(), 'v.mp4');
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=30:duration=1', '-f', 'lavfi', '-i', 'color=c=black:size=320x180:rate=30:duration=2',
@@ -240,4 +246,118 @@ describe('checkVideo (ffmpeg)', () => {
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=gray:size=64x36:rate=5:duration=130', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', file]);
     await expect(checkVideo(file)).rejects.toThrow('vídeo longo: passe start e end (até 120 s por chamada)');
   });
+});
+
+// ---------- falsos positivos nas transições, e a ponta a ponta (MCP e CLI) ----------
+
+/** 3 s de uma textura larga, recortada em 320×180; o recorte anda devagar e `extra` soma deslocamentos por quadro (n) */
+function pannedClip(file: string, extra: string) {
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=3200x180:rate=30:duration=3', '-vf',
+    `crop=320:180:x='60*t+${extra}':y=0`, '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '12', file]);
+}
+/** um whip horizontal rápido (150 px por quadro entre os quadros 27 e 35) e 3 pops de 1 quadro, tudo em volta do quadro 30 (1,0 s) */
+const NEAR_CUT = 'min(max(n-27,0),8)*150+160*(eq(n,30)+eq(n,33)+eq(n,36))';
+/** os mesmos 3 pops, só que em 2,0 s: longe de qualquer início de cena */
+const FAR_CUT = '160*(eq(n,60)+eq(n,63)+eq(n,66))';
+
+describe('transição não é defeito (zona de ±0,6 s em volta do início de cada cena)', () => {
+  const opts = { cuts: [1], zones: [0, 1], capHolds: true };
+  it.skipIf(!ff)('whip em volta do corte de 1,0 s: nenhum fix; os mesmos pops longe de qualquer cena: fix', async () => {
+    const dir = tmp();
+    const near = path.join(dir, 'whip.mp4');
+    const far = path.join(dir, 'far.mp4');
+    pannedClip(near, NEAR_CUT);
+    pannedClip(far, FAR_CUT);
+    const { readGrayFrames } = await import('../../src/node/videoCheck');
+    const nearEvents = analyzeContinuity(await readGrayFrames(near), opts);
+    expect(nearEvents.filter((e) => e.tier === 'fix')).toEqual([]);
+    expect(nearEvents.filter((e) => e.check === 'jitter' || e.check === 'salto').every((e) => e.message.includes('(transição)'))).toBe(true);
+    expect(nearEvents.some((e) => e.check === 'jitter' || e.check === 'salto')).toBe(true);
+    const farEvents = analyzeContinuity(await readGrayFrames(far), opts);
+    expect(only(farEvents, 'jitter')).toEqual([expect.objectContaining({ tier: 'fix' })]);
+    // um MP4 solto (sem projeto) mantém o rigor também em volta de 1,0 s
+    expect(analyzeContinuity(await readGrayFrames(near)).some((e) => e.tier === 'fix')).toBe(true);
+  }, 120_000);
+
+  it('com o projeto conhecido, congelado e nada-novo ficam em note; sem ele, fix', () => {
+    const f = [...[...Array(10)].map((_, k) => mov(k)), ...Array(20).fill(mov(10)), ...[...Array(10)].map((_, k) => mov(11 + k))];
+    expect(only(analyzeContinuity(g(f), { capHolds: true }), 'congelado')).toEqual([expect.objectContaining({ tier: 'note' })]);
+    expect(only(analyzeContinuity(g(f)), 'congelado')).toEqual([expect.objectContaining({ tier: 'fix' })]);
+  });
+
+  it('só os eventos dentro da janela de ±0,6 s viram nota (transição)', () => {
+    const f = ramp(60);
+    f[15] = solid(200); // 1,5 s
+    f[45] = solid(200); // 4,5 s
+    const ev = only(analyzeContinuity(g(f), { zones: [1.5] }), 'salto');
+    expect(ev.map((e) => [e.at, e.tier])).toEqual([[1.5, 'note'], [4.5, 'fix']]);
+    expect(ev[0].message).toContain('(transição)');
+    expect(ev[1].message).not.toContain('(transição)');
+  });
+});
+
+describe('video_check (HTTP): sem caminho absoluto na recusa', () => {
+  it('not_found diz o caminho relativo à raiz', async () => {
+    const root = tmp();
+    const server = buildMcpServer({ http: { root } });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'vc-http', version: '1.0.0' });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    try {
+      const r = (await client.callTool({ name: 'video_check', arguments: { file: path.join(root, 'nada', 'v.mp4') } })) as { content: { text?: string }[]; structuredContent?: { reason?: string } };
+      const text = r.content.map((c) => c.text ?? '').join('\n');
+      expect(text).toContain('Recusado (not_found)');
+      expect(text).toContain('nada/v.mp4');
+      expect(text.toLowerCase()).not.toContain(root.toLowerCase());
+      expect(JSON.stringify(r.structuredContent ?? {}).toLowerCase()).not.toContain(path.basename(root).toLowerCase());
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+describe('integração: render_video e o comando check', () => {
+  const hasChrome = ff; // o render precisa de ffmpeg; o Chromium/Chrome/Edge vem do Playwright (o teste falha claro se faltar)
+  it.skipIf(!hasChrome)('render_video acrescenta a linha do video_check; check: false não', async () => {
+    const root = tmp();
+    const dir = path.join(root, 'v.motion');
+    createProject(dir, { name: 'v', width: 320, height: 180, fps: 15, duration: 1 });
+    const server = buildMcpServer();
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'vc-render', version: '1.0.0' });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const call = async (args: Record<string, unknown>) => {
+      const r = (await client.callTool({ name: 'render_video', arguments: args })) as { content: { text?: string }[]; isError?: boolean };
+      return { text: r.content.map((c) => c.text ?? '').join('\n'), isError: !!r.isError };
+    };
+    try {
+      const withCheck = await call({ dir });
+      expect(withCheck.isError).toBe(false);
+      expect(withCheck.text).toMatch(/^MP4 \(H\.264\): /);
+      expect(withCheck.text).toMatch(/\nvideo_check: (OK|NOTE|FIX)\b/);
+      const without = await call({ dir, out: path.join(root, 'sem.mp4'), check: false });
+      expect(without.isError).toBe(false);
+      expect(without.text).not.toContain('video_check');
+      // o texto de hoje vem inteiro antes da linha nova
+      expect(withCheck.text.split('\nvideo_check:')[0]).toMatch(/320×180 · 1s · 15 frames · render em /);
+    } finally {
+      await client.close();
+      const { stopEngine } = await import('../../src/node/engine');
+      await stopEngine();
+    }
+  }, 120_000);
+
+  it.skipIf(!ff)('motionlabs check <mp4> imprime o veredito (e --json devolve o resultado)', () => {
+    const file = path.join(tmp(), 'cli.mp4');
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:size=160x90:rate=15:duration=2', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', file]);
+    const run = (...extra: string[]) => spawnSync(process.execPath, ['--import', 'tsx', 'cli/index.ts', 'check', file, ...extra], { encoding: 'utf8', cwd: path.resolve(import.meta.dirname, '../..') });
+    const r = run();
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/^video_check: FIX · /);
+    expect(r.stdout).toMatch(/vazio/);
+    const j = run('--json');
+    const parsed = JSON.parse(j.stdout) as { tier: string; events: { check: string }[] };
+    expect(parsed.tier).toBe('fix');
+    expect(parsed.events.some((e) => e.check === 'vazio')).toBe(true);
+  }, 120_000);
 });

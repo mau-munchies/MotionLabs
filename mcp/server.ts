@@ -1088,7 +1088,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         if (!dir && !file) return refuse('invalid', 'passe dir ou file', 'dir (pasta do projeto) ou file (o MP4)');
         const abs = dir ? resolveProjectDir(dir) : undefined;
         const target = file ?? path.join(abs!, 'exports', `${path.basename(abs!).replace(/\.motion$/, '')}${FORMAT_INFO.mp4.ext}`);
-        if (!fs.existsSync(target)) return refuse('not_found', `MP4 não encontrado: ${path.resolve(target)}`, 'rode render_video antes');
+        if (!fs.existsSync(target)) return refuse('not_found', `MP4 não encontrado: ${place(path.resolve(target))}`, 'rode render_video antes');
         return text(formatVideoCheck(await checkVideo(target, { dir: abs, start, end })));
       }),
   );
