@@ -117,21 +117,24 @@ function entryOf(id: string, b: HistoryFile): HistoryEntry {
 
 /**
  * Depois da gravação: guarda no ponto `id` o que ela mudou (o projeto do ponto contra o atual) e a versão final do
- * project.json. Atômico; nunca lança (sem anotação o ponto continua válido).
+ * project.json. Atômico; nunca lança (sem anotação o ponto continua válido). Devolve as mudanças, ou `null` se não anotou.
  */
-export function annotateEntry(dir: string, id: string): void {
+export function annotateEntry(dir: string, id: string): ProjectChanges | null {
   try {
-    if (!ID_RE.test(id)) return;
+    if (!ID_RE.test(id)) return null;
     const abs = resolveProjectDir(dir);
     const target = path.join(historyDir(abs), `${id}.json`);
     const b = JSON.parse(fs.readFileSync(target, 'utf8')) as HistoryFile;
     const now = JSON.parse(fs.readFileSync(path.join(abs, 'project.json'), 'utf8'));
     const version = projectVersion(abs);
-    const next: HistoryFile = { ...b, changes: diffProjects(b.project, now), ...(version ? { afterVersion: version } : {}) };
+    const changes = diffProjects(b.project, now);
+    const next: HistoryFile = { ...b, changes, ...(version ? { afterVersion: version } : {}) };
     fs.writeFileSync(`${target}.tmp`, JSON.stringify(next));
     fs.renameSync(`${target}.tmp`, target);
+    return changes;
   } catch {
     /* ignora */
+    return null;
   }
 }
 

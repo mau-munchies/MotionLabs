@@ -5,7 +5,10 @@
 // O estado (última falha, último aviso por pasta) vive na instância criada por createEnvelope — uma por buildMcpServer —,
 // salvo com `scope`: o MCP por HTTP cria um servidor por requisição, então o estado fica num mapa do módulo, por escopo
 // (raiz + sessão), e o aviso de 2ª falha e a contagem de pedidos anunciados valem entre requisições.
+import crypto from 'node:crypto';
 import path from 'node:path';
+import type { ProjectChanges } from '../src/model/projectDiff';
+import { appendActivity, type ActivityKind, type ActivityTarget } from '../src/node/activity';
 import { annotateEntry, dropIfUnchanged, snapshotBeforeWrite } from '../src/node/history';
 import { readRequests } from '../src/node/requests';
 
@@ -16,6 +19,41 @@ export const WRITERS = new Set([
   'project_write', 'asset_import', 'asset_generate', 'audio_generate', 'procedural_add', 'component_add',
   'motion_apply', 'timeline_edit', 'vector_from_svg', 'brand_kit_apply', 'project_variables',
 ]);
+
+const RENDERERS = new Set(['render_stills', 'render_video', 'render_wait', 'component_preview', 'procedural_test']);
+
+/** Que tipo de trabalho a chamada é, para o Studio mostrar o que o agente está fazendo. */
+export function activityKind(tool: string, input?: Record<string, unknown>): ActivityKind {
+  if (WRITERS.has(tool)) return 'write';
+  if (tool === 'project_history' && (input?.action === 'restore' || input?.action === 'undo_round')) return 'write';
+  if (RENDERERS.has(tool)) return 'render';
+  if (tool === 'ask_user') return 'ask';
+  return 'read';
+}
+
+/** O alvo que os próprios argumentos já dizem (camada, cena, tempo); `undefined` se não dizem nada. */
+function targetFromArgs(input: Record<string, unknown> | undefined): ActivityTarget | undefined {
+  if (!input) return undefined;
+  const t: ActivityTarget = {};
+  const layer = input.layer_id ?? input.layer;
+  if (typeof layer === 'string') t.layerId = layer;
+  if (typeof input.scene === 'number') t.sceneIndex = input.scene;
+  else if (typeof input.scene === 'string') t.sceneId = input.scene;
+  const time = input.time ?? input.at;
+  if (typeof time === 'number') t.time = time;
+  return Object.keys(t).length ? t : undefined;
+}
+
+/** Até 5 camadas que a gravação mudou, vistas pelo diff. */
+function targetsFromChanges(changes: ProjectChanges | null): ActivityTarget[] {
+  const out: ActivityTarget[] = [];
+  for (const c of changes?.layers ?? []) {
+    if (c.layerId === undefined) continue;
+    out.push({ ...(c.sceneId !== undefined ? { sceneId: c.sceneId } : {}), layerId: c.layerId, ...(c.layerName ? { layerName: c.layerName } : {}) });
+    if (out.length === 5) break;
+  }
+  return out;
+}
 
 export const REPEAT_WARNING = 'Esta é a 2ª falha idêntica: não repita a mesma chamada — leia o erro, confira com project_read ou motion_guide e mude a abordagem.';
 
@@ -83,6 +121,28 @@ export function createEnvelope(opts: { place: (abs: string) => string; scope?: s
       const input = args[0] as Record<string, unknown> | undefined;
       const dir = typeof input?.dir === 'string' ? input.dir : null;
 
+      // atividade: um start antes do handler e um end depois (inclusive na falha); gravar nunca atrapalha a ferramenta
+      const kind = activityKind(name, input);
+      const call = crypto.randomUUID().slice(0, 8);
+      const t0 = Date.now();
+      const argTarget = targetFromArgs(input);
+      const requestIds =
+        name === 'editor_requests' && ['reply', 'done', 'decline'].includes(String(input?.action)) && Array.isArray(input?.ids)
+          ? (input!.ids as unknown[]).filter((x): x is string => typeof x === 'string')
+          : undefined;
+      const record = (phase: 'start' | 'end', extra: Partial<Parameters<typeof appendActivity>[1]> = {}) => {
+        if (dir === null) return;
+        try {
+          appendActivity(dir, {
+            at: new Date().toISOString(), call, tool: name, kind, phase,
+            ...(argTarget ? { target: argTarget } : {}), ...(requestIds ? { requestIds } : {}), ...extra,
+          });
+        } catch {
+          /* a atividade é informativa */
+        }
+      };
+      record('start');
+
       // gravação: ponto antes; sem mudança (ou falha) o ponto some
       const writes = dir !== null && WRITERS.has(name);
       const snap = writes ? snapshotBeforeWrite(dir, name) : null;
@@ -91,11 +151,13 @@ export function createEnvelope(opts: { place: (abs: string) => string; scope?: s
         r = (await handler(...args)) as Reply;
       } catch (e) {
         if (snap) dropIfUnchanged(dir!, snap);
+        record('end', { ok: false, ms: Date.now() - t0 });
         throw e;
       }
       let undo: string | null = null;
+      let changes: ProjectChanges | null = null;
       if (snap && !dropIfUnchanged(dir!, snap)) {
-        annotateEntry(dir!, snap);
+        changes = annotateEntry(dir!, snap);
         undo = `Desfazer: project_history ${JSON.stringify({ dir: place(dir!), action: 'restore', id: snap })}`;
       }
       if (undo && !r?.isError) appendLine(r, undo);
@@ -115,6 +177,10 @@ export function createEnvelope(opts: { place: (abs: string) => string; scope?: s
         // uma gravação que mudou o projeto pode ter corrigido a causa: a sequência recomeça
         state.lastFailure = null;
       }
+
+      // sem camada nos argumentos, o alvo da escrita é o que o diff mostra
+      const targets = kind === 'write' && argTarget?.layerId === undefined ? targetsFromChanges(changes) : [];
+      record('end', { ok: !r?.isError, ms: Date.now() - t0, ...(targets.length ? { target: targets[0], targets } : {}) });
 
       // pedidos novos da pessoa no Studio (editor_requests é quem os lê: não se avisa dentro dele)
       if (dir !== null) {
