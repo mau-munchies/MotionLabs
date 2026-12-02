@@ -21,6 +21,7 @@ import { fitPad, useViewport } from './viewportStore';
 import { backingScale, gridSpacing, resolveView, screenToWorld, wheelFactor, type Rect } from './viewport';
 import { overlays } from './ui/overlay';
 import { matchShortcut } from './shortcuts';
+import { togglePlay } from './player';
 import { ContextMenu } from './ui/Menu';
 import { toast } from './ui/Toast';
 import { layerMenuItems, restoreFocus, selectForMenu, stageMenuItems } from './layerMenu';
@@ -697,8 +698,7 @@ export function Preview() {
       const used = spaceUsed.current;
       endHand();
       if (!used) {
-        const s = useEditor.getState();
-        s.setPlaying(!s.playing);
+        togglePlay();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);

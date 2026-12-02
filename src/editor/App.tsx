@@ -20,6 +20,7 @@ import { SHORTCUTS_EVENT } from './ShortcutsDialog';
 import { useSoundtrack } from './soundtrack';
 import { usePlaybackClock } from './playbackClock';
 import { runProShortcut } from './proShortcuts';
+import { togglePlay } from './player';
 import { LibraryPanel } from './LibraryPanel';
 import { ReviewPanel } from './ReviewPanel';
 
@@ -150,7 +151,7 @@ export function App() {
           break;
         case 'play':
           e.preventDefault();
-          s.setPlaying(!s.playing);
+          togglePlay();
           break;
         case 'frame-back':
         case 'frame-forward':

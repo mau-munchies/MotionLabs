@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatSec, formatSpan } from '../../src/model/timeRange';
-import { activeRange, advanceClock, enterRange, inOutKey, jklStep, loadInOut, markIn, markOut, saveInOut } from '../../src/editor/player';
+import { activeRange, advanceClock, enterRange, inOutKey, jkl, jklStep, loadInOut, markIn, markOut, saveInOut, setPlayback, togglePlay, usePlayer } from '../../src/editor/player';
+import { useEditor } from '../../src/state/store';
 
 const base = { end: 10, fps: 30, loop: false, range: null };
 it('tempos em pt-BR', () => {
@@ -74,5 +75,28 @@ describe('entrada e saída', () => {
     expect(loadInOut('D:/p', 10)).toEqual({ inPoint: null, outPoint: null });
     delete g.localStorage;
     expect(loadInOut('D:/p', 10)).toEqual({ inPoint: null, outPoint: null });
+  });
+});
+describe('pausar volta a 1× para frente na hora', () => {
+  it('J, depois Espaço e Espaço retoma a 1× para frente (sem esperar o tick do relógio)', () => {
+    useEditor.getState().setPlaying(false);
+    usePlayer.setState({ direction: 1, rate: 1 });
+    jkl('J');
+    expect(usePlayer.getState()).toMatchObject({ direction: -1, rate: 1 });
+    expect(useEditor.getState().playing).toBe(true);
+    togglePlay();                                              // pausa
+    expect(useEditor.getState().playing).toBe(false);
+    expect(usePlayer.getState()).toMatchObject({ direction: 1, rate: 1 });
+    togglePlay();                                              // retoma
+    expect(useEditor.getState().playing).toBe(true);
+    expect(usePlayer.getState()).toMatchObject({ direction: 1, rate: 1 });
+    togglePlay();
+  });
+  it('de ré a 4×, uma pausa só já zera', () => {
+    useEditor.getState().setPlaying(false);
+    jkl('J'); jkl('J'); jkl('J');
+    expect(usePlayer.getState()).toMatchObject({ direction: -1, rate: 4 });
+    setPlayback(false);
+    expect(usePlayer.getState()).toMatchObject({ direction: 1, rate: 1 });
   });
 });

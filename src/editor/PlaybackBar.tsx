@@ -1,6 +1,7 @@
 import { frameCount } from '../model/project';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
+import { setPlayback, togglePlay } from './player';
 import { ForwardButton, ReverseButton, SpeedLabel } from './PlayerControls';
 import { QUALITY_LABELS, setPreviewQuality, usePreviewPerf, type PreviewQuality } from './previewPerf';
 
@@ -30,7 +31,7 @@ export function PlaybackBar() {
       <button className="icon" title="Ir para o início (Home)" onClick={() => setTime(0)}><Icon name="previous" size={15} /></button>
       <button className="icon" title="Frame anterior (←)" onClick={() => step(-1)}><Icon name="chevron" size={15} style={{ transform: 'rotate(180deg)' }} /></button>
       <ReverseButton />
-      <button className="icon play" title="Play / pause (Espaço)" aria-label={playing ? 'Pausar' : 'Reproduzir'} onClick={() => setPlaying(!playing)} data-testid="play">
+      <button className="icon play" title="Play / pause (Espaço)" aria-label={playing ? 'Pausar' : 'Reproduzir'} onClick={togglePlay} data-testid="play">
         <Icon name={playing ? 'pause' : 'play'} size={17} />
       </button>
       <ForwardButton />
@@ -41,7 +42,7 @@ export function PlaybackBar() {
         title="Replay: volta ao início e toca"
         onClick={() => {
           setTime(0);
-          setPlaying(true);
+          setPlayback(true);
         }}
       >
         <Icon name="replay" size={15} />

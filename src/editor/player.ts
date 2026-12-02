@@ -1,6 +1,6 @@
 /**
- * Base pura do player: velocidade J/K/L, relógio com sentido e trecho, entrada/saída (I/O).
- * Nada aqui toca em DOM ou em requestAnimationFrame — quem toca (Preview/PlaybackBar) só soma o tempo decorrido.
+ * Base do player: velocidade J/K/L, relógio com sentido e trecho, entrada/saída (I/O). Guarda o estado no store `usePlayer`
+ * e comanda o `playing` do editor, mas não toca em DOM nem em requestAnimationFrame — quem toca (playbackClock) só soma o tempo decorrido.
  */
 import { create } from 'zustand';
 import { useEditor } from '../state/store';
@@ -97,6 +97,15 @@ export function loadInOut(dir: string, duration: number): InOut {
   } catch {
     return empty;
   }
+}
+
+/** Liga/desliga a reprodução já voltando a 1× para frente — não espera o próximo tick do relógio, senão dois Espaços seguidos retomam de ré. */
+export function setPlayback(on: boolean): void {
+  usePlayer.setState({ direction: 1, rate: 1 });
+  useEditor.getState().setPlaying(on);
+}
+export function togglePlay(): void {
+  setPlayback(!useEditor.getState().playing);
 }
 
 /** J/K/L: aplica o passo ao estado atual; sentido e velocidade entram no player antes de ligar/desligar o relógio. */
