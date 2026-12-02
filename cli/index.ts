@@ -108,6 +108,11 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
                                  png = sequência em .zip (ou pasta, se a saída não terminar em .zip; --transparent
                                  mantém o alfa); gif = otimizado (--fps 15 --width 480 por padrão)
       --concurrency <n>          páginas renderizando em paralelo (padrão: metade dos núcleos, até 4)
+      --no-check                 não roda o check no MP4 que saiu (por padrão o render termina com o resultado dele)
+  check <mp4|pasta>              confere TODOS os quadros do MP4 só com ffmpeg: tela vazia, imagem congelada, trecho sem nada novo,
+                                 saltos, tremidas, fundo que pisca, som fora de lugar e volume — ok | note | fix, com o instante
+      --dir <pasta>              (com um .mp4) o projeto: confere os cortes de cena e se o MP4 ainda vale
+      --start <s> --end <s>      só esse trecho (até 120 s por chamada)
   run <script.ts|.js> [args]     roda um script do SDK (TypeScript sem instalar nada)
   schema [saida.json]            JSON Schema do project.json
   guide [nome]                   imprime o guia para agentes: sem nome, o núcleo (leia inteiro); com nome, uma
@@ -213,6 +218,9 @@ async function main() {
       next: { type: 'string' },
       division: { type: 'string' },
       'no-ripple': { type: 'boolean', default: false },
+      'no-check': { type: 'boolean', default: false },
+      start: { type: 'string' },
+      end: { type: 'string' },
       render: { type: 'boolean', default: false },
       done: { type: 'string' },
       note: { type: 'string' },
@@ -934,7 +942,34 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       if (!json && tty) process.stderr.write('\n');
       if (!json) for (const w of r.warnings) console.error(`Aviso: ${w}`);
       const lufs = r.loudness ? `\n${loudnessLine(r.loudness)}` : '';
-      out(json, `${FORMAT_INFO[format].label}: ${r.outPath} (${r.width}×${r.height}, ${r.durationSec}s, ${r.frames} frames, ${r.seconds.toFixed(1)}s)${lufs}`, r);
+      // mp4: confere todos os quadros do arquivo que saiu (o mesmo do comando check); --no-check pula
+      let checked: (Awaited<ReturnType<typeof import('../src/node/videoCheck').checkVideo>> | { error: string }) | undefined;
+      let checkedText = '';
+      if (format === 'mp4' && !o['no-check']) {
+        const { checkVideo, formatVideoCheck } = await import('../src/node/videoCheck');
+        try {
+          checked = await checkVideo(r.outPath, { dir });
+          checkedText = `\n${formatVideoCheck(checked)}`;
+        } catch (e) {
+          checked = { error: (e as Error).message };
+          checkedText = `\nvideo_check: não rodou (${(e as Error).message.split('\n')[0]})`;
+        }
+      }
+      out(json, `${FORMAT_INFO[format].label}: ${r.outPath} (${r.width}×${r.height}, ${r.durationSec}s, ${r.frames} frames, ${r.seconds.toFixed(1)}s)${lufs}${checkedText}`, checked ? { ...r, check: checked } : r);
+      return;
+    }
+
+    case 'check': {
+      const arg = need(0, 'o MP4 ou a pasta do projeto');
+      const abs = path.resolve(arg);
+      const isDir = fs.existsSync(abs) && fs.statSync(abs).isDirectory();
+      const dirArg = isDir || path.basename(abs) === 'project.json' ? resolveProjectDir(arg) : o.dir ? resolveProjectDir(o.dir) : undefined;
+      // uma pasta: o MP4 padrão do render (exports/<nome>.mp4)
+      const file = isDir || path.basename(abs) === 'project.json' ? path.join(dirArg!, 'exports', `${path.basename(dirArg!).replace(/\.motion$/, '')}.mp4`) : abs;
+      if (!fs.existsSync(file)) throw new Error(`MP4 não encontrado: ${file} (rode motionlabs render antes)`);
+      const { checkVideo, formatVideoCheck } = await import('../src/node/videoCheck');
+      const r = await checkVideo(file, { dir: dirArg, start: num(o.start), end: num(o.end) });
+      out(json, formatVideoCheck(r), r);
       return;
     }
 

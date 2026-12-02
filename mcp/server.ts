@@ -22,6 +22,7 @@ import {
   writeProject,
 } from '../src/node/io';
 import { loudnessLine, renderStills, renderVideo, stopEngine } from '../src/node/engine';
+import { checkVideo, formatVideoCheck } from '../src/node/videoCheck';
 import { prepareVideoFrames } from '../src/node/video';
 import { formatReview, reviewProject } from '../src/node/review';
 import { formatStoryboard, storyboardProject } from '../src/node/storyboard';
@@ -1020,9 +1021,10 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         transparent: z.boolean().optional().describe('png: fundo transparente'),
         gifFps: z.number().int().min(1).max(50).optional().describe('gif: quadros por segundo (padrão 15)'),
         gifWidth: z.number().int().min(16).max(3840).optional().describe('gif: largura em px (padrão 480)'),
+        check: z.boolean().optional().describe('roda o video_check no MP4 (padrão: sim)'),
       },
     },
-    async ({ dir, out, format, transparent, gifFps, gifWidth }) =>
+    async ({ dir, out, format, transparent, gifFps, gifWidth, check }) =>
       guard(async () => {
         const abs = resolveProjectDir(dir);
         const target = out ?? path.join(abs, 'exports', `${path.basename(abs).replace(/\.motion$/, '')}${FORMAT_INFO[format].ext}`);
@@ -1030,7 +1032,44 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         const r = await renderVideo(abs, target, undefined, { format, transparent, gif });
         const warn = r.warnings?.length ? `\nAvisos:\n${r.warnings.map((w) => `- ${w}`).join('\n')}` : '';
         const lufs = r.loudness ? `\n${loudnessLine(r.loudness)}` : '';
-        return text(`${FORMAT_INFO[format].label}: ${where(r.outPath)}\n${r.width}×${r.height} · ${r.durationSec}s · ${r.frames} frames · render em ${r.seconds.toFixed(1)}s${lufs}${warn}`);
+        // mp4: confere todos os quadros do arquivo que saiu (video_check); check: false pula
+        let checked = '';
+        if (format === 'mp4' && check !== false) {
+          try {
+            checked = `\n${formatVideoCheck(await checkVideo(r.outPath, { dir: abs }))}`;
+          } catch (e) {
+            checked = `\nvideo_check: não rodou (${(e as Error).message.split('\n')[0]})`;
+          }
+        }
+        return text(`${FORMAT_INFO[format].label}: ${where(r.outPath)}\n${r.width}×${r.height} · ${r.durationSec}s · ${r.frames} frames · render em ${r.seconds.toFixed(1)}s${lufs}${warn}${checked}`);
+      }),
+  );
+
+  server.registerTool(
+    'video_check',
+    {
+      title: 'Conferir o MP4',
+      description:
+        'Confere TODOS os quadros do MP4 exportado, só com ffmpeg (sem modelo de visão): tela vazia, imagem congelada, trecho sem nada novo, ' +
+        'saltos e tremidas entre quadros, fundo que pisca, som fora de lugar e volume (LUFS e pico). Devolve ok | note | fix com o instante de cada achado ' +
+        'e o que fazer. dir (a pasta do projeto) ou file (o MP4); com dir e sem file lê <dir>/exports/<nome>.mp4, o mesmo alvo do render_video. ' +
+        'Com dir também confere os cortes de cena e avisa se o MP4 é mais velho que o project.json. start/end (s) limitam o trecho ' +
+        '(até 120 s por chamada). render_video já roda isto nos MP4; use esta para reconferir ou para um trecho.',
+      inputSchema: {
+        dir: z.string().optional().describe('pasta do projeto: o MP4 padrão e os cortes de cena'),
+        file: z.string().optional().describe('o MP4 a conferir (padrão: <dir>/exports/<nome>.mp4)'),
+        start: z.number().min(0).optional().describe('início do trecho, em segundos'),
+        end: z.number().min(0).optional().describe('fim do trecho, em segundos'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ dir, file, start, end }) =>
+      guard(async () => {
+        if (!dir && !file) return refuse('invalid', 'passe dir ou file', 'dir (pasta do projeto) ou file (o MP4)');
+        const abs = dir ? resolveProjectDir(dir) : undefined;
+        const target = file ?? path.join(abs!, 'exports', `${path.basename(abs!).replace(/\.motion$/, '')}${FORMAT_INFO.mp4.ext}`);
+        if (!fs.existsSync(target)) return refuse('not_found', `MP4 não encontrado: ${path.resolve(target)}`, 'rode render_video antes');
+        return text(formatVideoCheck(await checkVideo(target, { dir: abs, start, end })));
       }),
   );
 

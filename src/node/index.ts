@@ -59,3 +59,5 @@ export { resolveVariables, variableRefs, variableValues, type VariableValues } f
 // motion spec (motion-spec.json): o que o diretor pede do filme, conferido pelo lint
 export { checkMotionSpec } from './lint';
 export { parseMotionSpec, MotionSpecSchema, SpecCheckSchema, type MotionSpec, type SpecCheck, type SpecResult, type SpecState } from '../model/motionSpec';
+// video_check: o gate de todos os quadros do MP4 (ffmpeg, sem modelo de visão)
+export { analyzeContinuity, checkVideo, formatVideoCheck, measureLoudness, probeStreams, readGrayFrames, type GrayFrames, type Tier, type VideoCheckName, type VideoCheckResult, type VideoEvent } from './videoCheck';
