@@ -47,6 +47,7 @@ import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
 import { projectVersion, rememberVersion } from '../src/node/projectVersion';
 import { refuse, refusalFromError } from './reply';
+import { doctor, formatDoctor } from '../src/node/doctor';
 import { formatChanges } from '../src/model/projectDiff';
 import { annotateEntry, dropIfUnchanged, formatHistory, formatRounds, listHistory, listRounds, restoreHistory, snapshotBeforeWrite, undoRound } from '../src/node/history';
 import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
@@ -142,6 +143,24 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
           : handler,
       );
   }
+
+  server.registerTool(
+    'doctor',
+    {
+      title: 'Conferir a máquina',
+      description:
+        'Confere o que o render precisa (Node, ffmpeg/ffprobe e um navegador) e, para o que faltar, devolve o comando de ' +
+        'instalação do sistema da pessoa. Não instala nada: mostre o comando e peça para ela rodar. Use quando um render ' +
+        'falhar por ffmpeg ou navegador, ou antes do primeiro vídeo.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () =>
+      guard(async () => {
+        const r = await doctor();
+        return { ...text(formatDoctor(r)), structuredContent: { ...r } };
+      }),
+  );
 
   server.registerTool(
     'motion_guide',
