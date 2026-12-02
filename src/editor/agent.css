@@ -10,3 +10,21 @@
 }
 @media (prefers-reduced-motion: reduce) { .layer-bar.arriving { animation: none; } }
 @media (max-width: 760px) { .timeline-lock > span { display: none; } }
+
+/* Cursor do agente no palco e pinos dos pedidos por estado (v1.5 plano A). */
+.agent-cursor { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; will-change: transform; transition: transform 900ms var(--ease, cubic-bezier(.22, 1, .36, 1)); }
+.agent-cursor svg { display: block; fill: var(--accent); stroke: #fff; stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .45)); }
+.agent-cursor-label { position: absolute; left: 14px; top: 17px; white-space: nowrap; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; line-height: 1.4; box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+@media (prefers-reduced-motion: reduce) { .agent-cursor { transition: none; } }
+
+/* contorno (pendente) · cheio e pulsando (em andamento) · verde com ✓ (feito) · vermelho com × (recusado) */
+.annot .pin-open .a-shape.sent { stroke-dasharray: 6 4; fill: none; }
+.annot .pin-work .a-shape.sent { stroke-dasharray: none; fill: color-mix(in oklab, var(--annot) 45%, transparent); animation: pin-pulse 900ms ease-in-out infinite alternate; }
+.annot .pin-done .a-shape.sent { stroke: var(--ok); stroke-dasharray: none; fill: color-mix(in oklab, var(--ok) 18%, transparent); }
+.annot .pin-no .a-shape.sent { stroke: var(--danger); stroke-dasharray: none; fill: color-mix(in oklab, var(--danger) 14%, transparent); }
+.annot .pin-badge circle { stroke: var(--on-annot); stroke-width: 1.5; }
+.annot .pin-badge text { fill: #fff; font-size: 12px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }
+.annot .pin-done .pin-badge circle { fill: var(--ok); }
+.annot .pin-no .pin-badge circle { fill: var(--danger); }
+@keyframes pin-pulse { from { opacity: .5; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .annot .pin-work .a-shape.sent { animation: none; } }
