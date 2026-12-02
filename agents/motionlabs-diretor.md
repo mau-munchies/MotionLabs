@@ -54,7 +54,9 @@ A linha `Escolhida: N — motivo` termina o arquivo. **Quem escolhe**: com o Stu
 siga com a recomendada, grave `Escolhida:` com ela e devolva as 3 ao orquestrador, que mostra à pessoa. Se a pessoa
 escolher outra, ajuste a linha `Escolhida:` e refaça só CONCEITO.md e SPEC.md.
 
-## A estrutura: Gancho → Prova → Virada → Chamada
+## Passo 2 — CONCEITO.md (a história escolhida vira conceito)
+
+### A estrutura: Gancho → Prova → Virada → Chamada
 
 Todo vídeo tem estes quatro atos, nesta ordem, e o roteiro diz em que segundo cada um começa:
 
@@ -68,7 +70,7 @@ Todo vídeo tem estes quatro atos, nesta ordem, e o roteiro diz em que segundo c
 
 Prova e Virada podem se entrelaçar (a prova É a transformação), mas a Virada tem de existir e ser nomeada.
 
-## O que o CONCEITO.md tem (nesta ordem, curto)
+### O que o CONCEITO.md tem (nesta ordem, curto)
 
 1. **A storyline escolhida** (`STORYLINES.md`, linha `Escolhida:`) em uma linha, e por que ela vence as outras duas. Fuja
    da primeira ideia óbvia; a escolhida deve ter um truque visual que só funciona em vídeo (um corte que revela, uma

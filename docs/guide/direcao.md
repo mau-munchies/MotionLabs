@@ -82,7 +82,7 @@ muda** (entrada, troca de palavra, contador que anda, câmera, corte), nunca "co
 
 - **no projeto**: o lint `pacing` (`src/node/lint.ts`) avisa quando ≥ 1,2 s da tela ficam parados — o movimento é pesado
   pela área; ícone pequeno e fim de contador não seguram o quadro (referência `lint`);
-- **no vídeo renderizado**: a "zona morta" (`dead-zone`, do mapa de animação do `project_review`) marca vãos sem evento
+- **no vídeo**: a regra `dead-zone` (zona morta, severidade info) do lint (`project_lint`, mapa de animação) marca vãos sem evento
   novo; nos quadros, olhe cada trecho da tabela no tempo dela;
 - **no SPEC**: `motionlabs direction` acusa trecho > 2 s e tabela que termina antes do fim do vídeo (±0,5 s).
 

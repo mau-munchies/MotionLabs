@@ -51,7 +51,7 @@ describe('motionlabs setup — skill + specialist subagents', () => {
     const files = [...AGENT_FILES.map((f) => path.join('agents', f)), path.join('skills', 'motionlabs-video', 'SKILL.md'), path.join('docs', 'guide', 'direcao.md')];
     for (const f of files) {
       const abs = path.join(PACKAGE_ROOT, f);
-      if (!fs.existsSync(abs)) continue;
+      expect(fs.existsSync(abs), `${f}: arquivo ausente`).toBe(true);
       const lines = fs.readFileSync(abs, 'utf8').split(/\r?\n/);
       const hits = lines.flatMap((l, i) => (wordHits(l).length ? [i + 1] : []));
       expect(hits, `${f}: linhas com nome proibido`).toEqual([]);
