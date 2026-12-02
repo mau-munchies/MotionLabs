@@ -61,7 +61,9 @@ const save = (dir: string, cards: QuestionCard[]) => writeJson(questionsFile(dir
 /** Os cartões da pasta (mais antigos primeiro); `status` filtra. Estado desconhecido vira `expirada`. */
 export function readQuestions(dir: string, opts: { status?: CardStatus } = {}): QuestionCard[] {
   const cards = (readJson<{ cards?: unknown }>(questionsFile(dir)) as { cards?: unknown } | null)?.cards;
-  const raw = (Array.isArray(cards) ? cards : []).filter((c): c is QuestionCard => !!c && typeof c === 'object' && typeof (c as QuestionCard).id === 'string');
+  const raw = (Array.isArray(cards) ? cards : []).filter(
+    (c): c is QuestionCard => !!c && typeof c === 'object' && typeof (c as QuestionCard).id === 'string' && Array.isArray((c as QuestionCard).questions),
+  );
   const all = raw.map((c) => (STATUSES.includes(c.status) ? c : { ...c, status: 'expirada' as const }));
   return opts.status ? all.filter((c) => c.status === opts.status) : all;
 }
@@ -147,8 +149,11 @@ function closeOpen(dir: string, cardId: string, close: (c: QuestionCard, now: st
   return next;
 }
 
-/** Relê até o cartão sair de `aberta`. Esgotado o tempo (`seconds` > 0) marca `expirada`; com 0 devolve na hora, sem expirar. */
-export async function waitForAnswer(dir: string, cardId: string, seconds: number, pollMs = 500): Promise<QuestionCard> {
+/**
+ * Relê até o cartão sair de `aberta`. Esgotado o tempo (`seconds` > 0) marca `expirada`; com 0 devolve na hora, sem expirar.
+ * `expire: false` deixa o cartão aberto no fim da espera (o agente retoma com `card`).
+ */
+export async function waitForAnswer(dir: string, cardId: string, seconds: number, pollMs = 500, opts: { expire?: boolean } = {}): Promise<QuestionCard> {
   const find = () => {
     const c = readQuestions(dir).find((x) => x.id === cardId);
     if (!c) throw new Error(`cartão ${cardId} não encontrado`);
@@ -163,6 +168,7 @@ export async function waitForAnswer(dir: string, cardId: string, seconds: number
     if (left <= 0) break;
     await new Promise((r) => setTimeout(r, Math.min(pollMs, left)));
   }
+  if (opts.expire === false) return find();
   try {
     return closeOpen(dir, cardId, (c, now) => ({ ...c, status: 'expirada', closedAt: now }));
   } catch (e) {
@@ -197,6 +203,9 @@ export function formatCard(card: QuestionCard, opts: { waited: number; resume?: 
     case 'expirada':
       return safe(`Sem resposta em ${opts.waited} s: o cartão ${card.id} expirou.`);
     default:
+      if (opts.waited > 0) {
+        return `Sem resposta em ${opts.waited} s: o cartão ${card.id} segue aberto no Studio.${opts.resume ? `\nPara continuar esperando: ${opts.resume}` : ''}\nSe não puder esperar, siga o caminho seguro e diga qual na sua resposta:\n${safeLines().join('\n')}`;
+      }
       return `Cartão ${card.id} enviado ao Studio (${card.questions.length} pergunta(s)).${opts.resume ? `\nPara ver a resposta: ${opts.resume}` : ''}`;
   }
 }
@@ -213,7 +222,8 @@ export function formatQuestionList(cards: QuestionCard[]): string {
       const qs = c.questions.map((q, i) => {
         const opts = q.options.map((o, j) => `   ${j + 1}. ${o.label}${o.recommended ? ' (recomendada)' : ''}`).join('\n');
         const a = c.answers?.[q.id];
-        return `Pergunta ${i + 1}: ${q.text}${aboutText(q.about)}\n${opts}${a ? `\n   → resposta: ${a.typed ? `(digitada) ${a.label}` : a.label}` : ''}`;
+        const ans = !a ? '' : a.typed ? `\n   → resposta (digitada):\n${a.label.split(LINE_BREAK).map((l) => `   > ${l}`).join('\n')}` : `\n   → resposta: ${a.label}`;
+        return `Pergunta ${i + 1}: ${q.text}${aboutText(q.about)}\n${opts}${ans}`;
       });
       return `${head}\n${qs.join('\n')}`;
     })

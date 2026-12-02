@@ -68,6 +68,15 @@ describe('MCP ask_user', () => {
     expect(r.text).toMatch(/dispensou[\s\S]*Siga o caminho seguro[\s\S]*"tech"/);
   });
 
+  it('sem wait_seconds (padrão 45 s): devolve assim que a pessoa responde, o cartão não expira', async () => {
+    const { call, dir } = await setup();
+    setTimeout(() => { const [c] = readQuestions(dir, { status: 'aberta' }); answerQuestion(dir, c.id, { q1: { option: 1 } }); }, 300);
+    const r = await call('ask_user', { dir, questions: TRILHA });
+    expect(r.isError).toBe(false);
+    expect(r.text).toContain('1. Trilha? → "lofi"');
+    expect(readQuestions(dir)[0].status).toBe('respondida');
+  });
+
   it('sem resposta a tempo: expira, sem isError', async () => {
     const { call, dir } = await setup();
     const r = await call('ask_user', { dir, wait_seconds: 1, questions: TRILHA });
@@ -80,7 +89,7 @@ describe('MCP ask_user', () => {
     const { call, dir } = await setup();
     const r = await call('ask_user', { dir, wait_seconds: 0, questions: CORES });
     expect(r.isError).toBe(false);
-    const m = r.text.match(/Para ver a resposta: ask_user \{"dir":"(.*)","card":"(qa_[0-9a-f]{8})","wait_seconds":300\}/);
+    const m = r.text.match(/Para ver a resposta: ask_user \{"dir":"(.*)","card":"(qa_[0-9a-f]{8})","wait_seconds":45\}/);
     expect(m).toBeTruthy();
     expect(JSON.parse(`"${m![1]}"`)).toBe(dir);
     answerQuestion(dir, m![2], { q1: { option: 1 } });

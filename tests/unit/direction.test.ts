@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -70,12 +71,32 @@ describe('direção verificável', () => {
     expect(issues.map((i) => [i.line, i.message])).toEqual([[3, 'adjetivo sem número: rapido, sutil']]);
   });
 
-  it('ritmo curto demais frente à duração do project.json', () => {
+  it('ritmo curto demais frente à duração do project.json (duração explícita)', () => {
     const dir = tmpWith({ 'STORYLINES.md': STORY, 'SPEC.md': SPEC });
-    createProject(dir, { name: 'x' });
-    const dur = JSON.parse(fs.readFileSync(path.join(dir, 'project.json'), 'utf8')).settings.durationSec as number;
+    createProject(dir, { name: 'x', duration: 8 });
     const got = checkDirection(dir).filter((i) => i.rule === 'spec-rhythm');
-    if (dur - 0.5 > 3) expect(got.map((i) => i.line)).toEqual([11]);
-    else expect(got).toEqual([]);
+    expect(got).toHaveLength(1);
+    expect(got[0].line).toBe(11);
+    expect(got[0].message).toMatch(/o ritmo termina em 3 s, mas o vídeo dura 8 s/);
   });
+
+  it('ritmo que cobre a duração do projeto não gera ponto', () => {
+    const dir = tmpWith({ 'STORYLINES.md': STORY, 'SPEC.md': SPEC });
+    createProject(dir, { name: 'x', duration: 3.2 });
+    expect(checkDirection(dir).filter((i) => i.rule === 'spec-rhythm')).toEqual([]);
+  });
+
+  it('CLI motionlabs direction: código 1 com pontos, 0 em dia, --delivery cobra o GAPS.md', () => {
+    const bad = tmpWith({ 'STORYLINES.md': STORY, 'SPEC.md': SPEC.replace('96 px · #F5EFE2', 'grande e elegante') });
+    const r = spawnSync(process.execPath, ['bin/motionlabs.mjs', 'direction', bad], { encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(1);
+    expect(r.stdout).toMatch(/SPEC\.md:6 adjetivo sem número: grande, elegante/);
+    const ok = tmpWith({ 'STORYLINES.md': STORY, 'SPEC.md': SPEC });
+    const g = spawnSync(process.execPath, ['bin/motionlabs.mjs', 'direction', ok], { encoding: 'utf8' });
+    expect(g.status, g.stderr).toBe(0);
+    expect(g.stdout).toContain('Direção em dia.');
+    const d = spawnSync(process.execPath, ['bin/motionlabs.mjs', 'direction', ok, '--delivery'], { encoding: 'utf8' });
+    expect(d.status, d.stderr).toBe(1);
+    expect(d.stdout).toMatch(/GAPS\.md/);
+  }, 120000);
 });

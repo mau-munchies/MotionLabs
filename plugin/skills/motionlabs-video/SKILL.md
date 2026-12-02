@@ -24,8 +24,8 @@ A nota (7 contra 8,5+) é decidida pela direção e por olhar quadros reais; por
 
 | passo | agente | saída |
 |---|---|---|
-| 1. Conceito | `motionlabs:motionlabs-diretor` | `CONCEITO.md` — 3 ideias → 1, Gancho → Prova → Virada → Chamada, corte-chave, tabela de cenas com o texto exato, paleta, tipografia, produto, trilha, CTA, riscos |
-| 2. Montagem | `motionlabs:motionlabs-montador` | o projeto, lint `ready`, folha de quadros |
+| 1. Conceito | `motionlabs:motionlabs-diretor` | `STORYLINES.md` (3 histórias, uma ousada, uma escolhida) → `CONCEITO.md` — a ideia escolhida, Gancho → Prova → Virada → Chamada, corte-chave, tabela de cenas com o texto exato, paleta, tipografia, produto, trilha, CTA, riscos → `SPEC.md` — todo adjetivo em número, algo muda a cada 1–2 s, BANNED viva |
+| 2. Montagem | `motionlabs:motionlabs-montador` | o projeto, lint `ready`, folha de quadros, `GAPS.md` (o que ficou aquém, sem enfeite) |
 | 3. Crítica | `motionlabs:motionlabs-critico` | `CRITICA.md` — notas da rubrica com tempos, um preenchimento concreto para cada trecho parado, veredito APROVADO/CORRIGIR |
 | 4. Correção | `motionlabs:motionlabs-montador` (com CRITICA.md) | corrige todo item "bloqueia", lint `ready` de novo |
 | 5. Render | `motionlabs:motionlabs-montador` | o MP4 |
@@ -36,8 +36,9 @@ Como conduzir:
 
 1. **Briefing**: formato (9:16, 16:9, 1:1, 4:5), duração, texto exato, marca (hex, fontes, logo/produto, kit de marca).
    Pergunte só o que falta e bloqueia; no resto, decida com bom senso.
-2. Chame o **diretor** com o briefing completo e a pasta (`videos/<slug>.motion`). Mostre ao usuário o resumo de 5
-   linhas; se ele quiser mudanças, devolva ao diretor.
+2. Chame o **diretor** com o briefing completo e a pasta (`videos/<slug>.motion`). Mostre ao usuário as 3 histórias
+   (`STORYLINES.md`, a recomendada primeiro, uma delas ousada) e o resumo que ele devolve; se o usuário escolher outra
+   ou quiser mudanças, devolva ao diretor. Uma dúvida que muda o vídeo (e só ela) vai ao usuário por `ask_user`.
 3. Chame o **montador** com a pasta ("monte a partir do CONCEITO.md").
 4. Chame o **crítico** com a pasta e o briefing.
 5. Se o veredito for **CORRIGIR**, chame o montador ("corrija a CRITICA.md rodada N") e depois o crítico de novo.

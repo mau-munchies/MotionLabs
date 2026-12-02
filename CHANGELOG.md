@@ -32,6 +32,28 @@
   `npm ci --ignore-scripts` em <pasta>" em vez do erro obscuro do playwright, e o `doctor` reporta o item `dependencies`.
 - A instalação pelo GitHub (clone + `npm ci` do Claude Code) ainda não foi testada de ponta a ponta: exige criar o repositório.
 
+### Conversa com a pessoa no Studio (F)
+- **Pedidos com estado e conversa:** `pendente → em_andamento → feito | recusado`. `editor_requests` ganha `reply` (diz o que vai
+  fazer ou pergunta) e `decline` (recusa com **motivo obrigatório**); na CLI, `motionlabs requests --reply … --note` e
+  `--decline … --reason`. A lista traz à parte os pedidos abertos de antes, para contexto. A pessoa responde no Studio e o pedido
+  reabre. O texto dela chega prefixado com `> ` e emoldurado como dado, nunca instrução.
+- **`ask_user` (MCP) e `motionlabs questions` (CLI):** o agente pergunta por um cartão no Studio (até 4 perguntas, 2–4 opções de até 90
+  caracteres, a recomendada marcada, `about` com tempo, trecho ou camada). Espera padrão de 45 s; sem resposta o cartão segue aberto e a
+  resposta diz como retomar com `card`; dispensado ou expirado = caminho seguro, dito na resposta, sem perguntar de novo.
+  SDK: `askUser`, `waitForAnswer`, `readQuestions`, `answerQuestion`, `dismissQuestion`; `replyRequests`, `declineRequests`.
+- **Studio:** cartão de pergunta (opções, resposta digitada, "Ver o trecho", dispensar), selo no botão Pedidos, aviso quando o
+  agente pergunta, e cada pedido mostra o estado, a conversa, o motivo da recusa e um campo para responder ao agente.
+- Guia `studio-agente` (pedidos, `ask_user`, correções no meio da rodada) e instruções do MCP atualizadas; o montador trata
+  `Há N pedido(s) novo(s)` parando no ponto seguro, respondendo com `reply`/`decline` e marcando `done` só depois de conferir.
+
+### Diretor verificável (D)
+- **STORYLINES.md** (3 histórias, uma ousada, `Escolhida: N — motivo`), **SPEC.md** (todo adjetivo vira número; ritmo: algo muda a
+  cada 1–2 s; `BANNED`) e **GAPS.md** na entrega (o que faltou, stand-ins, o que não foi conferido). Referência `direcao`.
+- **`motionlabs direction <pasta> [--delivery]`** confere os três arquivos (código 1 com pontos); o `project_review` ganha no fim
+  a linha `Direção: …` quando a pasta tem STORYLINES/SPEC.
+- **BANNED viva:** o crítico escreve "Para a BANNED" na `CRITICA.md`; o montador copia para o SPEC e confere nos quadros a cada rodada.
+- Agentes diretor, montador e crítico (e as cópias do plugin) atualizados. Lista de nomes proibidos por hash em `src/node/forbiddenWords.ts`.
+
 ## 1.3.0 — 2026-10-14
 
 **Vídeos melhores e o Studio trabalhando junto com o agente.** Publicada antes da rodada cega 5 (que mede o ganho de
