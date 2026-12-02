@@ -1,6 +1,7 @@
 import { frameCount } from '../model/project';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
+import { ForwardButton, ReverseButton, SpeedLabel } from './PlayerControls';
 import { QUALITY_LABELS, setPreviewQuality, usePreviewPerf, type PreviewQuality } from './previewPerf';
 
 export function formatTime(t: number) {
@@ -28,9 +29,12 @@ export function PlaybackBar() {
     <div className="playback">
       <button className="icon" title="Ir para o início (Home)" onClick={() => setTime(0)}><Icon name="previous" size={15} /></button>
       <button className="icon" title="Frame anterior (←)" onClick={() => step(-1)}><Icon name="chevron" size={15} style={{ transform: 'rotate(180deg)' }} /></button>
+      <ReverseButton />
       <button className="icon play" title="Play / pause (Espaço)" aria-label={playing ? 'Pausar' : 'Reproduzir'} onClick={() => setPlaying(!playing)} data-testid="play">
         <Icon name={playing ? 'pause' : 'play'} size={17} />
       </button>
+      <ForwardButton />
+      <SpeedLabel />
       <button className="icon" title="Próximo frame (→)" onClick={() => step(1)}><Icon name="chevron" size={15} /></button>
       <button
         className="icon"

@@ -71,7 +71,7 @@ describe('shortcuts: one table for the keys and the panel', () => {
     // ids que a Base declarou para a v1.5; o bloco que tratar um id apaga-o da SUA linha
     const PENDING = new Set<string>([
       // bloco B
-      'play-reverse', 'pause', 'play-forward', 'mark-in', 'mark-out', 'clear-in', 'clear-out', 'mute', 'fullscreen', 'tool-blade', 'tool-snap', 'tool-range', 'zoom-selection', 'select-before', 'select-after',
+      'mark-in', 'mark-out', 'clear-in', 'clear-out', 'mute', 'fullscreen', 'tool-blade', 'tool-snap', 'tool-range', 'zoom-selection', 'select-before', 'select-after',
       // bloco C
       'palette', 'view-safe-area', 'ask-agent', 'annotate-pin',
       // fim

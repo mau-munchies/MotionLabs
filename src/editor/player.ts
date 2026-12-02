@@ -3,6 +3,7 @@
  * Nada aqui toca em DOM ou em requestAnimationFrame — quem toca (Preview/PlaybackBar) só soma o tempo decorrido.
  */
 import { create } from 'zustand';
+import { useEditor } from '../state/store';
 
 export type Speed = 1 | 2 | 4;
 export interface InOut { inPoint: number | null; outPoint: number | null }
@@ -96,4 +97,13 @@ export function loadInOut(dir: string, duration: number): InOut {
   } catch {
     return empty;
   }
+}
+
+/** J/K/L: aplica o passo ao estado atual; sentido e velocidade entram no player antes de ligar/desligar o relógio. */
+export function jkl(key: 'J' | 'K' | 'L'): void {
+  const { playing } = useEditor.getState();
+  const { direction, rate } = usePlayer.getState();
+  const next = jklStep({ playing, direction, rate }, key);
+  usePlayer.setState({ direction: next.direction, rate: next.rate });
+  useEditor.getState().setPlaying(next.playing);
 }

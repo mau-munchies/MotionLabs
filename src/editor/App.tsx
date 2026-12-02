@@ -13,11 +13,13 @@ import { Preview } from './Preview';
 import { PlaybackBar } from './PlaybackBar';
 import { Timeline } from './Timeline';
 import { PropertiesPanel } from './PropertiesPanel';
-import { sceneIndexAt, totalDuration } from '../model/project';
+import { sceneIndexAt } from '../model/project';
 import { Icon } from './Icon';
 import { matchShortcut } from './shortcuts';
 import { SHORTCUTS_EVENT } from './ShortcutsDialog';
 import { useSoundtrack } from './soundtrack';
+import { usePlaybackClock } from './playbackClock';
+import { runProShortcut } from './proShortcuts';
 import { LibraryPanel } from './LibraryPanel';
 import { ReviewPanel } from './ReviewPanel';
 
@@ -60,36 +62,8 @@ export function App() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  // playback clock: only advances the playhead; frames are always computed from the time value. It is anchored to
-  // the moment playback started (performance.now), so a heavy scene drops frames instead of slowing the video down;
-  // it re-anchors when someone else moves the playhead (scrub while playing, loop).
-  useEffect(() => {
-    let raf = 0;
-    let anchor: { now: number; t: number } | null = null;
-    let shown = -1;
-    const tick = (now: number) => {
-      const s = useEditor.getState();
-      if (s.playing) {
-        if (!anchor || Math.abs(s.time - shown) > 1e-9) anchor = { now, t: s.time };
-        const end = totalDuration(s.project);
-        let t = anchor.t + (now - anchor.now) / 1000;
-        if (t >= end - 1 / s.project.settings.fps / 2) {
-          if (s.loop) {
-            t = 0;
-            anchor = { now, t: 0 };
-          } else {
-            t = end;
-            s.setPlaying(false);
-          }
-        }
-        s.setTime(t);
-        shown = useEditor.getState().time;
-      } else anchor = null;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
+  // playback clock (direction + speed from J/K/L; see playbackClock.ts)
+  usePlaybackClock();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -116,6 +90,10 @@ export function App() {
       if (sc.id === 'play' && (e.target as HTMLElement | null)?.closest('button, a')) return;
       // path editing owns Delete/Backspace while a vertex is selected (usePathTools)
       if (sc.id === 'delete' && s.pathEdit && s.editVertex) return;
+      if (runProShortcut(sc.id)) {
+        e.preventDefault();
+        return;
+      }
       const step = (frames: number) => {
         const fps = s.project.settings.fps;
         s.setPlaying(false);
