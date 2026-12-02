@@ -88,6 +88,10 @@ describe('pacote pré-compilado', () => {
     expect(foreign.filter((b) => !['playwright', 'playwright-core', 'vite'].includes(b))).toEqual([]);
     expect(foreign).toContain('playwright');
     const all = files.map((f) => fs.readFileSync(path.join(out, f), 'utf8')).join('\n');
+    // vite (Studio / page build) must stay dynamic: never a static import, only import("vite")
+    expect(all).not.toMatch(/^\s*(?:import|export)\b[^;\n]*?\bfrom\s*["']vite["']/m);
+    expect(all).not.toMatch(/^\s*import\s*["']vite["']/m);
+    expect(all).toMatch(/import\(\s*["']vite["']\s*\)/);
     for (const p of checkoutPaths()) expect(all).not.toContain(p);
   }, 120_000);
 });
