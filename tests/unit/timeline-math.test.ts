@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import {
+  edgeTargets, layersEndingBefore, layersStartingAfter, selectionSpan, snapMove, snapTimeline, zoomToRange, type SnapContext,
+} from '../../src/editor/timelineMath';
+import { normalizeProject } from '../../src/model/project';
+import type { Scene } from '../../src/model/schema';
+import { layer, project, scene } from '../../src/sdk';
+
+const ctx = (o: Partial<SnapContext> = {}): SnapContext => ({ fps: 30, pps: 100, magnet: true, beatOn: false, targets: [], ...o });
+const L = (id: string, start: number, duration: number, extra: object = {}) => ({ id, name: id, type: 'shape', start, duration, locked: false, visible: true, ...extra });
+const sc = (start: number, duration: number, layers: object[]) => ({ id: 's', name: 's', start, duration, layers }) as unknown as Scene;
+
+describe('timeline math', () => {
+  it('ímã desligado: só o quadro', () => {
+    expect(snapTimeline(1.02, 0, ctx({ magnet: false, targets: [1.03] }))).toBeCloseTo(31 / 30, 9);
+  });
+  it('encaixa em borda a até 8 px de tela, respeitando a base', () => {
+    expect(snapTimeline(1.95, 0, ctx({ targets: [2] }))).toBe(2);
+    expect(snapTimeline(1.9, 0, ctx({ targets: [2] }))).toBeCloseTo(1.9, 9);
+    expect(snapTimeline(1.97, 1, ctx({ targets: [3] }))).toBe(2);
+    expect(snapTimeline(2.04, 0, ctx({ targets: [2, 2.06] }))).toBe(2.06);
+  });
+  it('batida só com o ímã e o botão da batida ligados', () => {
+    const beat = { bpm: 120, offset: 0, beatsPerBar: 4 };
+    expect(snapTimeline(1.47, 0, ctx({ beatOn: true, beat }))).toBe(1.5);
+    expect(snapTimeline(1.47, 0, ctx({ beatOn: false, beat }))).toBeCloseTo(44 / 30, 9);
+    expect(snapTimeline(1.47, 0, ctx({ magnet: false, beatOn: true, beat }))).toBeCloseTo(44 / 30, 9);
+  });
+  it('mover encaixa o início ou o fim da barra', () => {
+    expect(snapMove(1, 1.97, 0, ctx({ targets: [3] }))).toBeCloseTo(1.03, 9);
+    expect(snapMove(1.02, 1, 0, ctx({ targets: [1] }))).toBe(1);
+    expect(snapMove(1.02, 1, 0, ctx())).toBeCloseTo(31 / 30, 9);
+  });
+  it('alvos: bordas das outras camadas, cena e agulha', () => {
+    expect(edgeTargets(sc(2, 4, [L('a', 0, 1), L('b', 1.5, 1)]), { exclude: 'b', playhead: 2.5 })).toEqual([2, 2.5, 3, 6]);
+  });
+  it('[ e ]: terminam antes / começam depois da agulha', () => {
+    const s = sc(0, 4, [L('a', 0, 1), L('b', 1, 2), L('c', 2, 2), L('cam', 0, 4, { type: 'camera' }), L('lk', 3, 1, { locked: true })]);
+    expect(layersEndingBefore(s, 1.5)).toEqual(['a']);
+    expect(layersStartingAfter(s, 1.5)).toEqual(['c']);
+  });
+  it('extensão da seleção no filme', () => {
+    const p = project({ name: 'z', width: 640, height: 360, scenes: [scene('a', 2, [layer.rect({ id: 'x', width: 10, height: 10 })]), scene('b', 3, [layer.rect({ id: 'r', start: 0.5, duration: 1, width: 10, height: 10 })])] });
+    normalizeProject(p);
+    expect(selectionSpan(p, ['r'])).toEqual({ from: 2.5, to: 3.5 });
+    expect(selectionSpan(p, [])).toBeNull();
+  });
+  it('zoom na seleção', () => {
+    expect(zoomToRange(1, 3, 1000)).toEqual({ pps: 450, scrollLeft: 400 });
+    expect(zoomToRange(0, 0.1, 1000)).toEqual({ pps: 600, scrollLeft: 0 });
+    expect(zoomToRange(2, 2, 1000)).toEqual({ pps: 600, scrollLeft: 1150 });
+  });
+});

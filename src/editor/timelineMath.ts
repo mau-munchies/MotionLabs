@@ -1,0 +1,98 @@
+/**
+ * Pure timeline math (seconds): magnet snapping (clip edges, scene edges, playhead, beats), "select by playhead"
+ * helpers and zoom-to-selection. No React, no store: Timeline.tsx feeds it the context.
+ */
+import { EPS, findLayer } from '../model/project';
+import type { Project, Scene } from '../model/schema';
+
+export interface SnapContext {
+  fps: number;
+  /** pixels per second of the timeline */
+  pps: number;
+  magnet: boolean;
+  beatOn: boolean;
+  beat?: { bpm: number; offset: number; beatsPerBar: number };
+  /** film-time targets (edges of other layers, scene edges, playhead) */
+  targets: number[];
+  /** snap radius in screen pixels (default 8) */
+  px?: number;
+}
+
+/** closest snap target to `abs` (film time) within the radius, or null (magnet off / nothing near) */
+export function nearestTarget(abs: number, c: SnapContext): number | null {
+  if (!c.magnet) return null;
+  const candidates = c.targets.slice();
+  if (c.beatOn && c.beat && c.beat.bpm > 0) {
+    const step = 60 / c.beat.bpm;
+    candidates.push(c.beat.offset + Math.round((abs - c.beat.offset) / step) * step);
+  }
+  const radius = (c.px ?? 8) / c.pps;
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (const t of candidates) {
+    const d = Math.abs(t - abs);
+    if (d <= radius && d < bestD) {
+      best = t;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** snaps a time local to a scene (`base` = film time of the scene start) to a target, else to the frame grid */
+export function snapTimeline(t: number, base: number, c: SnapContext): number {
+  const hit = nearestTarget(base + t, c);
+  return hit !== null ? hit - base : Math.round(t * c.fps) / c.fps;
+}
+
+/** new start for a bar being moved: snaps its start or its end, whichever is closer to a target */
+export function snapMove(start: number, duration: number, base: number, c: SnapContext): number {
+  const a = nearestTarget(base + start, c);
+  const b = nearestTarget(base + start + duration, c);
+  const da = a === null ? Infinity : Math.abs(a - (base + start));
+  const db = b === null ? Infinity : Math.abs(b - (base + start + duration));
+  if (a !== null && da <= db) return a - base;
+  if (b !== null) return b - base - duration;
+  return Math.round(start * c.fps) / c.fps;
+}
+
+/** film-time edges to snap to: other layers' start/end, the scene's start/end and the playhead; sorted, unique */
+export function edgeTargets(scene: Scene, o: { exclude?: string; playhead?: number }): number[] {
+  const all = [scene.start, scene.start + scene.duration];
+  for (const l of scene.layers) if (l.id !== o.exclude) all.push(scene.start + l.start, scene.start + l.start + l.duration);
+  if (o.playhead !== undefined) all.push(o.playhead);
+  all.sort((x, y) => x - y);
+  return all.filter((t, i) => i === 0 || t - all[i - 1] > EPS);
+}
+
+const selectable = (l: Scene['layers'][number]) => l.type !== 'camera' && !l.locked;
+
+/** ids of the layers (not camera / locked) that end at or before `localT` */
+export function layersEndingBefore(scene: Scene, localT: number): string[] {
+  return scene.layers.filter((l) => selectable(l) && l.start + l.duration <= localT + EPS).map((l) => l.id);
+}
+
+/** ids of the layers (not camera / locked) that start at or after `localT` */
+export function layersStartingAfter(scene: Scene, localT: number): string[] {
+  return scene.layers.filter((l) => selectable(l) && l.start >= localT - EPS).map((l) => l.id);
+}
+
+/** film-time extent of the selected layers, or null when none is found */
+export function selectionSpan(project: Project, ids: string[]): { from: number; to: number } | null {
+  let from = Infinity;
+  let to = -Infinity;
+  for (const id of ids) {
+    const f = findLayer(project, id);
+    if (!f) continue;
+    from = Math.min(from, f.scene.start + f.layer.start);
+    to = Math.max(to, f.scene.start + f.layer.start + f.layer.duration);
+  }
+  return from <= to ? { from, to } : null;
+}
+
+/** zoom + scroll that fit [from, to] in `avail` px (the Timeline adds its left padding to scrollLeft) */
+export function zoomToRange(from: number, to: number, avail: number): { pps: number; scrollLeft: number } {
+  const span = Math.max(to - from, 0.1);
+  const pps = Math.min(600, Math.max(10, (avail * 0.9) / span));
+  return { pps, scrollLeft: Math.max(0, from * pps - 0.05 * avail) };
+}
