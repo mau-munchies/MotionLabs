@@ -178,15 +178,29 @@ function pruneEditor(dir: string) {
   fs.rmSync(path.join(dir, 'index.html'), { force: true });
 }
 
-function assertSafeOut(out: string) {
-  const rel = path.relative(out, ROOT);
-  const inside = !rel.startsWith('..') && !path.isAbsolute(rel); // out contém (ou é) a raiz do repositório
-  const rootRel = path.relative(ROOT, out);
-  const insideRoot = !rootRel.startsWith('..') && !path.isAbsolute(rootRel); // out está dentro do repositório
-  if (inside || insideRoot || path.parse(out).root === out) throw new Error(`recuso gerar o pacote em ${out}: a pasta é (ou contém, ou fica dentro de) o repositório do motor`);
+/** arquivo que o próprio script grava em `out`: só uma pasta com ele (ou vazia) pode ser limpa */
+export const BUILD_MARKER = '.motionlabs-plugin-build';
+
+/**
+ * Recusa (sem apagar nada) uma pasta de saída que seja a raiz do repositório, contenha o repositório, fique dentro
+ * dele, seja raiz de unidade, ou já tenha conteúdo sem a marca deste script. Vazia/inexistente (ou só com `.git`) passa.
+ */
+export function assertSafeOut(out: string, root: string = ROOT) {
+  out = path.resolve(out);
+  const rel = path.relative(out, root);
+  const contemRepo = !rel.startsWith('..') && !path.isAbsolute(rel); // out contém (ou é) a raiz do repositório
+  const rootRel = path.relative(root, out);
+  const dentroDoRepo = !rootRel.startsWith('..') && !path.isAbsolute(rootRel); // out está dentro do repositório
+  if (contemRepo || dentroDoRepo || path.parse(out).root === out)
+    throw new Error(`recuso gerar o pacote em ${out}: a pasta é (ou contém, ou fica dentro de) o repositório do motor. Nada foi apagado.`);
+  if (!fs.existsSync(out)) return;
+  if (!fs.statSync(out).isDirectory()) throw new Error(`recuso gerar o pacote em ${out}: não é uma pasta. Nada foi apagado.`);
+  const names = fs.readdirSync(out).filter((n) => n !== '.git');
+  if (names.length && !names.includes(BUILD_MARKER))
+    throw new Error(`recuso limpar ${out}: a pasta não está vazia e não tem a marca ${BUILD_MARKER} de um build anterior deste script. Nada foi apagado. Use uma pasta vazia ou nova.`);
 }
 
-/** apaga tudo em `out` menos `.git` */
+/** apaga tudo em `out` menos `.git` (só depois de `assertSafeOut`) */
 function clean(out: string) {
   fs.mkdirSync(out, { recursive: true });
   for (const name of fs.readdirSync(out)) if (name !== '.git') fs.rmSync(path.join(out, name), { recursive: true, force: true });
@@ -198,6 +212,8 @@ export async function buildPlugin(opts: { out: string; skipRender?: boolean }): 
   const version: string = JSON.parse(read('package.json')).version;
   const known = new Set(await mcpToolNames());
   clean(out);
+  put(out, BUILD_MARKER, `gerado por scripts/build-plugin.ts; só uma pasta com este arquivo (ou vazia) é limpa por um novo build
+`);
 
   putJson(out, '.claude-plugin/plugin.json', { name: PLUGIN, version, description: DESCRIPTION, author: { name: 'Motionlabs' }, keywords: KEYWORDS });
   putJson(out, '.claude-plugin/marketplace.json', {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FORBIDDEN_WORDS, applyRewrites, buildPlugin, mcpToolNames, rewriteAgentTools, scanForbidden, wordHits } from '../../scripts/build-plugin';
+import { BUILD_MARKER, FORBIDDEN_WORDS, applyRewrites, assertSafeOut, buildPlugin, mcpToolNames, rewriteAgentTools, scanForbidden, wordHits } from '../../scripts/build-plugin';
 
 const sha = (w: string) => createHash('sha256').update(w).digest('hex');
 const hashOfFiles = (files: string[]) => files.map((f) => `${f}:${sha(fs.readFileSync(f, 'utf8'))}`);
@@ -57,6 +57,7 @@ describe('build-plugin', () => {
       fs.mkdirSync(path.join(out, '.git'));
       fs.writeFileSync(path.join(out, '.git', 'HEAD'), 'x');
       fs.writeFileSync(path.join(out, 'velho.txt'), 'x');
+      fs.writeFileSync(path.join(out, BUILD_MARKER), 'x');
       const r = await buildPlugin({ out, skipRender: true });
       const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
       expect([r.version, fs.existsSync(path.join(out, '.git', 'HEAD')), fs.existsSync(path.join(out, 'velho.txt'))]).toEqual([pkg.version, true, false]);
@@ -84,6 +85,7 @@ describe('build-plugin', () => {
         for (const [, t] of md.matchAll(/mcp__plugin_motionlabs_motionlabs__(\w+)/g)) expect(known.has(t)).toBe(true);
       }
       expect(fs.readFileSync(path.join(out, 'bin', 'motionlabs.mjs'), 'utf8')).not.toMatch(/tsx|cli-fingerprint|cli-build/);
+      expect(fs.existsSync(path.join(out, BUILD_MARKER))).toBe(true);
       expect(scanForbidden(out)).toEqual([]);
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
@@ -102,8 +104,42 @@ describe('build-plugin', () => {
     expect(hashOfFiles(files)).toEqual(before);
   }, 180_000);
 
-  it('recusa limpar a raiz do repositório ou uma pasta que a contém', async () => {
-    await expect(buildPlugin({ out: path.resolve('.'), skipRender: true })).rejects.toThrow(/recuso/);
-    await expect(buildPlugin({ out: path.resolve('..'), skipRender: true })).rejects.toThrow(/recuso/);
+  it('assertSafeOut: vazia, nova ou com a marca passam; pasta com conteúdo alheio, o repositório e quem o contém são recusados', () => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-safe-'));
+    try {
+      const mk = (name: string, files: string[] = []) => {
+        const d = path.join(base, name);
+        fs.mkdirSync(d);
+        for (const f of files) fs.writeFileSync(path.join(d, f), 'x');
+        return d;
+      };
+      expect(() => assertSafeOut(path.join(base, 'nova'))).not.toThrow();
+      expect(() => assertSafeOut(mk('vazia'))).not.toThrow();
+      expect(() => assertSafeOut(mk('so-git', []))).not.toThrow();
+      expect(() => assertSafeOut(mk('marcada', [BUILD_MARKER, 'velho.txt']))).not.toThrow();
+      const alheia = mk('alheia', ['minha-tese.docx']);
+      expect(() => assertSafeOut(alheia)).toThrow(/recuso limpar .*alheia.*Nada foi apagado/);
+      expect(fs.readdirSync(alheia)).toEqual(['minha-tese.docx']);
+      // o "repositório" é uma pasta temporária: nada de real corre risco
+      const repo = mk('repo', ['a.txt']);
+      expect(() => assertSafeOut(repo, repo)).toThrow(/recuso/);
+      expect(() => assertSafeOut(base, repo)).toThrow(/recuso/);
+      expect(() => assertSafeOut(path.join(repo, 'dentro'), repo)).toThrow(/recuso/);
+      expect(() => assertSafeOut(path.parse(base).root, repo)).toThrow(/recuso/);
+      expect(fs.existsSync(path.join(repo, 'a.txt'))).toBe(true);
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('buildPlugin recusa pasta alheia sem apagar nada', async () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-alheia-'));
+    try {
+      fs.writeFileSync(path.join(out, 'meu.txt'), 'x');
+      await expect(buildPlugin({ out, skipRender: true })).rejects.toThrow(/Nada foi apagado/);
+      expect(fs.readdirSync(out)).toEqual(['meu.txt']);
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true });
+    }
   });
 });
