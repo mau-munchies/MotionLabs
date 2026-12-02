@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { formatSec, formatSpan } from '../../src/model/timeRange';
+import { activeRange, advanceClock, enterRange, inOutKey, jklStep, loadInOut, markIn, markOut, saveInOut } from '../../src/editor/player';
+
+const base = { end: 10, fps: 30, loop: false, range: null };
+it('tempos em pt-BR', () => {
+  expect(formatSec(3)).toBe('3,0 s');
+  expect(formatSec(6.64)).toBe('6,6 s');
+  expect(formatSpan(6.6, 8.2)).toBe('6,6–8,2 s');
+});
+describe('J/K/L', () => {
+  const paused = { playing: false, direction: 1 as const, rate: 1 as const };
+  it('L toca e dobra até 4×', () => {
+    let s = jklStep(paused, 'L');
+    expect(s).toEqual({ playing: true, direction: 1, rate: 1 });
+    s = jklStep(s, 'L'); expect(s.rate).toBe(2);
+    s = jklStep(s, 'L'); expect(s.rate).toBe(4);
+    expect(jklStep(s, 'L').rate).toBe(4);
+  });
+  it('J inverte a 1× e dobra', () => {
+    const fwd2 = { playing: true, direction: 1 as const, rate: 2 as const };
+    expect(jklStep(fwd2, 'J')).toEqual({ playing: true, direction: -1, rate: 1 });
+    expect(jklStep(jklStep(fwd2, 'J'), 'J')).toEqual({ playing: true, direction: -1, rate: 2 });
+  });
+  it('K pausa e volta a 1× para frente', () => {
+    expect(jklStep({ playing: true, direction: -1, rate: 4 }, 'K')).toEqual({ playing: false, direction: 1, rate: 1 });
+  });
+});
+describe('relógio', () => {
+  it('anda pela velocidade nos dois sentidos', () => {
+    expect(advanceClock({ ...base, t0: 1, elapsed: 0.5, direction: 1, rate: 1 }).t).toBeCloseTo(1.5, 9);
+    expect(advanceClock({ ...base, t0: 1, elapsed: 0.5, direction: 1, rate: 2 }).t).toBeCloseTo(2, 9);
+    expect(advanceClock({ ...base, t0: 2, elapsed: 0.5, direction: -1, rate: 1 }).t).toBeCloseTo(1.5, 9);
+  });
+  it('para nas pontas sem repetir', () => {
+    expect(advanceClock({ ...base, t0: 0.2, elapsed: 0.5, direction: -1, rate: 1 })).toEqual({ t: 0, stop: true, wrapped: false });
+    expect(advanceClock({ ...base, t0: 9.9, elapsed: 0.2, direction: 1, rate: 1 })).toEqual({ t: 10, stop: true, wrapped: false });
+  });
+  it('repete o vídeo inteiro ou só o trecho; sem repetir ignora o trecho', () => {
+    expect(advanceClock({ ...base, loop: true, t0: 0.2, elapsed: 0.5, direction: -1, rate: 1 })).toEqual({ t: 10 - 1 / 30, stop: false, wrapped: true });
+    const range = { from: 3, to: 5.8 };
+    expect(advanceClock({ ...base, loop: true, range, t0: 5.7, elapsed: 0.2, direction: 1, rate: 1 })).toEqual({ t: 3, stop: false, wrapped: true });
+    expect(advanceClock({ ...base, loop: true, range, t0: 3.05, elapsed: 0.1, direction: -1, rate: 1 })).toEqual({ t: 5.8 - 1 / 30, stop: false, wrapped: true });
+    expect(advanceClock({ ...base, range, t0: 5.7, elapsed: 0.2, direction: 1, rate: 1 }).t).toBeCloseTo(5.9, 9);
+  });
+  it('começa dentro do trecho quando repete', () => {
+    const range = { from: 3, to: 5.8 };
+    expect(enterRange(1, 1, range, true, 30)).toBe(3);
+    expect(enterRange(7, -1, range, true, 30)).toBe(5.8 - 1 / 30);
+    expect(enterRange(4, 1, range, true, 30)).toBe(4);
+    expect(enterRange(1, 1, range, false, 30)).toBe(1);
+  });
+});
+describe('entrada e saída', () => {
+  it('marcar uma ponta do lado errado descarta a outra', () => {
+    expect(markIn({ inPoint: null, outPoint: 5 }, 6)).toEqual({ inPoint: 6, outPoint: null });
+    expect(markIn({ inPoint: null, outPoint: 5 }, 2)).toEqual({ inPoint: 2, outPoint: 5 });
+    expect(markOut({ inPoint: 3, outPoint: null }, 1)).toEqual({ inPoint: null, outPoint: 1 });
+  });
+  it('trecho ativo', () => {
+    expect(activeRange({ inPoint: null, outPoint: null }, 10)).toBeNull();
+    expect(activeRange({ inPoint: 2, outPoint: null }, 10)).toEqual({ from: 2, to: 10 });
+    expect(activeRange({ inPoint: null, outPoint: 3 }, 10)).toEqual({ from: 0, to: 3 });
+  });
+  it('lembra por pasta; lixo e tempos fora do projeto viram vazio; sem storage não lança', () => {
+    const mem = new Map<string, string>();
+    const g = globalThis as unknown as { localStorage?: unknown };
+    g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    expect(inOutKey('D:/p')).toBe('ml.inout:D:/p');
+    saveInOut('D:/p', { inPoint: 2, outPoint: 3 });
+    expect(loadInOut('D:/p', 10)).toEqual({ inPoint: 2, outPoint: 3 });
+    expect(loadInOut('D:/p', 2.5)).toEqual({ inPoint: 2, outPoint: null });
+    mem.set(inOutKey('D:/p'), '{x');
+    expect(loadInOut('D:/p', 10)).toEqual({ inPoint: null, outPoint: null });
+    delete g.localStorage;
+    expect(loadInOut('D:/p', 10)).toEqual({ inPoint: null, outPoint: null });
+  });
+});

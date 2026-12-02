@@ -1,0 +1,99 @@
+/**
+ * Base pura do player: velocidade J/K/L, relógio com sentido e trecho, entrada/saída (I/O).
+ * Nada aqui toca em DOM ou em requestAnimationFrame — quem toca (Preview/PlaybackBar) só soma o tempo decorrido.
+ */
+import { create } from 'zustand';
+
+export type Speed = 1 | 2 | 4;
+export interface InOut { inPoint: number | null; outPoint: number | null }
+export interface Span { from: number; to: number }
+export interface PlayerState extends InOut { direction: 1 | -1; rate: Speed; muted: boolean }
+
+const MUTED_KEY = 'ml.previewMuted';
+
+function readMuted(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(MUTED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export const usePlayer = create<PlayerState>(() => ({ direction: 1, rate: 1, inPoint: null, outPoint: null, muted: readMuted() }));
+if (typeof window !== 'undefined') (window as unknown as { __player: typeof usePlayer }).__player = usePlayer;
+
+export interface JklState { playing: boolean; direction: 1 | -1; rate: Speed }
+
+/** K pausa e volta a 1× para frente; L/J no mesmo sentido tocando dobram até 4×; sentido trocado ou parado começam a 1×. */
+export function jklStep(cur: JklState, key: 'J' | 'K' | 'L'): JklState {
+  if (key === 'K') return { playing: false, direction: 1, rate: 1 };
+  const direction = key === 'L' ? 1 : -1;
+  if (cur.playing && cur.direction === direction) return { playing: true, direction, rate: cur.rate === 1 ? 2 : 4 };
+  return { playing: true, direction, rate: 1 };
+}
+
+export interface ClockInput {
+  t0: number; elapsed: number; direction: 1 | -1; rate: number; end: number; fps: number; loop: boolean; range: Span | null;
+}
+
+/** Onde o relógio está depois de `elapsed` segundos a partir de `t0`. O trecho só vale com repetição ligada. */
+export function advanceClock(i: ClockInput): { t: number; stop: boolean; wrapped: boolean } {
+  const frame = 1 / i.fps;
+  const lo = i.loop && i.range ? i.range.from : 0;
+  const hi = i.loop && i.range ? i.range.to : i.end;
+  const t = i.t0 + i.direction * i.rate * i.elapsed;
+  if (i.direction > 0 && t >= hi - frame / 2) return i.loop ? { t: lo, stop: false, wrapped: true } : { t: hi, stop: true, wrapped: false };
+  if (i.direction < 0 && t <= lo) return i.loop ? { t: hi - frame, stop: false, wrapped: true } : { t: lo, stop: true, wrapped: false };
+  return { t, stop: false, wrapped: false };
+}
+
+/** Ao dar play com repetição de trecho, quem está fora do trecho entra por uma ponta. */
+export function enterRange(t: number, direction: 1 | -1, range: Span | null, loop: boolean, fps: number): number {
+  if (!loop || !range) return t;
+  const frame = 1 / fps;
+  if (t >= range.from && t < range.to - frame / 2) return t;
+  return direction > 0 ? range.from : range.to - frame;
+}
+
+/** Marcar uma ponta do lado errado da outra descarta a outra. */
+export function markIn(io: InOut, t: number): InOut {
+  return { inPoint: t, outPoint: io.outPoint !== null && io.outPoint <= t ? null : io.outPoint };
+}
+export function markOut(io: InOut, t: number): InOut {
+  return { inPoint: io.inPoint !== null && io.inPoint >= t ? null : io.inPoint, outPoint: t };
+}
+
+export function activeRange(io: InOut, end: number): Span | null {
+  if (io.inPoint === null && io.outPoint === null) return null;
+  return { from: io.inPoint ?? 0, to: io.outPoint ?? end };
+}
+
+export function inOutKey(dir: string): string {
+  return `ml.inout:${dir}`;
+}
+
+export function saveInOut(dir: string, io: InOut): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (io.inPoint === null && io.outPoint === null) localStorage.removeItem(inOutKey(dir));
+    else localStorage.setItem(inOutKey(dir), JSON.stringify({ inPoint: io.inPoint, outPoint: io.outPoint }));
+  } catch { /* sem storage (modo privado, cota): só não lembra */ }
+}
+
+/** Nunca lança: lixo, storage ausente e tempos que não cabem na duração do projeto viram "sem marca". */
+export function loadInOut(dir: string, duration: number): InOut {
+  const empty: InOut = { inPoint: null, outPoint: null };
+  try {
+    if (typeof localStorage === 'undefined') return empty;
+    const raw = localStorage.getItem(inOutKey(dir));
+    if (!raw) return empty;
+    const v = JSON.parse(raw) as { inPoint?: unknown; outPoint?: unknown } | null;
+    if (!v || typeof v !== 'object') return empty;
+    const inPoint = typeof v.inPoint === 'number' && Number.isFinite(v.inPoint) && v.inPoint >= 0 && v.inPoint < duration ? v.inPoint : null;
+    let outPoint = typeof v.outPoint === 'number' && Number.isFinite(v.outPoint) && v.outPoint >= 0 && v.outPoint <= duration ? v.outPoint : null;
+    if (outPoint !== null && inPoint !== null && outPoint <= inPoint) outPoint = null;
+    return { inPoint, outPoint };
+  } catch {
+    return empty;
+  }
+}
