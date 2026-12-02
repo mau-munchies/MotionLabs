@@ -52,7 +52,7 @@ function text(id: string, content: string, font: StyleFont, size: number, color:
       fontFamily: font.family,
       fontSize: size,
       fontWeight: font.weight,
-      lineHeight: font.lineHeight ?? 1.1,
+      lineHeight: font.lineHeight || 1.1, // the schema requires one; 1.1 is the SDK's own default, same as apply.ts leaves it
       letterSpacing: Math.round(font.tracking * size * 10) / 10,
       align: p.align ?? 'center',
       color,
@@ -84,7 +84,7 @@ export function brandSamples(kit: Brand): { kind: SampleKind; project: Project }
   const s = brandStyle(defineBrand(kit));
   const { background, ink, signature, onSignature } = s.palette;
   const { display, support, label } = s.fonts;
-  const str = (v: unknown, fallback: string) => (typeof v === 'string' && v ? v : fallback);
+  const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
   const ctaColor = str(s.cta.color, signature);
   const ctaText = str(s.cta.text, onSignature);
   const ctaLabel = str(s.cta.label, 'Saiba mais');
