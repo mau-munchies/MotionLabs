@@ -61,3 +61,23 @@ test('I/O: marca o trecho, repete só ele, lembra por projeto e Alt+I/Alt+O limp
   await expect(page.getByTestId('io-band')).toHaveCount(0);
   expect(fs.readFileSync(path.join(dir, 'project.json'), 'utf8')).not.toMatch(/inPoint|outPoint/);
 });
+
+test('I/O: marcar num projeto ainda não salvo e salvar não perde o trecho; outro projeto não herda', async ({ page }) => {
+  const p = project({ name: 'inout-novo', width: 640, height: 360, scenes: [scene('s', 10, [
+    layer.rect({ id: 'box', name: 'Caixa', x: 320, y: 180, width: 120, height: 80, color: '#3366ff' }),
+  ])] });
+  await page.goto('/');
+  await page.getByTestId('preview-canvas').waitFor();
+  const json = JSON.parse(JSON.stringify(p));
+  await page.evaluate((proj) => (window as unknown as Win).__editor.getState().loadProject(proj, null, null), json);
+  const setTime = (t: number) => page.evaluate((t) => (window as unknown as Win).__editor.getState().setTime(t), t);
+  await setTime(1); await page.keyboard.press('i');
+  await setTime(4); await page.keyboard.press('o');
+  await expect(page.getByTestId('inout')).toHaveText(/1,0 s → 4,0 s/);
+  await page.evaluate(() => (window as unknown as Win).__editor.getState().markSaved('D:/fake-inout-a', 'D:/fake-inout-a'));  // primeiro salvar
+  await expect(page.getByTestId('inout')).toHaveText(/1,0 s → 4,0 s/);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('ml.inout:D:/fake-inout-a'))).toContain('"outPoint":4');
+  await page.evaluate((proj) => (window as unknown as Win).__editor.getState().loadProject(proj, 'D:/fake-inout-b', 'D:/fake-inout-b'), json);   // outro projeto
+  await expect(page.getByTestId('inout')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('ml.inout:D:/fake-inout-b'))).toBeNull();
+});

@@ -1,7 +1,7 @@
 import { frameCount, totalDuration } from '../model/project';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
-import { activeRange, setPlayback, togglePlay, usePlayer } from './player';
+import { markedRange, setPlayback, togglePlay, usePlayer } from './player';
 import { ForwardButton, FullscreenButton, InOutChip, MuteButton, ReverseButton, SpeedLabel, useInOutPersistence } from './PlayerControls';
 import { QUALITY_LABELS, setPreviewQuality, usePreviewPerf, type PreviewQuality } from './previewPerf';
 
@@ -20,7 +20,7 @@ export function PlaybackBar() {
   const { setTime, setPlaying, setLoop } = useEditor.getState();
   const perf = usePreviewPerf();
   useInOutPersistence();
-  const hasRange = usePlayer((p) => activeRange(p, totalDuration(project)) !== null);
+  const hasRange = usePlayer((p) => markedRange(p, totalDuration(project), project.settings.fps) !== null);
   const loopTitle = hasRange ? 'Repetir só o trecho (entrada → saída)' : 'Repetir em loop';
   const fps = project.settings.fps;
   const frame = Math.round(time * fps);

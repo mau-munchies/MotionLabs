@@ -2,7 +2,7 @@ import { useEditor } from '../state/store';
 import { totalDuration } from '../model/project';
 import { formatSec } from '../model/timeRange';
 import { Icon } from './Icon';
-import { activeRange, clearIn, clearOut, jkl, loadInOut, saveInOut, toggleMute, toggleStageFullscreen, usePlayer } from './player';
+import { clearIn, clearOut, jkl, markedRange, marksOnDirChange, saveInOut, toggleMute, toggleStageFullscreen, usePlayer } from './player';
 import { useEffect, useRef, useState } from 'react';
 import { SHORTCUTS_CHANGED_EVENT, effectiveShortcuts, formatCombo } from './shortcuts';
 import { useViewport } from './viewportStore';
@@ -49,15 +49,21 @@ export function SpeedLabel() {
   );
 }
 
-/** Mostra o trecho marcado (entrada → saída) e limpa as duas pontas; some sem trecho. */
+/** Mostra o trecho marcado (entrada → saída) e limpa as duas pontas; some sem trecho utilizável. */
 export function InOutChip() {
   const inPoint = usePlayer((p) => p.inPoint);
   const outPoint = usePlayer((p) => p.outPoint);
   const end = useEditor((s) => totalDuration(s.project));
-  const range = activeRange({ inPoint, outPoint }, end);
+  const fps = useEditor((s) => s.project.settings.fps);
+  const kIn = useKeyOf('mark-in');
+  const kOut = useKeyOf('mark-out');
+  const kClearIn = useKeyOf('clear-in');
+  const kClearOut = useKeyOf('clear-out');
+  const range = markedRange({ inPoint, outPoint }, end, fps);
   if (!range) return null;
+  const hint = [kIn && `${kIn} marca a entrada`, kOut && `${kOut} a saída`, (kClearIn || kClearOut) && `${[kClearIn, kClearOut].filter(Boolean).join(' / ')} limpam`].filter(Boolean).join('; ');
   return (
-    <span className="inout" data-testid="inout" title="Trecho marcado: I marca a entrada, O a saída; Alt+I / Alt+O limpam">
+    <span className="inout" data-testid="inout" title={hint ? `Trecho marcado: ${hint}` : 'Trecho marcado'}>
       <Icon name="markIn" size={12} />
       {formatSec(range.from)} → {formatSec(range.to)}
       <Icon name="markOut" size={12} />
@@ -71,16 +77,23 @@ export function InOutChip() {
 /** Entrada/saída são lembradas por projeto salvo (localStorage), nunca no project.json. */
 export function useInOutPersistence() {
   const savedDir = useEditor((s) => s.savedDir);
+  const project = useEditor((s) => s.project);
   const inPoint = usePlayer((p) => p.inPoint);
   const outPoint = usePlayer((p) => p.outPoint);
-  const loadedFor = useRef<string | null>(null);
+  // a que pasta/projeto as marcas atuais pertencem (undefined = ainda não carregou nada)
+  const owner = useRef<{ dir: string | null; project: unknown } | undefined>(undefined);
   useEffect(() => {
-    loadedFor.current = savedDir;
-    usePlayer.setState(savedDir ? loadInOut(savedDir, totalDuration(useEditor.getState().project)) : { inPoint: null, outPoint: null });
-  }, [savedDir]);
-  useEffect(() => {
-    if (savedDir && loadedFor.current === savedDir) saveInOut(savedDir, { inPoint, outPoint });
-  }, [savedDir, inPoint, outPoint]);
+    const prev = owner.current;
+    if (!prev || prev.dir !== savedDir) {
+      owner.current = { dir: savedDir, project };
+      const next = marksOnDirChange({ dir: savedDir, duration: totalDuration(project), current: { inPoint, outPoint }, sameProject: prev?.project === project });
+      if (next.inPoint !== inPoint || next.outPoint !== outPoint) usePlayer.setState(next);
+      if (savedDir) saveInOut(savedDir, next);
+      return;
+    }
+    owner.current = { dir: savedDir, project };
+    if (savedDir) saveInOut(savedDir, { inPoint, outPoint });
+  }, [savedDir, project, inPoint, outPoint]);
 }
 
 export function MuteButton() {

@@ -1,12 +1,13 @@
 import { totalDuration } from '../model/project';
 import { useEditor } from '../state/store';
-import { activeRange, usePlayer } from './player';
+import { markedRange, usePlayer } from './player';
 
 function useMarkedRange() {
   const inPoint = usePlayer((p) => p.inPoint);
   const outPoint = usePlayer((p) => p.outPoint);
   const end = useEditor((s) => totalDuration(s.project));
-  return activeRange({ inPoint, outPoint }, end);
+  const fps = useEditor((s) => s.project.settings.fps);
+  return markedRange({ inPoint, outPoint }, end, fps);
 }
 
 /** Faixa de 6 px na régua mostrando o trecho marcado (I/O). */

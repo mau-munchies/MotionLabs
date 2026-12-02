@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatSec, formatSpan } from '../../src/model/timeRange';
-import { activeRange, advanceClock, enterRange, inOutKey, jkl, jklStep, loadInOut, markIn, markOut, saveInOut, setPlayback, soundtrackRate, togglePlay, usePlayer } from '../../src/editor/player';
+import { activeRange, advanceClock, enterRange, inOutKey, jkl, jklStep, loadInOut, markedRange, marksOnDirChange, markIn, markOut, saveInOut, setPlayback, soundtrackRate, togglePlay, usePlayer } from '../../src/editor/player';
 import { useEditor } from '../../src/state/store';
 
 const base = { end: 10, fps: 30, loop: false, range: null };
@@ -123,4 +123,35 @@ it('som da prévia só a 1×/2×/4× para frente e sem mudo', () => {
   expect(soundtrackRate({ muted: false, direction: 1, rate: 2 })).toBe(2);
   expect(soundtrackRate({ muted: true, direction: 1, rate: 1 })).toBeNull();
   expect(soundtrackRate({ muted: false, direction: -1, rate: 1 })).toBeNull();
+});
+describe('marcas ao trocar de pasta', () => {
+  const marks = { inPoint: 2, outPoint: 3 };
+  const store = () => {
+    const mem = new Map<string, string>();
+    const g = globalThis as unknown as { localStorage?: unknown };
+    g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    return { mem, off: () => { delete g.localStorage; } };
+  };
+  it('o mesmo projeto salvo pela primeira vez (ou em outra pasta) leva as marcas junto', () => {
+    const { off } = store();
+    expect(marksOnDirChange({ dir: 'D:/novo', duration: 10, current: marks, sameProject: true })).toEqual(marks);
+    off();
+  });
+  it('outro projeto carrega o que a pasta lembra, ou fica sem marcas', () => {
+    const { mem, off } = store();
+    expect(marksOnDirChange({ dir: 'D:/b', duration: 10, current: marks, sameProject: false })).toEqual({ inPoint: null, outPoint: null });
+    mem.set(inOutKey('D:/b'), '{"inPoint":4,"outPoint":6}');
+    expect(marksOnDirChange({ dir: 'D:/b', duration: 10, current: marks, sameProject: false })).toEqual({ inPoint: 4, outPoint: 6 });
+    expect(marksOnDirChange({ dir: null, duration: 10, current: marks, sameProject: false })).toEqual({ inPoint: null, outPoint: null });
+    off();
+  });
+});
+describe('trecho utilizável para mostrar', () => {
+  it('esconde trecho invertido, menor que um quadro e inexistente', () => {
+    expect(markedRange({ inPoint: 5, outPoint: 3 }, 10, 30)).toBeNull();
+    expect(markedRange({ inPoint: 0, outPoint: 0 }, 10, 30)).toBeNull();
+    expect(markedRange({ inPoint: 9, outPoint: null }, 4, 30)).toBeNull();
+    expect(markedRange({ inPoint: null, outPoint: null }, 10, 30)).toBeNull();
+    expect(markedRange({ inPoint: 2, outPoint: null }, 10, 30)).toEqual({ from: 2, to: 10 });
+  });
 });

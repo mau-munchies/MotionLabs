@@ -78,6 +78,20 @@ export function activeRange(io: InOut, end: number): Span | null {
   return { from: io.inPoint ?? 0, to: io.outPoint ?? end };
 }
 
+/** O trecho marcado que vale mostrar e repetir: nada de invertido nem menor que um quadro. */
+export function markedRange(io: InOut, end: number, fps: number): Span | null {
+  return usableRange(activeRange(io, end), fps);
+}
+
+/**
+ * Que marcas valem quando a pasta salva muda. O mesmo projeto salvo pela 1ª vez (ou em Salvar como) leva as marcas junto;
+ * outro projeto aberto carrega o que a pasta lembra (sem pasta: nada).
+ */
+export function marksOnDirChange(o: { dir: string | null; duration: number; current: InOut; sameProject: boolean }): InOut {
+  if (o.sameProject && o.dir) return o.current;
+  return o.dir ? loadInOut(o.dir, o.duration) : { inPoint: null, outPoint: null };
+}
+
 export function inOutKey(dir: string): string {
   return `ml.inout:${dir}`;
 }
