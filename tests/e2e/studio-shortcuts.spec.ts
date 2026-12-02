@@ -30,6 +30,9 @@ test('remapear e trocar: T vira G, R ↔ texto com "Trocar", vale depois de reca
   await openDialog(page);
   await page.getByTestId('shortcut-edit-add-text').click();
   await expect(page.getByTestId('shortcut-capture')).toContainText('Esc cancela');
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', repeat: true, bubbles: true }))); // auto-repeat is not a new press
+  await expect(page.getByTestId('shortcut-capture')).toBeVisible();
+  await expect(kbd(page, 'add-text')).toHaveText('T');
   await page.keyboard.press('g');
   await expect(kbd(page, 'add-text')).toHaveText('G');
   await page.keyboard.press('Escape');
@@ -46,6 +49,8 @@ test('remapear e trocar: T vira G, R ↔ texto com "Trocar", vale depois de reca
   await page.getByTestId('shortcut-edit-add-text').click();
   await page.keyboard.press('r');
   await expect(page.getByTestId('shortcut-conflict')).toContainText('Adicionar retângulo');
+  // "Trocar" gives the other shortcut the target's previous key (G here), it does not leave it bare
+  await expect(page.getByTestId('shortcut-conflict')).toContainText('Trocar dá a “Adicionar retângulo” a tecla G.');
   await page.getByTestId('shortcut-swap').click();
   await expect(page.getByTestId('shortcut-conflict')).toHaveCount(0);
   await expect(kbd(page, 'add-text')).toHaveText('R');

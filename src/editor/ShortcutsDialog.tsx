@@ -25,6 +25,7 @@ function CaptureKeys({ active, onCombo, onCancel }: { active: boolean; onCombo: 
     const onKey = (e: KeyboardEvent) => {
       const cur = latest.current;
       if (!cur.active) return;
+      if (e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); return; } // a held key is not a new press
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cur.onCancel(); return; }
       const combo = comboFromEvent(e);
       if (!combo) return; // only a modifier so far
@@ -63,6 +64,13 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const assignable = shortcuts.filter((s) => !s.locked && s.keys.length > 0);
   const taken = pending && pending.conflicts.map((c) => `“${c.label}”`).join(' e ');
   const pendingKey = pending && <b>{formatCombo(pending.combo)}</b>;
+  // what "Trocar" really does: the other shortcut gets the target's previous key(s); with none to give, it may be left without a key
+  const previous = pending ? shortcuts.find((s) => s.id === pending.id)?.keys ?? [] : [];
+  const afterSwap = pending ? effectiveShortcuts(pending.swapped) : [];
+  const leftBare = pending ? pending.conflicts.every((c) => !afterSwap.find((s) => s.id === c.id)?.keys.length) : false;
+  const swapEffect = !pending ? null : previous.length
+    ? <>Trocar dá a {taken} {previous.length > 1 ? 'as teclas' : 'a tecla'} <b>{previous.map(formatCombo).join(' e ')}</b>.</>
+    : leftBare ? <>Trocar deixa {taken} sem tecla.</> : <>Trocar tira {pendingKey} de {taken}.</>;
 
   return (
     <Modal title="Atalhos" onClose={onClose}>
@@ -83,7 +91,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         {pending && (
           <div className="conflict" data-testid="shortcut-conflict" role="alert">
             <Icon name="alert" size={16} />
-            <span>{pendingKey} já é {taken}. Usar {pendingKey} para “{label(pending.id)}” deixa {taken} sem a tecla.</span>
+            <span>{pendingKey} já é {taken}. {swapEffect}</span>
             <div className="spacer" />
             <Button size="sm" data-testid="shortcut-swap" onClick={() => { setOverrides(pending.swapped); clearNotes(); }}>Trocar</Button>
             <Button size="sm" variant="ghost" data-testid="shortcut-conflict-cancel" onClick={clearNotes}>Cancelar</Button>
