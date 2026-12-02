@@ -25,6 +25,7 @@ import { loudnessLine, renderStills, renderVideo, stopEngine } from '../src/node
 import { checkVideo, formatVideoCheck } from '../src/node/videoCheck';
 import { prepareVideoFrames } from '../src/node/video';
 import { formatReview, reviewProject } from '../src/node/review';
+import { directionSummary } from '../src/node/direction';
 import { formatStoryboard, storyboardProject } from '../src/node/storyboard';
 import { EXPORT_FORMATS, FORMAT_INFO } from '../server/formats';
 import { ComponentDefSchema, ParamSpecSchema } from '../src/model/schema';
@@ -940,7 +941,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       guard(async () => {
         const tp = readProject(a.dir);
         const r = await reviewProject(a.dir, { every: timeArg(a.every, tp, 'every'), times: timesArg(a.times, tp, 'times'), width: a.width, columns: a.columns, pixels: a.pixels, lint: { rules: a.rules } });
-        const report = formatReview(r, undefined, a.all);
+        const report = formatReview(r, undefined, a.all) + directionSummary(a.dir);
         if (!r.sheet) return r.invalid.length ? fail(report) : text(report);
         return {
           content: [

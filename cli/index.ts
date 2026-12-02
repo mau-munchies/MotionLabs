@@ -47,6 +47,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   questions <pasta>              cartões de pergunta ao humano no Studio (abertos; --all também os fechados), opções numeradas a partir de 1
       --answer <cartão> --pick 1,2      responde por ele (uma opção por pergunta, na ordem)
       --dismiss <cartão>                dispensa o cartão (o agente segue o caminho seguro)
+  direction <pasta> [--delivery]  confere STORYLINES.md, SPEC.md (números, ritmo, BANNED) e, com --delivery, GAPS.md; código 1 se houver pontos
   selection <pasta>              o que o humano tem selecionado agora no Studio (cena, tempo, camadas)
   timeline <pasta>               o que está na tela: --at <t> ou --from <t> --to <t> (tempos do FILME) · --layer <id|nome>
                                  cada linha traz o tempo do filme, a cena + deslocamento local, o que anima e scenes[i].layers[j]
@@ -237,6 +238,7 @@ async function main() {
       answer: { type: 'string' },
       pick: { type: 'string' },
       dismiss: { type: 'string' },
+      delivery: { type: 'boolean', default: false },
     },
   });
   const json = !!o.json;
@@ -509,6 +511,15 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       const list = readRequests(dir, o.all ? {} : { status: 'pendente' });
       const context = o.all ? [] : readRequests(dir, { status: 'em_andamento' });
       out(json, formatRequests(resolveProjectDir(dir), list, { context }), list);
+      return;
+    }
+
+    case 'direction': {
+      const dir = resolveProjectDir(need(0, 'a pasta do projeto'));
+      const { checkDirection, formatDirection } = await import('../src/node/direction');
+      const issues = checkDirection(dir, { delivery: !!o.delivery });
+      out(json, formatDirection(issues), { issues });
+      if (issues.length) process.exitCode = 1;
       return;
     }
 
@@ -953,7 +964,8 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, r.sheet);
       }
-      out(json, formatReview(r, target ? `Folha: ${target}` : undefined, o.all), { invalid: r.invalid, issues: r.issues, sheet: target ?? null, times: r.times, seconds: r.seconds, critique: r.critique ?? null });
+      const { directionSummary } = await import('../src/node/direction');
+      out(json, formatReview(r, target ? `Folha: ${target}` : undefined, o.all) + directionSummary(dir), { invalid: r.invalid, issues: r.issues, sheet: target ?? null, times: r.times, seconds: r.seconds, critique: r.critique ?? null });
       if (r.invalid.length || r.issues.some((i) => i.severity === 'error')) process.exitCode = 1;
       return;
     }
