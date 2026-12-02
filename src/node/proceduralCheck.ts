@@ -57,8 +57,29 @@ const RUNNER_ENTRY = fileURLToPath(new URL('./proceduralRunnerEntry.ts', import.
  * the tsx runner if bundling is not possible.
  */
 let runnerPath: string | null = null;
+const PKG_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+/** Runner bundled at release time into the plugin package: MOTIONLABS_PROC_RUNNER, or <root>/dist/procedural-runner.mjs; else null. */
+export function shippedRunner(root: string = PKG_ROOT): string | null {
+  const env = process.env.MOTIONLABS_PROC_RUNNER;
+  if (env && fs.existsSync(env)) return env;
+  const file = path.join(root, 'dist', 'procedural-runner.mjs');
+  return fs.existsSync(file) ? file : null;
+}
+
+/** Bundles the isolated runner into one plain .mjs; returns the source files it was built from. */
+export function buildProceduralRunner(outfile: string): string[] {
+  const esbuild = createRequire(import.meta.url)('esbuild') as typeof import('esbuild');
+  fs.mkdirSync(path.dirname(outfile), { recursive: true });
+  const r = esbuild.buildSync({ entryPoints: [RUNNER_ENTRY], bundle: true, platform: 'node', format: 'esm', target: 'node20', outfile, metafile: true, logLevel: 'silent' });
+  const root = process.cwd();
+  return Object.keys(r.metafile!.inputs).map((f) => path.resolve(root, f));
+}
+
 function runner(): string {
   if (runnerPath) return runnerPath;
+  const shipped = shippedRunner();
+  if (shipped) return (runnerPath = shipped);
   try {
     const dir = path.join(os.tmpdir(), 'motionlabs-runner');
     const out = path.join(dir, 'runner.mjs');
@@ -70,11 +91,8 @@ function runner(): string {
       return inputs.every((f) => fs.existsSync(f) && fs.statSync(f).mtimeMs <= built);
     })();
     if (!fresh) {
-      const esbuild = createRequire(import.meta.url)('esbuild') as typeof import('esbuild');
       fs.mkdirSync(dir, { recursive: true });
-      const r = esbuild.buildSync({ entryPoints: [RUNNER_ENTRY], bundle: true, platform: 'node', format: 'esm', target: 'node20', outfile: out, metafile: true, logLevel: 'silent' });
-      const root = process.cwd();
-      fs.writeFileSync(meta, JSON.stringify(Object.keys(r.metafile!.inputs).map((f) => path.resolve(root, f))));
+      fs.writeFileSync(meta, JSON.stringify(buildProceduralRunner(out)));
     }
     runnerPath = out;
   } catch {

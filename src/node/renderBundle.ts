@@ -28,6 +28,39 @@ export function sourceHash(): string {
   return crypto.createHash('sha1').update(list.join('\n')).digest('hex').slice(0, 16);
 }
 
+/**
+ * Render page that ships with the plugin package (built at release time, so the user's machine never compiles
+ * anything): MOTIONLABS_RENDER_DIR, or <root>/dist/render; null in a checkout, where dist/render does not exist.
+ */
+export function shippedRenderDir(root: string = ROOT): string | null {
+  const env = process.env.MOTIONLABS_RENDER_DIR;
+  if (env && fs.existsSync(path.join(env, 'render.html'))) return env;
+  const dir = path.join(root, 'dist', 'render');
+  return fs.existsSync(path.join(dir, 'render.html')) ? dir : null;
+}
+
+/** Production build of the render page (and the editor) into `outDir`, with the repo's vite config. */
+export async function buildRenderPage(outDir: string, pages: ('render' | 'main')[] = ['render', 'main']): Promise<void> {
+  const { build } = await import('vite');
+  const input: Record<string, string> = {};
+  if (pages.includes('render')) input.render = path.join(ROOT, 'render.html');
+  if (pages.includes('main')) input.main = path.join(ROOT, 'index.html');
+  await build({
+    root: ROOT,
+    configFile: path.join(ROOT, 'vite.config.ts'),
+    logLevel: 'error',
+    build: {
+      outDir,
+      emptyOutDir: true,
+      // the editor too: tests (and a production studio) can serve it without Vite's dev transforms
+      rollupOptions: { input },
+      // keep it readable in stack traces; speed matters more than size here
+      minify: false,
+      reportCompressedSize: false,
+    },
+  });
+}
+
 let pending: Promise<string | null> | null = null;
 
 /**
@@ -36,27 +69,17 @@ let pending: Promise<string | null> | null = null;
  */
 export function renderBundle(): Promise<string | null> {
   if (process.env.MOTIONLABS_DEV_RENDER) return Promise.resolve(null);
+  const shipped = shippedRenderDir();
+  if (shipped) return Promise.resolve(shipped);
+  // a package without sources cannot build or run the dev server: say so instead of failing inside vite
+  if (!fs.existsSync(path.join(ROOT, 'src'))) return Promise.reject(new Error('página de render ausente no pacote: reinstale o plugin (claude plugin update motionlabs@motionlabs)'));
   if (pending) return pending;
   pending = (async () => {
     const dir = path.join(CACHE, sourceHash());
     if (fs.existsSync(path.join(dir, 'render.html')) && fs.existsSync(path.join(dir, 'index.html'))) return dir;
     const tmp = `${dir}.tmp-${process.pid}-${Date.now()}`;
     try {
-      const { build } = await import('vite');
-      await build({
-        root: ROOT,
-        configFile: path.join(ROOT, 'vite.config.ts'),
-        logLevel: 'error',
-        build: {
-          outDir: tmp,
-          emptyOutDir: true,
-          // the editor too: tests (and a production studio) can serve it without Vite's dev transforms
-          rollupOptions: { input: { render: path.join(ROOT, 'render.html'), main: path.join(ROOT, 'index.html') } },
-          // keep it readable in stack traces; speed matters more than size here
-          minify: false,
-          reportCompressedSize: false,
-        },
-      });
+      await buildRenderPage(tmp);
       try {
         renameWithRetry(tmp, dir);
       } catch {

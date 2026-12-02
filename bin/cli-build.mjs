@@ -35,27 +35,38 @@ const banner = [
   'const __mlDir = (r) => __mlPath.join(__mlRoot, r);',
   'const __mlUrl = (r) => __mlP(__mlPath.join(__mlRoot, r)).href;',
 ].join('\n');
+// embedded CommonJS dependencies (express, ws...) call require() for node builtins, which an ESM bundle does not have
+const cjsShim = ["import { createRequire as __mlCR } from 'node:module';", 'const require = __mlCR(import.meta.url);'].join('\n');
 
-/** builds dist/cli from the current sources (into a temp dir, then installed next to the old chunks); returns the fingerprint */
-export async function buildCli() {
+/**
+ * esbuild of cli/index.ts into `outdir` (index.mjs + lazy chunks). Default: dependencies stay external (the repo has
+ * node_modules). `bundleDeps: true` (plugin package, which installs only playwright): everything is embedded except
+ * playwright and the dev tooling (vite is only reached by a dynamic import in the Studio).
+ */
+export async function bundleCli(outdir, { bundleDeps = false } = {}) {
   // esbuild comes with tsx and vite (both dependencies)
   const esbuild = createRequire(import.meta.url)('esbuild');
-  const tmp = `${BUNDLE_DIR}.tmp-${process.pid}-${Date.now()}`;
-  const stamp = fingerprint();
   await esbuild.build({
     entryPoints: [path.join(ROOT, 'cli', 'index.ts')],
-    outdir: tmp,
+    outdir,
     outExtension: { '.js': '.mjs' },
     bundle: true,
     splitting: true,
     format: 'esm',
     platform: 'node',
     target: 'node20',
-    packages: 'external',
-    banner: { js: banner },
+    ...(bundleDeps ? { external: ['playwright', 'playwright-core', 'vite', 'tsx', 'esbuild'] } : { packages: 'external' }),
+    banner: { js: bundleDeps ? [banner, cjsShim].join('\n') : banner },
     plugins: [keepImportMeta],
     logLevel: 'error',
   });
+}
+
+/** builds dist/cli from the current sources (into a temp dir, then installed next to the old chunks); returns the fingerprint */
+export async function buildCli() {
+  const tmp = `${BUNDLE_DIR}.tmp-${process.pid}-${Date.now()}`;
+  const stamp = fingerprint();
+  await bundleCli(tmp);
   try {
     install(tmp, stamp);
   } finally {
