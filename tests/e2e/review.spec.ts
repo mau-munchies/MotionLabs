@@ -21,7 +21,8 @@ test('review: one call gives the issues, the pixel lint and the sheet (CLI and M
   expect(fs.statSync(out.sheet).size).toBeGreaterThan(10_000);
   expect(out.times.length).toBeGreaterThan(8);
   expect(out.times.length).toBeLessThanOrEqual(24);
-  expect(out.issues.filter((i: { severity: string }) => i.severity === 'warn')).toEqual([]);
+  // the example has no soundtrack: film-silent (v1.4) is expected, everything else must be clean
+  expect(out.issues.filter((i: { severity: string; rule: string }) => i.severity === 'warn' && i.rule !== 'film-silent')).toEqual([]);
 
   const transport = new StdioClientTransport({ command: process.execPath, args: [BIN, 'mcp'], cwd: ROOT, stderr: 'pipe' });
   const client = new Client({ name: 'review-test', version: '1.0.0' });
