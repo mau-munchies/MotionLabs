@@ -2488,7 +2488,7 @@ export function lintProject(raw: Project, opts: LintOptions = {}): LintIssue[] {
 function ruleFilmSilent({ project, issues }: Ctx) {
   if (project.settings.durationSec < 3 || project.audio?.length || videoAudioClips(project).length) return;
   issues.push({
-    rule: 'film-silent', severity: 'warn', path: 'audio', time: 0,
+    rule: 'film-silent', severity: 'info', path: 'audio', time: 0,
     message: 'vídeo sem som: nenhuma trilha nem vídeo com áudio — no feed o som segura a atenção',
     fix: 'motionlabs audio music <pasta> --style … (ou asset_import + project.audio); mudo de propósito: rules {"film-silent": false}',
   });

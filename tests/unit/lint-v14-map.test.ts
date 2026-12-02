@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../../src/catalog';
 import { previewProject } from '../../src/catalog/preview';
+import { critique } from '../../src/node/critic';
 import { lintProject, type LintRule } from '../../src/node/lint';
 import { ease, kf, layer, project, scene } from '../../src/sdk';
 
@@ -12,8 +13,14 @@ const R = (o: Partial<Parameters<typeof layer.rect>[0]> = {}) => layer.rect({ x:
 describe('film-silent', () => {
   it('só sem trilha e sem vídeo com som', () => {
     const p = proj(scene('a', 4, [R()]));
-    expect(only(p, 'film-silent')).toEqual([expect.objectContaining({ severity: 'warn', path: 'audio', time: 0 })]);
+    expect(only(p, 'film-silent')).toEqual([expect.objectContaining({ severity: 'info', path: 'audio', time: 0 })]);
     expect(only({ ...p, audio: [{ id: 'm', assetId: 'm', start: 0, duration: 4 }] } as never, 'film-silent')).toEqual([]);
+  });
+  it('é só info: não derruba o ready do crítico (overlay, GIF e PNG não levam trilha)', () => {
+    const p = proj(scene('a', 4, [R()]));
+    const issues = lintProject(p, { rules: { 'film-silent': true } });
+    expect(issues.filter((i) => i.severity === 'warn' && i.rule === 'film-silent')).toEqual([]);
+    expect(critique(p, issues).priorities.filter((x) => x.source === 'film-silent')).toEqual([]);
   });
   it('vídeo curto (< 3 s) não avisa', () => {
     expect(only(proj(scene('a', 2, [R()])), 'film-silent')).toEqual([]);
