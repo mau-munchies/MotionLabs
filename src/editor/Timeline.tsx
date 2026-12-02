@@ -5,6 +5,7 @@ import { findLayer, sceneIndexAt, snapToFrame, totalDuration } from '../model/pr
 import { type Layer, type Project } from '../model/schema';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
+import { ClipHoverBar } from './ClipHoverBar';
 import { TimelineTools, useZoomToSelection } from './TimelineToolbar';
 import { bladeAt, snapContext } from './timelineActions';
 import { snapMove, snapTimeline } from './timelineMath';
@@ -543,6 +544,7 @@ export function Timeline() {
                           <span key={`${p}${k.id}`} className="kf-dot" style={{ left: w(k.time) }} />
                         )),
                       )}
+                      <ClipHoverBar layerId={l.id} width={w(l.duration)} />
                       <div className="edge right" onPointerDown={(e) => startDrag(e, { kind: 'layer-end', id: l.id, d0: l.duration })} />
                     </div>
                   </div>

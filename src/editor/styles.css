@@ -374,6 +374,10 @@ code { user-select: text; overflow-wrap: anywhere; }
 .layer-bar { position: absolute; top: 6px; bottom: 6px; background: var(--track); border: 1px solid var(--track-line); border-radius: 5px; cursor: grab; }
 .layer-bar.selected { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
 .layer-bar.hidden-layer { opacity: .4; }
+.clip-hoverbar { display: none; position: absolute; top: 2px; right: 10px; gap: 1px; padding: 2px; background: var(--raised); border-radius: var(--r-md); box-shadow: var(--shadow-pop); z-index: 3; cursor: default; }
+.layer-bar:hover > .clip-hoverbar, .clip-hoverbar:has([aria-expanded="true"]) { display: flex; }
+.timeline[data-tool="blade"] .clip-hoverbar { display: none !important; }
+.clip-hoverbar .ui-icon-button { width: 24px; height: 22px; padding: 0; }
 .kf-dot { position: absolute; top: 50%; width: 6px; height: 6px; background: var(--kf); transform: translate(-50%, -50%) rotate(45deg); pointer-events: none; opacity: .8; }
 .kf { position: absolute; top: 50%; width: 10px; height: 10px; background: var(--kf); border: 1px solid var(--surface); transform: translate(-50%, -50%) rotate(45deg); cursor: ew-resize; z-index: 2; }
 .kf.spring { border-radius: 50% 0 50% 0; }

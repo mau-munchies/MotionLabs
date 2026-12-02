@@ -49,3 +49,16 @@ test('[ e ] selecionam pela agulha; Z dá zoom na seleção', async ({ page }) =
   const tl = (await page.getByTestId('timeline').boundingBox())!;
   await expect.poll(async () => (await page.getByTestId('layer-bar-b').boundingBox())!.width).toBeGreaterThan(0.6 * tl.width);
 });
+test('barra do clipe: Dividir na agulha e Excluir', async ({ page }) => {
+  await open(page, 4, [rect('box', 0, 4)]);
+  await page.evaluate(() => (window as unknown as Win).__editor.getState().setTime(2));
+  await page.getByTestId('layer-bar-box').hover();
+  await expect(page.getByTestId('clip-hoverbar')).toBeVisible();
+  await page.getByTestId('clip-split').click();
+  const ls = await layers(page);
+  expect(ls).toHaveLength(2);
+  const second = ls.find((l) => l.id !== 'box')!;
+  await page.getByTestId(`layer-bar-${second.id}`).hover();
+  await page.getByTestId(`layer-bar-${second.id}`).getByTestId('clip-delete').click();
+  expect((await layers(page)).map((l) => l.id)).toEqual(['box']);
+});
