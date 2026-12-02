@@ -81,3 +81,25 @@ test('barra do clipe: Dividir na agulha e Excluir', async ({ page }) => {
   await page.getByTestId(`layer-bar-${second.id}`).getByTestId('clip-delete').click();
   expect((await layers(page)).map((l) => l.id)).toEqual(['box']);
 });
+
+test('barra do clipe: Excluir apaga o clipe mesmo com um keyframe dele selecionado', async ({ page }) => {
+  const a = rect('a', 0, 3);
+  a.keyframes.x = [{ id: 'k1', time: 0, value: 100, easing: { type: 'linear' } }, { id: 'k2', time: 1, value: 200, easing: { type: 'linear' } }];
+  await open(page, 4, [a, rect('b', 3, 1)]);
+  await page.evaluate(() => (window as unknown as Win).__editor.getState().selectKeyframe({ layerId: 'a', prop: 'x', id: 'k1' }));
+  await page.getByTestId('layer-bar-a').hover();
+  await page.getByTestId('layer-bar-a').getByTestId('clip-delete').click();
+  expect((await layers(page)).map((l) => l.id)).toEqual(['b']);
+});
+
+test('barra do clipe: com várias camadas selecionadas, Transição vale para o clipe sob o mouse', async ({ page }) => {
+  await open(page, 6, [rect('y', 0, 2), rect('x', 2, 2), rect('z', 4, 2)]);
+  await page.evaluate(() => (window as unknown as Win).__editor.getState().selectLayers(['y', 'x']));
+  await page.getByTestId('layer-bar-x').hover();
+  await page.getByTestId('layer-bar-x').getByTestId('clip-transition').click();
+  await page.getByTestId('clip-transition-crossfade').click();
+  const ls = await layers(page);
+  const at = (id: string) => ls.find((l) => l.id === id)!;
+  expect(at('x').start).toBeCloseTo(2, 2); // the transition went x -> z, not y -> x
+  expect(at('z').start).toBeLessThan(4);
+});
