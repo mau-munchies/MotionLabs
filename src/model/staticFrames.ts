@@ -28,25 +28,65 @@ function hasTimeDriven(v: unknown): boolean {
   return false;
 }
 
-function animatedImage(project: Project, layer: Layer): boolean {
+function animatedImage(project: Project, layer: Layer, animatedAssets?: ReadonlySet<string>): boolean {
   if (layer.type !== 'image') return false;
+  if (animatedAssets?.has(layer.props.assetId)) return true;
   const asset = project.assets.find((a) => a.id === layer.props.assetId);
   if (!asset) return true; // unknown file: cannot tell
   return /\.gif$/i.test(asset.relativePath) || /\.gif$/i.test(asset.originalName);
 }
 
 /** True when the layer may change at any moment of its life (so it blocks every frame it is alive in). */
-function changesAllLife(project: Project, layer: Layer): boolean {
+function changesAllLife(project: Project, layer: Layer, animatedAssets?: ReadonlySet<string>): boolean {
   if (!STILL_TYPES.has(layer.type)) return true;
   if (layer.expressions && Object.keys(layer.expressions).length > 0) return true;
   if (layer.type === 'text' && layer.props.animator) return true;
   if (layer.effects?.some((e) => e.type === 'echo' || e.type === 'glitch')) return true;
   if (hasTimeDriven(layer.props) || hasTimeDriven(layer.masks) || hasTimeDriven(layer.effects)) return true;
-  return animatedImage(project, layer);
+  return animatedImage(project, layer, animatedAssets);
+}
+
+/**
+ * What a layer depends on besides itself, through the parent chain and the track matte source (both are sampled by
+ * the engine even outside the dependency's own life): whether something there changes all its life, and how far back
+ * in time it is sampled (parent lags add up along the chain).
+ */
+interface Dependence { animated: boolean; lag: number }
+
+function dependences(project: Project, sceneIdx: number, animatedAssets?: ReadonlySet<string>): Map<Layer, Dependence> {
+  const layers = project.scenes[sceneIdx].layers;
+  const byId = (id: string | null | undefined) => (id ? layers.find((l) => l.id === id) : undefined);
+  const memo = new Map<Layer, Dependence>();
+  const visit = (L: Layer, stack: Layer[]): Dependence => {
+    const known = memo.get(L);
+    if (known) return known;
+    if (stack.includes(L) || stack.length > 16) return { animated: true, lag: 0 }; // loop or too deep: cannot tell
+    const here = [...stack, L];
+    let animated = changesAllLife(project, L, animatedAssets);
+    let lag = 0;
+    const parent = byId(L.parent);
+    if (parent && parent !== L) {
+      const d = visit(parent, here);
+      animated ||= d.animated;
+      lag = (L.lag ?? 0) + d.lag;
+    } else lag = L.lag ?? 0;
+    const src = byId(L.matte?.layer);
+    if (src && src !== L) {
+      const d = visit(src, here);
+      animated ||= d.animated;
+      lag = Math.max(lag, d.lag);
+    }
+    const dep = { animated, lag };
+    // only a settled answer (no loop cut it short) is worth remembering for other callers
+    if (stack.length === 0) memo.set(L, dep);
+    return dep;
+  };
+  for (const L of layers) visit(L, []);
+  return memo;
 }
 
 /** Time spans (absolute seconds) in which something of the scene may change; every layer counts, visible or not. */
-function changeIntervals(project: Project, sceneIdx: number): Interval[] {
+function changeIntervals(project: Project, sceneIdx: number, deps: Map<Layer, Dependence>): Interval[] {
   const scene = project.scenes[sceneIdx];
   const out: Interval[] = [];
   const add = (c: number, d: number) => out.push(Number.isFinite(c) && Number.isFinite(d) ? [c, d] : [-Infinity, Infinity]);
@@ -65,7 +105,8 @@ function changeIntervals(project: Project, sceneIdx: number): Interval[] {
       const times = pts.map((p) => p.time);
       add(b + Math.min(...times), b + Math.max(...times));
     }
-    if (changesAllLife(project, L)) add(b, end);
+    // a parent or matte source that changes all its life keeps changing the dependent after the source's own end
+    if (deps.get(L)?.animated !== false) add(b, end);
   }
   return out;
 }
@@ -80,16 +121,23 @@ function sceneBlurs(project: Project, sceneIdx: number): boolean {
  * Inclusive index ranges `[from, to]` (`from >= 1`) of frames identical to the previous one. Frame `i` is drawn at
  * `i / fps`; the total is `max(1, round(durationSec × fps))`, as in the render page.
  */
-export function staticFrameRuns(project: Project): [number, number][] {
+export function staticFrameRuns(
+  project: Project,
+  /** image assets known to animate (animated webp/APNG/SVG...): their layers change all their life */
+  animated?: ReadonlySet<string> | { animatedAssets?: ReadonlySet<string> },
+): [number, number][] {
+  const animatedAssets = animated instanceof Set ? animated : (animated as { animatedAssets?: ReadonlySet<string> } | undefined)?.animatedAssets;
   const { fps, durationSec, shutterAngle, autoMotionBlur } = project.settings;
   const total = Math.max(1, Math.round(durationSec * fps));
   const shutter = (shutterAngle ?? 180) / 360 / fps;
 
   const per = project.scenes.map((scene, idx) => {
-    const lag = scene.layers.reduce((m, L) => Math.max(m, L.lag ?? 0), 0);
+    const deps = dependences(project, idx, animatedAssets);
+    // the engine adds the lags along a parent chain (src/model/parenting.ts): the deepest chain sets how far back it looks
+    const lag = [...deps.values()].reduce((m, d) => Math.max(m, d.lag), 0);
     const blur = sceneBlurs(project, idx);
     return {
-      intervals: changeIntervals(project, idx),
+      intervals: changeIntervals(project, idx, deps),
       // behind the previous frame: parent lag + the shutter. Ahead of this frame (not in the plain rule, but the
       // shutter samples the layer after t too, and auto motion blur looks one frame ahead to decide who is blurred).
       pre: lag + (blur ? shutter : 0),

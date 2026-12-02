@@ -120,4 +120,44 @@ describe('staticFrameRuns', () => {
   it('projeto de 1 quadro não tem repetidos', () => {
     expect(staticFrameRuns(proj([{ duration: 0.1, layers: [shape('a', 0, 0.1)] }]))).toEqual([]);
   });
+  it('lags somam ao longo da cadeia de pais (pai, filho lag 0,3, neto lag 0,3 olha 0,6 s atrás)', () => {
+    const p = proj([{ duration: 2, layers: [
+      shape('pai', 0, 2, { x: [kf(0, 0), kf(0.5, 100)] }),
+      { ...shape('filho', 0, 2), parent: 'pai', lag: 0.3 },
+      { ...shape('neto', 0, 2), parent: 'filho', lag: 0.3 },
+    ] }]);
+    // o pai para em 0,5; o neto só para em 1,1 (0,5 + 0,6): o quadro 12 ainda conta (folga de um quadro), o 13 repete
+    // (com o maior lag em vez da soma, a janela seria de 0,3 s e repetiria já a partir do quadro 9)
+    expect(staticFrameRuns(p)).toEqual([[13, 19]]);
+  });
+  it('pai com expressão que morre antes do filho: o filho muda a vida inteira dele', () => {
+    const pai = { ...shape('pai', 0, 1), type: 'null', props: { size: 120 }, expressions: { x: { type: 'wiggle', amp: 50, freq: 2, seed: 1 } } };
+    expect(staticFrameRuns(proj([{ duration: 2, layers: [pai, { ...shape('filho', 0, 2), parent: 'pai' }] }]))).toEqual([]);
+  });
+  it('avô vivo herdado pela cadeia inteira', () => {
+    const avo = { ...shape('avo', 0, 1), type: 'null', props: { size: 120 }, expressions: { x: { type: 'wiggle', amp: 50, freq: 2, seed: 1 } } };
+    const p = proj([{ duration: 2, layers: [avo, { ...shape('pai', 0, 2), type: 'null', props: { size: 120 }, parent: 'avo' }, { ...shape('filho', 0, 2), parent: 'pai' }] }]);
+    expect(staticFrameRuns(p)).toEqual([]);
+  });
+  it('fonte de matte que muda a vida inteira (vídeo curto) faz a camada com matte mudar a vida inteira', () => {
+    const fonte = videoLayer('v', 0, 0.5);
+    const p = proj([{ duration: 2, layers: [fonte, { ...shape('alvo', 0, 2), matte: { layer: 'v', mode: 'alpha' } }] }]);
+    expect(staticFrameRuns(p)).toEqual([]);
+  });
+  it('matte estático não atrapalha', () => {
+    const p = proj([{ duration: 2, layers: [{ ...shape('m', 0, 0.5), visible: false }, { ...shape('alvo', 0, 2), matte: { layer: 'm', mode: 'alpha' } }] }]);
+    expect(staticFrameRuns(p)).toEqual([[2, 4], [7, 19]]); // só as bordas da fonte (0 e 0,5) bloqueiam
+  });
+  it('ciclo de pais não trava e conta como vivo', () => {
+    const p = proj([{ duration: 2, layers: [{ ...shape('a', 0, 2), parent: 'b' }, { ...shape('b', 0, 2), parent: 'a' }] }]);
+    expect(staticFrameRuns(p)).toEqual([]);
+  });
+  it('animatedAssets: imagem de asset que anima (webp/APNG/SVG) muda a vida inteira', () => {
+    const asset = { id: 'g', originalName: 'a.webp', relativePath: 'assets/a.webp', type: 'image', hash: 'h' };
+    const p = proj([{ duration: 2, layers: [imageLayer('i', 'g')] }], {}, [asset]);
+    expect(staticFrameRuns(p)).toEqual([[2, 19]]);
+    expect(staticFrameRuns(p, new Set(['g']))).toEqual([]);
+    expect(staticFrameRuns(p, { animatedAssets: new Set(['g']) })).toEqual([]);
+    expect(staticFrameRuns(p, new Set(['outro']))).toEqual([[2, 19]]);
+  });
 });
