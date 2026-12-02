@@ -42,6 +42,8 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   requests <pasta>               pedidos que o humano apontou no Studio (pendentes; --all também os feitos), com o PNG de cada um
       --wait [--timeout s]          espera chegar um pedido pendente (um agente de plantão roda isto em segundo plano)
       --done id1,id2 [--note texto]   marca como feito (o Studio mostra a nota)
+      --reply id1,id2 --note texto     responde (o pedido passa a em andamento; a pessoa vê no Studio)
+      --decline id1,id2 --reason motivo   recusa com motivo obrigatório
   selection <pasta>              o que o humano tem selecionado agora no Studio (cena, tempo, camadas)
   timeline <pasta>               o que está na tela: --at <t> ou --from <t> --to <t> (tempos do FILME) · --layer <id|nome>
                                  cada linha traz o tempo do filme, a cena + deslocamento local, o que anima e scenes[i].layers[j]
@@ -226,6 +228,9 @@ async function main() {
       render: { type: 'boolean', default: false },
       done: { type: 'string' },
       note: { type: 'string' },
+      reply: { type: 'string' },
+      decline: { type: 'string' },
+      reason: { type: 'string' },
     },
   });
   const json = !!o.json;
@@ -447,7 +452,30 @@ async function main() {
 
     case 'requests': {
       const dir = need(0, 'a pasta do projeto');
-      const { formatRequests, markRequestsDone, readRequests } = await import('../src/node/requests');
+      const { declineRequests, formatRequests, markRequestsDone, readRequests, replyRequests } = await import('../src/node/requests');
+      const idList = (flag: string, v: string) => {
+        const ids = v.split(',').map((x) => x.trim()).filter(Boolean);
+        if (!ids.length) throw new UsageError(`${flag} precisa de ids separados por vírgula`);
+        return ids;
+      };
+      if (o.reply !== undefined) {
+        const ids = idList('--reply', o.reply);
+        if (!o.note?.trim()) throw new UsageError('--reply precisa de --note "texto" (o que vai fazer, ou o que falta saber)');
+        const r = replyRequests(dir, ids, o.note);
+        out(json, `Respondidos (em andamento): ${r.replied.map((x) => x.id).join(', ') || 'nenhum'}${r.missing.length ? `
+Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
+        if (r.missing.length) process.exitCode = 1;
+        return;
+      }
+      if (o.decline !== undefined) {
+        const ids = idList('--decline', o.decline);
+        if (!o.reason?.trim()) throw new UsageError('--decline precisa de --reason "motivo" (uma frase)');
+        const r = declineRequests(dir, ids, o.reason);
+        out(json, `Recusados: ${r.declined.map((x) => x.id).join(', ') || 'nenhum'}${r.missing.length ? `
+Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
+        if (r.missing.length) process.exitCode = 1;
+        return;
+      }
       if (o.done !== undefined) {
         const ids = o.done.split(',').map((x) => x.trim()).filter(Boolean);
         if (!ids.length) throw new UsageError('--done precisa de ids separados por vírgula');
@@ -471,8 +499,10 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
           await new Promise((r) => setTimeout(r, 1000));
         }
       }
+      // sem --all: os novos e, à parte, os em andamento (já respondidos) só para contexto
       const list = readRequests(dir, o.all ? {} : { status: 'pendente' });
-      out(json, formatRequests(resolveProjectDir(dir), list), list);
+      const context = o.all ? [] : readRequests(dir, { status: 'em_andamento' });
+      out(json, formatRequests(resolveProjectDir(dir), list, { context }), list);
       return;
     }
 

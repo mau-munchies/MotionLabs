@@ -167,6 +167,8 @@ export function replyRequests(dir: string, ids: string[], text: string, author: 
     } else {
       r.status = 'pendente';
       delete r.doneAt;
+      delete r.declinedReason;
+      delete r.declinedAt;
     }
     replied.push(r);
   }
@@ -208,20 +210,24 @@ export function readSelection(dir: string): HumanSelection | null {
   return readJson<HumanSelection>(selectionFile(dir));
 }
 
+/** Quebras de linha de qualquer tipo (CR, LF, CRLF, NEL, LS, PS) — nenhuma linha da pessoa escapa do prefixo ">". */
+const LINE_BREAK = /\r\n|[\r\n\u2028\u2029\u0085]/;
+const oneLine = (t: string) => t.split(LINE_BREAK).join(' ').replace(/\s+/g, ' ').trim();
+
 const mmss = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
 /** Texto legível de um pedido (lista numerada para o agente / para colar). */
 export function formatRequest(r: AgentRequest, n: number, dir?: string): string {
-  const where = [`${mmss(r.time)}`, r.sceneName ? `cena "${r.sceneName}"` : '', r.layerName ? `camada "${r.layerName}" (${r.layerId})` : ''].filter(Boolean).join(' · ');
+  const where = [`${mmss(r.time)}`, r.sceneName ? `cena "${oneLine(r.sceneName)}"` : '', r.layerName ? `camada "${oneLine(r.layerName)}" (${oneLine(r.layerId ?? "")})` : ''].filter(Boolean).join(' · ');
   const kind = r.kind === 'layer' ? '' : r.kind === 'point' ? ` · ponto (${r.points?.[0]?.map((v) => v.toFixed(2)).join(', ')})` : ` · ${r.shape === 'rect' ? 'retângulo' : 'traço'} ${r.region ? `x ${r.region.x.toFixed(2)} y ${r.region.y.toFixed(2)} l ${r.region.w.toFixed(2)} a ${r.region.h.toFixed(2)}` : ''}`;
   const img = r.image ? `\n   quadro: ${dir ? path.join(path.resolve(dir), r.image) : r.image}` : '';
-  const state = r.status === 'feito' ? `\n   [feito${r.note ? `: ${r.note}` : ''}]`
+  const state = r.status === 'feito' ? `\n   [feito${r.note ? `: ${oneLine(r.note)}` : ''}]`
     : r.status === 'em_andamento' ? '\n   [em andamento]'
-      : r.status === 'recusado' ? `\n   [recusado${r.declinedReason ? `: ${r.declinedReason}` : ''}]` : '';
+      : r.status === 'recusado' ? `\n   [recusado${r.declinedReason ? `: ${oneLine(r.declinedReason)}` : ''}]` : '';
   const thread = (r.thread ?? []).map((m) => (m.author === 'agente'
-    ? `\n   agente: ${m.text.replace(/\s*\n\s*/g, ' ')}`
-    : m.text.split(/\r?\n/).map((l) => `\n   pessoa: > ${l}`).join(''))).join('');
-  const text = r.text.split(/\r?\n/).map((l) => `   > ${l}`).join('\n');
+    ? `\n   agente: ${oneLine(m.text)}`
+    : m.text.split(LINE_BREAK).map((l) => `\n   pessoa: > ${l}`).join(''))).join('');
+  const text = r.text.split(LINE_BREAK).map((l) => `   > ${l}`).join('\n');
   return `${n}. [${r.id}] ${where}${kind}\n${text}${img}${state}${thread}`;
 }
 
