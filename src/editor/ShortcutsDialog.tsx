@@ -1,17 +1,18 @@
-// Shortcuts panel ("?" or the help button): generated from shortcuts.ts — the same table App.tsx dispatches.
-import { SHORTCUT_GROUPS, SHORTCUTS } from './shortcuts';
+// Shortcuts panel ("?" or the help button): generated from shortcuts.ts — the same table (with the user's remaps) the keys dispatch.
+import { effectiveShortcuts, SHORTCUT_GROUPS, shortcutText } from './shortcuts';
 import { Modal } from './ui';
 
 /** window event that opens the panel (the "?" key, handled in App.tsx) */
 export const SHORTCUTS_EVENT = 'motionlabs:shortcuts';
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  const shortcuts = effectiveShortcuts();
   return (
     <Modal title="Mais fluidez, menos cliques." onClose={onClose}>
       <p className="muted">Todos os atalhos do Motionlabs. No Mac, Ctrl = ⌘.</p>
       <div className="shortcut-groups" data-testid="shortcuts">
         {SHORTCUT_GROUPS.map((g) => {
-          const list = SHORTCUTS.filter((s) => s.group === g);
+          const list = shortcuts.filter((s) => s.group === g);
           if (!list.length) return null;
           return (
             <section key={g}>
@@ -20,7 +21,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
                 {list.map((s) => (
                   <div key={s.id} data-shortcut={s.id}>
                     <span>{s.label}</span>
-                    <kbd>{s.keys}</kbd>
+                    <kbd>{shortcutText(s)}</kbd>
                   </div>
                 ))}
               </div>

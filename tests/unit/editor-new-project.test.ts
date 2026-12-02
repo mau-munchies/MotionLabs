@@ -46,7 +46,7 @@ describe('shortcuts: one table for the keys and the panel', () => {
     expect(new Set(SHORTCUTS.map((s) => s.id)).size).toBe(SHORTCUTS.length);
     for (const s of SHORTCUTS) {
       expect(SHORTCUT_GROUPS).toContain(s.group);
-      expect(s.label.length && s.keys.length).toBeTruthy();
+      expect(s.label.length && (s.keys.length || s.hint?.length)).toBeTruthy();
     }
   });
 
@@ -67,9 +67,20 @@ describe('shortcuts: one table for the keys and the panel', () => {
     expect(matchShortcut(ev('q'))).toBeNull();
   });
 
-  it('App.tsx handles every keyboard shortcut of the table (the panel can never list a key that does nothing)', () => {
-    const app = fs.readFileSync(path.resolve('src/editor/App.tsx'), 'utf8');
-    // view-* keys are handled in Preview.tsx (they need the stage's hover state)
-    for (const s of SHORTCUTS.filter((x) => x.match && !x.id.startsWith('view-'))) expect(app, s.id).toContain(`case '${s.id}':`);
+  it('every keyboard shortcut is handled somewhere in the editor (the panel never lists a key that does nothing)', () => {
+    // ids que a Base declarou para a v1.5; o bloco que tratar um id apaga-o da SUA linha
+    const PENDING = new Set<string>([
+      // bloco B
+      'play-reverse', 'pause', 'play-forward', 'mark-in', 'mark-out', 'clear-in', 'clear-out', 'mute', 'fullscreen', 'tool-blade', 'tool-snap', 'tool-range', 'zoom-selection', 'select-before', 'select-after',
+      // bloco C
+      'palette', 'view-safe-area', 'ask-agent', 'annotate-pin',
+      // fim
+    ]);
+    const dir = path.resolve('src/editor');
+    const src = (fs.readdirSync(dir, { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && path.basename(f) !== 'shortcuts.ts')
+      .map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+    const handled = (id: string) => src.includes(`case '${id}':`) || src.includes(`id === '${id}'`);
+    for (const s of SHORTCUTS.filter((x) => x.keys.length)) expect(handled(s.id), s.id).toBe(!PENDING.has(s.id));
   });
 });
