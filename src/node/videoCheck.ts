@@ -9,6 +9,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { UNIFORM_SHARE, nearUniform } from '../render/uniform';
 import { readProject, resolveProjectDir } from './io';
+import { isExportCurrent } from './renderMeta';
 
 const run = promisify(execFile);
 
@@ -466,14 +467,10 @@ export async function checkVideo(file: string, o: { dir?: string; start?: number
 
   let tier: Tier = events.reduce<Tier>((t, e) => worse(t, e.tier), 'ok');
   if (dir) {
-    const proj = path.join(dir, 'project.json');
-    try {
-      if (fs.statSync(abs).mtimeMs < fs.statSync(proj).mtimeMs) {
-        skipped.push({ check: 'atual', why: 'o MP4 é mais velho que o project.json: rode render_video' });
-        tier = worse(tier, 'note');
-      }
-    } catch {
-      /* sem project.json legível: já falharia acima */
+    // o mesmo critério do render_video (impressão digital); só sem meta vale a data do arquivo
+    if (!isExportCurrent(dir, abs)) {
+      skipped.push({ check: 'atual', why: 'o MP4 é mais velho que o project.json: rode render_video' });
+      tier = worse(tier, 'note');
     }
   }
   events.sort((x, y) => x.at - y.at || x.check.localeCompare(y.check));

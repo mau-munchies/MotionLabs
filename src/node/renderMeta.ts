@@ -190,6 +190,33 @@ export function renderStatus(
   return done('current');
 }
 
+/**
+ * O critério único de "o export está em dia": a impressão digital (renderStatus) quando há meta do render;
+ * só sem meta cai na data do arquivo (MP4 mais novo que o project.json). render_video, project_review e
+ * video_check usam este, para que "rode render_video" só apareça quando o render_video de fato refaz.
+ * Arquivo ausente nunca está em dia.
+ */
+export function isExportCurrent(dir: string, out: string, opts?: RenderOpts): boolean {
+  try {
+    if (!fs.statSync(out).isFile()) return false;
+  } catch {
+    return false;
+  }
+  const meta = readRenderMeta(dir, out);
+  if (meta) {
+    try {
+      return renderStatus(dir, out, opts ?? meta.opts).state === 'current';
+    } catch {
+      /* project.json ilegível: cai na data */
+    }
+  }
+  try {
+    return fs.statSync(out).mtimeMs >= fs.statSync(path.join(resolveProjectDir(dir), 'project.json')).mtimeMs;
+  } catch {
+    return true; // sem project.json legível: o review/check já falham por outro lado
+  }
+}
+
 export function formatRenderLine(meta: RenderMeta, state: RenderState, where: (p: string) => string): string {
   const txt: Record<RenderState, string> = {
     none: 'nenhum',

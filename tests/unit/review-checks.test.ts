@@ -12,6 +12,7 @@ import { formatLintDelta, lintWithMemory, type LintDelta } from '../../src/node/
 import { formatReview, formatChecks, motionSpecChecks, uniformIssues, videoCheckEntry, type ReviewResult } from '../../src/node/review';
 import { formatVideoCheckBrief, notRanChecks, type VideoCheckResult } from '../../src/node/videoCheck';
 import { writeProject } from '../../src/node';
+import { isExportCurrent, renderFingerprint, writeRenderMeta } from '../../src/node/renderMeta';
 import { layer, project, scene } from '../../src/sdk';
 
 const dirs: string[] = [];
@@ -113,6 +114,63 @@ describe('vídeo nas checagens', () => {
     const e = await videoCheckEntry(dir);
     expect(e).toMatchObject({ name: 'vídeo', state: 'unverified' });
     expect(e.detail).toBe('exports/r.mp4 é mais velho que o projeto: render_video');
+  });
+});
+
+describe('um só critério de "export em dia"', () => {
+  it('regravar o project.json com o mesmo conteúdo: o review não pede render_video e o render_video diz que já estava renderizado', async () => {
+    const dir = tmp();
+    const out = path.join(dir, 'exports', 'r.mp4');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, 'x');
+    const opts = { format: 'mp4' as const, transparent: false, draft: false };
+    writeRenderMeta(dir, {
+      out, status: 'done', fingerprint: renderFingerprint(dir, opts), opts, width: 2, height: 2, fps: 30, durationSec: 1, frames: 30,
+      startedAt: Date.now(), finishedAt: Date.now(), seconds: 1, bytes: 1,
+    });
+    // o arquivo do projeto ganha data nova, o conteúdo é o mesmo
+    const file = path.join(dir, 'project.json');
+    fs.writeFileSync(file, fs.readFileSync(file));
+    const future = new Date(Date.now() + 60_000);
+    fs.utimesSync(file, future, future);
+    expect(isExportCurrent(dir, out)).toBe(true);
+    const e = await videoCheckEntry(dir);
+    expect(e.detail ?? '').not.toContain('mais velho');
+    const server = buildMcpServer();
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 't', version: '1.0.0' });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    try {
+      const r = (await client.callTool({ name: 'render_video', arguments: { dir, out } })) as { content: { text?: string }[] };
+      expect(r.content.map((c) => c.text ?? '').join(' ')).toContain('Já estava renderizado e atualizado');
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('o projeto de fato mudou: desatualizado; sem meta, vale a data do arquivo', () => {
+    const dir = tmp();
+    const out = path.join(dir, 'exports', 'r.mp4');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, 'x');
+    expect(isExportCurrent(dir, path.join(dir, 'exports', 'nada.mp4'))).toBe(false);
+    // sem meta: o MP4 é mais novo que o project.json
+    const past = new Date(Date.now() - 60_000);
+    fs.utimesSync(path.join(dir, 'project.json'), past, past);
+    expect(isExportCurrent(dir, out)).toBe(true);
+    fs.utimesSync(out, past, past);
+    const older = new Date(Date.now() - 120_000);
+    fs.utimesSync(out, older, older);
+    expect(isExportCurrent(dir, out)).toBe(false);
+    // com meta, a data não conta: só a impressão digital
+    const opts = { format: 'mp4' as const, transparent: false, draft: false };
+    writeRenderMeta(dir, {
+      out, status: 'done', fingerprint: renderFingerprint(dir, opts), opts, width: 2, height: 2, fps: 30, durationSec: 1, frames: 30,
+      startedAt: Date.now(), finishedAt: Date.now(), seconds: 1, bytes: 1,
+    });
+    expect(isExportCurrent(dir, out)).toBe(true);
+    writeProject(dir, project({ name: 'r', aspect: '9:16', scenes: [scene('Outra', 4, [layer.text('Tchau', { id: 'T', x: 540, y: 960, size: 90 })])] }));
+    expect(isExportCurrent(dir, out)).toBe(false);
   });
 });
 

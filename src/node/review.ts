@@ -19,6 +19,7 @@ import { resolveVariables } from '../model/variables';
 import { parseMotionSpec } from '../model/motionSpec';
 import { checkMotionSpec } from './lint';
 import { formatLintDelta, formatLintGrouped, lintScope, lintWithMemory, type LintDelta } from './lintMemory';
+import { isExportCurrent } from './renderMeta';
 
 export interface ReviewOptions {
   /** one frame every N seconds (default: 0.5 s, spread so the sheet has at most ~24 frames) */
@@ -270,17 +271,9 @@ export async function videoCheckEntry(dir: string): Promise<ReviewCheck> {
   const name = 'vídeo';
   const rel = `exports/${path.basename(dir).replace(/\.motion$/, '')}.mp4`;
   const file = path.join(dir, rel);
-  let mtime: number;
-  try {
-    mtime = fs.statSync(file).mtimeMs;
-  } catch {
-    return { name, state: 'unverified', detail: 'sem MP4: render_video' };
-  }
-  try {
-    if (mtime < fs.statSync(path.join(dir, 'project.json')).mtimeMs) return { name, state: 'unverified', detail: `${rel} é mais velho que o projeto: render_video` };
-  } catch {
-    /* sem project.json legível: o review já teria falhado */
-  }
+  if (!fs.existsSync(file)) return { name, state: 'unverified', detail: 'sem MP4: render_video' };
+  // o mesmo critério do render_video (impressão digital); só sem meta vale a data do arquivo
+  if (!isExportCurrent(dir, file)) return { name, state: 'unverified', detail: `${rel} é mais velho que o projeto: render_video` };
   try {
     const { checkVideo, notRanChecks } = await import('./videoCheck');
     const r = await checkVideo(file, { dir });
