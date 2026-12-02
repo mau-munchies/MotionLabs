@@ -159,7 +159,7 @@ export function formatCombo(c: string): string {
 
 /** what the panel shows for a shortcut: the gesture hint, or the combos side by side */
 export function shortcutText(s: Pick<Shortcut, 'keys' | 'hint'>): string {
-  return s.hint ?? s.keys.map(formatCombo).join('  ·  ');
+  return s.hint ?? (s.keys.length ? s.keys.map(formatCombo).join('  ·  ') : '—');
 }
 
 // ---- overrides
@@ -168,13 +168,16 @@ let cache: ShortcutOverrides | null = null;
 
 const remappable = (s: Shortcut | undefined): s is Shortcut => !!s && !s.locked && s.keys.length > 0;
 
-/** keeps only what can legitimately override the table: known, unlocked keyboard shortcuts with valid, distinct combos */
-function sanitize(raw: unknown): ShortcutOverrides {
+/** the combos of the locked shortcuts (save, undo…): no remap may take them */
+const LOCKED_COMBOS = new Set(SHORTCUTS.filter((s) => s.locked).flatMap((s) => s.keys));
+
+/** keeps only what can legitimately override the table: known, unlocked keyboard shortcuts with valid, distinct combos that are not a locked shortcut's */
+export function sanitizeOverrides(raw: unknown): ShortcutOverrides {
   const out: ShortcutOverrides = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [id, v] of Object.entries(raw)) {
     if (!remappable(SHORTCUTS.find((s) => s.id === id)) || !Array.isArray(v)) continue;
-    const keys = [...new Set(v.filter((c): c is string => typeof c === 'string' && isCombo(c)))];
+    const keys = [...new Set(v.filter((c): c is string => typeof c === 'string' && isCombo(c) && !LOCKED_COMBOS.has(c)))];
     if (v.length && !keys.length) continue; // everything was invalid: back to the factory keys
     out[id] = keys;
   }
@@ -195,13 +198,13 @@ export function loadShortcutOverrides(): ShortcutOverrides {
   } catch {
     parsed = null;
   }
-  cache = sanitize(parsed);
+  cache = sanitizeOverrides(parsed);
   return cache;
 }
 
 /** saves the remaps (blocked storage: they still hold for this session), then tells the window */
 export function saveShortcutOverrides(o: ShortcutOverrides): void {
-  cache = sanitize(o);
+  cache = sanitizeOverrides(o);
   try {
     localStorage.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(cache));
   } catch {
@@ -210,11 +213,13 @@ export function saveShortcutOverrides(o: ShortcutOverrides): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SHORTCUTS_CHANGED_EVENT));
 }
 
-const currentOverrides = (): ShortcutOverrides => cache ?? loadShortcutOverrides();
+/** the remaps in force right now (what `saveShortcutOverrides` or the last load left in memory) */
+export const currentShortcutOverrides = (): ShortcutOverrides => cache ?? loadShortcutOverrides();
 
 /** the table with the remaps applied (locked entries and gestures ignore them) */
-export function effectiveShortcuts(o: ShortcutOverrides = currentOverrides()): Shortcut[] {
-  return SHORTCUTS.map((s) => (remappable(s) && Array.isArray(o[s.id]) ? { ...s, keys: o[s.id] } : s));
+export function effectiveShortcuts(o: ShortcutOverrides = currentShortcutOverrides()): Shortcut[] {
+  const clean = sanitizeOverrides(o);
+  return SHORTCUTS.map((s) => (remappable(s) && clean[s.id] ? { ...s, keys: clean[s.id] } : s));
 }
 
 /** the other shortcuts that already use `combo` once `o` is applied */
@@ -222,9 +227,10 @@ export function findConflicts(o: ShortcutOverrides, id: string, combo: string): 
   return effectiveShortcuts(o).filter((s) => s.id !== id && s.keys.includes(combo));
 }
 
-/** The keyboard shortcut an event triggers (first match in table order), or null. */
+/** The keyboard shortcut an event triggers (the locked ones first, then table order), or null. */
 export function matchShortcut(e: KeyLike, o: { typing?: boolean; overrides?: ShortcutOverrides } = {}): Shortcut | null {
   const combo = comboFromEvent(e);
   if (!combo) return null;
-  return effectiveShortcuts(o.overrides).find((s) => s.keys.includes(combo) && (!o.typing || s.whileTyping)) ?? null;
+  const hits = effectiveShortcuts(o.overrides).filter((s) => s.keys.includes(combo) && (!o.typing || s.whileTyping));
+  return hits.find((s) => s.locked) ?? hits[0] ?? null;
 }

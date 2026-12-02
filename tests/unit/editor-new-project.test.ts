@@ -73,7 +73,6 @@ describe('shortcuts: one table for the keys and the panel', () => {
       // bloco B
       'play-reverse', 'pause', 'play-forward', 'mark-in', 'mark-out', 'clear-in', 'clear-out', 'mute', 'fullscreen', 'tool-blade', 'tool-snap', 'tool-range', 'zoom-selection', 'select-before', 'select-after',
       // bloco C
-      'palette', 'view-safe-area', 'ask-agent', 'annotate-pin',
       // fim
     ]);
     const dir = path.resolve('src/editor');

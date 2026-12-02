@@ -21,6 +21,7 @@ import { fitPad, useViewport } from './viewportStore';
 import { backingScale, gridSpacing, resolveView, screenToWorld, wheelFactor, type Rect } from './viewport';
 import { overlays } from './ui/overlay';
 import { matchShortcut } from './shortcuts';
+import { activeOverrides } from './shortcutPrefs';
 import { ContextMenu } from './ui/Menu';
 import { toast } from './ui/Toast';
 import { layerMenuItems, restoreFocus, selectForMenu, stageMenuItems } from './layerMenu';
@@ -680,11 +681,12 @@ export function Preview() {
           if ((ax || ay) && arrowMove.current(ax, ay)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
         }
       }
-      const sc = matchShortcut(e);
+      const sc = matchShortcut(e, { overrides: activeOverrides() });
       if (!sc || !sc.id.startsWith('view-')) return;
       const vp = useViewport.getState();
       if (sc.id === 'view-rulers') { e.preventDefault(); vp.toggle('rulers'); return; }
       if (sc.id === 'view-grid') { e.preventDefault(); vp.toggle('grid'); return; }
+      if (sc.id === 'view-safe-area') { e.preventDefault(); vp.toggle('safe'); return; }
       if (!hover.current) return; // outside the stage the browser keeps Ctrl+0/1/+/-
       e.preventDefault();
       if (sc.id === 'view-fit') vp.fit();
