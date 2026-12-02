@@ -32,6 +32,7 @@ Corrija os `warn`; `info` é contexto (provavelmente intencional). Desligue regr
 | `crossfade-only` | transição feita só por opacidade (info) | círculo, barra, painel, morph |
 | `pixel-pop` / `pixel-static` / `pixel-flash` | (com pixels) frame que salta e volta, > 1 s de frames idênticos, frame estranho no corte | keyframe isolado, movimento secundário, transição |
 | `layer-error` | (só no `review`) camada que deu erro ao desenhar — a folha mostra uma placa vermelha no lugar | corrija a causa (procedural: teste a função naquele tempo; asset: confira o arquivo); o MP4 sairia com a placa |
+| `uniform-frame` | (só no `review`) um quadro da folha saiu quase de uma cor só (um buraco, ou um pico de cobertura): **warn** longe de um corte e do início (±0,2 s), **info** perto deles (fundo da transição, fade-in) | confira a folha nesse instante; se for buraco, traga conteúdo para ele (`render_stills` com `cuts: true` mostra a tira em volta do corte) |
 | `audio-keyframes` | keyframes de volume de um clipe da trilha depois do fim do clipe (ou negativos): nunca tocam — e, se o que sobra é volume 0, o clipe fica mudo | os tempos são em **segundos do clipe**: subtraia o `start`, ou alongue o clipe |
 | `hook-missing` | (com `settings.hook`) camada pedida no gancho (`mustShow`, nome ou id) que não está inteira na tela até `by` s (padrão 1,5): opacidade > 0,5, metade da caixa dentro do quadro, letras do texto já entradas — ou nome que não existe | traga a camada para o começo da cena 1 (start/delay menores, entrada mais curta) |
 | `number-mismatch` | o mesmo valor contado de dois jeitos em cenas diferentes: valores em R$/$/€/£/% (de textos e dos contadores — prefixo + valor final + sufixo) com a mesma moeda e **o mesmo rótulo** (a palavra antes do número: "Saldo R$ 2.480" × "Saldo R$ 4.820") ou **os mesmos dígitos em outra ordem** (2.480 × 4.820) | o mesmo valor em todas as cenas, ou rótulos diferentes se são coisas diferentes |
@@ -79,6 +80,12 @@ não entra em leitura/tamanho e só gera `info` de enquadramento e contraste. "M
 
 Receitas do catálogo isoladas não passam por `pacing`/`empty-frame` (são peças); as receitas de **cena inteira**
 passam por `pacing` sozinhas (testado).
+
+## Checagens do review: passou, falhou, NÃO rodou
+
+O fim do `review` traz `Checagens: 6 passaram, 1 falhou, 2 não rodaram — vídeo (sem MP4: render_video), motion-spec "logo-cedo" (camada dentro de composição)`. "Nenhum problema" só vale para o que rodou: uma checagem que não pôde rodar fica `unverified` e é listada com o motivo, nunca some. Na ordem: `lint`; um `motion-spec "<id>"` por item do `motion-spec.json`; `desenho` (camada que deu erro ao desenhar); `html` (só com camada html; `N camada(s) html não puderam ser medidas` quando o navegador não mediu); `quadro uniforme`; `pixels` (só com `pixels: true`); `vídeo` (o MP4 padrão `exports/<nome>.mp4`: ausente ou mais velho que o projeto = não rodou, senão o `video_check`; `video: false` / `--no-video` pulam). As que falharam vêm numa linha `Falharam:` antes das checagens. O `--json` do `review` traz `checks` e `memory`.
+
+O `lint` e o `review` também lembram da chamada anterior (`<projeto>/.motionlabs/lint-last.json`): o fim da resposta diz quantos problemas são novos, inalterados ou RESOLVED, e quanto a última rodada do agente acrescentou. `group: true` (MCP) / `--group` (CLI) agrupa o relatório por regra, com menos texto para loops de correção. O `render_video` e o `render` só mostram o veredito, a contagem e os itens a corrigir (até 3) do `video_check`; as notas ficam em número (`video_check` lista tudo).
 
 ## video_check: o MP4 que saiu (todos os quadros, só com ffmpeg)
 

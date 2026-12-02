@@ -23,9 +23,10 @@ import {
 } from '../src/node/io';
 import { loudnessLine, renderStills, renderVideo, stopEngine } from '../src/node/engine';
 import { uniformNotes } from '../src/node/engineState';
-import { checkVideo, formatVideoCheck } from '../src/node/videoCheck';
+import { checkVideo, formatVideoCheck, formatVideoCheckBrief } from '../src/node/videoCheck';
 import { prepareVideoFrames } from '../src/node/video';
 import { formatReview, reviewProject } from '../src/node/review';
+import { formatLintDelta, formatLintGrouped, lintScope, lintWithMemory } from '../src/node/lintMemory';
 import { formatStoryboard, storyboardProject } from '../src/node/storyboard';
 import { EXPORT_FORMATS, FORMAT_INFO } from '../server/formats';
 import { ComponentDefSchema, ParamSpecSchema } from '../src/model/schema';
@@ -515,16 +516,21 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
           .optional()
           .describe('desliga (false) ou muda a severidade de regras, ex.: {"tiny-text": false, "overshoot": "info"}'),
         all: z.boolean().default(false).describe('lista também os itens info (por padrão só o resumo)'),
+        group: z.boolean().optional().describe('relatório agrupado por regra (menos texto em loops de correção)'),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ dir, pixels, rules, all }) =>
+    async ({ dir, pixels, rules, all, group }) =>
       guard(async () => {
         const unknown = Object.keys(rules ?? {}).find((k) => !(LINT_RULES as readonly string[]).includes(k));
         if (unknown) return refuse('unknown_name', `regra de lint inexistente: ${unknown}${didYouMean(unknown, [...LINT_RULES])}`, 'regras: project_lint sem rules lista os nomes no relatório');
         const opts = { rules: rules as Partial<Record<(typeof LINT_RULES)[number], boolean | 'error' | 'warn' | 'info'>> | undefined };
-        const issues = finalizeIssues([...lintProject(readProject(dir), { ...opts, dir: resolveProjectDir(dir) }), ...(pixels ? await lintPixels(dir, opts) : [])], opts);
-        return text(formatLint(issues, all));
+        const project = readProject(dir);
+        const abs = resolveProjectDir(dir);
+        const issues = finalizeIssues([...lintProject(project, { ...opts, dir: abs }), ...(pixels ? await lintPixels(dir, opts) : [])], opts);
+        // lembra da chamada anterior: novos, inalterados, resolvidos
+        const memory = lintWithMemory(dir, project, issues, lintScope({ rules, pixels }), (p) => finalizeIssues(lintProject(p, { ...opts, dir: abs }), opts));
+        return text(`${group ? formatLintGrouped(project, issues, memory, all) : formatLint(issues, all)}\n${formatLintDelta(memory)}`);
       }),
   );
 
@@ -934,14 +940,16 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
           .optional()
           .describe('como no project_lint: desliga (false) ou muda a severidade de regras, ex.: {"pacing": false}'),
         all: z.boolean().default(false).describe('listar também as infos'),
+        group: z.boolean().optional().describe('relatório agrupado por regra (menos texto em loops de correção)'),
+        video: z.boolean().optional().describe('confere o MP4 exportado, se houver (padrão: sim)'),
       },
       annotations: { readOnlyHint: true },
     },
     async (a) =>
       guard(async () => {
         const tp = readProject(a.dir);
-        const r = await reviewProject(a.dir, { every: timeArg(a.every, tp, 'every'), times: timesArg(a.times, tp, 'times'), width: a.width, columns: a.columns, pixels: a.pixels, lint: { rules: a.rules } });
-        const report = formatReview(r, undefined, a.all);
+        const r = await reviewProject(a.dir, { every: timeArg(a.every, tp, 'every'), times: timesArg(a.times, tp, 'times'), width: a.width, columns: a.columns, pixels: a.pixels, video: a.video, lint: { rules: a.rules } });
+        const report = formatReview(r, undefined, a.all, a.group ? tp : undefined);
         if (!r.sheet) return r.invalid.length ? fail(report) : text(report);
         return {
           content: [
@@ -1082,7 +1090,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         let checked = '';
         if (format === 'mp4' && check !== false) {
           try {
-            checked = `\n${formatVideoCheck(await checkVideo(r.outPath, { dir: abs }))}`;
+            checked = `\n${formatVideoCheckBrief(await checkVideo(r.outPath, { dir: abs }))}`;
           } catch (e) {
             checked = `\nvideo_check: não rodou (${(e as Error).message.split('\n')[0]})`;
           }

@@ -17,7 +17,7 @@ declare global {
     __renderTwiceEqual?: (t: number, between: number) => boolean;
     __sheet?: (times: number[], columns: number, thumbWidth: number) => Promise<string>;
     /** review: text cut / ellipsized / covered inside html layers (props as evaluated at a time) */
-    __htmlOverflow?: (items: { key: string; props: HtmlProps; lines?: boolean }[]) => Promise<{ key: string; problems: HtmlProblem[]; lines?: HtmlLine[] }[]>;
+    __htmlOverflow?: (items: { key: string; props: HtmlProps; lines?: boolean }[]) => Promise<{ key: string; problems: HtmlProblem[]; lines?: HtmlLine[]; failed?: boolean }[]>;
   }
 }
 
@@ -238,13 +238,13 @@ if (jobId) {
     return sheet.toDataURL('image/png');
   };
   window.__htmlOverflow = async (items) => {
-    const out: { key: string; problems: HtmlProblem[]; lines?: HtmlLine[] }[] = [];
+    const out: { key: string; problems: HtmlProblem[]; lines?: HtmlLine[]; failed?: boolean }[] = [];
     for (const it of items) {
       const lines: HtmlLine[] | undefined = it.lines ? [] : undefined;
       try {
         out.push({ key: it.key, problems: await htmlOverflow(await htmlRoot(it.props, project(), assets), it.props.width, it.props.height, lines), lines });
       } catch {
-        out.push({ key: it.key, problems: [] });
+        out.push({ key: it.key, problems: [], failed: true });
       }
     }
     return out;

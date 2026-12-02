@@ -47,7 +47,7 @@ describe('review: one iteration step (validate + lint + sheet)', () => {
 
   it('the report lists the issues first, then the sheet and the time it took', () => {
     const text = formatReview({
-      dir: 'x', invalid: [], seconds: 4.2, times: [0, 0.5], sheet: Buffer.from(''),
+      dir: 'x', invalid: [], seconds: 4.2, times: [0, 0.5], sheet: Buffer.from(''), checks: [],
       issues: [{ rule: 'pacing', severity: 'warn', path: 'scenes[0]', time: 1.2, message: 'trecho parado de 2 s', fix: 'mova algo' }],
     }, 'Folha: x/review.png');
     expect(text.indexOf('pacing')).toBeLessThan(text.indexOf('Folha de contato'));
@@ -60,7 +60,7 @@ describe('review: one iteration step (validate + lint + sheet)', () => {
     expect(out[0].message).toContain('falhou no frame 191');
     expect(out[0].message).not.toContain('render: ');
     expect(out[1]).toMatchObject({ path: 'layer nested', layer: undefined });
-    expect(formatReview({ dir: '', invalid: [], issues: out, times: [], seconds: 1 })).toContain('2 erros');
+    expect(formatReview({ dir: '', invalid: [], issues: out, times: [], seconds: 1, checks: [] })).toContain('2 erros');
   });
 
   it('html-overflow: html layers of scenes and precomps are sampled at 3 moments (identical props once); problems become warnings', () => {

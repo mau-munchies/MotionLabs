@@ -37,7 +37,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   validate <pasta|project.json>  valida o projeto (erros com caminho exato)
   lint <pasta>                   verificador de motion: easing, ritmo, leitura, enquadramento, contraste
       --pixels (também renderiza: pops de 1 frame, trechos congelados, flash no corte)
-      --off regra1,regra2   --only regra1,regra2   --all (lista também as infos)
+      --off regra1,regra2   --only regra1,regra2   --all (lista também as infos)   --group (agrupado por regra)
   history <pasta>                pontos de restauração (um por gravação de agente, últimos 20) · --restore <id> volta a um deles
   requests <pasta>               pedidos que o humano apontou no Studio (pendentes; --all também os feitos), com o PNG de cada um
       --wait [--timeout s]          espera chegar um pedido pendente (um agente de plantão roda isto em segundo plano)
@@ -102,7 +102,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   review <pasta> [saida.png]     UMA chamada para iterar: valida + lint (+ --pixels) + folha de contato (padrão a cada 0,5 s,
   storyboard <pasta> [saida.png]  grade de cenas, mapa de batidas e 4 stills-chave — confira ANTES do MP4
                                  até ~24 frames; grava <pasta>/review.png) — --every <s> | --times 0,1.5 --width 240 --all
-                                 --off regra1,regra2 | --only regra1,regra2 (como no lint)
+                                 --off regra1,regra2 | --only regra1,regra2 (como no lint) · --group · --no-video (não confere o MP4)
   stills <pasta> [saida.png]     folha de frames para revisão visual
       --every <s> | --times 0,1.5,3 | --cuts (tira de -0,3 a +0,5 s em volta de cada corte)   --columns 6 --width 270
   render <pasta> [saida]         exporta o vídeo (padrão MP4 H.264, com a trilha de project.audio)
@@ -200,6 +200,8 @@ async function main() {
       'dry-run': { type: 'boolean', default: false },
       pixels: { type: 'boolean', default: false },
       all: { type: 'boolean', default: false },
+      group: { type: 'boolean', default: false },
+      'no-video': { type: 'boolean', default: false },
       fit: { type: 'string' },
       category: { type: 'string' },
       seed: { type: 'string' },
@@ -425,12 +427,17 @@ async function main() {
     case 'lint': {
       const dir = need(0, 'a pasta do projeto');
       const { finalizeIssues, formatLint, lintPixels, lintProject } = await import('../src/node/lint');
+      const { formatLintDelta, formatLintGrouped, lintScope, lintWithMemory } = await import('../src/node/lintMemory');
       const rules = await lintRules(o);
+      const project = readProject(dir);
+      const abs = resolveProjectDir(dir);
       const issues = finalizeIssues(
-        [...lintProject(readProject(dir), { rules, dir: resolveProjectDir(dir) }), ...(o.pixels ? await lintPixels(dir, { rules }) : [])],
+        [...lintProject(project, { rules, dir: abs }), ...(o.pixels ? await lintPixels(dir, { rules }) : [])],
         { rules },
       );
-      out(json, formatLint(issues, o.all), issues);
+      // lembra da chamada anterior (novos, inalterados, resolvidos); o --json continua a lista de problemas
+      const memory = lintWithMemory(dir, project, issues, lintScope({ rules, pixels: !!o.pixels }), (p) => finalizeIssues(lintProject(p, { rules, dir: abs }), { rules }));
+      out(json, `${o.group ? formatLintGrouped(project, issues, memory, o.all) : formatLint(issues, o.all)}\n${formatLintDelta(memory)}`, issues);
       if (issues.some((i) => i.severity === 'error')) process.exitCode = 1;
       return;
     }
@@ -884,6 +891,7 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
         width: num(o.width),
         columns: num(o.columns),
         pixels: !!o.pixels,
+        video: !o['no-video'],
         lint: { rules: await lintRules(o) },
       });
       let target: string | undefined;
@@ -892,7 +900,7 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, r.sheet);
       }
-      out(json, formatReview(r, target ? `Folha: ${target}` : undefined, o.all), { invalid: r.invalid, issues: r.issues, sheet: target ?? null, times: r.times, seconds: r.seconds, critique: r.critique ?? null });
+      out(json, formatReview(r, target ? `Folha: ${target}` : undefined, o.all, o.group ? tp : undefined), { invalid: r.invalid, issues: r.issues, sheet: target ?? null, times: r.times, seconds: r.seconds, critique: r.critique ?? null, checks: r.checks, memory: r.memory ?? null });
       if (r.invalid.length || r.issues.some((i) => i.severity === 'error')) process.exitCode = 1;
       return;
     }
@@ -971,10 +979,10 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       let checked: (Awaited<ReturnType<typeof import('../src/node/videoCheck').checkVideo>> | { error: string }) | undefined;
       let checkedText = '';
       if (format === 'mp4' && !o['no-check']) {
-        const { checkVideo, formatVideoCheck } = await import('../src/node/videoCheck');
+        const { checkVideo, formatVideoCheckBrief } = await import('../src/node/videoCheck');
         try {
           checked = await checkVideo(r.outPath, { dir });
-          checkedText = `\n${formatVideoCheck(checked)}`;
+          checkedText = `\n${formatVideoCheckBrief(checked)}`;
         } catch (e) {
           checked = { error: (e as Error).message };
           checkedText = `\nvideo_check: não rodou (${(e as Error).message.split('\n')[0]})`;

@@ -13,8 +13,12 @@ import { apply, invert, layerPose, type Mat } from '../render/geometry';
 import { evaluateVector } from '../render/vector';
 import { flatten, transformPaths } from '../vector';
 import fs from 'node:fs';
+import path from 'node:path';
 import { critique, formatCritique, type Critique } from './critic';
 import { resolveVariables } from '../model/variables';
+import { parseMotionSpec } from '../model/motionSpec';
+import { checkMotionSpec } from './lint';
+import { formatLintDelta, formatLintGrouped, lintScope, lintWithMemory, type LintDelta } from './lintMemory';
 
 export interface ReviewOptions {
   /** one frame every N seconds (default: 0.5 s, spread so the sheet has at most ~24 frames) */
@@ -27,6 +31,16 @@ export interface ReviewOptions {
   /** also run the pixel lint (frame-to-frame differences of every frame) on the same page */
   pixels?: boolean;
   lint?: LintOptions;
+  /** confere o MP4 padrão (`exports/<nome>.mp4`) com o video_check (padrão: sim) */
+  video?: boolean;
+}
+
+export type CheckState = 'pass' | 'fail' | 'unverified';
+/** o que o review conferiu: passou, falhou, ou NÃO rodou (e por quê) — "nenhum problema" só vale para o que rodou */
+export interface ReviewCheck {
+  name: string;
+  state: CheckState;
+  detail?: string;
 }
 
 export interface ReviewResult {
@@ -39,6 +53,10 @@ export interface ReviewResult {
   seconds: number;
   /** automatic critic: estimated score per criterion of a blind review + the weakest ones to fix first */
   critique?: Critique;
+  /** passou / falhou / não rodou, na ordem: lint, motion-spec, desenho, html, quadro uniforme, pixels, vídeo */
+  checks: ReviewCheck[];
+  /** o que mudou desde a checagem anterior deste projeto */
+  memory?: LintDelta;
 }
 
 /**
@@ -71,12 +89,18 @@ export async function reviewProject(dirOrFile: string, o: ReviewOptions = {}): P
     readProject(dir); // throws the usual readable error (missing / locked / invalid JSON)
   }
   const v = validateProject(raw);
-  if (!v.ok) return { dir, invalid: v.issues, issues: [], times: [], seconds: (Date.now() - started) / 1000 };
+  if (!v.ok) return { dir, invalid: v.issues, issues: [], times: [], seconds: (Date.now() - started) / 1000, checks: [] };
   const project = v.project;
   const issues = lintProject(project, { ...o.lint, dir });
+  const staticIssues = [...issues];
   const times = reviewTimes(project, o);
   const page = await openPreparedPage(project, dir);
   let sheet: Buffer;
+  // o que o navegador não conseguiu medir (nenhum problema achado ali não quer dizer "sem problema")
+  const unmeasured = new Set<string>();
+  let hasHtml = false;
+  let uniform: { time: number; color: string }[] | undefined;
+  let pixelsError: string | undefined;
   try {
     const url = await page.evaluate(
       ({ times, columns, width }) => (window as unknown as { __sheet: (t: number[], c: number, w: number) => Promise<string> }).__sheet(times, columns, width),
@@ -89,31 +113,184 @@ export async function reviewProject(dirOrFile: string, o: ReviewOptions = {}): P
       return w.__sheetErrors ? w.__sheetErrors() : [];
     });
     issues.push(...layerErrorIssues(project, failed));
+    uniform = await page.evaluate(() => {
+      const w = window as unknown as { __sheetUniform?: () => { time: number; color: string }[] };
+      return w.__sheetUniform ? w.__sheetUniform() : undefined;
+    });
+    if (uniform) issues.push(...uniformIssues(project, uniform));
     // text cut / ellipsized / covered inside html layers: laid out and measured on this page
     // with {{var.x}} resolved: the text measured is the text the video shows
     const samples = htmlSamples(resolveVariables(project));
     if (samples.length) {
       const found = await page.evaluate(
-        (items) => (window as unknown as { __htmlOverflow?: (i: unknown) => Promise<{ key: string; problems: HtmlProblem[] }[]> }).__htmlOverflow?.(items) ?? [],
+        (items) => (window as unknown as { __htmlOverflow?: (i: unknown) => Promise<{ key: string; problems: HtmlProblem[]; failed?: boolean }[]> }).__htmlOverflow?.(items) ?? [],
         samples.map((s) => ({ key: s.key, props: s.props })),
       );
       issues.push(...htmlOverflowIssues(samples, found));
+      markUnmeasured(unmeasured, samples, found);
+      hasHtml = true;
     }
     // text of html layers (also inside precomps) cut by the FRAME edge where the layer is placed (camera, zoom, size)
     const placed = htmlFrameSamples(project);
     if (placed.length) {
       const measured = await page.evaluate(
-        (items) => (window as unknown as { __htmlOverflow?: (i: unknown) => Promise<{ key: string; lines?: HtmlLine[] }[]> }).__htmlOverflow?.(items) ?? [],
+        (items) => (window as unknown as { __htmlOverflow?: (i: unknown) => Promise<{ key: string; lines?: HtmlLine[]; failed?: boolean }[]> }).__htmlOverflow?.(items) ?? [],
         placed.map((x) => ({ key: x.key, props: x.props, lines: true })),
       );
       issues.push(...htmlFrameIssues(project, placed, measured));
+      markUnmeasured(unmeasured, placed, measured);
+      hasHtml = true;
     }
-    if (o.pixels) issues.push(...finalizeIssues(analyzeFrameDiffs(await frameDiffsOnPage(page, project, 160), {}), o.lint));
+    if (o.pixels) {
+      // uma análise de pixels que lança não derruba a revisão: vira "não rodou" com a mensagem
+      try {
+        issues.push(...finalizeIssues(analyzeFrameDiffs(await frameDiffsOnPage(page, project, 160), {}), o.lint));
+      } catch (e) {
+        pixelsError = (e instanceof Error ? e.message : String(e)).split('\n')[0];
+      }
+    }
   } finally {
     await page.close().catch(() => undefined);
   }
   const finalIssues = finalizeIssues(issues, o.lint);
-  return { dir, invalid: [], issues: finalIssues, sheet, times, seconds: (Date.now() - started) / 1000, critique: critique(project, finalIssues) };
+  const checks = buildChecks({
+    project, dir, lint: o.lint, staticIssues: finalizeIssues(staticIssues, o.lint), finalIssues,
+    html: hasHtml ? unmeasured.size : undefined, uniform: !!uniform, pixels: o.pixels ? pixelsError ?? true : undefined,
+  });
+  if (o.video !== false) checks.push(await videoCheckEntry(dir));
+  const memory = lintWithMemory(dir, project, finalIssues, lintScope({ rules: o.lint?.rules, pixels: o.pixels }), (p) => finalizeIssues(lintProject(p, { ...o.lint, dir }), o.lint));
+  return { dir, invalid: [], issues: finalIssues, sheet, times, seconds: (Date.now() - started) / 1000, critique: critique(project, finalIssues), checks, memory };
+}
+
+/** layers whose html the page could not measure (it threw, or the measurement never came back) */
+function markUnmeasured(into: Set<string>, asked: { key: string; path: string }[], got: { key: string; failed?: boolean }[]): void {
+  const by = new Map(got.map((g) => [g.key, g]));
+  for (const a of asked) if (!by.get(a.key) || by.get(a.key)!.failed) into.add(a.path);
+}
+
+const N = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** the checks that come from the issues and the page (the video one is async: `videoCheckEntry`) */
+function buildChecks(i: {
+  project: Project;
+  dir: string;
+  lint?: LintOptions;
+  staticIssues: LintIssue[];
+  finalIssues: LintIssue[];
+  /** html layers the page could not measure; undefined: the project has no html layer */
+  html?: number;
+  uniform: boolean;
+  /** true: ran; a string: the analysis threw; undefined: not asked */
+  pixels?: boolean | string;
+}): ReviewCheck[] {
+  const out: ReviewCheck[] = [];
+  const count = (list: LintIssue[], s: LintIssue['severity']) => list.filter((x) => x.severity === s).length;
+  const summary = (list: LintIssue[]) =>
+    [count(list, 'error') && N(count(list, 'error'), 'erro', 'erros'), count(list, 'warn') && N(count(list, 'warn'), 'aviso', 'avisos')].filter(Boolean).join(', ');
+  // the spec has its own checks (one per item): its warnings do not count twice
+  const bad = i.staticIssues.filter((x) => x.severity !== 'info' && !(x.rule === 'motion-spec' && x.severity === 'warn'));
+  out.push(bad.length ? { name: 'lint', state: 'fail', detail: summary(bad) } : { name: 'lint', state: 'pass' });
+  out.push(...motionSpecChecks(i.project, i.dir, i.lint));
+  const drawn = i.finalIssues.filter((x) => x.rule === 'layer-error');
+  out.push(drawn.length ? { name: 'desenho', state: 'fail', detail: N(drawn.length, 'camada não foi desenhada', 'camadas não foram desenhadas') } : { name: 'desenho', state: 'pass' });
+  if (i.html !== undefined) {
+    const found = i.finalIssues.filter((x) => (x.rule === 'html-overflow' || x.rule === 'text-crossfade') && x.severity !== 'info');
+    if (found.length) out.push({ name: 'html', state: 'fail', detail: N(found.length, 'problema', 'problemas') });
+    else if (i.html) out.push({ name: 'html', state: 'unverified', detail: i.html === 1 ? '1 camada html não pôde ser medida' : `${i.html} camadas html não puderam ser medidas` });
+    else out.push({ name: 'html', state: 'pass' });
+  }
+  if (i.uniform) {
+    const holes = i.finalIssues.filter((x) => x.rule === 'uniform-frame' && x.severity !== 'info');
+    out.push(holes.length ? { name: 'quadro uniforme', state: 'fail', detail: N(holes.length, 'trecho', 'trechos') } : { name: 'quadro uniforme', state: 'pass' });
+  } else out.push({ name: 'quadro uniforme', state: 'unverified', detail: 'a página não mediu os quadros da folha' });
+  if (i.pixels !== undefined) {
+    if (typeof i.pixels === 'string') out.push({ name: 'pixels', state: 'unverified', detail: i.pixels });
+    else {
+      const px = i.finalIssues.filter((x) => x.rule.startsWith('pixel-') && x.severity !== 'info');
+      out.push(px.length ? { name: 'pixels', state: 'fail', detail: summary(px) } : { name: 'pixels', state: 'pass' });
+    }
+  }
+  return out;
+}
+
+/** every item of `motion-spec.json` (or of `lint.spec`) as a check; an unreadable file is one failure */
+export function motionSpecChecks(project: Project, dir: string, o?: Pick<LintOptions, 'rules' | 'spec' | 'thresholds'>): ReviewCheck[] {
+  if (o?.rules?.['motion-spec'] === false) return [];
+  let spec = o?.spec;
+  if (spec === undefined) {
+    const file = path.join(dir, 'motion-spec.json');
+    if (!fs.existsSync(file)) return [];
+    const bad = (why: string): ReviewCheck[] => [{ name: 'motion-spec', state: 'fail', detail: `motion-spec.json inválido: ${why}` }];
+    let json: unknown;
+    try {
+      json = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+    } catch (e) {
+      return bad(`JSON malformado (${e instanceof Error ? e.message : String(e)})`);
+    }
+    const parsed = parseMotionSpec(json);
+    if ('error' in parsed) return bad(parsed.error);
+    spec = parsed.spec;
+  }
+  if (!spec?.checks.length) return [];
+  return checkMotionSpec(project, spec, o?.thresholds).map((r) => ({ name: `motion-spec "${r.id}"`, state: r.state, detail: r.detail }));
+}
+
+/**
+ * Thumbnails of the sheet that came out one flat colour: far from a cut (±0,2 s) and from the start it is a hole or a
+ * coverage peak (warn); next to one it is usually the transition's backdrop or a fade-in (info). One issue per colour
+ * and place.
+ */
+export function uniformIssues(project: Project, uniform: { time: number; color: string }[]): LintIssue[] {
+  const cuts = project.scenes.map((s) => s.start);
+  const groups = new Map<string, { near: boolean; color: string; times: number[] }>();
+  for (const u of uniform) {
+    const near = cuts.some((c) => Math.abs(u.time - c) <= 0.2 + 1e-9);
+    const g = groups.get(`${near}|${u.color}`) ?? { near, color: u.color, times: [] };
+    g.times.push(u.time);
+    groups.set(`${near}|${u.color}`, g);
+  }
+  return [...groups.values()].map((g) => {
+    const t0 = g.times[0];
+    const si = Math.max(0, project.scenes.findLastIndex((s) => s.start <= t0 + 1e-6));
+    const shown = g.times.slice(0, 6).map((t) => t.toFixed(2)).join(', ') + (g.times.length > 6 ? ` (+${g.times.length - 6})` : '');
+    return {
+      rule: 'uniform-frame' as const, severity: g.near ? ('info' as const) : ('warn' as const), path: `scenes[${si}]`, time: t0,
+      message: g.near
+        ? `quadro quase uniforme (${g.color}) em ${shown} s, junto de um corte ou do início: costuma ser o fundo da transição ou um fade`
+        : `quadro quase uniforme (${g.color}) em ${shown} s: buraco ou pico de cobertura?`,
+      fix: g.near
+        ? 'Confira a tira em volta do corte (render_stills com cuts: true); se o vazio dura mais que a transição, traga conteúdo para esse instante.'
+        : 'Confira a folha nesse instante; se for buraco, traga conteúdo (camada, movimento ou fundo) para ele; se for o fundo de propósito, deixe.',
+    };
+  });
+}
+
+/** the exported MP4 (`exports/<nome>.mp4`): absent or older than the project it does not run; else video_check */
+export async function videoCheckEntry(dir: string): Promise<ReviewCheck> {
+  const name = 'vídeo';
+  const rel = `exports/${path.basename(dir).replace(/\.motion$/, '')}.mp4`;
+  const file = path.join(dir, rel);
+  let mtime: number;
+  try {
+    mtime = fs.statSync(file).mtimeMs;
+  } catch {
+    return { name, state: 'unverified', detail: 'sem MP4: render_video' };
+  }
+  try {
+    if (mtime < fs.statSync(path.join(dir, 'project.json')).mtimeMs) return { name, state: 'unverified', detail: `${rel} é mais velho que o projeto: render_video` };
+  } catch {
+    /* sem project.json legível: o review já teria falhado */
+  }
+  try {
+    const { checkVideo } = await import('./videoCheck');
+    const r = await checkVideo(file, { dir });
+    const fixes = r.events.filter((e) => e.tier === 'fix').length;
+    const notes = r.events.filter((e) => e.tier === 'note').length;
+    if (r.tier === 'fix') return { name, state: 'fail', detail: `${rel}: ${N(fixes, 'item a corrigir', 'itens a corrigir')}${notes ? `, ${N(notes, 'nota', 'notas')}` : ''}; rode video_check para ver` };
+    return { name, state: 'pass', detail: `${rel}: ${notes ? N(notes, 'nota', 'notas') : 'OK'}` };
+  } catch (e) {
+    return { name, state: 'unverified', detail: `video_check não rodou (${(e as Error).message.split('\n')[0]})` };
+  }
 }
 
 /** an html layer's props at one moment, to be measured on the render page */
@@ -486,11 +663,25 @@ export function layerErrorIssues(project: Project, failed: { id: string; message
 }
 
 /** Issues first (worst first, with times), then where the sheet is — the text both the CLI and MCP print. */
-export function formatReview(r: ReviewResult, sheetWhere?: string, all = false): string {
+export function formatReview(r: ReviewResult, sheetWhere?: string, all = false, group?: Project): string {
   if (r.invalid.length) return `INVÁLIDO — corrija antes de revisar:\n${formatIssues(r.invalid)}`;
-  const lines = [formatLint(r.issues, all)];
+  const lines = [group ? formatLintGrouped(group, r.issues, r.memory ?? null, all) : formatLint(r.issues, all)];
   if (r.sheet) lines.push(`\nFolha de contato: ${r.times.length} frames (${r.times.map((t) => t.toFixed(2)).join(', ')})${sheetWhere ? `\n${sheetWhere}` : ''}`);
   if (r.critique) lines.push(formatCritique(r.critique));
   lines.push(`revisão em ${r.seconds.toFixed(1)} s`);
+  // o que o texto de hoje não dizia: o que rodou, o que não, e o que mudou desde a última checagem
+  const failed = (r.checks ?? []).filter((c) => c.state === 'fail');
+  if (failed.length) lines.push(`Falharam: ${failed.map((c) => (c.detail ? `${c.name} (${c.detail})` : c.name)).join(', ')}`);
+  if (r.checks?.length) lines.push(formatChecks(r.checks));
+  if (r.memory) lines.push(formatLintDelta(r.memory));
   return lines.join('\n');
+}
+
+/** `Checagens: 6 passaram, 1 falhou, 2 não rodaram — vídeo (sem MP4: render_video), …` (só as que não rodaram vêm depois do traço) */
+export function formatChecks(checks: ReviewCheck[]): string {
+  const n = (s: CheckState) => checks.filter((c) => c.state === s).length;
+  const [p, f, u] = [n('pass'), n('fail'), n('unverified')];
+  const head = `Checagens: ${p} ${p === 1 ? 'passou' : 'passaram'}, ${f} ${f === 1 ? 'falhou' : 'falharam'}, ${u} ${u === 1 ? 'não rodou' : 'não rodaram'}`;
+  const not = checks.filter((c) => c.state === 'unverified').map((c) => (c.detail ? `${c.name} (${c.detail})` : c.name));
+  return not.length ? `${head} — ${not.join(', ')}` : head;
 }

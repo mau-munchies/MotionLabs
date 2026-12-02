@@ -39,3 +39,39 @@ test('stills: a near-uniform frame is reported with its colour; --cuts shoots a 
   expect(out.uniform.map((u: { time: number }) => u.time).every((t: number) => t < 1)).toBe(true);
   expect(out.uniform.length).toBeGreaterThan(0);
 });
+
+test('review: checagens — vídeo não rodou sem MP4 e roda depois do render; item de motion-spec que falha aparece no texto', async () => {
+  test.setTimeout(300_000);
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'motionlabs-checks-')), 'c.motion');
+  writeProject(
+    dir,
+    project({
+      name: 'c',
+      width: 320,
+      height: 180,
+      fps: 15,
+      background: '#0f1115',
+      scenes: [scene('a', 2, [layer.rect({ name: 'Logo', x: 160, y: 90, width: 120, height: 80, color: '#ff5a36', start: 1.5, duration: 0.5 }), layer.text('Oi', { name: 'Titulo', x: 160, y: 40, size: 28 })])],
+    }),
+  );
+  fs.writeFileSync(path.join(dir, 'motion-spec.json'), JSON.stringify({ checks: [{ id: 'logo-cedo', appearsBy: { layer: 'Logo', t: 0.5 } }] }));
+
+  const review = () => JSON.parse(execFileSync(process.execPath, [BIN, 'review', dir, path.join(path.dirname(dir), 'r.png'), '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 220_000 }));
+  const human = () => execFileSync(process.execPath, [BIN, 'review', dir, path.join(path.dirname(dir), 'r.png')], { cwd: ROOT, encoding: 'utf8', timeout: 220_000 });
+  const stateOf = (r: { checks: { name: string; state: string }[] }, name: string) => r.checks.find((c) => c.name === name)?.state;
+
+  const before = review();
+  expect(before.checks.find((c: { name: string }) => c.name === 'vídeo')).toMatchObject({ state: 'unverified', detail: 'sem MP4: render_video' });
+  expect(stateOf(before, 'motion-spec "logo-cedo"')).toBe('fail');
+  expect(stateOf(before, 'desenho')).toBe('pass');
+  expect(before.memory.previous).toBeDefined();
+
+  const text = human();
+  expect(text).toContain('motion-spec "logo-cedo"');
+  expect(text).toMatch(/Checagens: \d+ passa\w+, \d+ falha\w+, 1 não rodou — vídeo \(sem MP4: render_video\)/);
+  expect(text).toContain('Desde a última checagem');
+
+  execFileSync(process.execPath, [BIN, 'render', dir, '--no-check'], { cwd: ROOT, encoding: 'utf8', timeout: 220_000 });
+  const after = review();
+  expect(['pass', 'fail']).toContain(stateOf(after, 'vídeo'));
+});

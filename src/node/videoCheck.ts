@@ -494,19 +494,40 @@ export async function checkVideo(file: string, o: { dir?: string; start?: number
 
 const TIER_LABEL: Record<Tier, string> = { ok: 'OK', note: 'NOTE', fix: 'FIX' };
 
-/** o relatório que o agente (ou a pessoa) lê */
-export function formatVideoCheck(r: VideoCheckResult): string {
+/** a primeira linha: veredito, contagem por severidade, duração */
+function verdictLine(r: VideoCheckResult): string {
   const fixes = r.events.filter((e) => e.tier === 'fix').length;
   const notes = r.events.filter((e) => e.tier === 'note').length;
   const counts: string[] = [];
   if (fixes) counts.push(`${fixes} a corrigir`);
   if (notes) counts.push(`${notes} ${notes === 1 ? 'nota' : 'notas'}`);
   if (!counts.length && r.tier !== 'ok') counts.push('MP4 desatualizado');
-  const lines = [`video_check: ${[TIER_LABEL[r.tier], counts.join(', '), `${r.duration.toFixed(1)} s, ${r.frames} quadros em ${r.seconds.toFixed(1)} s`].filter(Boolean).join(' · ')}`];
-  const times = r.events.map((e) => `${e.at.toFixed(2)}${e.end !== undefined ? `–${e.end.toFixed(2)}` : ''}s`);
+  return `video_check: ${[TIER_LABEL[r.tier], counts.join(', '), `${r.duration.toFixed(1)} s, ${r.frames} quadros em ${r.seconds.toFixed(1)} s`].filter(Boolean).join(' · ')}`;
+}
+
+function eventLines(events: VideoEvent[]): string[] {
+  const times = events.map((e) => `${e.at.toFixed(2)}${e.end !== undefined ? `–${e.end.toFixed(2)}` : ''}s`);
   const tw = Math.max(0, ...times.map((t) => t.length));
-  const nw = Math.max(0, ...r.events.map((e) => e.check.length));
-  r.events.forEach((e, i) => lines.push(`${e.tier.padEnd(5)} ${times[i].padEnd(tw)}  ${e.check.padEnd(nw)}  ${e.message} → ${e.fix}`));
+  const nw = Math.max(0, ...events.map((e) => e.check.length));
+  return events.map((e, i) => `${e.tier.padEnd(5)} ${times[i].padEnd(tw)}  ${e.check.padEnd(nw)}  ${e.message} → ${e.fix}`);
+}
+
+/**
+ * A linha que `render_video` e `render` acrescentam: o veredito, a contagem e só os `fix` (até 3). Vídeos bons dão 6–14
+ * notas e listá-las sempre enche a resposta: as notas ficam em número, e `video_check` lista tudo.
+ */
+export function formatVideoCheckBrief(r: VideoCheckResult): string {
+  const fixes = r.events.filter((e) => e.tier === 'fix');
+  const notes = r.events.filter((e) => e.tier === 'note').length;
+  const lines = [verdictLine(r), ...eventLines(fixes.slice(0, 3))];
+  if (fixes.length > 3) lines.push(`+${fixes.length - 3} a corrigir: rode video_check para ver`);
+  if (notes) lines.push(`${notes} ${notes === 1 ? 'nota' : 'notas'}: rode video_check para ver`);
+  return lines.join('\n');
+}
+
+/** o relatório que o agente (ou a pessoa) lê */
+export function formatVideoCheck(r: VideoCheckResult): string {
+  const lines = [verdictLine(r), ...eventLines(r.events)];
   const withEvents = new Set(r.events.map((e) => e.check));
   const ok = r.ran.filter((c) => !withEvents.has(c)).map((c) => (c === 'loudness' && r.loudness?.lufs != null
     ? `loudness (${r.loudness.lufs.toFixed(1)} LUFS · pico ${r.loudness.truePeak === null ? '?' : r.loudness.truePeak.toFixed(1)} dBTP)`

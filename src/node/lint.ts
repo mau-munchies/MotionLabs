@@ -103,6 +103,8 @@ export const LINT_RULES = [
   'camera',
   // v1.4 — what the director asked for (motion-spec.json), checked
   'motion-spec',
+  /** (review) a sheet thumbnail that came out (almost) one flat colour: a hole, or a coverage peak */
+  'uniform-frame',
 ] as const;
 export type LintRule = (typeof LINT_RULES)[number];
 
