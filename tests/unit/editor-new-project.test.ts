@@ -71,7 +71,6 @@ describe('shortcuts: one table for the keys and the panel', () => {
     // ids que a Base declarou para a v1.5; o bloco que tratar um id apaga-o da SUA linha
     const PENDING = new Set<string>([
       // bloco B
-      'tool-range',
       // bloco C
       'palette', 'view-safe-area', 'ask-agent', 'annotate-pin',
       // fim

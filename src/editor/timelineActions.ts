@@ -2,12 +2,12 @@
 import { useEditor } from '../state/store';
 import { EPS, findLayer, sceneIndexAt, uid } from '../model/project';
 import type { Scene } from '../model/schema';
-import { formatSec } from '../model/timeRange';
+import { formatSec, formatSpan } from '../model/timeRange';
 import { transition, type ClipTransition } from '../sdk/edit';
 import { splitAt } from './actions';
 import { addDraft } from './agentRequests';
 import { isBeatMagnetOn } from './BeatLines';
-import { edgeTargets, layersEndingBefore, layersStartingAfter, snapTimeline, type SnapContext } from './timelineMath';
+import { edgeTargets, layersEndingBefore, layersStartingAfter, rangeRequestFields, snapTimeline, type SnapContext } from './timelineMath';
 import { useTimelineTools } from './timelineTools';
 
 const S = () => useEditor.getState();
@@ -107,17 +107,23 @@ export async function askAboutSeam(aId: string, bId: string): Promise<boolean> {
   if (!a || !b) return false;
   const { scene } = a;
   const t = a.layer.start + a.layer.duration;
+  const fields = rangeRequestFields(project, scene.start + Math.max(0, t - SEAM_ASK_SPAN), scene.start + Math.min(scene.duration, t + SEAM_ASK_SPAN));
   return addDraft(
     'range',
-    {
-      from: scene.start + Math.max(0, t - SEAM_ASK_SPAN),
-      to: scene.start + Math.min(scene.duration, t + SEAM_ASK_SPAN),
-      time: scene.start + t,
-      layerIds: [aId, bId],
-      sceneId: scene.id,
-      sceneName: scene.name,
-    },
+    { ...fields, layerIds: [aId, bId], sceneId: scene.id, sceneName: scene.name },
     'Pedir ao agente sobre esta emenda',
     `O que fazer na passagem de "${a.layer.name}" para "${b.layer.name}"?`,
   );
+}
+
+/**
+ * Range tool: keeps a "range" draft for the film seconds `[from, to]` (the PNG will show their middle frame) and goes back
+ * to the select tool, also when the dialog is cancelled.
+ */
+export async function askAboutRange(from: number, to: number): Promise<boolean> {
+  try {
+    return await addDraft('range', rangeRequestFields(S().project, from, to), 'Pedir ao agente sobre este trecho', `O que mudar de ${formatSpan(from, to)}?`);
+  } finally {
+    useTimelineTools.getState().setTool('select');
+  }
 }

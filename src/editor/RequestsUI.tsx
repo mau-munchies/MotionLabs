@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../state/store';
 import type { QuestionCard } from '../node/questions';
 import type { AgentRequest, RequestKind } from '../node/requests';
+import { formatSpan } from '../model/timeRange';
 import { answerCard, copyForAgent, copyText, dismissCard, finishAnnotation, formatTime, goToAbout, goToRequest, isOpen, MAX_DRAFTS, removeDraft, replyToAgent, sendRequests, updateDraft, useAgentSync, useRequests, VISIBLE_WINDOW, type AnnotateMode, type Draft } from './agentRequests';
 import { Icon, type IconName } from './Icon';
 import { Button } from './ui/Button';
@@ -205,8 +206,9 @@ function QuestionCardView({ card }: { card: QuestionCard }) {
   );
 }
 
-function Meta({ r }: { r: Pick<AgentRequest, 'kind' | 'time' | 'sceneName' | 'layerName'> }) {
-  return <span className="req-meta"><Icon name={KIND_ICON[r.kind]} size={13} />{KIND_LABEL[r.kind]} · {formatTime(r.time)}{r.sceneName ? ` · ${r.sceneName}` : ''}{r.layerName ? ` · ${r.layerName}` : ''}</span>;
+function Meta({ r }: { r: Pick<AgentRequest, 'kind' | 'time' | 'sceneName' | 'layerName' | 'from' | 'to'> }) {
+  const span = r.from !== undefined && r.to !== undefined ? ` · ${formatSpan(r.from, r.to)}` : '';
+  return <span className="req-meta"><Icon name={KIND_ICON[r.kind]} size={13} />{KIND_LABEL[r.kind]} · {formatTime(r.time)}{span}{r.sceneName ? ` · ${r.sceneName}` : ''}{r.layerName ? ` · ${r.layerName}` : ''}</span>;
 }
 
 function DraftRow({ d, n }: { d: Draft; n: number }) {

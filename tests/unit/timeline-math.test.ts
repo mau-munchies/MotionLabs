@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  edgeTargets, findSeams, layersEndingBefore, layersStartingAfter, peakSlice, waveformColumns, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
+  edgeTargets, findSeams, layersEndingBefore, layersStartingAfter, peakSlice, rangeFromDrag, rangeRequestFields, waveformColumns, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
 } from '../../src/editor/timelineMath';
 import { bladeCut } from '../../src/editor/timelineActions';
 import { normalizeProject } from '../../src/model/project';
@@ -89,5 +89,21 @@ describe('timeline math', () => {
     expect(waveformColumns(1800, 2000, 180, 3)).toBe(34);
     expect(waveformColumns(0, 2000, 180, 3)).toBe(1);
     expect(waveformColumns(500, 0, 180, 3)).toBe(1);
+  });
+
+  it('arrasto vira trecho: ordena, recorta e ignora toque curto', () => {
+    expect(rangeFromDrag(2, 1, 4, 30)).toEqual({ from: 1, to: 2 });
+    expect(rangeFromDrag(3.5, 5, 4, 30)).toEqual({ from: 3.5, to: 4 });
+    expect(rangeFromDrag(-1, 0.5, 4, 30)).toEqual({ from: 0, to: 0.5 });
+    expect(rangeFromDrag(1, 1.05, 4, 30)).toBeNull();
+  });
+
+  it('campos do pedido de trecho em segundos do filme, com duas cenas', () => {
+    const p = project({ name: 'z', width: 640, height: 360, scenes: [
+      scene('Abre', 2, [layer.rect({ id: 'x', name: 'X', width: 10, height: 10 })]),
+      scene('Meio', 4, [layer.rect({ id: 'bg', name: 'Fundo', width: 10, height: 10 }), layer.rect({ id: 'box', name: 'Caixa', start: 1, duration: 2, width: 10, height: 10 })]),
+    ] });
+    normalizeProject(p);
+    expect(rangeRequestFields(p, 1.5, 2.5)).toEqual({ from: 1.5, to: 2.5, time: 2, layerIds: ['x', 'bg'], sceneId: p.scenes[1].id, sceneName: 'Meio' });
   });
 });

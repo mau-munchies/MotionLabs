@@ -2,8 +2,9 @@
  * Pure timeline math (seconds): magnet snapping (clip edges, scene edges, playhead, beats), "select by playhead"
  * helpers and zoom-to-selection. No React, no store: Timeline.tsx feeds it the context.
  */
-import { EPS, findLayer } from '../model/project';
+import { EPS, findLayer, sceneIndexAt } from '../model/project';
 import type { Project, Scene } from '../model/schema';
+import { timelineQuery } from '../model/timelineQuery';
 
 export interface SnapContext {
   fps: number;
@@ -168,4 +169,24 @@ export function videoThumbIndices(
     if (v.loop && v.assetDuration > 0) src %= v.assetDuration;
     return Math.max(0, Math.min(last, Math.floor(src * v.fps + 1e-6)));
   });
+}
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** film-time range of a ruler drag from `t0` to `t1`: ordered, clipped to `[0, total]`, 3 places; null under 2 frames (a tap) */
+export function rangeFromDrag(t0: number, t1: number, total: number, fps: number): { from: number; to: number } | null {
+  const from = Math.max(0, Math.min(t0, t1));
+  const to = Math.min(total, Math.max(t0, t1));
+  return to - from + EPS < 2 / fps ? null : { from: r3(from), to: r3(to) };
+}
+
+/**
+ * Fields of a "range" request for film seconds `[from, to]`: `time` is the middle (the frame the PNG shows), `layerIds` the
+ * layers visible anywhere inside (unique, in the order of the hits), the scene is the one at the middle.
+ */
+export function rangeRequestFields(project: Project, from: number, to: number): { from: number; to: number; time: number; layerIds: string[]; sceneId?: string; sceneName?: string } {
+  const time = r3((from + to) / 2);
+  const hits = timelineQuery(project, { from: from + 0.001, to: Math.max(from + 0.001, to - 0.001) });
+  const scene = project.scenes[sceneIndexAt(project, time)];
+  return { from, to, time, layerIds: [...new Set(hits.map((h) => h.layerId))], sceneId: scene?.id, sceneName: scene?.name };
 }

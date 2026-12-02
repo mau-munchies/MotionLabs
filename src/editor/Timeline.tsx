@@ -7,6 +7,7 @@ import { useEditor } from '../state/store';
 import { Icon } from './Icon';
 import { ClipHoverBar } from './ClipHoverBar';
 import { ClipThumbs } from './ClipThumbs';
+import { RangeDraftBands, RangeRulerOverlay } from './RangeTool';
 import { SeamBadges } from './SeamBadges';
 import { TimelineTools, useZoomToSelection } from './TimelineToolbar';
 import { bladeAt, snapContext } from './timelineActions';
@@ -463,6 +464,7 @@ export function Timeline() {
               ))}
               <RulerBeats x={x} pps={pps} total={total} />
               <InOutRulerBand x={x} />
+              <RangeRulerOverlay timeAt={timeFromClientX} pps={pps} />
             </div>
           </div>
 
@@ -651,6 +653,7 @@ export function Timeline() {
 
           <BeatOverlay left={(t) => namesWidth + x(t)} pps={pps} total={total} />
           <InOutOverlay left={(t) => namesWidth + x(t)} />
+          <RangeDraftBands left={(t) => namesWidth + x(t)} />
           <div className="playhead" style={{ left: namesWidth + x(time) }} />
         </div>
       </div>

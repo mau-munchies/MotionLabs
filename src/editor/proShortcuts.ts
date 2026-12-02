@@ -38,6 +38,11 @@ export function runProShortcut(id: string): boolean {
     case 'tool-blade':
       useTimelineTools.getState().setTool('blade');
       return true;
+    case 'tool-range': {
+      const t = useTimelineTools.getState();
+      t.setTool(t.tool === 'range' ? 'select' : 'range');
+      return true;
+    }
     case 'tool-snap':
       useTimelineTools.getState().toggleMagnet();
       return true;

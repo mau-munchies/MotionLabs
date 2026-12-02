@@ -331,6 +331,11 @@ code { user-select: text; overflow-wrap: anywhere; }
 .inout-clear:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 /* trecho marcado (I/O): faixa na régua e bordas que descem pela linha do tempo */
 .io-band { position: absolute; bottom: 0; height: 6px; background: var(--accent); border-radius: 2px 2px 0 0; pointer-events: none; }
+.tl-range-hit { position: absolute; inset: 0; z-index: 3; cursor: col-resize; }
+.tl-range { position: absolute; top: 0; bottom: 0; z-index: 1; pointer-events: none; box-sizing: border-box; border-left: 2px dashed var(--warn); border-right: 2px dashed var(--warn); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn) 22%, transparent) 0 4px, transparent 4px 9px); }
+.tl-range b { position: absolute; top: 2px; left: 2px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; display: grid; place-items: center; font-size: 10px; font-weight: 700; line-height: 1; color: var(--surface); background: var(--warn); border-radius: 99px; }
+.tl-range.live { top: 0; bottom: 0; background-color: color-mix(in srgb, var(--warn) 14%, transparent); }
+.tl-range.live span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 0 5px; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--surface); background: var(--warn); border-radius: 99px; }
 .tl-io { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); pointer-events: none; z-index: 1; }
 .timecode .muted { margin-left: 6px; font-weight: 400; font-size: 9px; }
 .playback .status { margin-left: auto; color: var(--muted); font-size: 10px; max-width: 32%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

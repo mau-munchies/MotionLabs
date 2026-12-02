@@ -22,12 +22,13 @@ function useKeyOf(id: string): string {
 /** "Lâmina (B)" tooltip text; the accessible name stays the bare label. */
 const tip = (label: string, key: string, extra = '') => `${label}${key ? ` (${key})` : ''}${extra}`;
 
-/** Timeline toolbar: select (V), blade (B), magnet (N) and "zoom to selection" (Z). */
+/** Timeline toolbar: select (V), blade (B), range request (D), magnet (N) and "zoom to selection" (Z). */
 export function TimelineTools() {
   const tool = useTimelineTools((s) => s.tool);
   const magnet = useTimelineTools((s) => s.magnet);
   const kSelect = useKeyOf('select');
   const kBlade = useKeyOf('tool-blade');
+  const kRange = useKeyOf('tool-range');
   const kSnap = useKeyOf('tool-snap');
   const kZoom = useKeyOf('zoom-selection');
 
@@ -67,6 +68,16 @@ export function TimelineTools() {
           data-testid="tool-blade"
         >
           <Icon name="blade" size={16} />
+        </button>
+        <button
+          className={`icon ${tool === 'range' ? 'on' : ''}`}
+          aria-label={tip('Pedir por trecho', kRange)}
+          title={tip('Pedir por trecho', kRange, ': arraste na régua para marcar um trecho e pedir ao agente; Esc volta')}
+          aria-pressed={tool === 'range'}
+          onClick={() => useTimelineTools.getState().setTool(tool === 'range' ? 'select' : 'range')}
+          data-testid="tool-range"
+        >
+          <Icon name="pin" size={16} />
         </button>
         <button
           className={`icon ${magnet ? 'on' : ''}`}

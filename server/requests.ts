@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Express, NextFunction, Request, Response } from 'express';
+import { formatSpan } from '../src/model/timeRange';
 import { answerQuestion, dismissQuestion, readQuestions } from '../src/node/questions';
 import { addRequests, MAX_REQUESTS, readRequests, replyRequests, requestImagePath, requestProblem, writeSelection, type NewRequest } from '../src/node/requests';
 import { captureFrame, type CaptureOverlay } from './capture';
@@ -80,7 +81,9 @@ export function registerRequestRoutes(app: Express, opts: { baseUrl: () => strin
     // requests.json first (it settles the ids), then one PNG per request, named after its id
     const added = addRequests(dir, items, { images: true });
     for (const [i, r] of added.entries()) {
-      const overlay: CaptureOverlay = { kind: r.kind, shape: r.shape, points: r.points, n: i + 1 };
+      const span = r.from !== undefined && r.to !== undefined ? formatSpan(r.from, r.to) : undefined;
+      const label = r.kind === 'range' ? span : r.kind === 'gap' && span ? `Vão · ${span}` : undefined;
+      const overlay: CaptureOverlay = { kind: r.kind, shape: r.shape, points: r.points, n: i + 1, label };
       const out = requestImagePath(dir, r.id);
       fs.mkdirSync(path.dirname(out), { recursive: true });
       await captureFrame(opts.baseUrl(), req.body.project, dir, r.time, { overlay, outPath: out });
