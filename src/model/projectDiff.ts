@@ -142,13 +142,9 @@ function lineOf(c: LayerChange): string {
 
 export function formatChanges(c: ProjectChanges, max = 12): string {
   const lines = c.layers.slice(0, max).map(lineOf);
+  if (c.settings) lines.push('configurações alteradas');
+  if (c.assets.added.length) lines.push(`assets adicionados: ${c.assets.added.join(', ')}`);
+  if (c.assets.removed.length) lines.push(`assets removidos: ${c.assets.removed.join(', ')}`);
   if (c.layers.length > max) lines.push(`… e mais ${c.layers.length - max}`);
-  if (!lines.length) {
-    const extra: string[] = [];
-    if (c.settings) extra.push('configurações alteradas');
-    if (c.assets.added.length) extra.push(`assets adicionados: ${c.assets.added.join(', ')}`);
-    if (c.assets.removed.length) extra.push(`assets removidos: ${c.assets.removed.join(', ')}`);
-    return extra.length ? extra.join('\n') : 'nada mudou';
-  }
-  return lines.join('\n');
+  return lines.length ? lines.join('\n') : 'nada mudou';
 }

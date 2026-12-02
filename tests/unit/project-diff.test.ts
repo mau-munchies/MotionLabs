@@ -54,4 +54,23 @@ describe('diffProjects', () => {
     expect(formatChanges(c)).toBe('cena "Abre" · "Título" (L1): movida, animada\ncena "Abre" · "Fundo" (L2): recolorida');
     expect(formatChanges(c, 1)).toBe('cena "Abre" · "Título" (L1): movida, animada\n… e mais 1');
   });
+  it('formatChanges: settings e assets sempre aparecem, antes do "… e mais N"', () => {
+    const a = base(); const b = { ...base(), settings: { fps: 60 }, assets: [{ id: 'a2' }] };
+    b.scenes[0].layers[0].props.text = 'Olá'; b.scenes[0].layers[1].props.fill = '#111';
+    const c = diffProjects(a, b);
+    expect(formatChanges(c).split('\n')).toEqual([
+      'cena "Abre" · "Título" (L1): texto alterado',
+      'cena "Abre" · "Fundo" (L2): recolorida',
+      'configurações alteradas',
+      'assets adicionados: a2',
+      'assets removidos: a1',
+    ]);
+    expect(formatChanges(c, 1).split('\n')).toEqual([
+      'cena "Abre" · "Título" (L1): texto alterado',
+      'configurações alteradas',
+      'assets adicionados: a2',
+      'assets removidos: a1',
+      '… e mais 1',
+    ]);
+  });
 });
