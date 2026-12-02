@@ -4,13 +4,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { resetSharedEnvelopeState } from '../../mcp/envelope';
+import { startOrJoin } from '../../mcp/renderJobs';
 import { buildMcpServer } from '../../mcp/server';
 import { createProject, readProject } from '../../src/node';
 import { listHistory } from '../../src/node/history';
 import { addRequests, markRequestsDone, readRequests } from '../../src/node/requests';
 
 const roots: string[] = [];
+beforeEach(() => resetSharedEnvelopeState());
 afterEach(() => {
   for (const d of roots.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -148,5 +151,58 @@ describe('envelope do MCP', () => {
     } finally {
       await close();
     }
+  });
+  // o MCP por HTTP cria um servidor por requisição (mcp/http.ts): o estado tem de sobreviver a ele
+  describe('modo HTTP: um servidor por requisição', () => {
+    it('a 2ª falha idêntica avisa mesmo em servidores diferentes', async () => {
+      const { root, dir, close } = await setup(true);
+      await close();
+      const args = { dir, id: 'receita-que-nao-existe' };
+      const req1 = await connect({ root });
+      const first = await req1.call('motion_apply', args);
+      await req1.close();
+      const req2 = await connect({ root });
+      const second = await req2.call('motion_apply', args);
+      await req2.close();
+      expect(first.text).not.toContain('2ª falha idêntica');
+      expect(second.text).toContain('Esta é a 2ª falha idêntica');
+    });
+
+    it('"Há N pedido(s) novo(s)" sai uma vez por mudança na contagem, não a cada requisição', async () => {
+      const { root, dir, close } = await setup(true);
+      await close();
+      addRequests(dir, [{ kind: 'point', text: 'mais rápido', time: 1, points: [[0.5, 0.5]] }]);
+      const texts: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const c = await connect({ root });
+        texts.push((await c.call('project_lint', { dir })).text);
+        await c.close();
+      }
+      expect(texts[0]).toContain('Há 1 pedido(s) novo(s)');
+      expect(texts[1]).not.toContain('pedido(s) novo(s)');
+      expect(texts[2]).not.toContain('pedido(s) novo(s)');
+    });
+
+    it('render_wait depois do fim não roda o video_check de novo (a linha mora no ticket)', async () => {
+      const { root, dir, close } = await setup(true);
+      await close();
+      const outPath = path.join(dir, 'exports', 'p.mp4');
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, 'x');
+      const { ticket } = startOrJoin(`teste-http|${outPath}`, outPath, async () => ({ outPath, frames: 2, durationSec: 1, width: 2, height: 2, seconds: 0, warnings: [], reused: 0, sourceFrames: 2 }));
+      ticket.info = { abs: dir, format: 'mp4', check: true, draft: false };
+      await ticket.done;
+      const a = await connect({ root });
+      const first = await a.call('render_wait', { job: ticket.id });
+      await a.close();
+      expect(first.text).toContain('video_check');
+      expect(ticket.checkLine).toBeDefined();
+      // se a linha tivesse de ser recalculada, o servidor da próxima requisição não a reproduziria
+      ticket.checkLine = '\nvideo_check: linha do ticket';
+      const b = await connect({ root });
+      const second = await b.call('render_wait', { job: ticket.id });
+      await b.close();
+      expect(second.text).toContain('video_check: linha do ticket');
+    });
   });
 });

@@ -140,7 +140,8 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
   // fora e limpa também as linhas novas.
   {
     type Register = (name: string, config: unknown, handler: (...a: unknown[]) => unknown) => unknown;
-    const envelope = createEnvelope({ place });
+    // por HTTP há um servidor por requisição: o estado do envelope (falha repetida, pedidos já anunciados) fica por raiz
+    const envelope = createEnvelope({ place, ...(root ? { scope: `http:${root}` } : {}) });
     const inner = server.registerTool.bind(server) as unknown as Register;
     (server as unknown as { registerTool: Register }).registerTool = (name, config, handler) => inner(name, config, envelope.wrap(name, handler));
   }
@@ -1158,7 +1159,6 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       }),
   );
 
-  const checkedLines = new WeakMap<RenderTicket, string>();
   /** O que a resposta de um job precisa lembrar de quem o iniciou. */
   type RenderJobInfo = { abs: string; format: ExportFormat; check: boolean; draft: boolean };
 
@@ -1185,8 +1185,9 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
     if (format === 'mp4' && info.check) {
       if (info.draft) checked = '\nvideo_check: pulado no rascunho';
       else {
-        // quem consulta o mesmo job de novo (render_wait depois do fim) não refaz a conferência
-        const memo = checkedLines.get(ticket);
+        // quem consulta o mesmo job de novo (render_wait depois do fim) não refaz a conferência; a linha mora no ticket
+        // (do módulo), que sobrevive ao servidor por requisição do modo HTTP
+        const memo = ticket.checkLine;
         if (memo !== undefined) checked = memo;
         else {
           try {
@@ -1194,7 +1195,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
           } catch (e) {
             checked = `\nvideo_check: não rodou (${(e as Error).message.split('\n')[0]})`;
           }
-          checkedLines.set(ticket, checked);
+          ticket.checkLine = checked;
         }
       }
     }

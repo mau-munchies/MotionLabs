@@ -20,6 +20,16 @@
 - Guia (`studio-agente`, `projeto`) e agente montador atualizados; as instruções do MCP pedem `baseVersion` em toda gravação.
 - Teste da CLI (`--base-version` velha) não depende mais do aviso "recompilando a CLI".
 
+### Revisão final da 1.4
+- **Um só critério de "export em dia":** `isExportCurrent` (impressão digital do render; só sem meta vale a data do arquivo) é usado por
+  `render_video`, `project_review` e `video_check`; regravar o `project.json` com o mesmo conteúdo não manda mais re-renderizar.
+- **`film-silent` é `info`** (overlay, GIF e PNG não levam trilha): não tira mais o `ready` do crítico nem reprova o `lint` do review.
+- **Plugin:** a skill e o montador perguntam à pessoa na conversa (o plugin não tem Studio, então `ask_user` não chega a ninguém);
+  a marca do build fica no `.gitignore` do pacote e o build avisa quando o `.git` do pacote já tem commits.
+- **MCP por HTTP:** o estado do envelope (2ª falha idêntica, pedidos já anunciados) e a linha do `video_check` (no ticket do job)
+  sobrevivem ao servidor-por-requisição.
+- Dica de ffmpeg do `encoder_missing` por sistema; o aviso de direção no review aponta `project_review`.
+
 ### Plugin do Claude Code
 - **Pacote do plugin** (`npm run plugin:build -- --out <pasta>`): marketplace + plugin com o MCP, a skill `motionlabs-video` e os
   agentes diretor, montador e crítico, sem código-fonte (CLI, página de render e runner de procedurais já compilados; o

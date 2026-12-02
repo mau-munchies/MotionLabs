@@ -51,7 +51,7 @@ export function classifyRenderFailure(e: { message: string; code?: string; log?:
   }
   if (has(/ffmpeg não foi encontrado/)) return make('ffmpeg_missing', firstLine(msg), installHint('ffmpeg'));
   if (has(/Unknown encoder|Encoder .* not found/i)) {
-    return make('encoder_missing', 'o ffmpeg instalado não tem o codificador deste formato', 'instale o ffmpeg completo (winget install --id Gyan.FFmpeg) ou exporte em mp4');
+    return make('encoder_missing', 'o ffmpeg instalado não tem o codificador deste formato', `instale o ffmpeg completo: ${installHint('ffmpeg')}; ou exporte em mp4`);
   }
   if (has(/não conseguiu ler o áudio/)) {
     return make('bad_audio', firstLine(msg), 'reimporte esse áudio (asset_import) ou tire o clipe de project.audio');

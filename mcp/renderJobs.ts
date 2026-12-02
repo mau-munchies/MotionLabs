@@ -28,6 +28,8 @@ export interface RenderTicket {
   finishedAt?: number;
   /** o que quem iniciou quer lembrar para os textos de quem consulta depois (formato, check…) */
   info?: unknown;
+  /** a linha do video_check já calculada para este job (render_wait depois do fim não roda o ffmpeg de novo) */
+  checkLine?: string;
 }
 
 export class RenderBusyError extends Error {

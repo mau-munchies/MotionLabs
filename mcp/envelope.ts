@@ -2,7 +2,9 @@
 //  - gravação: ponto de restauração antes + linha "Desfazer: ..." se algo mudou;
 //  - 2ª falha idêntica seguida: um aviso para o agente mudar de abordagem;
 //  - pedidos novos da pessoa no Studio: um aviso por mudança na contagem de pendentes.
-// O estado (última falha, último aviso por pasta) vive na instância criada por createEnvelope — uma por buildMcpServer.
+// O estado (última falha, último aviso por pasta) vive na instância criada por createEnvelope — uma por buildMcpServer —,
+// salvo com `scope`: o MCP por HTTP cria um servidor por requisição, então o estado fica num mapa do módulo, por escopo
+// (raiz + sessão), e o aviso de 2ª falha e a contagem de pedidos anunciados valem entre requisições.
 import path from 'node:path';
 import { annotateEntry, dropIfUnchanged, snapshotBeforeWrite } from '../src/node/history';
 import { readRequests } from '../src/node/requests';
@@ -35,12 +37,37 @@ function appendLine(r: Reply, line: string) {
 
 const textOf = (r: Reply) => (r?.content ?? []).map((c) => (c.type === 'text' ? c.text ?? '' : '')).join('\n');
 
-export function createEnvelope(opts: { place: (abs: string) => string }): { wrap(name: string, handler: Handler): Handler } {
-  const { place } = opts;
+interface EnvelopeState {
   /** última falha (chave) e quantas vezes seguidas se repetiu */
-  let lastFailure: { key: string; count: number } | null = null;
+  lastFailure: { key: string; count: number } | null;
   /** quantos pedidos pendentes já foram anunciados, por pasta */
-  const announced = new Map<string, number>();
+  announced: Map<string, number>;
+}
+
+/** estado compartilhado entre instâncias que dizem o mesmo `scope` (HTTP: um servidor por requisição) */
+const SHARED = new Map<string, EnvelopeState>();
+const MAX_SHARED = 200;
+
+function stateFor(scope: string | undefined): EnvelopeState {
+  if (scope === undefined) return { lastFailure: null, announced: new Map() };
+  let s = SHARED.get(scope);
+  if (!s) {
+    if (SHARED.size >= MAX_SHARED) SHARED.delete(SHARED.keys().next().value as string);
+    s = { lastFailure: null, announced: new Map() };
+    SHARED.set(scope, s);
+  }
+  return s;
+}
+
+/** só para testes: esquece o estado compartilhado */
+export function resetSharedEnvelopeState() {
+  SHARED.clear();
+}
+
+export function createEnvelope(opts: { place: (abs: string) => string; scope?: string }): { wrap(name: string, handler: Handler): Handler } {
+  const { place } = opts;
+  const state = stateFor(opts.scope);
+  const { announced } = state;
 
   const pending = (dir: string): number => {
     try {
@@ -81,11 +108,12 @@ export function createEnvelope(opts: { place: (abs: string) => string }): { wrap
         } catch {
           key = `${name}\n${textOf(r)}`;
         }
-        lastFailure = lastFailure?.key === key ? { key, count: lastFailure.count + 1 } : { key, count: 1 };
-        if (lastFailure.count === 2) appendLine(r, REPEAT_WARNING);
+        const prev = state.lastFailure;
+        state.lastFailure = prev?.key === key ? { key, count: prev.count + 1 } : { key, count: 1 };
+        if (state.lastFailure.count === 2) appendLine(r, REPEAT_WARNING);
       } else if (writes && undo) {
         // uma gravação que mudou o projeto pode ter corrigido a causa: a sequência recomeça
-        lastFailure = null;
+        state.lastFailure = null;
       }
 
       // pedidos novos da pessoa no Studio (editor_requests é quem os lê: não se avisa dentro dele)

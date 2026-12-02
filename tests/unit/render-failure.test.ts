@@ -23,6 +23,7 @@ describe('falhas de render classificadas', () => {
     expect(classifyRenderFailure({ message: "EPERM: operation not permitted, rename 'a.partial.mp4' -> 'a.mp4'", code: 'EPERM' }).code).toBe('file_locked');
     expect(classifyRenderFailure({ message: 'EACCES: permission denied, mkdir', code: 'EACCES' }).code).toBe('no_permission');
     expect(classifyRenderFailure({ message: 'ffmpeg falhou (código 1): x', log: 'Unknown encoder libx264' }).code).toBe('encoder_missing');
+    expect(classifyRenderFailure({ message: 'ffmpeg falhou (código 1): x', log: 'Unknown encoder libx264' }).action).toContain(installHint('ffmpeg'));
     expect(classifyRenderFailure({ message: 'ffmpeg não conseguiu ler o áudio voz.wav: ...' }).code).toBe('bad_audio');
     const u = classifyRenderFailure({ message: 'algo estranho\nlinha 2' });
     expect(u).toMatchObject({ code: 'unknown', phrase: 'o render falhou: algo estranho' });

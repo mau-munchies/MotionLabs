@@ -187,5 +187,5 @@ export function directionSummary(dir: string): string {
   const issues = checkDirection(root);
   if (!issues.length) return '\nDireção: em dia (STORYLINES.md, SPEC.md).';
   const top = issues.slice(0, 3).map((i) => `${where(i)} ${i.message}`).join('; ');
-  return `\nDireção: ${issues.length} ponto(s) — ${top} (motionlabs direction na pasta)`;
+  return `\nDireção: ${issues.length} ponto(s) — ${top}; rode \`project_review\` (ou \`motionlabs direction\`)`;
 }
