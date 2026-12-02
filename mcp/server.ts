@@ -97,6 +97,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         'Motionlabs cria vídeos de motion design a partir de um project.json. Leia motion_guide antes do primeiro vídeo. ' +
         'Fluxo: project_create → asset_import → project_write (projeto inteiro) → project_lint (corrija os avisos) → ' +
         'render_stills (revise as imagens e corrija) → render_video. ' +
+        'Grave sempre com baseVersion (versão do project_read). ' +
         'Antes de animar à mão, procure uma receita pronta: motion_catalog_search → motion_apply.',
     },
   );

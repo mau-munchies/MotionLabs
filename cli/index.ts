@@ -17,6 +17,7 @@ import {
 } from '../src/node/io';
 import { ComponentDefSchema } from '../src/model/schema';
 import { refusalFromError } from '../mcp/reply';
+import { projectVersion } from '../src/node/projectVersion';
 // the render engine (Playwright + server) is imported only by the commands that render: the rest start in a fraction
 import { engineWork, stopEngineIfLoaded } from '../src/node/engineState';
 import { analyzeAsset } from '../src/audio/decode';
@@ -44,7 +45,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   selection <pasta>              o que o humano tem selecionado agora no Studio (cena, tempo, camadas)
   timeline <pasta>               o que está na tela: --at <t> ou --from <t> --to <t> (tempos do FILME) · --layer <id|nome>
                                  cada linha traz o tempo do filme, a cena + deslocamento local, o que anima e scenes[i].layers[j]
-  info <pasta>                   resumo: cenas, duração, assets (ids)
+  info <pasta>                   resumo: cenas, duração, assets (ids) e a versão do projeto (para --base-version)
   assets <pasta> <arquivos...>   importa imagens/SVG/fontes/áudio/vídeo, LUTs .cube e modelos 3D (.glb, .obj+.mtl); imprime os ids
       --family <nome> --weight <n>   (fontes)
   audio analyze <pasta> [asset]  BPM, 1º tempo e envelope de volume do áudio (grava <arquivo>.analysis.json)
@@ -401,7 +402,7 @@ async function main() {
         throw new Error(`project.json inválido (JSON): ${(e as Error).message}`);
       }
       const r = validateProject(data);
-      if (r.ok) out(json, `OK — ${describeProject(r.project)}`, { ok: true });
+      if (r.ok) out(json, `OK — ${describeProject(r.project)}\nversão: ${projectVersion(dir)} (passe --base-version ao gravar)`, { ok: true });
       else {
         out(json, `INVÁLIDO (${file}):\n${formatIssues(r.issues)}`, { ok: false, issues: r.issues });
         process.exitCode = 1;
@@ -673,8 +674,9 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
     }
 
     case 'info': {
-      const project = readProject(need(0, 'a pasta do projeto'));
-      out(json, describeProject(project), project);
+      const infoDir = need(0, 'a pasta do projeto');
+      const project = readProject(infoDir);
+      out(json, `${describeProject(project)}\nversão: ${projectVersion(infoDir)} (passe --base-version ao gravar)`, project);
       return;
     }
 

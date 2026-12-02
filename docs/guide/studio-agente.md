@@ -1,4 +1,4 @@
-# Motionlabs — Studio e agente (recarregar, rodadas, desfazer)
+# Motionlabs — Studio e agente (gravar junto, recarregar, rodadas, desfazer)
 
 > Referência do guia para agentes. O núcleo (`docs/AGENT_GUIDE.md`, `motionlabs guide`, MCP `motion_guide`) traz o
 > fluxo obrigatório, as regras de qualidade e o formato essencial — leia-o antes. Leia esta referência quando um humano estiver com o Studio aberto no mesmo projeto, ou quando precisar voltar uma gravação sua.
@@ -14,6 +14,45 @@
   Por isso: **grave o projeto inteiro de uma vez e avise o humano** em vez de gravar em muitos passos pequenos enquanto ele edita.
 - O menu do projeto tem **Rodadas do agente**: cada gravação sua, com hora e a ferramenta, e o botão
   "Voltar para antes desta rodada".
+
+## Gravar junto com a pessoa (baseVersion, conflito e desfazer)
+
+Quando a pessoa está no Studio, ela e você escrevem o mesmo `project.json`. A versão do projeto é o que evita pisar no
+trabalho dela: **leia, anote a versão, grave devolvendo-a**.
+
+- **Ler a versão:** o `project_read` termina com `versão: <12 caracteres hex>`. As gravações `project_write`, `motion_apply` e
+  `timeline_edit` terminam com `versão: <nova>` — use-a na próxima. Na CLI a versão sai em
+  `motionlabs info <pasta>` e `motionlabs validate <pasta>` (linha `versão: …`); no SDK, `projectVersion(dir)` (`motionlabs/node`).
+- **Gravar com `baseVersion`:** `project_write`, `motion_apply` e `timeline_edit` aceitam `baseVersion` (CLI: `--base-version <v>` em
+  `apply` e `edit`; SDK: `writeProject(dir, project, { baseVersion })`). Se o projeto ainda está nessa versão, grava normalmente.
+  Se a pessoa gravou no meio tempo, **nada é gravado** e vem a recusa:
+
+  ```
+  Recusado (conflict): o projeto mudou desde a versão <v> que você leu (agora <w>) — nada foi gravado
+  O que mudou desde a sua leitura:
+  …camadas e campos alterados…
+  → leia de novo (project_read), preserve o que a pessoa mudou e grave com a versão nova
+  ```
+
+  (`structuredContent` = `{ ok: false, kind: "conflict", reason, hint }`; na CLI, a mesma mensagem no stderr com código de saída 3.)
+  O que fazer: `project_read` de novo, **reaplique a sua mudança por cima do que a pessoa fez** (não grave o projeto antigo inteiro de novo)
+  e grave com a versão nova. Sem `baseVersion` a gravação continua como antes (a última escrita vence).
+- **Outras recusas** têm o mesmo formato `Recusado (<tipo>): motivo` + `→ dica`, com `kind` em `invalid`, `conflict`, `not_found`,
+  `no_change`, `unknown_name` ou `missing_tool`. Erros de nome (receita, estilo, camada, regra de lint) acrescentam
+  "você quis dizer …?" com o nome mais parecido.
+- **Desfazer devolvido:** toda gravação que mudou o projeto termina com a linha
+  `Desfazer: project_history {"dir":"…","action":"restore","id":"…"}`. Para voltar atrás, chame exatamente isso.
+  Se a gravação não mudou nada, o ponto não é guardado e a linha não aparece.
+- **Rodadas:** `project_history { dir, action: "rounds" }` agrupa as gravações seguidas do mesmo autor (até 2 min entre elas), com o
+  que mudou por camada. `project_history { dir, action: "undo_round" }` desfaz a rodada mais nova; se alguém gravou depois dela,
+  recusa (`conflict`) e diz o que mudou — `force: true` desfaz mesmo assim, perdendo o que veio depois (só com a pessoa de acordo).
+  Cada ponto do histórico guarda o autor, o que mudou e a versão resultante.
+- **Pedidos novos no envelope:** qualquer resposta pode terminar com `Há N pedido(s) novo(s) da pessoa no Studio: editor_requests …`
+  (uma vez por mudança na contagem). Leia-os antes da próxima gravação.
+- **Falha repetida:** a 2ª falha idêntica seguida (mesma ferramenta, argumentos e erro) acrescenta um aviso:
+  não repita a chamada, mude de abordagem.
+- **Tempo do filme × tempo da cena:** antes de mexer em tempo, `timeline_query` (referência `projeto`) diz o que está na tela e em que
+  segundo do filme e da cena cada camada entra.
 
 ## Pontos de restauração
 

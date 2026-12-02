@@ -196,7 +196,18 @@ describe('baseVersion na CLI', () => {
     const before = fs.readFileSync(path.join(dir, 'project.json'), 'utf8');
     const r = spawnSync(process.execPath, ['bin/motionlabs.mjs', 'apply', dir, 'toast', '--base-version', 'abcdefabcdef'], { encoding: 'utf8' });
     expect(r.status).toBe(3);
-    expect(r.stderr).toMatch(/^Recusado \(conflict\): /);
+    // a CLI recompilada avisa antes no stderr ("recompilando a CLI"): a recusa é a linha que importa, não a primeira
+    expect(r.stderr).toMatch(/^Recusado \(conflict\): /m);
     expect(fs.readFileSync(path.join(dir, 'project.json'), 'utf8')).toBe(before);
+  }, 60000);
+
+  it('info e validate mostram a versão do projeto (fonte do --base-version)', async () => {
+    const { dir } = await setup();
+    const v = projectVersion(dir)!;
+    for (const cmd of ['info', 'validate']) {
+      const r = spawnSync(process.execPath, ['bin/motionlabs.mjs', cmd, dir], { encoding: 'utf8' });
+      expect(r.status, `${cmd}: ${r.stderr}`).toBe(0);
+      expect(r.stdout, cmd).toContain(`versão: ${v}`);
+    }
   }, 60000);
 });

@@ -16,6 +16,15 @@ CONCEITO.md e siga com a alternativa mais próxima.
   copie a ESTRUTURA, nunca o visual). Referências por tema com `motion_guide { ref }` / `npx motionlabs guide <nome>`.
 - Leia o CONCEITO.md inteiro. Texto, segundos, hex, receitas e transições dele são o contrato.
 
+## Gravar com `baseVersion`
+
+Se a pasta pode estar aberta no Studio (ou outra pessoa/agente grava nela), **toda gravação leva `baseVersion`**: a versão que
+termina o último `project_read` ou a última gravação sua (`versão: …`). Vale para `project_write`, `motion_apply` e
+`timeline_edit` (CLI: `--base-version`). Em `Recusado (conflict)`: `project_read` de novo, reaplique a sua mudança por cima do
+que a pessoa mudou e grave com a versão nova — nunca force a versão antiga por cima. Antes de mexer em tempo (cortar, deslocar,
+alinhar), `timeline_query { dir, at }` mostra o que está na tela no tempo do filme e o deslocamento local da cena.
+Detalhe: referência `studio-agente`.
+
 ## Como montar (ordem que evita retrabalho)
 
 1. **Trilha primeiro no papel**: `musicPlan({ style, duration, dropAt, resolveAt })` (ou `npx motionlabs audio plan`)

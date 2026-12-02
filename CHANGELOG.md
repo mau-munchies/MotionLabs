@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.4.0 (em andamento)
+
+**O agente como colega de edição.** Plano 1 da 1.4: agente e pessoa gravando no mesmo projeto sem pisar um no outro.
+
+### Gravar junto com a pessoa
+- **Versão do projeto:** `project_read` devolve `versão: <12 hex>`; `project_write`, `motion_apply` e `timeline_edit` aceitam
+  `baseVersion` (CLI `--base-version` em `apply` e `edit`; SDK `writeProject(…, { baseVersion })`). Se a pessoa gravou
+  depois, nada é gravado e a recusa diz **o que mudou, camada por camada**. `motionlabs info`/`validate` mostram a versão.
+- **Recusas com motivo e dica:** `Recusado (<tipo>): motivo` + `→ o que fazer`, com `structuredContent`
+  `{ ok: false, kind, reason, hint }` (`invalid`, `conflict`, `not_found`, `no_change`, `unknown_name`, `missing_tool`).
+- **Histórico com autor e mudanças;** `project_history` ganha `rounds` (gravações seguidas do mesmo autor, com o que mudou)
+  e `undo_round` (desfaz a rodada; recusa se alguém gravou depois, `force` para insistir).
+- **Envelope das respostas:** toda gravação que mudou algo termina com `Desfazer: project_history …`; a 2ª falha idêntica seguida
+  avisa para mudar de abordagem; pedidos novos da pessoa no Studio aparecem como `Há N pedido(s) novo(s)…`.
+- **"Você quis dizer":** nomes errados de receitas, estilos, camadas e regras de lint sugerem o mais parecido.
+- **`timeline_query`** (MCP) · `motionlabs timeline` (CLI) · `timelineQuery` (SDK): o que está na tela num instante ou janela,
+  com tempo do filme e da cena separados.
+- Guia (`studio-agente`, `projeto`) e agente montador atualizados; as instruções do MCP pedem `baseVersion` em toda gravação.
+- Teste da CLI (`--base-version` velha) não depende mais do aviso "recompilando a CLI".
+
 ## 1.3.0 — 2026-10-14
 
 **Vídeos melhores e o Studio trabalhando junto com o agente.** Publicada antes da rodada cega 5 (que mede o ganho de

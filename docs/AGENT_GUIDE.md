@@ -17,7 +17,7 @@ quadros → MP4. A nota do crítico não é a meta: sem ver pixels ela para em 8
 
 | Você tem… | Use |
 |---|---|
-| ferramentas MCP `motionlabs` | `motion_guide`, `style_list`, `style_get`, `brand_kit_list`, `brand_kit_get`, `brand_kit_create`, `brand_kit_update`, `brand_kit_apply`, `project_create`, `project_reframe`, `asset_import`, `asset_generate`, `project_write`, `project_read`, `project_validate`, `project_lint`, `project_review`, `project_storyboard`, `motion_catalog_search`, `motion_apply`, `timeline_edit`, `procedural_list`, `procedural_test`, `procedural_add`, `component_list`, `component_preview`, `component_add`, `vector_from_svg`, `render_stills`, `render_video`, `audio_generate`, `motion_presets`, `project_schema`, `project_history` |
+| ferramentas MCP `motionlabs` | `motion_guide`, `style_list`, `style_get`, `brand_kit_list`, `brand_kit_get`, `brand_kit_create`, `brand_kit_update`, `brand_kit_apply`, `project_create`, `project_reframe`, `asset_import`, `asset_generate`, `project_write`, `project_read`, `project_validate`, `project_lint`, `project_review`, `project_storyboard`, `motion_catalog_search`, `motion_apply`, `timeline_edit`, `procedural_list`, `procedural_test`, `procedural_add`, `component_list`, `component_preview`, `component_add`, `vector_from_svg`, `render_stills`, `render_video`, `audio_generate`, `motion_presets`, `project_schema`, `project_history`, `timeline_query` |
 | shell | `npx motionlabs styles/brand/init/reframe/assets/svg/catalog/apply/edit/procedural/component/audio/lottie/presets/validate/lint/review/storyboard/info/stills/render/run/schema/guide` (+ `studio`, `serve`, `mcp`, `setup`, `connect`; veja `npx motionlabs help`) |
 | um SVG (logo, ícone, ilustração do Figma) | `vector_from_svg {dir, file, fit?}` / `motionlabs svg <pasta> logo.svg --fit 520x560` → camada `vector` editável, centralizada no quadro (referência `vetor`) |
 | TypeScript | num script Node, importe **tudo de `motionlabs/node`** — ele reexporta o SDK inteiro: `import { createProject, importAssets, writeProject, renderStills, renderVideo, project, scene, comp, layer, kf, ease, expr, path, fx, mask, v, textAnim, motion, transitions, svg, icon } from 'motionlabs/node'`. `motionlabs/sdk` é só a parte pura (builders, sem arquivos nem render; roda no navegador). Referência completa de cada função e opção em **`docs/SDK.md`** (gerada do código) |
@@ -45,6 +45,7 @@ grade dão erro dizendo como criá-la (`motionlabs audio analyze --set-beat`). N
    Se o humano usa o Studio, leia `editor_requests` antes de mexer (pedidos apontados por ele) e marque como feito ao terminar; enquanto ele trabalha, fique de plantão com `motionlabs requests <pasta> --wait` em segundo plano (referência `studio-agente`).
 3. **Crie o projeto** (`project_create` / `motionlabs init`) e **importe assets** (`asset_import` / `motionlabs assets`). Guarde os ids retornados.
 4. **Monte o projeto inteiro** e grave (`project_write` / `writeProject`). Erros voltam com o caminho exato (`scenes[2].layers[0].props.fontSize`). Cada gravação cria um ponto de restauração (`project_history`) e o Studio aberto recarrega.
+   Leia com `project_read`, grave com `baseVersion`; em `Recusado (conflict)` leia de novo e preserve o que a pessoa mudou (referência `studio-agente`).
    **Preencha `settings.hook`** com os nomes das camadas que mostram o que o briefing pede no gancho:
    `"hook": { "mustShow": ["Celular na mão", "Título"], "by": 1.5 }` (SDK: `project({ …, hook: { mustShow: [...] } })`).
    Sem ele o lint não tem como saber o que o gancho deve mostrar — `hook-missing` só confere o que está listado ali.
@@ -504,7 +505,7 @@ ou o arquivo `docs/guide/<nome>.md`. A referência completa do SDK (cada funçã
 
 | nome | leia quando… |
 |---|---|
-| `projeto` | escrever ou editar o `project.json` à mão: todos os campos, tempo em frames/batidas, caminhos de propriedade para keyframes, expressões, trajetória curva, parenting/null, blend modes |
+| `projeto` | escrever ou editar o `project.json` à mão: todos os campos, tempo em frames/batidas, tempo do filme × da cena (`timeline_query`), caminhos de propriedade para keyframes, expressões, trajetória curva, parenting/null, blend modes |
 | `texto` | animar texto: letra/palavra/linha com defasagem, seletor (janela AE), texto rico (`spans`), digitação com cursor, scramble, troca de palavra, `box: "ink"`, texto em curva |
 | `composicao` | usar efeitos (blur, glow, sombra, glitch…), luz (`bloom`, `edgeGlow`, `sheen`), máscaras, mattes, motion blur, precomps/time remap, gradação de cor/LUT |
 | `camera-3d` | inclinar painéis em perspectiva (`rotationX/Y`, `z`), usar câmera 2D/3D (push-in, órbita, dolly) ou parallax |
@@ -520,4 +521,4 @@ ou o arquivo `docs/guide/<nome>.md`. A referência completa do SDK (cada funçã
 | `audio` | pôr som: trilha e efeitos **sintetizados** sem licença (`audio music` / `audio sfx` / MCP `audio_generate`), trilha própria, voz, ducking, loudness e grade de batidas (BPM, cortes na batida) |
 | `lottie` | importar uma animação Lottie ou exportar o projeto como Lottie |
 | `http` | não tiver MCP nem shell: a API HTTP do `motionlabs serve` |
-| `studio-agente` | um humano está com o Studio aberto no projeto: pedidos que ele aponta (`editor_requests`), recarga automática, conflito com as edições dele, pontos de restauração e voltar uma rodada (`project_history`) |
+| `studio-agente` | um humano está com o Studio aberto no projeto: gravar com `baseVersion` e tratar `Recusado (conflict)`, pedidos que ele aponta (`editor_requests`), recarga automática, conflito com as edições dele, pontos de restauração e voltar uma rodada (`project_history`, `rounds`, `undo_round`) |

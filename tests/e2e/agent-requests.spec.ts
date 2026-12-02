@@ -72,7 +72,7 @@ test('apontar o que mudar: camada, traço, retângulo e pino viram pedidos que o
   await expect(page.getByTestId('request-draft')).toHaveCount(3);
   await page.getByLabel('Texto do pedido 1').fill('Deixe a caixa bem maior');
   await page.getByTestId('requests-send').click();
-  await expect(page.getByTestId('request-sent')).toHaveCount(3);
+  await expect(page.getByTestId('request-sent')).toHaveCount(3, { timeout: 30_000 }); // 3 capturas do quadro no servidor: >5 s em máquina lenta
   // the Studio has no AI inside: while requests are pending, the panel says who must act and offers the instruction
   await expect(page.getByTestId('requests-waiting')).toContainText('Aguardando o agente');
 

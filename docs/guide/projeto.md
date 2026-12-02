@@ -181,3 +181,19 @@ Não é exportado para Lottie (há aviso); use vídeo para preservar o resultado
 Use `multiply` para sombras e texturas sobre fundo claro, `screen`/`add` para brilhos e luz sobre fundo escuro,
 `overlay` para granulado/textura. `add` soma **em luz linear** (como luz de verdade): vermelho + verde = amarelo, três
 luzes RGB se encontram em branco, e tons médios somam sem virar branco chapado (um `lighter` em sRGB estoura bem antes).
+
+## O que está na tela (`timeline_query`)
+
+Os tempos do `project.json` são **da cena** (`layer.start` conta do início da cena; `keyframes[].time`, do início da camada), mas o que a pessoa diz ("aos 3,4 s o título some") é tempo do **filme**. Antes de mexer em tempo, pergunte ao motor:
+
+- MCP `timeline_query { dir, at }` ou `{ dir, from, to }` (segundos do filme; também `"f72"`, `"b12"`, `"bar3"`; `layer` = id ou nome limita a uma camada);
+  CLI `motionlabs timeline <pasta> --at 3.4` ou `--from 2 --to 5 [--layer Título]`; SDK `timelineQuery(project, { at })` (`motionlabs/sdk`).
+- Cada linha: tempo do **filme** (entra–sai), cena e deslocamento **local**, tipo, o que anima na janela e o caminho para editar:
+
+```
+1.200–3.000 s (cena 2 "Abre" +0.200) "Título" text · animando opacity 1.2–1.6 · scenes[1].layers[3]
+```
+
+Lê-se: a cena 2 começa em 1,0 s do filme; a camada tem `start: 0.2` **dentro da cena**, então entra aos 1,2 s do filme. Para fazê-la entrar aos 2,0 s
+do filme, o `start` local é `2.0 − 1.0 = 1.0`, não `2.0`. `animando` lista as props com keyframes que cruzam a janela (tempos já em segundos do filme);
+`nada na tela nesse trecho` é uma resposta válida (quadro vazio). Layer inexistente recusa com "você quis dizer …".

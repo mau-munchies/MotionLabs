@@ -80,9 +80,11 @@ test('MCP: tools list, create, import, write (valid + invalid), stills image, re
 
     const imported = await call('asset_import', { dir, files: [FIXTURE] });
     expect(imported.isError).toBeFalsy();
-    const [asset] = JSON.parse(textOf(imported));
+    // o envelope das gravações acrescenta linhas no fim ("Desfazer: …"): o JSON é só o que vem antes
+    const jsonOf = (r: Awaited<ReturnType<typeof call>>) => JSON.parse(textOf(r).replace(/\nDesfazer: [^\n]*$/, ''));
+    const [asset] = jsonOf(imported);
     const generated = await call('asset_generate', { dir, kind: 'starburst', color: '#FF7A45' });
-    const burst = JSON.parse(textOf(generated));
+    const burst = jsonOf(generated);
     expect(burst.type).toBe('svg');
 
     // a project an agent could write via the SDK (or by hand)
