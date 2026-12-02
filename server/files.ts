@@ -13,6 +13,8 @@ import { FileLockedError, readTextWithRetry, writeFileAtomic } from '../src/node
 import { markOwnWrite } from './watch';
 
 export const ROOT_DIR = path.resolve(import.meta.dirname, '..');
+/** size limit of an uploaded file body (assets, brand kit files, zips) */
+export const UPLOAD_LIMIT = '1gb';
 /** Read at call time so CLIs can set MOTION_PROJECTS_DIR / MOTION_EXPORTS_DIR after importing this module. */
 export function projectsDir(): string {
   const dir = path.resolve(process.env.MOTION_PROJECTS_DIR ?? path.join(ROOT_DIR, 'projects'));
