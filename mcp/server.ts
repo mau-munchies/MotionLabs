@@ -43,6 +43,7 @@ import { variableRefs } from '../src/model/variables';
 import { beatCuts, musicAsset, musicPlan, sfxAsset, sfxForTransitions } from '../src/node/audioGen';
 import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
+import { rememberVersion } from '../src/node/projectVersion';
 import { dropIfUnchanged, formatHistory, listHistory, restoreHistory, snapshotBeforeWrite } from '../src/node/history';
 import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
@@ -432,7 +433,8 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
     async ({ dir }) =>
       guard(() => {
         const p = readProject(dir);
-        return text(`${describeProject(p)}\n\n${JSON.stringify(p)}`);
+        const version = rememberVersion(dir);
+        return text(`${describeProject(p)}\n\n${JSON.stringify(p)}${version ? `\nversão: ${version} (passe baseVersion ao gravar)` : ''}`);
       }),
   );
 
