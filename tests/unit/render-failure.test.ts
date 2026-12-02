@@ -36,10 +36,12 @@ describe('falhas de render classificadas', () => {
     expect(c('o processo não pode acessar o arquivo: The process cannot access, being used by another process').code).toBe('file_locked');
     expect(c('EPERM: x', { code: 'EPERM' }).code).toBe('no_permission');
     expect(c('ffmpeg não foi encontrado no PATH.\nInstale com: x')).toMatchObject({ code: 'ffmpeg_missing', phrase: 'ffmpeg não foi encontrado no PATH.' });
-    expect(c('ffmpeg não foi encontrado no PATH.').action).toBe(installHint('ffmpeg'));
+    expect(c('ffmpeg não foi encontrado no PATH.').action).toContain(installHint('ffmpeg'));
+    expect(c('ffmpeg não foi encontrado no PATH.').action).toMatch(/doctor/);
     expect(c('x', { log: 'Encoder libvpx-vp9 not found' }).code).toBe('encoder_missing');
     expect(c("ENOENT: no such file or directory, open 'a.png'", { code: 'ENOENT' })).toMatchObject({ code: 'missing_file', phrase: 'um arquivo que o render usa sumiu' });
     expect(c('Não foi possível abrir um Chromium headless.\nx').code).toBe('browser_missing');
+    expect(c('Não foi possível abrir um Chromium headless.\nx').action).toMatch(/doctor/);
     expect(c('Erro na página de render: boom\nstack').code).toBe('page_error');
     expect(c('A página de render recarregou no meio').code).toBe('page_error');
     expect(c('travou: sem progresso há 120 s no quadro 40')).toMatchObject({ code: 'stalled', phrase: 'travou: sem progresso há 120 s no quadro 40' });

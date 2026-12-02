@@ -4,7 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { installHint } from './doctor';
+import { DOCTOR_POINTER, installHint } from './doctor';
 
 export type RenderFailCode =
   | 'disk_full' | 'file_locked' | 'no_permission' | 'ffmpeg_missing' | 'encoder_missing' | 'bad_audio' | 'missing_file'
@@ -49,7 +49,7 @@ export function classifyRenderFailure(e: { message: string; code?: string; log?:
   if (code === 'EACCES' || code === 'EPERM' || has(/\bEACCES\b|\bEPERM\b|Permission denied|operation not permitted/i)) {
     return make('no_permission', 'sem permissão para gravar na pasta de saída', 'passe out numa pasta sua (p.ex. <projeto>/exports)');
   }
-  if (has(/ffmpeg não foi encontrado/)) return make('ffmpeg_missing', firstLine(msg), installHint('ffmpeg'));
+  if (has(/ffmpeg não foi encontrado/)) return make('ffmpeg_missing', firstLine(msg), `${installHint('ffmpeg')}. ${DOCTOR_POINTER}`);
   if (has(/Unknown encoder|Encoder .* not found/i)) {
     return make('encoder_missing', 'o ffmpeg instalado não tem o codificador deste formato', `instale o ffmpeg completo: ${installHint('ffmpeg')}; ou exporte em mp4`);
   }
@@ -59,7 +59,7 @@ export function classifyRenderFailure(e: { message: string; code?: string; log?:
   if (code === 'ENOENT' || has(/\bENOENT\b|No such file or directory/)) {
     return make('missing_file', 'um arquivo que o render usa sumiu', 'project_validate lista os assets faltando; reimporte com asset_import');
   }
-  if (has(/Chromium headless/)) return make('browser_missing', 'o navegador do render não abriu', installHint('browser'));
+  if (has(/Chromium headless/)) return make('browser_missing', 'o navegador do render não abriu', `${installHint('browser')}. ${DOCTOR_POINTER}`);
   if (has(/Erro na página de render|recarregou no meio/)) {
     return make('page_error', firstLine(msg), 'render_stills no trecho mostra a camada com problema; project_lint também');
   }
