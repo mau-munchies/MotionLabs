@@ -47,14 +47,8 @@ export function appendActivity(dir: string, ev: ActivityEvent): void {
   }
 }
 
-/** Eventos na ordem do arquivo; `since` (ms epoch) devolve só os com `Date.parse(at) > since`. Linha corrompida é ignorada. */
-export function readActivity(dir: string, since?: number): ActivityEvent[] {
-  let text: string;
-  try {
-    text = fs.readFileSync(activityFile(dir), 'utf8');
-  } catch {
-    return [];
-  }
+/** Eventos válidos do texto JSONL, na ordem; `since` (ms epoch) devolve só os com `Date.parse(at) > since`. Linha corrompida é ignorada. */
+export function parseActivityText(text: string, since?: number): ActivityEvent[] {
   const out: ActivityEvent[] = [];
   for (const line of parseLines(text)) {
     try {
@@ -68,4 +62,13 @@ export function readActivity(dir: string, since?: number): ActivityEvent[] {
     }
   }
   return out;
+}
+
+/** Eventos do arquivo do projeto na ordem; ver `parseActivityText`. Arquivo ausente: lista vazia. */
+export function readActivity(dir: string, since?: number): ActivityEvent[] {
+  try {
+    return parseActivityText(fs.readFileSync(activityFile(dir), 'utf8'), since);
+  } catch {
+    return [];
+  }
 }
