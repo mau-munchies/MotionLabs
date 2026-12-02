@@ -394,6 +394,27 @@ code { user-select: text; overflow-wrap: anywhere; }
 .shortcut-groups h4 { margin: 16px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .shortcut-groups .shortcut-list { margin: 4px 0 0; }
 .shortcut-groups kbd { white-space: nowrap; }
+.modal:has(.kb) { width: min(880px, 100%); }
+.kb { display: grid; gap: 10px; margin-bottom: 14px; }
+.kb > p { margin: 0; line-height: 1.5; }
+.keys { display: grid; gap: 4px; margin: 4px 0; }
+.krow { display: flex; gap: 4px; }
+.key { flex: 1; min-width: 0; height: 40px; padding: 4px 5px; border-radius: 6px; background: var(--inset); border: 1px solid var(--border); font: 600 10px/1 Inter, sans-serif; color: var(--muted); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 0; }
+.key em { font: 500 9px/1.1 Inter, sans-serif; font-style: normal; color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key.b { background: var(--accent-soft); border-color: var(--accent-line); }
+.key.b em { color: var(--accent-ink); }
+.key:hover:not(:disabled) { border-color: var(--accent-line); background: var(--accent-soft); }
+.key.edit, .key.edit:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--accent); }
+.key.w2 { flex: 2; }
+.key.w6 { flex: 6; }
+.key:disabled { opacity: 1; cursor: default; }
+.kb-key { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text-2); }
+.conflict { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: color-mix(in oklab, var(--warn) 10%, transparent); color: var(--text-2); font-size: 12px; }
+.conflict .ui-icon { color: var(--warn); flex-shrink: 0; }
+.shortcut-keys { display: inline-flex; align-items: center; gap: 8px; }
+.kb ~ .shortcut-groups { max-height: 36vh; }
+.kb-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; }
+.kb-foot > p { margin: 0; }
 .file-options { display: grid; gap: 8px; }
 .file-options button { display: grid; grid-template-columns: 22px 1fr; text-align: left; justify-content: start; padding: 15px; }
 .file-options button span { grid-column: 2; color: var(--muted); font-size: 11px; font-weight: 400; }
