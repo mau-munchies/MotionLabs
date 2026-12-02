@@ -70,48 +70,47 @@ export const ORPHAN_RENDER_MS = 900_000;
 export const CURSOR_LINGER_MS = 1_500;
 
 /**
- * Agrupa eventos (em ordem cronológica) em fases: cada `start` abre uma chamada (conta 1); um `end` de uma chamada já
- * aberta só a fecha; um `end` sem `start` conta 1. Fase nova quando o `kind` muda.
+ * Agrupa eventos (em ordem cronológica) em fases: cada `start` abre uma chamada (conta 1) na fase do momento; um `end`
+ * fecha a chamada na fase que a abriu (sem abrir fase nova, mesmo com chamadas paralelas intercaladas); um `end` sem
+ * `start` conta 1. Fase nova quando o `kind` muda.
  */
 export function groupPhases(events: ActivityEvent[]): ActivityPhase[] {
-  const phases: ActivityPhase[] = [];
-  const seen = new Set<string>();
-  let pending = new Set<string>();
-  let current: ActivityPhase | undefined;
-  let firstMs = 0;
-  let lastMs = 0;
+  interface State {
+    phase: ActivityPhase;
+    first: number;
+    last: number;
+    pending: Set<string>;
+  }
+  const states: State[] = [];
+  const owner = new Map<string, State>();
+  let current: State | undefined;
 
-  const close = () => {
-    if (!current) return;
-    current.ms = lastMs - firstMs;
-    current.open = pending.size > 0;
+  const touch = (s: State, e: ActivityEvent, t: number) => {
+    if (t >= s.last) {
+      s.last = t;
+      s.phase.endAt = e.at;
+    }
   };
 
   for (const e of events) {
     const t = Date.parse(e.at);
-    if (!current || current.kind !== e.kind) {
-      close();
-      current = { kind: e.kind, label: PHASE_LABEL[e.kind], activeLabel: PHASE_ACTIVE_LABEL[e.kind], count: 0, ms: 0, startAt: e.at, endAt: e.at, open: false };
-      phases.push(current);
-      pending = new Set();
-      firstMs = t;
+    const known = owner.get(e.call);
+    if (known) {
+      if (e.phase === 'end') known.pending.delete(e.call);
+      touch(known, e, t);
+      continue;
     }
-    lastMs = t;
-    current.endAt = e.at;
-    if (e.phase === 'start') {
-      if (!seen.has(e.call)) current.count++;
-      seen.add(e.call);
-      pending.add(e.call);
-    } else {
-      if (!seen.has(e.call)) {
-        current.count++;
-        seen.add(e.call);
-      }
-      pending.delete(e.call);
+    if (!current || current.phase.kind !== e.kind) {
+      const phase: ActivityPhase = { kind: e.kind, label: PHASE_LABEL[e.kind], activeLabel: PHASE_ACTIVE_LABEL[e.kind], count: 0, ms: 0, startAt: e.at, endAt: e.at, open: false };
+      current = { phase, first: t, last: t, pending: new Set() };
+      states.push(current);
     }
+    owner.set(e.call, current);
+    current.phase.count++;
+    if (e.phase === 'start') current.pending.add(e.call);
+    touch(current, e, t);
   }
-  close();
-  return phases;
+  return states.map((s) => ({ ...s.phase, ms: s.last - s.first, open: s.pending.size > 0 }));
 }
 
 /** Corta a lista cronológica em sessões: nova sessão quando a pausa entre dois eventos é ≥ `gapMs`. */

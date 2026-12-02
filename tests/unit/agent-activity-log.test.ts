@@ -34,6 +34,16 @@ describe('groupPhases / splitSessions', () => {
     expect(p[2].open).toBe(true);
     expect(p[2].activeLabel).toBe('Olhando o projeto…');
   });
+  it('chamadas intercaladas: o end de uma fase anterior a fecha, sem fase nova', () => {
+    const p = groupPhases([ev('read', 'start', 0, 'A'), ev('write', 'start', 10, 'B'), ev('read', 'end', 20, 'A'), ev('write', 'end', 30, 'B')]);
+    expect(p.map((x) => [x.kind, x.count, x.open])).toEqual([['read', 1, false], ['write', 1, false]]);
+    expect(p[0].endAt).toBe(new Date(T0 + 20).toISOString());
+    expect(p[0].ms).toBe(20);
+  });
+  it('chamada intercalada sem end continua aberta só na sua fase', () => {
+    const p = groupPhases([ev('read', 'start', 0, 'A'), ev('write', 'start', 10, 'B'), ev('write', 'end', 20, 'B')]);
+    expect(p.map((x) => [x.kind, x.open])).toEqual([['read', true], ['write', false]]);
+  });
   it('render e pergunta têm rótulo próprio; end órfão conta 1', () => {
     expect(groupPhases(pair('render', 0, 10, 'a'))[0].label).toBe('Renderizou');
     expect(groupPhases([ev('ask', 'end', 5, 'x')])[0]).toMatchObject({ label: 'Perguntou a você', count: 1 });
@@ -68,12 +78,19 @@ describe('activity.jsonl', () => {
     appendActivity(dir, ev('read', 'start', 1000, 'c1000'));
     expect(lines()).toBe(500);
     expect(readActivity(dir).at(-1)!.call).toBe('c1000');
+    expect(readActivity(dir)[0].call).toBe('c501');
   });
   it('linha corrompida é ignorada', () => {
     appendActivity(dir, ev('read', 'start', 0, 'a'));
     fs.appendFileSync(activityFile(dir), 'xx{\n');
     appendActivity(dir, ev('read', 'end', 1, 'a'));
     expect(readActivity(dir).length).toBe(2);
+  });
+  it('linha JSON válida mas com kind ou phase desconhecido é ignorada', () => {
+    appendActivity(dir, ev('read', 'start', 0, 'a'));
+    const bad = (kind: string, phase: string) => JSON.stringify({ at: new Date(T0).toISOString(), call: 'x', tool: 't', kind, phase }) + '\n';
+    fs.appendFileSync(activityFile(dir), bad('foo', 'start') + bad('read', 'meio'));
+    expect(readActivity(dir).map((e) => e.call)).toEqual(['a']);
   });
   it('readActivity sem arquivo devolve lista vazia', () => {
     expect(readActivity(dir)).toEqual([]);

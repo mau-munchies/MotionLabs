@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeFileAtomic } from './fsRetry';
-import type { ActivityEvent } from '../model/agentActivity';
+import { PHASE_LABEL, type ActivityEvent } from '../model/agentActivity';
 
 export * from '../model/agentActivity';
 
@@ -19,7 +19,7 @@ export const activityFile = (dir: string): string => path.join(dir, '.motionlabs
 
 const parseLines = (text: string): string[] => text.split('\n').filter((l) => l.length > 0);
 
-/** Linhas por arquivo neste processo: evita reler o arquivo inteiro a cada evento (só relê ao passar do limite). */
+/** Linhas por arquivo neste processo (supõe um único escritor por projeto; com vários, o aparo só atrasa): evita reler o arquivo inteiro a cada evento (só relê ao passar do limite). */
 const lineCount = new Map<string, number>();
 
 /** Acrescenta um evento; passando de `ACTIVITY_MAX` linhas, regrava só as últimas `ACTIVITY_KEEP`. Nunca lança. */
@@ -60,6 +60,7 @@ export function readActivity(dir: string, since?: number): ActivityEvent[] {
     try {
       const ev = JSON.parse(line) as ActivityEvent;
       if (!ev || typeof ev !== 'object' || typeof ev.at !== 'string') continue;
+      if (!Object.hasOwn(PHASE_LABEL, ev.kind) || (ev.phase !== 'start' && ev.phase !== 'end')) continue;
       if (since !== undefined && !(Date.parse(ev.at) > since)) continue;
       out.push(ev);
     } catch {
