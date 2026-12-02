@@ -13,10 +13,9 @@ import { Menu } from './ui/Menu';
 export const HOVERBAR_MIN_WIDTH = 120;
 const TRANSITION_SECONDS = 0.4;
 
-/** selects just this clip (keeps a multi-selection that already contains it), then runs `then` */
+/** selects exactly this clip (dropping any other layer or keyframe selection, which the actions would act on), then runs `then` */
 function onClip(id: string, then: () => void) {
-  const s = useEditor.getState();
-  if (!s.selectedLayerIds.includes(id)) s.selectLayers([id]);
+  useEditor.getState().selectLayers([id]);
   then();
 }
 
