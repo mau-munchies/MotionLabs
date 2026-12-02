@@ -144,7 +144,8 @@ describe('baseVersion no MCP', () => {
     const now = projectVersion(dir)!;
     const ok = await call('motion_apply', { dir, id: 'toast', baseVersion: now });
     expect(ok.isError).toBe(false);
-    expect(ok.text).toMatch(/\nversão: [0-9a-f]{12}$/);
+    // a linha "Desfazer" do envelope vem depois da versão
+    expect(ok.text).toMatch(/\nversão: [0-9a-f]{12}(\n|$)/);
     const v2 = projectVersion(dir)!;
     const ok2 = await call('timeline_edit', { dir, op: 'delete', layer: 'r', baseVersion: v2 });
     expect(ok2.isError).toBe(false);

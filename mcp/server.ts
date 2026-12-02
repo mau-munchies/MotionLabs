@@ -47,8 +47,9 @@ import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
 import { projectVersion, rememberVersion } from '../src/node/projectVersion';
 import { refuse, refusalFromError } from './reply';
+import { createEnvelope } from './envelope';
 import { formatChanges } from '../src/model/projectDiff';
-import { annotateEntry, dropIfUnchanged, formatHistory, formatRounds, listHistory, listRounds, restoreHistory, snapshotBeforeWrite, undoRound } from '../src/node/history';
+import { formatHistory, formatRounds, listHistory, listRounds, restoreHistory, undoRound } from '../src/node/history';
 import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
 
@@ -118,29 +119,15 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       });
   }
 
-  // Ponto de restauração: antes de cada ferramenta que ALTERA o project.json, a versão atual vai para
-  // <projeto>/.motionlabs/history (o humano volta pelo Studio, o agente por project_history). Fica aqui, na porta de
-  // entrada das ferramentas — writeProject em si não cria histórico (scripts, testes e modelos não passam por aqui).
+  // Envelope de todas as ferramentas (mcp/envelope.ts): ponto de restauração + linha "Desfazer" nas gravações (o humano volta
+  // pelo Studio, o agente por project_history; writeProject em si não cria histórico — scripts, testes e modelos não passam
+  // por aqui), aviso na 2ª falha idêntica e aviso de pedidos novos. Vem DEPOIS do scrub do modo HTTP, que por isso fica por
+  // fora e limpa também as linhas novas.
   {
-    const WRITERS = new Set(['project_write', 'asset_import', 'asset_generate', 'audio_generate', 'procedural_add', 'component_add', 'motion_apply', 'timeline_edit', 'vector_from_svg', 'brand_kit_apply', 'project_variables']);
     type Register = (name: string, config: unknown, handler: (...a: unknown[]) => unknown) => unknown;
+    const envelope = createEnvelope({ place });
     const inner = server.registerTool.bind(server) as unknown as Register;
-    (server as unknown as { registerTool: Register }).registerTool = (name, config, handler) =>
-      inner(
-        name,
-        config,
-        WRITERS.has(name)
-          ? (...args: unknown[]) => {
-              const dir = (args[0] as { dir?: unknown } | undefined)?.dir;
-              if (typeof dir !== 'string') return handler(...args);
-              const id = snapshotBeforeWrite(dir, name);
-              // a tool that failed or changed nothing leaves no restore point behind
-              return Promise.resolve()
-                .then(() => handler(...args))
-                .finally(() => { if (id && !dropIfUnchanged(dir, id)) annotateEntry(dir, id); });
-            }
-          : handler,
-      );
+    (server as unknown as { registerTool: Register }).registerTool = (name, config, handler) => inner(name, config, envelope.wrap(name, handler));
   }
 
   server.registerTool(
