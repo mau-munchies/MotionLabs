@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { applyBrand, brandDir, brandsRoot, createBrand, listBrands, readBrand, storeBrandFile, type BrandKit } from '../src/node/brand';
+import { applyBrand, BRAND_FILE_EXT, brandDir, brandsRoot, createBrand, listBrands, readBrand, storeBrandFile, type BrandKit } from '../src/node/brand';
 import { ProjectError } from '../src/node/io';
 import { defineBrand } from '../src/styles/brand';
-import { HttpError, isReadOnlyTemplate, readProject, resolveInside, UPLOAD_LIMIT } from './files';
+import { HttpError, isReadOnlyTemplate, readProject, resolveInside } from './files';
 import { markOwnWrite } from './watch';
+
+/** a kit holds logos and fonts, not footage: far below the 1 GB of asset imports */
+const BRAND_FILE_LIMIT = '50mb';
 
 type Handler = (req: Request, res: Response) => unknown | Promise<unknown>;
 const h = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => {
@@ -36,11 +39,14 @@ function bodyBrand(body: unknown): BrandKit {
   guarded(() => brandDir(String((brand as BrandKit).id))); // the id rule first: its message says what is allowed
   const f = (brand as BrandKit).files;
   if (f !== undefined && (typeof f !== 'object' || f === null)) throw new HttpError(400, 'brand.files inválido');
+  for (const k of ['product', 'fonts', 'extras'] as const)
+    if (f?.[k] !== undefined && !Array.isArray(f[k])) throw new HttpError(400, `brand.files.${k} precisa ser uma lista`);
   const refs = [f?.logo, f?.logoOnDark, ...(f?.product ?? []), ...(f?.fonts ?? []).map((x) => x?.file), ...(f?.extras ?? [])];
   for (const r of refs) {
     if (r === undefined) continue;
-    if (typeof r !== 'string' || !r || r !== path.basename(r) || r.includes('\\') || r === '.' || r === '..')
-      throw new HttpError(400, `Arquivo da marca inválido: ${JSON.stringify(r)} (envie o arquivo para o kit e use só o nome)`);
+    // a plain name with a kit extension (never brand.json, never a path)
+    if (typeof r !== 'string' || !r || r !== path.basename(r) || r.includes('\\') || !BRAND_FILE_EXT.test(r))
+      throw new HttpError(400, `Arquivo da marca inválido: ${JSON.stringify(r)} (envie o arquivo para o kit e use só o nome, de imagem ou fonte)`);
   }
   try {
     defineBrand(brand as BrandKit); // readable message for a broken definition
@@ -56,12 +62,12 @@ function bodyBrand(body: unknown): BrandKit {
  *   GET  /api/brands/:id                → { brand }
  *   POST /api/brands {brand}            → cria o kit → { brand }  (id repetido → 400)
  *   PUT  /api/brands/:id {brand}        → grava o kit inteiro (papéis apagados somem) → { brand }
- *   POST /api/brands/:id/files?name=    → corpo binário → { name }  (imagens e fontes; mesmo limite dos assets)
+ *   POST /api/brands/:id/files?name=    → corpo binário → { name }  (imagens e fontes; até 50 MB)
  *   GET  /api/brands/:id/files/:name    → o arquivo do kit
  *   POST /api/brands/:id/apply {dir}    → aplica ao projeto salvo → { project }
  */
 export function registerBrandRoutes(app: Express) {
-  const raw = express.raw({ type: '*/*', limit: UPLOAD_LIMIT });
+  const raw = express.raw({ type: '*/*', limit: BRAND_FILE_LIMIT });
 
   app.get('/api/brands', h((_req, res) => {
     res.json({ root: brandsRoot(), brands: guarded(() => listBrands()) });

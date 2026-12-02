@@ -8,6 +8,10 @@ import { E2E_PROJECTS_DIR } from '../../playwright.config';
 const IMAGE = fs.readFileSync(path.resolve('tests/fixtures/test-image.png'));
 const KIT = path.join(E2E_PROJECTS_DIR, '_brands', 'kit-api');
 
+test.afterAll(() => {
+  fs.rmSync(KIT, { recursive: true, force: true });
+});
+
 test('API do Brand Kit: criar, ler, salvar inteiro, enviar arquivo, aplicar e recusas', async ({ request }) => {
   fs.rmSync(KIT, { recursive: true, force: true });
 
@@ -24,6 +28,12 @@ test('API do Brand Kit: criar, ler, salvar inteiro, enviar arquivo, aplicar e re
   // um arquivo de fora do kit não entra por referência
   const sneaky = await request.post('/api/brands', { data: { brand: { id: 'kit-api-2', name: 'x', files: { logo: '../../../package.json' } } } });
   expect(sneaky.status()).toBe(400);
+  expect(fs.existsSync(path.join(E2E_PROJECTS_DIR, '_brands', 'kit-api-2'))).toBe(false);
+  // referências que não são arquivo de imagem/fonte (brand.json) ou listas que não são lista
+  const toJson = await request.post('/api/brands', { data: { brand: { id: 'kit-api-2', name: 'x', files: { logo: 'brand.json' } } } });
+  expect(toJson.status()).toBe(400);
+  const notList = await request.post('/api/brands', { data: { brand: { id: 'kit-api-2', name: 'x', files: { product: 'a.png', fonts: 3 } } } });
+  expect(notList.status()).toBe(400);
   expect(fs.existsSync(path.join(E2E_PROJECTS_DIR, '_brands', 'kit-api-2'))).toBe(false);
 
   // listar e ler
@@ -45,6 +55,16 @@ test('API do Brand Kit: criar, ler, salvar inteiro, enviar arquivo, aplicar e re
   expect(got.status()).toBe(200);
   expect(got.headers()['content-type']).toContain('image/png');
   expect((await request.get('/api/brands/kit-api/files/..%2Fbrand.json')).status()).toBe(400);
+  expect((await request.get('/api/brands/Kit%20API/files/logo.png')).status()).toBe(400);
+  expect((await request.get('/api/brands/..%2F..%2Fx/files/logo.png')).status()).toBe(400);
+  expect((await request.post('/api/brands/Kit%20API/files?name=logo.png', { data: IMAGE, headers: { 'content-type': 'application/octet-stream' } })).status()).toBe(400);
+  // um SVG aberto sozinho não roda script na origem do Studio
+  const svg = await request.post('/api/brands/kit-api/files?name=marca.svg', { data: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><script>1</script></svg>', headers: { 'content-type': 'application/octet-stream' } });
+  expect(svg.status(), await svg.text()).toBe(200);
+  const svgGot = await request.get('/api/brands/kit-api/files/marca.svg');
+  expect(svgGot.status()).toBe(200);
+  expect(svgGot.headers()['content-security-policy']).toBe('sandbox');
+  expect(svgGot.headers()['x-content-type-options']).toBe('nosniff');
   expect((await request.get('/api/brands/kit-api/files/nada.png')).status()).toBe(404);
 
   // salvar o kit inteiro: o que não vem some
