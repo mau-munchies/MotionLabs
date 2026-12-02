@@ -2,7 +2,7 @@ import { frameCount, totalDuration } from '../model/project';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
 import { activeRange, setPlayback, togglePlay, usePlayer } from './player';
-import { ForwardButton, InOutChip, ReverseButton, SpeedLabel, useInOutPersistence } from './PlayerControls';
+import { ForwardButton, FullscreenButton, InOutChip, MuteButton, ReverseButton, SpeedLabel, useInOutPersistence } from './PlayerControls';
 import { QUALITY_LABELS, setPreviewQuality, usePreviewPerf, type PreviewQuality } from './previewPerf';
 
 export function formatTime(t: number) {
@@ -51,6 +51,8 @@ export function PlaybackBar() {
         <Icon name="replay" size={15} />
       </button>
       <button className={`icon ${loop ? 'on' : ''}`} title={loopTitle} aria-pressed={loop} onClick={() => setLoop(!loop)}><Icon name="loop" size={15} /></button>
+      <MuteButton />
+      <FullscreenButton />
       <div className="timecode" data-testid="timecode">
         {formatTime(time)} <span className="muted">· frame {frame} / {frameCount(project)}</span>
       </div>

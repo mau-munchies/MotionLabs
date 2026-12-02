@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { snapToFrame } from '../model/project';
 import { useEditor } from '../state/store';
+import { toast } from './ui/Toast';
 
 export type Speed = 1 | 2 | 4;
 export interface InOut { inPoint: number | null; outPoint: number | null }
@@ -139,4 +140,29 @@ export function jkl(key: 'J' | 'K' | 'L'): void {
   const next = jklStep({ playing, direction, rate }, key);
   usePlayer.setState({ direction: next.direction, rate: next.rate });
   useEditor.getState().setPlaying(next.playing);
+}
+
+/** Velocidade do som da prévia: só para frente e sem mudo; `null` = silêncio (ré e mudo não têm áudio). */
+export function soundtrackRate(p: Pick<PlayerState, 'muted' | 'direction' | 'rate'>): number | null {
+  return p.muted || p.direction < 0 ? null : p.rate;
+}
+
+/** Liga/desliga o som da prévia e lembra a escolha neste navegador (nunca no project.json). */
+export function toggleMute(): void {
+  const muted = !usePlayer.getState().muted;
+  usePlayer.setState({ muted });
+  try {
+    localStorage.setItem(MUTED_KEY, muted ? '1' : '0');
+  } catch { /* sem storage: só não lembra */ }
+}
+
+/** O palco (`preview-area`) em tela cheia; com algo já em tela cheia, sai. Esc também sai, pelo navegador. */
+export function toggleStageFullscreen(): void {
+  if (document.fullscreenElement) {
+    void document.exitFullscreen().catch(() => undefined);
+    return;
+  }
+  const stage = document.querySelector('[data-testid="preview-area"]');
+  if (!stage?.requestFullscreen) return;
+  stage.requestFullscreen().catch(() => toast('O navegador não deixou abrir em tela cheia.', 'error'));
 }

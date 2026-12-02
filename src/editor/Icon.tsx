@@ -63,6 +63,9 @@ const paths = {
   send: 'm3 11 18-8-8 18-2-8Z',
   markIn: 'M8 4v16M8 4h6M8 20h6',
   markOut: 'M16 4v16M16 4h-6M16 20h-6',
+  volume: 'M4 9h4l5-4v14l-5-4H4ZM17 9a4 4 0 0 1 0 6',
+  volumeOff: 'M4 9h4l5-4v14l-5-4H4ZM17 9l4 6m0-6-4 6',
+  fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
 } as const;
 
 export type IconName = keyof typeof paths;

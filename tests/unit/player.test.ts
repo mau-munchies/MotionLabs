@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatSec, formatSpan } from '../../src/model/timeRange';
-import { activeRange, advanceClock, enterRange, inOutKey, jkl, jklStep, loadInOut, markIn, markOut, saveInOut, setPlayback, togglePlay, usePlayer } from '../../src/editor/player';
+import { activeRange, advanceClock, enterRange, inOutKey, jkl, jklStep, loadInOut, markIn, markOut, saveInOut, setPlayback, soundtrackRate, togglePlay, usePlayer } from '../../src/editor/player';
 import { useEditor } from '../../src/state/store';
 
 const base = { end: 10, fps: 30, loop: false, range: null };
@@ -118,4 +118,9 @@ describe('pausar volta a 1× para frente na hora', () => {
     setPlayback(false);
     expect(usePlayer.getState()).toMatchObject({ direction: 1, rate: 1 });
   });
+});
+it('som da prévia só a 1×/2×/4× para frente e sem mudo', () => {
+  expect(soundtrackRate({ muted: false, direction: 1, rate: 2 })).toBe(2);
+  expect(soundtrackRate({ muted: true, direction: 1, rate: 1 })).toBeNull();
+  expect(soundtrackRate({ muted: false, direction: -1, rate: 1 })).toBeNull();
 });

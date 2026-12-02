@@ -1,4 +1,4 @@
-import { clearIn, clearOut, jkl, markInAtPlayhead, markOutAtPlayhead } from './player';
+import { clearIn, clearOut, jkl, markInAtPlayhead, markOutAtPlayhead, toggleMute, toggleStageFullscreen } from './player';
 
 /**
  * Atalhos de player/linha do tempo que não moram no switch do App. true = tratou (o App faz preventDefault e retorna).
@@ -26,6 +26,12 @@ export function runProShortcut(id: string): boolean {
       return true;
     case 'clear-out':
       clearOut();
+      return true;
+    case 'mute':
+      toggleMute();
+      return true;
+    case 'fullscreen':
+      toggleStageFullscreen();
       return true;
     default:
       return false;

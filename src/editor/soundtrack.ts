@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { assetUrl } from '../render/assets';
 import { useEditor } from '../state/store';
+import { soundtrackRate, usePlayer } from './player';
 import type { AudioClip, Project } from '../model/schema';
 import { clipVolumeAt, duckGain, duckingOf, isMusic, triggersDucking, type Ducking, type Span } from '../audio/envelope';
 
@@ -37,6 +38,7 @@ export function useSoundtrack() {
     const voices = new Map<string, Voice>();
     const sync = () => {
       const s = useEditor.getState();
+      const rate = soundtrackRate(usePlayer.getState());
       const p = s.project;
       const dir = s.workDir;
       const live = new Set<string>();
@@ -60,7 +62,8 @@ export function useSoundtrack() {
         const len = clipLength(p, clip);
         const local = s.time - clip.start;
         const gain = clipGain(clip, local, len, ducking ? { spans, ducking, start: clip.start } : undefined);
-        if (s.playing && gain > 0) {
+        if (s.playing && gain > 0 && rate !== null) {
+          v.el.playbackRate = rate;
           v.el.volume = Math.min(1, gain); // HTMLAudio caps at 1; the export applies the full gain
           const want = clip.offset + local;
           if (Math.abs(v.el.currentTime - want) > DRIFT) v.el.currentTime = want;
@@ -73,9 +76,11 @@ export function useSoundtrack() {
           voices.delete(id);
         }
     };
-    const unsub = useEditor.subscribe(sync);
+    const unsubEditor = useEditor.subscribe(sync);
+    const unsubPlayer = usePlayer.subscribe(sync); // mudo e velocidade mudam sem o editor mudar
     return () => {
-      unsub();
+      unsubEditor();
+      unsubPlayer();
       for (const v of voices.values()) v.el.pause();
     };
   }, []);

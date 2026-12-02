@@ -2,9 +2,10 @@ import { useEditor } from '../state/store';
 import { totalDuration } from '../model/project';
 import { formatSec } from '../model/timeRange';
 import { Icon } from './Icon';
-import { activeRange, clearIn, clearOut, jkl, loadInOut, saveInOut, usePlayer } from './player';
+import { activeRange, clearIn, clearOut, jkl, loadInOut, saveInOut, toggleMute, toggleStageFullscreen, usePlayer } from './player';
 import { useEffect, useRef, useState } from 'react';
 import { SHORTCUTS_CHANGED_EVENT, effectiveShortcuts, formatCombo } from './shortcuts';
+import { useViewport } from './viewportStore';
 
 /** A tecla atual do atalho (respeita o que o usuário remapeou); some da dica se estiver sem tecla. */
 function useKeyOf(id: string): string {
@@ -80,4 +81,36 @@ export function useInOutPersistence() {
   useEffect(() => {
     if (savedDir && loadedFor.current === savedDir) saveInOut(savedDir, { inPoint, outPoint });
   }, [savedDir, inPoint, outPoint]);
+}
+
+export function MuteButton() {
+  const muted = usePlayer((p) => p.muted);
+  const key = useKeyOf('mute');
+  const label = `Som da prévia: ${muted ? 'mudo' : 'ligado'}${key ? ` (${key})` : ''}`;
+  return (
+    <button className={`icon ${muted ? 'on' : ''}`} title={label} aria-label={label} aria-pressed={muted} onClick={toggleMute} data-testid="mute">
+      <Icon name={muted ? 'volumeOff' : 'volume'} size={15} />
+    </button>
+  );
+}
+
+const isStageFullscreen = () => document.fullscreenElement?.getAttribute('data-testid') === 'preview-area';
+
+export function FullscreenButton() {
+  const [on, setOn] = useState(isStageFullscreen);
+  const key = useKeyOf('fullscreen');
+  useEffect(() => {
+    const onChange = () => {
+      setOn(isStageFullscreen());
+      useViewport.getState().fit(); // o palco muda de tamanho: reenquadra
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  const label = `Palco em tela cheia${key ? ` (${key})` : ''}`;
+  return (
+    <button className={`icon ${on ? 'on' : ''}`} title={label} aria-label={label} aria-pressed={on} onClick={toggleStageFullscreen} data-testid="fullscreen">
+      <Icon name="fullscreen" size={15} />
+    </button>
+  );
 }
