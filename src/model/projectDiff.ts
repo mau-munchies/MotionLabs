@@ -42,7 +42,7 @@ function classifyField(key: string): ChangeKind {
 
 function classifyProp(key: string): ChangeKind {
   if (key === 'animator') return 'animated';
-  if (key === 'text') return 'retyped';
+  if (key === 'content') return 'retyped';
   if (COLOUR.test(key)) return 'recoloured';
   return 'restyled';
 }
