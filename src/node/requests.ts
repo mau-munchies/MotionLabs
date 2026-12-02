@@ -6,12 +6,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { findLayer } from '../model/project';
+import type { Project } from '../model/schema';
+import { timelineQuery } from '../model/timelineQuery';
 import { readTextWithRetry, writeFileAtomic } from './fsRetry';
+import { readProject } from './io';
 
 /** Pedidos aceitos por envio (e acumulados no painel do Studio). */
 export const MAX_REQUESTS = 10;
 
-export type RequestKind = 'layer' | 'region' | 'point';
+export type RequestKind = 'layer' | 'region' | 'point' | 'range' | 'gap' | 'move';
+export const REQUEST_KINDS: readonly RequestKind[] = ['layer', 'region', 'point', 'range', 'gap', 'move'];
 export type RequestStatus = 'pendente' | 'em_andamento' | 'feito' | 'recusado';
 /** Estados em que o pedido ainda pede trabalho (ou conversa) do agente. */
 export const OPEN_STATUSES: RequestStatus[] = ['pendente', 'em_andamento'];
@@ -43,6 +48,15 @@ export interface AgentRequest {
   /** traço livre ou retângulo (2 cantos); um ponto para o pino */
   points?: [number, number][];
   shape?: 'stroke' | 'rect';
+  /** trecho do filme em segundos (range e gap) */
+  from?: number;
+  to?: number;
+  /** camadas do trecho (range) */
+  layerIds?: string[];
+  /** vão (gap): a linha onde ele está e as camadas vizinhas, antes e depois */
+  rowLayerId?: string;
+  before?: string;
+  after?: string;
   /** PNG do quadro com a anotação, relativo à pasta do projeto */
   image?: string;
   status: RequestStatus;
@@ -104,6 +118,26 @@ export function readRequests(dir: string, opts: { status?: RequestStatus | Reque
   return all.filter((r) => want.includes(r.status));
 }
 
+const BAD_SPAN = 'trecho inválido: from e to em segundos, com 0 ≤ from < to';
+const spanOk = (it: Pick<AgentRequest, 'from' | 'to'>) => Number.isFinite(it.from) && Number.isFinite(it.to) && it.from! >= 0 && it.from! < it.to!;
+const unit = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+
+/** O que está errado em um pedido novo (mensagem para quem o criou), ou `undefined` se pode ser gravado. */
+export function requestProblem(it: NewRequest): string | undefined {
+  if (!REQUEST_KINDS.includes(it.kind)) return `tipo desconhecido "${String(it.kind)}" (use layer, region, point, range, gap ou move)`;
+  if (it.kind === 'range' || it.kind === 'gap') {
+    if (!spanOk(it)) return BAD_SPAN;
+    if (it.kind === 'range' && it.layerIds !== undefined && !(Array.isArray(it.layerIds) && it.layerIds.every((id) => typeof id === 'string'))) return 'layerIds precisa ser uma lista de ids de camada';
+    if (it.kind === 'gap' && [it.rowLayerId, it.before, it.after].some((id) => id !== undefined && typeof id !== 'string')) return 'rowLayerId, before e after precisam ser ids de camada (texto)';
+  }
+  if (it.kind === 'move') {
+    const ok = typeof it.layerId === 'string' && it.layerId !== '' && Array.isArray(it.points) && it.points.length === 2
+      && it.points.every((p) => Array.isArray(p) && p.length === 2 && unit(p[0]) && unit(p[1]));
+    if (!ok) return 'movimento precisa de layerId e points [[deX, deY], [paraX, paraY]] entre 0 e 1';
+  }
+  return undefined;
+}
+
 /** Acrescenta pedidos novos (status `pendente`). No máximo MAX_REQUESTS por envio. */
 /** `images`: cada pedido ganha `image` = .motionlabs/requests/<id>.png (quem chama grava o PNG). */
 export function addRequests(dir: string, items: NewRequest[], opts: { images?: boolean } = {}): AgentRequest[] {
@@ -112,8 +146,10 @@ export function addRequests(dir: string, items: NewRequest[], opts: { images?: b
   const existing = readRequests(dir);
   const taken = new Set(existing.map((r) => r.id));
   const now = new Date().toISOString();
-  const added = items.map((it): AgentRequest => {
+  const added = items.map((it, i): AgentRequest => {
     if (!it.text?.trim()) throw new Error('Todo pedido precisa de um texto');
+    const problem = requestProblem(it);
+    if (problem) throw new Error(`O pedido ${i + 1}: ${problem}`);
     let id = it.id && ID.test(it.id) ? it.id : `rq_${randomUUID().slice(0, 8)}`;
     if (taken.has(id)) id = `rq_${randomUUID().slice(0, 8)}`;
     taken.add(id);
@@ -216,10 +252,24 @@ const oneLine = (t: string) => t.split(LINE_BREAK).join(' ').replace(/\s+/g, ' '
 
 const mmss = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
-/** Texto legível de um pedido (lista numerada para o agente / para colar). */
-export function formatRequest(r: AgentRequest, n: number, dir?: string): string {
+/** Texto legível de um pedido (lista numerada para o agente / para colar). `project`: dá nomes às camadas e lista o que toca o trecho. */
+export function formatRequest(r: AgentRequest, n: number, dir?: string, project?: Project): string {
   const where = [`${mmss(r.time)}`, r.sceneName ? `cena "${oneLine(r.sceneName)}"` : '', r.layerName ? `camada "${oneLine(r.layerName)}" (${oneLine(r.layerId ?? "")})` : ''].filter(Boolean).join(' · ');
-  const kind = r.kind === 'layer' ? '' : r.kind === 'point' ? ` · ponto (${r.points?.[0]?.map((v) => v.toFixed(2)).join(', ')})` : ` · ${r.shape === 'rect' ? 'retângulo' : 'traço'} ${r.region ? `x ${r.region.x.toFixed(2)} y ${r.region.y.toFixed(2)} l ${r.region.w.toFixed(2)} a ${r.region.h.toFixed(2)}` : ''}`;
+  const t = (x: number | undefined) => (Number.isFinite(x) ? mmss(x!) : '?');
+  const nome = (id: string) => {
+    const l = project ? findLayer(project, id)?.layer : undefined;
+    return l ? `"${oneLine(l.name)}" (${oneLine(id)})` : oneLine(id);
+  };
+  const xy = (p: [number, number] | undefined) => `(${p?.map((v) => v.toFixed(2)).join(', ')})`;
+  let kind = '';
+  if (r.kind === 'point') kind = ` · ponto ${xy(r.points?.[0])}`;
+  else if (r.kind === 'region') kind = ` · ${r.shape === 'rect' ? 'retângulo' : 'traço'} ${r.region ? `x ${r.region.x.toFixed(2)} y ${r.region.y.toFixed(2)} l ${r.region.w.toFixed(2)} a ${r.region.h.toFixed(2)}` : ''}`;
+  else if (r.kind === 'range') kind = ` · trecho ${t(r.from)}–${t(r.to)}${r.layerIds ? ` · camadas ${r.layerIds.map(nome).join(', ')}` : ''}`;
+  else if (r.kind === 'gap') {
+    const between = r.before && r.after ? ` · entre ${nome(r.before)} e ${nome(r.after)}` : r.before ? ` · depois de ${nome(r.before)}` : r.after ? ` · antes de ${nome(r.after)}` : '';
+    kind = ` · vão ${t(r.from)}–${t(r.to)}${r.rowLayerId ? ` · linha ${nome(r.rowLayerId)}` : ''}${between}`;
+  } else if (r.kind === 'move') kind = ` · mover de ${xy(r.points?.[0])} para ${xy(r.points?.[1])}`;
+  const span = project && (r.kind === 'range' || r.kind === 'gap') && spanOk(r) ? touching(project, r.from!, r.to!) : '';
   const img = r.image ? `\n   quadro: ${dir ? path.join(path.resolve(dir), r.image) : r.image}` : '';
   const state = r.status === 'feito' ? `\n   [feito${r.note ? `: ${oneLine(r.note)}` : ''}]`
     : r.status === 'em_andamento' ? '\n   [em andamento]'
@@ -228,17 +278,39 @@ export function formatRequest(r: AgentRequest, n: number, dir?: string): string 
     ? `\n   agente: ${oneLine(m.text)}`
     : m.text.split(LINE_BREAK).map((l) => `\n   pessoa: > ${l}`).join(''))).join('');
   const text = r.text.split(LINE_BREAK).map((l) => `   > ${l}`).join('\n');
-  return `${n}. [${r.id}] ${where}${kind}\n${text}${img}${state}${thread}`;
+  return `${n}. [${r.id}] ${where}${kind}${span}\n${text}${img}${state}${thread}`;
 }
 
-/** Lista de pedidos para o agente. `context`: abertos de antes (já vistos), só para situar a conversa. */
-export function formatRequests(dir: string, list: AgentRequest[], opts: { context?: AgentRequest[] } = {}): string {
+/** Linha "no trecho: …" com as camadas que tocam [from, to] (até 8), ou '' se a consulta falhar. */
+function touching(project: Project, from: number, to: number): string {
+  try {
+    const hits = timelineQuery(project, { from, to }).filter((h) => h.filmEnd > from + 0.001 && h.filmStart < to - 0.001);
+    const items = hits.slice(0, 8).map((h) => `"${oneLine(h.layerName)}" ${h.type} ${h.filmStart.toFixed(1)}–${h.filmEnd.toFixed(1)} s`);
+    if (hits.length > 8) items.push(`… e mais ${hits.length - 8}`);
+    return `\n   no trecho: ${items.length ? items.join('; ') : 'nada na tela'}`;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Lista de pedidos para o agente. `context`: abertos de antes (já vistos), só para situar a conversa.
+ * `project`: o projeto para nomear camadas e listar o que toca cada trecho; sem ele, lê `project.json` da pasta uma vez e só se
+ * houver pedido por trecho ou vão; `null` = não ler.
+ */
+export function formatRequests(dir: string, list: AgentRequest[], opts: { context?: AgentRequest[]; project?: Project | null } = {}): string {
   const context = opts.context ?? [];
   if (!list.length && !context.length) return 'Nenhum pedido pendente.';
+  let project = opts.project ?? undefined;
+  if (opts.project === undefined && [...list, ...context].some((r) => r.kind === 'range' || r.kind === 'gap')) {
+    try {
+      project = readProject(dir);
+    } catch { /* sem projeto: ids crus e sem a linha "no trecho" */ }
+  }
   let out = list.length
-    ? `${list.length} pedido(s) do humano (coordenadas normalizadas 0–1 sobre o quadro do projeto; abra o PNG de cada um):\n\n${list.map((r, i) => formatRequest(r, i + 1, dir)).join('\n\n')}`
+    ? `${list.length} pedido(s) do humano (coordenadas normalizadas 0–1 sobre o quadro do projeto; abra o PNG de cada um):\n\n${list.map((r, i) => formatRequest(r, i + 1, dir, project)).join('\n\n')}`
     : 'Nenhum pedido novo.';
-  if (context.length) out += `\n\nAbertos de antes (para contexto; não refaça o que já respondeu):\n${context.map((r, i) => formatRequest(r, list.length + i + 1, dir)).join('\n\n')}`;
+  if (context.length) out += `\n\nAbertos de antes (para contexto; não refaça o que já respondeu):\n${context.map((r, i) => formatRequest(r, list.length + i + 1, dir, project)).join('\n\n')}`;
   return `${out}\n\n${REQUEST_FRAME}`;
 }
 

@@ -4,10 +4,11 @@ import { randomUUID } from 'node:crypto';
 import { normalizeProject } from '../src/model/project';
 import { parseProject } from '../src/model/schema';
 import { HttpError, safeName } from './files';
+import type { RequestKind } from '../src/node/requests';
 
 /** A full-resolution frame from the export page, including unsaved edits and loaded media. */
 export interface CaptureOverlay {
-  kind: 'layer' | 'region' | 'point';
+  kind: RequestKind;
   shape?: 'stroke' | 'rect';
   /** normalizados 0–1 ao quadro */
   points?: [number, number][];

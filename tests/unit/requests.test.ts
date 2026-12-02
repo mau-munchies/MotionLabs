@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addRequests, declineRequests, formatRequests, lastReply, markRequestsDone, MAX_REQUESTS, OPEN_STATUSES, readRequests, readSelection, replyRequests, REQUEST_FRAME, writeSelection, type NewRequest } from '../../src/node/requests';
+import { addRequests, declineRequests, formatRequests, lastReply, markRequestsDone, MAX_REQUESTS, OPEN_STATUSES, readRequests, readSelection, replyRequests, REQUEST_FRAME, REQUEST_KINDS, requestProblem, writeSelection, type NewRequest } from '../../src/node/requests';
+import { layer, project, scene } from '../../src/sdk';
+import { createProject, writeProject } from '../../src/node';
 
 const dirs: string[] = [];
 const tmp = () => {
@@ -168,5 +170,69 @@ describe('pedidos do humano', () => {
     expect(r.status).toBe('pendente');
     expect(r.declinedReason).toBeUndefined();
     expect(r.declinedAt).toBeUndefined();
+  });
+});
+
+const R = (id: string, name: string, start: number, duration: number) => layer.rect({ x: 100, y: 100, width: 50, height: 50, color: '#fff', id, name, start, duration });
+const film = project({ name: 'q', aspect: '9:16', scenes: [scene('Abre', 10, [R('titulo', 'Título', 1, 5), R('legenda', 'Legenda', 6.6, 1.6), R('logo', 'Logo', 8.2, 1.8)])] });
+const range: NewRequest = { kind: 'range', text: 'encurtar', time: 7.4, sceneName: 'Abre', from: 6.6, to: 8.2, layerIds: ['legenda'] };
+const gap: NewRequest = { kind: 'gap', text: 'um título', time: 6.3, from: 6, to: 6.6, rowLayerId: 'titulo', before: 'titulo', after: 'legenda' };
+const move: NewRequest = { kind: 'move', text: 'mais à direita', time: 9, layerId: 'logo', layerName: 'Logo', points: [[0.2, 0.3], [0.7, 0.3]] };
+
+describe('pedidos por trecho, vão e movimento', () => {
+  it('requestProblem: aceita os tipos novos e diz o que falta', () => {
+    expect(REQUEST_KINDS).toEqual(['layer', 'region', 'point', 'range', 'gap', 'move']);
+    for (const it of [range, gap, move, point('x')]) expect(requestProblem(it)).toBeUndefined();
+    expect(requestProblem({ ...range, kind: 'banana' as never })).toBe('tipo desconhecido "banana" (use layer, region, point, range, gap ou move)');
+    expect(requestProblem({ ...range, from: 2, to: 1 })).toBe('trecho inválido: from e to em segundos, com 0 ≤ from < to');
+    expect(requestProblem({ ...gap, to: undefined })).toBe('trecho inválido: from e to em segundos, com 0 ≤ from < to');
+    expect(requestProblem({ ...range, layerIds: 'legenda' as never })).toBe('layerIds precisa ser uma lista de ids de camada');
+    expect(requestProblem({ ...gap, before: 3 as never })).toBe('rowLayerId, before e after precisam ser ids de camada (texto)');
+    expect(requestProblem({ ...move, points: [[0.2, 0.3]] })).toBe('movimento precisa de layerId e points [[deX, deY], [paraX, paraY]] entre 0 e 1');
+    expect(requestProblem({ ...move, points: [[0.2, 0.3], [1.4, 0.3]] })).toBe('movimento precisa de layerId e points [[deX, deY], [paraX, paraY]] entre 0 e 1');
+    expect(requestProblem({ ...move, layerId: undefined })).toBe('movimento precisa de layerId e points [[deX, deY], [paraX, paraY]] entre 0 e 1');
+  });
+
+  it('addRequests grava os campos novos e recusa o inválido sem gravar nada', () => {
+    const dir = tmp();
+    expect(() => addRequests(dir, [range, { ...range, from: 2, to: 1 }])).toThrow('O pedido 2: trecho inválido: from e to em segundos, com 0 ≤ from < to');
+    expect(readRequests(dir)).toEqual([]);
+    addRequests(dir, [range, gap, move]);
+    expect(readRequests(dir)).toMatchObject([{ kind: 'range', from: 6.6, to: 8.2, layerIds: ['legenda'] }, { kind: 'gap', rowLayerId: 'titulo', before: 'titulo', after: 'legenda' }, { kind: 'move', points: [[0.2, 0.3], [0.7, 0.3]] }]);
+  });
+
+  it('formata cada tipo, com o que toca o trecho quando há projeto', () => {
+    const dir = tmp();
+    const [a, b, c] = addRequests(dir, [range, gap, move]);
+    const t = formatRequests(dir, readRequests(dir), { project: film });
+    expect(t).toContain(`1. [${a.id}] 0:07.4 · cena "Abre" · trecho 0:06.6–0:08.2 · camadas "Legenda" (legenda)\n   no trecho: "Legenda" shape 6.6–8.2 s\n   > encurtar`);
+    expect(t).toContain(`2. [${b.id}] 0:06.3 · vão 0:06.0–0:06.6 · linha "Título" (titulo) · entre "Título" (titulo) e "Legenda" (legenda)\n   no trecho: nada na tela\n   > um título`);
+    expect(t).toContain(`3. [${c.id}] 0:09.0 · camada "Logo" (logo) · mover de (0.20, 0.30) para (0.70, 0.30)\n   > mais à direita`);
+    expect(t.endsWith(REQUEST_FRAME)).toBe(true);
+  });
+
+  it('sem project.json: sem "no trecho" e ids crus; com project.json na pasta, lê sozinho', () => {
+    const bare = tmp();
+    addRequests(bare, [range, gap]);
+    const t = formatRequests(bare, readRequests(bare));
+    expect(t).not.toContain('no trecho');
+    expect(t).toContain('· trecho 0:06.6–0:08.2 · camadas legenda');
+    expect(t).toContain('· linha titulo · entre titulo e legenda');
+    const dir = path.join(tmp(), 'p.motion');
+    createProject(dir, { name: 'q' });
+    writeProject(dir, film);
+    addRequests(dir, [range]);
+    expect(formatRequests(dir, readRequests(dir))).toContain('\n   no trecho: "Legenda" shape 6.6–8.2 s\n');
+  });
+
+  it('requests.json escrito à mão: range sem tempos e kind desconhecido não quebram', () => {
+    const dir = tmp();
+    fs.mkdirSync(path.join(dir, '.motionlabs'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.motionlabs', 'requests.json'), JSON.stringify({ version: 1, requests: [
+      { id: 'r1', kind: 'range', text: 'x', time: 1, status: 'pendente', createdAt: '2026-12-01T00:00:00Z' },
+      { id: 'r2', kind: 'futuro', text: 'y', time: 2, status: 'pendente', createdAt: '2026-12-01T00:00:00Z' } ] }));
+    const t = formatRequests(dir, readRequests(dir), { project: film });
+    expect(t).toContain('1. [r1] 0:01.0 · trecho ?–?\n   > x');
+    expect(t).toContain('2. [r2] 0:02.0\n   > y');
   });
 });

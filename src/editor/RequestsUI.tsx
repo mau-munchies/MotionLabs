@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../state/store';
 import type { QuestionCard } from '../node/questions';
-import type { AgentRequest } from '../node/requests';
+import type { AgentRequest, RequestKind } from '../node/requests';
 import { answerCard, copyForAgent, copyText, dismissCard, finishAnnotation, formatTime, goToAbout, goToRequest, isOpen, MAX_DRAFTS, removeDraft, replyToAgent, sendRequests, updateDraft, useAgentSync, useRequests, VISIBLE_WINDOW, type AnnotateMode, type Draft } from './agentRequests';
 import { Icon, type IconName } from './Icon';
 import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
 import { Popover } from './ui/Popover';
 
-type Shape = { kind: 'layer' | 'region' | 'point'; shape?: 'stroke' | 'rect'; points?: [number, number][] };
-const KIND_ICON: Record<Shape['kind'], IconName> = { layer: 'layers', region: 'edit', point: 'pin' };
-const KIND_LABEL: Record<Shape['kind'], string> = { layer: 'Camada', region: 'Região', point: 'Ponto' };
+type Shape = { kind: RequestKind; shape?: 'stroke' | 'rect'; points?: [number, number][] };
+const KIND_ICON: Record<Shape['kind'], IconName> = { layer: 'layers', region: 'edit', point: 'pin', range: 'film', gap: 'plus', move: 'arrow' };
+const KIND_LABEL: Record<Shape['kind'], string> = { layer: 'Camada', region: 'Região', point: 'Ponto', range: 'Trecho', gap: 'Vão', move: 'Movimento' };
 
 /** The marks of the requests near the playhead (±0.5 s) and the drawing surface of the annotate modes. Preview-only: never in project.json or the render. */
 export function AnnotationLayer({ width, height }: { width: number; height: number }) {
