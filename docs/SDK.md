@@ -26,7 +26,7 @@ Keyframes ficam na camada e o tempo é relativo ao início dela; a cena define o
 - **mesh**: [`encodePng`](#encodepng) · [`mesh`](#mesh)
 - **brand**: [`defineBrand`](#definebrand)
 - **icons**: [`icon`](#icon)
-- **Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo**: [`createProject`](#createproject) · [`importAssets`](#importassets) · [`importSvgString`](#importsvgstring) · [`importGlb`](#importglb) · [`readProject`](#readproject) · [`writeProject`](#writeproject) · [`validateProject`](#validateproject) · [`resolveProjectDir`](#resolveprojectdir) · [`renderStills`](#renderstills) · [`writeStills`](#writestills) · [`renderVideo`](#rendervideo) · [`stopEngine`](#stopengine) · [`vectorLayerFromSvg`](#vectorlayerfromsvg) · [`svgToVectorItems`](#svgtovectoritems) · [`lottieToScene`](#lottietoscene) · [`lottieToLayers`](#lottietolayers) · [`exportLottie`](#exportlottie) · [`projectToLottie`](#projecttolottie) · [`analyzeAsset`](#analyzeasset) · [`readAnalysis`](#readanalysis) · [`synthBeat`](#synthbeat) · [`encodeWav`](#encodewav) · [`musicAsset`](#musicasset) · [`sfxAsset`](#sfxasset) · [`beatCuts`](#beatcuts) · [`sfxForTransitions`](#sfxfortransitions) · [`applyRecipe`](#applyrecipe) · [`searchCatalog`](#searchcatalog) · [`getRecipe`](#getrecipe) · [`reframeDir`](#reframedir) · [`reframeProject`](#reframeproject) · [`createBrand`](#createbrand) · [`applyBrand`](#applybrand) · [`listBrands`](#listbrands) · [`readBrand`](#readbrand) · [`updateBrand`](#updatebrand)
+- **Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo**: [`createProject`](#createproject) · [`importAssets`](#importassets) · [`importSvgString`](#importsvgstring) · [`importGlb`](#importglb) · [`readProject`](#readproject) · [`writeProject`](#writeproject) · [`validateProject`](#validateproject) · [`resolveProjectDir`](#resolveprojectdir) · [`renderStills`](#renderstills) · [`writeStills`](#writestills) · [`renderVideo`](#rendervideo) · [`stopEngine`](#stopengine) · [`renderStatus`](#renderstatus) · [`renderFingerprint`](#renderfingerprint) · [`vectorLayerFromSvg`](#vectorlayerfromsvg) · [`svgToVectorItems`](#svgtovectoritems) · [`lottieToScene`](#lottietoscene) · [`lottieToLayers`](#lottietolayers) · [`exportLottie`](#exportlottie) · [`projectToLottie`](#projecttolottie) · [`analyzeAsset`](#analyzeasset) · [`readAnalysis`](#readanalysis) · [`synthBeat`](#synthbeat) · [`encodeWav`](#encodewav) · [`musicAsset`](#musicasset) · [`sfxAsset`](#sfxasset) · [`beatCuts`](#beatcuts) · [`sfxForTransitions`](#sfxfortransitions) · [`applyRecipe`](#applyrecipe) · [`searchCatalog`](#searchcatalog) · [`getRecipe`](#getrecipe) · [`reframeDir`](#reframedir) · [`reframeProject`](#reframeproject) · [`createBrand`](#createbrand) · [`applyBrand`](#applybrand) · [`listBrands`](#listbrands) · [`readBrand`](#readbrand) · [`updateBrand`](#updatebrand)
 - **Opções**: [`LayerOptions`](#layeroptions) · [`TextOptions`](#textoptions) · [`ShapeOptions`](#shapeoptions) · [`ImageOptions`](#imageoptions) · [`CursorOptions`](#cursoroptions) · [`CameraOptions`](#cameraoptions) · [`NullOptions`](#nulloptions) · [`HtmlOptions`](#htmloptions) · [`ModelOptions`](#modeloptions) · [`VideoOptions`](#videooptions) · [`CompLayerOptions`](#complayeroptions) · [`ProjectOptions`](#projectoptions) · [`DrawOptions`](#drawoptions) · [`GroupTransform`](#grouptransform) · [`ProceduralLayerOptions`](#procedurallayeroptions) · [`ProceduralDefinition`](#proceduraldefinition) · [`ComponentLayerOptions`](#componentlayeroptions) · [`ComponentDefinition`](#componentdefinition) · [`OnBeatsOptions`](#onbeatsoptions) · [`BeatPulseOptions`](#beatpulseoptions) · [`AudioTrackOptions`](#audiotrackoptions) · [`SplitOptions`](#splitoptions) · [`TransitionOptions`](#transitionoptions) · [`SequenceOptions`](#sequenceoptions) · [`StyleTextOptions`](#styletextoptions) · [`IconOptions`](#iconoptions) · [`CreateOptions`](#createoptions) · [`ImportOptions`](#importoptions) · [`SvgImportOptions`](#svgimportoptions) · [`LottieImportOptions`](#lottieimportoptions) · [`LottieExportOptions`](#lottieexportoptions) · [`BeatSynthOptions`](#beatsynthoptions) · [`AnalyzeOptions`](#analyzeoptions) · [`SfxAssetOptions`](#sfxassetoptions) · [`ApplyOptions`](#applyoptions) · [`ReframeDirOptions`](#reframediroptions) · [`ReframeOptions`](#reframeoptions)
 
 ## Projeto, cenas e camadas
@@ -1989,7 +1989,7 @@ writeStills(dir, 'revisao.png', { times: [0, 1.5, 3] })
 ```
 
 ### renderVideo
-Renders the video: `renderVideo(dir, outPath, onProgress?, opts?)`. `onProgress(frame, total, state)` is called while it renders. Options: `format` — `mp4` (default: H.264 + the soundtrack of project.audio), `webm-alpha` (VP9 with transparency), `mov-alpha` (ProRes 4444 with alpha), `png` (sequence in a .zip, or a folder when outPath does not end in .zip) or `gif`; `transparent` (png only: keep the alpha); `gif: { fps (default 15), width (default 480) }`; `concurrency` (parallel render pages; default half the CPU cores, at most 4). In Node the format comes from `format`, not from the extension (the CLI deduces it: .mov → mov-alpha). Returns `{ outPath, frames, durationSec, width, height, seconds, warnings, loudness? }`. Time (measured on a 4-core machine, default concurrency): ~0.2 s per frame for a 1080×1920 project with text/vectors/HTML/3D, ~0.4 s with bloom/heavy blur, up to ~0.7 s for long HTML + 3D + motion blur projects — a 15 s 9:16 video takes ~1.5–5 min; check `seconds` / `frames` on yours. Call `stopEngine()` at the end of the script.
+Renders the video: `renderVideo(dir, outPath, onProgress?, opts?)`. `onProgress(frame, total, state)` is called while it renders. Options: `format` — `mp4` (default: H.264 + the soundtrack of project.audio), `webm-alpha` (VP9 with transparency), `mov-alpha` (ProRes 4444 with alpha), `png` (sequence in a .zip, or a folder when outPath does not end in .zip) or `gif`; `transparent` (png only: keep the alpha); `gif: { fps (default 15), width (default 480) }`; `concurrency` (parallel render pages; default half the CPU cores, at most 4); `draft: true` (mp4 only: half the resolution and frame rate, fast encode — a preview to check pacing; write it to `<name>.draft.mp4`, never over the final file); `dedup: false` (draw every frame: by default frames identical to the previous one — static stretches decided from the project, without looking at pixels — are written again, and the result says how many in `reused`). In Node the format comes from `format`, not from the extension (the CLI deduces it: .mov → mov-alpha). Returns `{ outPath, frames, durationSec, width, height, seconds, reused, sourceFrames, warnings, loudness? }`. A failed render throws `RenderError` (`.failure.code`, `.phrase`, `.action`: disk_full, file_locked, stalled…); every render writes its meta to `<project>/.motionlabs/renders/`, which `renderStatus` reads. Time (measured on a 4-core machine, default concurrency): ~0.2 s per frame for a 1080×1920 project with text/vectors/HTML/3D, ~0.4 s with bloom/heavy blur, up to ~0.7 s for long HTML + 3D + motion blur projects — a 15 s 9:16 video takes ~1.5–5 min; check `seconds` / `frames` on yours. Call `stopEngine()` at the end of the script.
 ```ts
 renderVideo(...args: Parameters<typeof renderVideoImpl>): ReturnType<typeof renderVideoImpl>
 ```
@@ -2007,6 +2007,25 @@ async stopEngine()
 ```
 ```ts
 stopEngine()
+```
+
+### renderStatus
+Is this video already rendered and up to date? `renderStatus(dir, outPath, { format, transparent?, gif?, draft? })` → `{ state, fingerprint, meta }`. `state` is `current` (the file exists and nothing changed since), `stale` (the project or an asset changed), `gone` (the file disappeared or was replaced), `failed`, `rendering` (a render is in progress, or was interrupted) or `none`. Reads the meta every render leaves in `<project>/.motionlabs/renders/`; no browser, instant. Skip `renderVideo` when it says `current`.
+```ts
+renderStatus(dir: string, out: string, opts: RenderOpts): { state: RenderState; fingerprint: string; meta: RenderMeta | null }
+```
+```ts
+const { state, meta } = renderStatus(dir, 'exports/lancamento.mp4', { format: 'mp4' });
+state === 'current' ? `já renderizado: ${meta?.out}` : `renderize (${state})`; // current | stale | gone | failed | rendering | none
+```
+
+### renderFingerprint
+The 16-hex fingerprint of what a render would produce: `renderFingerprint(dir, { format, transparent?, gif?, draft? })`. It changes when the project, an asset on disk, the options or the engine change — the same value `renderStatus` compares with the one stored by the last render.
+```ts
+renderFingerprint(dir: string, opts: RenderOpts): string
+```
+```ts
+renderFingerprint(dir, { format: 'mp4' }) // muda quando o projeto, um asset, as opções ou o motor mudam
 ```
 
 ### vectorLayerFromSvg
@@ -2729,6 +2748,37 @@ One file to import, with its own font family/weight (a family's Regular and Bold
 | `file` | `string` |  |
 | `fontFamily?` | `string` |  |
 | `fontWeight?` | `number` |  |
+
+### RenderOpts
+
+| opção | tipo | descrição |
+|---|---|---|
+| `format` | `ExportFormat` |  |
+| `transparent?` | `boolean` |  |
+| `gif?` | `{ fps?: number` |  |
+| `draft?` | `boolean` |  |
+
+### RenderMeta
+
+| opção | tipo | descrição |
+|---|---|---|
+| `version` | `1` |  |
+| `id` | `string` |  |
+| `out` | `string` |  |
+| `status` | `'rendering' \| 'done' \| 'error'` |  |
+| `fingerprint` | `string` |  |
+| `opts` | `RenderOpts` |  |
+| `width` | `number` |  |
+| `height` | `number` |  |
+| `fps` | `number` |  |
+| `durationSec` | `number` |  |
+| `frames` | `number` |  |
+| `reused?` | `boolean` |  |
+| `startedAt` | `number` |  |
+| `finishedAt?` | `number` |  |
+| `seconds?` | `number` |  |
+| `bytes?` | `number \| null` |  |
+| `failure?` | `{ code: string` |  |
 
 ### SvgImportOptions
 

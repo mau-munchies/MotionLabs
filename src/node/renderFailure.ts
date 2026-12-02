@@ -105,6 +105,12 @@ export function diskPreflight(outPath: string, needBytes: number, free: (dir: st
   );
 }
 
+/** Segundos sem quadro novo até o render ser dado como travado: MOTIONLABS_STALL_SEC (inteiro ≥ 10) ou 180. */
+export function stallSeconds(env: NodeJS.ProcessEnv = process.env): number {
+  const n = Number(env.MOTIONLABS_STALL_SEC);
+  return Number.isFinite(n) && n >= 10 ? Math.round(n) : 180;
+}
+
 /** Chama `onStall` uma vez se `read()` não mudar por `ms`. Devolve a função que para o vigia. */
 export function watchStall(read: () => number, ms: number, onStall: () => void, every = Math.min(5000, ms / 4)): () => void {
   let last = read();

@@ -12,7 +12,7 @@ import AdmZip from 'adm-zip';
 import { audioMix, loudnessMeasureArgs, parseLoudnorm, withLoudnorm, type AudioMix } from '../src/audio/mix';
 import { activeRegion, peakTime } from '../src/audio/envelope';
 import { FORMAT_INFO, draftSettings, estimateRenderBytes, ffmpegArgs, frameSize, isExportFormat, outputFrameCount, type ExportFormat } from './formats';
-import { classifyRenderFailure, diskPreflight, renderNeedBytes, watchStall, type RenderFailure } from '../src/node/renderFailure';
+import { classifyRenderFailure, diskPreflight, renderNeedBytes, stallSeconds, watchStall, type RenderFailure } from '../src/node/renderFailure';
 import { staticFrameRuns } from '../src/model/staticFrames';
 import { animatedAssetIds } from '../src/node/animatedAssets';
 import { probeDuration, audioFileProblem, analyzeFile, readAnalysis } from '../src/audio/decode';
@@ -146,7 +146,7 @@ export interface JobOptions {
   /** png only (the alpha formats are always transparent) */
   transparent?: boolean;
   gif?: { fps?: number; width?: number };
-  /** seconds without a new frame before the render is called stalled (default 180) */
+  /** seconds without a new frame before the render is called stalled (default 180; env MOTIONLABS_STALL_SEC) */
   stallSec?: number;
   /** reuse frames that come out identical to the previous one (default true; false = draw every frame) */
   dedup?: boolean;
@@ -190,7 +190,7 @@ export function createJob(projectData: unknown, dir: string, outPath: string, op
     frame: 0,
     total: Math.max(1, Math.round(durationSec * project.settings.fps)),
     startedAt: Date.now(),
-    stallSec: opts.stallSec ?? 180,
+    stallSec: opts.stallSec ?? stallSeconds(),
     ffmpegLog: '',
     concurrency: Math.max(1, Math.min(16, Math.round(opts.concurrency ?? defaultConcurrency()))),
     pending: new Map(),

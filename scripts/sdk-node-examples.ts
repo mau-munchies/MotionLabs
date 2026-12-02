@@ -4,7 +4,7 @@ import {
   analyzeAsset, applyRecipe, createProject, encodeWav, exportLottie, getRecipe, importAssets, importGlb, importSvgString, layer, mesh, lottieToLayers,
   lottieToScene, project, projectToLottie, readAnalysis, readProject, renderStills, renderVideo, resolveProjectDir, scene,
   searchCatalog, stopEngine, svgToVectorItems, synthBeat, validateProject, vectorLayerFromSvg, writeProject, writeStills,
-  reframeDir, reframeProject, createBrand, applyBrand, listBrands, readBrand, updateBrand, musicAsset, sfxAsset, beatCuts, sfxForTransitions,
+  renderStatus, renderFingerprint, reframeDir, reframeProject, createBrand, applyBrand, listBrands, readBrand, updateBrand, musicAsset, sfxAsset, beatCuts, sfxForTransitions,
 } from '../src/node';
 
 const dir = 'videos/lancamento.motion';
@@ -46,6 +46,11 @@ export const NODE_EXAMPLES: Record<string, () => unknown> = {
     await stopEngine(); // fecha o navegador do motor (senão o script não termina)
     return r.outPath;
   },
+  'renderStatus': () => {
+    const { state, meta } = renderStatus(dir, 'exports/lancamento.mp4', { format: 'mp4' });
+    return state === 'current' ? `já renderizado: ${meta?.out}` : `renderize (${state})`; // current | stale | gone | failed | rendering | none
+  },
+  'renderFingerprint': () => renderFingerprint(dir, { format: 'mp4' }), // muda quando o projeto, um asset, as opções ou o motor mudam
   'stopEngine': async () => stopEngine(),
   'vectorLayerFromSvg': () => layer.vector(svgToVectorItems('<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'), { x: 540, y: 960 }),
   'svgToVectorItems': () => vectorLayerFromSvg('marca/icone.svg', { x: 540, y: 960, fit: { width: 400, height: 400 } }),

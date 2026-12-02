@@ -109,7 +109,7 @@ export interface RenderResult {
   width: number;
   height: number;
   seconds: number;
-  /** frames taken from an earlier render instead of drawn again (0 while there is no reuse) */
+  /** frames written again from the previous one instead of drawn (static stretches, identical by construction); 0 when nothing repeats or with dedup: false */
   reused: number;
   /** frames the export decides one by one (the project's fps × duration): what `reused` is counted against */
   sourceFrames: number;
@@ -119,10 +119,7 @@ export interface RenderResult {
   loudness?: { target: number; before: number; after: number | null };
 }
 
-/** "quadros reaproveitados: 12 de 30 (trechos parados)" — the line the CLI and MCP add after a render that reused frames; null when none were */
-export function reusedLine(r: Pick<RenderResult, 'reused' | 'sourceFrames'>): string | null {
-  return r.reused > 0 ? `quadros reaproveitados: ${r.reused} de ${r.sourceFrames} (trechos parados)` : null;
-}
+export { reusedLine } from './reusedLine';
 
 /** "Loudness: −14 LUFS (mix −21.3 → arquivo −14.1)" — the line the CLI and MCP print after a render */
 export function loudnessLine(l: NonNullable<RenderResult['loudness']>): string {

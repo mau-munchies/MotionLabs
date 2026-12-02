@@ -17,7 +17,7 @@ quadros → MP4. A nota do crítico não é a meta: sem ver pixels ela para em 8
 
 | Você tem… | Use |
 |---|---|
-| ferramentas MCP `motionlabs` | `motion_guide`, `style_list`, `style_get`, `brand_kit_list`, `brand_kit_get`, `brand_kit_create`, `brand_kit_update`, `brand_kit_apply`, `project_create`, `project_reframe`, `asset_import`, `asset_generate`, `project_write`, `project_read`, `project_validate`, `project_lint`, `project_review`, `project_storyboard`, `motion_catalog_search`, `motion_apply`, `timeline_edit`, `procedural_list`, `procedural_test`, `procedural_add`, `component_list`, `component_preview`, `component_add`, `vector_from_svg`, `render_stills`, `render_video`, `video_check`, `audio_generate`, `motion_presets`, `project_schema`, `project_history`, `timeline_query`, `layer_measure` |
+| ferramentas MCP `motionlabs` | `motion_guide`, `style_list`, `style_get`, `brand_kit_list`, `brand_kit_get`, `brand_kit_create`, `brand_kit_update`, `brand_kit_apply`, `project_create`, `project_reframe`, `asset_import`, `asset_generate`, `project_write`, `project_read`, `project_validate`, `project_lint`, `project_review`, `project_storyboard`, `motion_catalog_search`, `motion_apply`, `timeline_edit`, `procedural_list`, `procedural_test`, `procedural_add`, `component_list`, `component_preview`, `component_add`, `vector_from_svg`, `render_stills`, `render_video`, `render_wait`, `video_check`, `audio_generate`, `motion_presets`, `project_schema`, `project_history`, `timeline_query`, `layer_measure` |
 | shell | `npx motionlabs styles/brand/init/reframe/assets/svg/catalog/apply/edit/procedural/component/audio/lottie/presets/validate/lint/review/storyboard/info/stills/render/check/run/schema/guide` (+ `studio`, `serve`, `mcp`, `setup`, `connect`; veja `npx motionlabs help`) |
 | um SVG (logo, ícone, ilustração do Figma) | `vector_from_svg {dir, file, fit?}` / `motionlabs svg <pasta> logo.svg --fit 520x560` → camada `vector` editável, centralizada no quadro (referência `vetor`) |
 | TypeScript | num script Node, importe **tudo de `motionlabs/node`** — ele reexporta o SDK inteiro: `import { createProject, importAssets, writeProject, renderStills, renderVideo, project, scene, comp, layer, kf, ease, expr, path, fx, mask, v, textAnim, motion, transitions, svg, icon } from 'motionlabs/node'`. `motionlabs/sdk` é só a parte pura (builders, sem arquivos nem render; roda no navegador). Referência completa de cada função e opção em **`docs/SDK.md`** (gerada do código) |
@@ -65,6 +65,7 @@ grade dão erro dizendo como criá-la (`motionlabs audio analyze --set-beat`). N
    ~0,4 s com bloom/blur forte, até ~0,7 s com HTML + 3D + motion blur, e +~0,3 s por modelo 3D grande na tela — um vídeo
    de 15 s em 9:16 leva ~1,5–5 min.
    Planeje as iterações com `review`/`stills` (segundos) e deixe o MP4 para o fim.
+   Render longo: `render_video` com `wait_seconds: 40` e depois `render_wait {job}` até terminar — nunca repita `render_video` enquanto ele renderiza; prévia rápida: `draft: true` (referência `render`).
 
 > **Iteração rápida:** em vez de `lint` + `stills` separados, use **`project_review {dir}`** (MCP) /
 > **`motionlabs review <pasta>`** (CLI): valida, roda o lint e devolve a folha de contato numa única subida do motor
@@ -520,6 +521,7 @@ ou o arquivo `docs/guide/<nome>.md`. A referência completa do SDK (cada funçã
 | `lint` | entender um aviso do lint/review, ajustar limiares ou desligar regras — a tabela completa; e o `video_check`, que confere os quadros do MP4 já exportado |
 | `vetor` | ícones prontos (`icon.*`), animar logo/ilustração em SVG, formas, trim paths, morph e operadores |
 | `video` | usar clipes de vídeo, cortar/ripple/slip e transições entre clipes |
+| `render` | exportar: vídeo em dia, render longo com `render_wait`, falhas e rascunho |
 | `audio` | pôr som: trilha e efeitos **sintetizados** sem licença (`audio music` / `audio sfx` / MCP `audio_generate`), trilha própria, voz, ducking, loudness e grade de batidas (BPM, cortes na batida) |
 | `lottie` | importar uma animação Lottie ou exportar o projeto como Lottie |
 | `http` | não tiver MCP nem shell: a API HTTP do `motionlabs serve` |

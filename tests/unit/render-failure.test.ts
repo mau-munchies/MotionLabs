@@ -6,6 +6,7 @@ import {
   diskPreflight,
   freeBytes,
   renderNeedBytes,
+  stallSeconds,
   watchStall,
 } from '../../src/node/renderFailure';
 import { installHint } from '../../src/node/doctor';
@@ -118,5 +119,12 @@ describe('vigia de travamento', () => {
     stop();
     vi.advanceTimersByTime(5000);
     expect(hit).not.toHaveBeenCalled();
+  });
+
+  it('stallSeconds: MOTIONLABS_STALL_SEC ajusta o vigia (padrão 180; valor inválido ou < 10 é ignorado)', () => {
+    expect(stallSeconds({})).toBe(180);
+    expect(stallSeconds({ MOTIONLABS_STALL_SEC: '600' })).toBe(600);
+    expect(stallSeconds({ MOTIONLABS_STALL_SEC: '2' })).toBe(180);
+    expect(stallSeconds({ MOTIONLABS_STALL_SEC: 'abc' })).toBe(180);
   });
 });

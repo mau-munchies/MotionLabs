@@ -53,6 +53,13 @@ Detalhe: referência `studio-agente`.
 
 `npx motionlabs render <pasta> <saida.mp4>` (MCP `render_video`). Confira com ffprobe: formato, fps, duração, áudio.
 
+- **Rascunho antes do final:** para ver ritmo e cortes em movimento, `--draft` (MCP `draft: true`) — meia resolução e meio
+  fps, sai em `<nome>.draft.mp4`, nunca por cima do final.
+- **Render longo (MCP):** `render_video` com `wait_seconds: 40`; se voltar "Renderizando (job …)", chame `render_wait` com o
+  job até terminar. **Não repita `render_video`** enquanto ele renderiza.
+- Se o vídeo já está atualizado (nada mudou desde o último render), o render só avisa; `--force` (MCP `force: true`) refaz.
+  Falha vem com `code` e a ação (referência `render` do guia).
+
 ## Armadilhas que já custaram nota
 
 Gancho parado depois de 0,5 s · palavra pela metade (revele por palavra) · texto-fantasma em crossfade · cobertura
