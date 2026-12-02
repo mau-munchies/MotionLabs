@@ -198,6 +198,19 @@ Lê-se: a cena 2 começa em 1,0 s do filme; a camada tem `start: 0.2` **dentro d
 do filme, o `start` local é `2.0 − 1.0 = 1.0`, não `2.0`. `animando` lista as props com keyframes que cruzam a janela (tempos já em segundos do filme);
 `nada na tela nesse trecho` é uma resposta válida (quadro vazio). Layer inexistente recusa com "você quis dizer …".
 
+### Medir uma camada (`layer_measure`)
+
+Para saber **onde** uma camada está e **como** ela aparece num instante, sem pedir um still: MCP `layer_measure { dir, layer, at }` (`layer` = id ou nome;
+`at` = tempo do **filme**, também `"f72"`, `"b12"`), CLI `motionlabs measure <pasta> <camada> --at 1.5 [--json]`, SDK `measureLayer(project, { layer, at })` /
+`formatMeasure` (`motionlabs/node`). Calculado do modelo com a mesma geometria do render (pais, câmera, 3D), sem pixels:
+
+```
+"Título" (text) em 1.00s · cena 1 "Abre" +1.00 · caixa 340.0,880.0 → 740.0,1040.0 (400.0×160.0) · 100% no quadro · opacidade 1 · cor #ffffff · Inter 700 100 px (na tela 200 px)
+```
+
+`na tela` = tamanho da fonte × a escala que o zoom da câmera e os pais aplicam (legibilidade real). `(estimada)` no fim: a fonte não é embutida e a largura é
+um palpite (0,58 em por letra). Camada em outra cena: a recusa diz em quais cenas ela está; camada de dentro de uma composição: meça a camada `comp`.
+
 ## Checar a máquina (`doctor`)
 
 Antes do primeiro render da sessão (e sempre que um render falhar por ffmpeg ou navegador), confira o que o motor precisa:

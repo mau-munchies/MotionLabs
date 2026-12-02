@@ -53,6 +53,7 @@ import { doctor, formatDoctor } from '../src/node/doctor';
 import { formatChanges } from '../src/model/projectDiff';
 import { didYouMean } from '../src/model/closest';
 import { formatTimelineQuery, timelineQuery } from '../src/model/timelineQuery';
+import { formatMeasure, measureLayer } from '../src/node/measure';
 import { formatHistory, formatRounds, listHistory, listRounds, restoreHistory, undoRound } from '../src/node/history';
 import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
@@ -974,6 +975,29 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         const tp = readProject(a.dir);
         const q = a.at !== undefined ? { at: timeArg(a.at, tp, 'at'), layer: a.layer } : { from: timeArg(a.from, tp, 'from'), to: timeArg(a.to, tp, 'to'), layer: a.layer };
         return text(formatTimelineQuery(timelineQuery(tp, q), q));
+      }),
+  );
+
+  server.registerTool(
+    'layer_measure',
+    {
+      title: 'Medir uma camada',
+      description:
+        'A caixa, a cor e a fonte de UMA camada em um instante do filme, calculadas do modelo (sem render, sem pixels): x0,y0 → x1,y1 em px do quadro ' +
+        '(já com pais, câmera e 3D), largura×altura, quanto da caixa está dentro do quadro, opacidade, rotação, cor, e para texto a família, o peso, ' +
+        'o tamanho e o tamanho NA TELA (com o zoom da câmera). layer é o id ou o nome; at é o tempo do FILME. Use para conferir posição, alinhamento e ' +
+        'legibilidade sem pedir um still. Camada de dentro de uma composição: meça a camada comp.',
+      inputSchema: {
+        dir: z.string(),
+        layer: z.string().describe('id ou nome da camada'),
+        at: TimeSpec.describe(`o instante do filme — ${TIME_HELP}`),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) =>
+      guard(() => {
+        const mp = readProject(a.dir);
+        return text(formatMeasure(measureLayer(mp, { layer: a.layer, at: timeArg(a.at, mp, 'at')! })));
       }),
   );
 

@@ -45,6 +45,8 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
   selection <pasta>              o que o humano tem selecionado agora no Studio (cena, tempo, camadas)
   timeline <pasta>               o que está na tela: --at <t> ou --from <t> --to <t> (tempos do FILME) · --layer <id|nome>
                                  cada linha traz o tempo do filme, a cena + deslocamento local, o que anima e scenes[i].layers[j]
+  measure <pasta> <camada>       caixa, cor e fonte de uma camada (id ou nome) em --at <t> (tempo do FILME), sem render: x0,y0 → x1,y1 no quadro,
+                                 % dentro do quadro, opacidade, e para texto o tamanho na tela (com o zoom da câmera) · --json
   info <pasta>                   resumo: cenas, duração, assets (ids) e a versão do projeto (para --base-version)
   assets <pasta> <arquivos...>   importa imagens/SVG/fontes/áudio/vídeo, LUTs .cube e modelos 3D (.glb, .obj+.mtl); imprime os ids
       --family <nome> --weight <n>   (fontes)
@@ -442,6 +444,18 @@ async function main() {
       const q = o.at !== undefined ? { at: timeArg(o.at, tp, '--at'), layer: o.layer } : { from: timeArg(o.from, tp, '--from'), to: timeArg(o.to, tp, '--to'), layer: o.layer };
       const hits = timelineQuery(tp, q);
       out(json, formatTimelineQuery(hits, q), hits);
+      return;
+    }
+
+    case 'measure': {
+      const dir = need(0, 'a pasta do projeto');
+      const layerArg = need(1, 'a camada (id ou nome)');
+      if (o.at === undefined) throw new UsageError('passe --at <t> (tempo do FILME)');
+      const { timeArg } = await import('../src/node/timeArg');
+      const { formatMeasure, measureLayer } = await import('../src/node/measure');
+      const mp = readProject(dir);
+      const m = measureLayer(mp, { layer: layerArg, at: timeArg(o.at, mp, '--at')! });
+      out(json, formatMeasure(m), m);
       return;
     }
 

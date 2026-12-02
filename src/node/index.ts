@@ -62,3 +62,5 @@ export { checkMotionSpec } from './lint';
 export { parseMotionSpec, MotionSpecSchema, SpecCheckSchema, type MotionSpec, type SpecCheck, type SpecResult, type SpecState } from '../model/motionSpec';
 // video_check: o gate de todos os quadros do MP4 (ffmpeg, sem modelo de visão)
 export { analyzeContinuity, checkVideo, formatVideoCheck, measureLoudness, probeStreams, readGrayFrames, type GrayFrames, type Tier, type VideoCheckName, type VideoCheckResult, type VideoEvent } from './videoCheck';
+// layer_measure: caixa, cor e fonte de uma camada em t, pelo avaliador de geometria (sem pixels)
+export { formatMeasure, measureLayer, type LayerMeasure } from './measure';

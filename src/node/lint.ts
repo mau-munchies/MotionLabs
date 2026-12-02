@@ -535,6 +535,18 @@ export function layerRect(layer: Layer, lt: number, scene: Scene): { x0: number;
   return worldRect(layer, lt, scene, DEFAULT_THRESHOLDS.charWidth).rect;
 }
 
+/**
+ * The geometry the lint trusts for a layer at layer time `lt`: its box in frame px, the pose matrix (parents, scene camera,
+ * 3D projection — the render's own) and its opacity × its parents' (`layer_measure`). Sets the project the way `boxToFrame`
+ * does; `layerRect` does not.
+ */
+export function measureGeometry(project: Project, layer: Layer, lt: number, scene: Scene): { rect: Rect; matrix: Mat; opacity: number } {
+  projection = { width: project.settings.width, height: project.settings.height, perspective: project.settings.perspective };
+  current = project;
+  const { rect, matrix } = worldRect(layer, lt, scene, DEFAULT_THRESHOLDS.charWidth);
+  return { rect, matrix, opacity: worldOpacity(layer, scene, lt) };
+}
+
 // ---------- color ----------
 function luminance(hex: string): number {
   const [r, g, b] = hexToRgb(hex).map((c, i) => (i < 3 ? c / 255 : c));
