@@ -227,7 +227,9 @@ describe('project_history no MCP: rounds e undo_round', () => {
       renameFirstScene(dir, 'Pessoa'); // a pessoa mexe depois, fora do MCP
       const refused = await call('project_history', { dir, action: 'undo_round' });
       expect(refused.isError).toBe(true);
-      expect(refused.text).toMatch(/^Recusado \(conflict\): /);
+      expect(refused.text).toMatch(/^Recusado \(conflict\): alguém gravou o projeto depois da rodada/);
+      expect(refused.text).toContain('force:true');
+      expect(refused.text).toContain('restore de um ponto');
       expect(firstSceneName(dir)).toBe('Pessoa');
 
       const forced = await call('project_history', { dir, action: 'undo_round', force: true });

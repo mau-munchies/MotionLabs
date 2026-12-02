@@ -16,6 +16,7 @@ import {
   projectJsonSchema,
   readProject,
   assertBaseVersion,
+  ConflictError,
   resolveProjectDir,
   validateProject,
   writeProject,
@@ -45,7 +46,8 @@ import { beatCuts, musicAsset, musicPlan, sfxAsset, sfxForTransitions } from '..
 import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
 import { projectVersion, rememberVersion } from '../src/node/projectVersion';
-import { refusalFromError } from './reply';
+import { refuse, refusalFromError } from './reply';
+import { formatChanges } from '../src/model/projectDiff';
 import { annotateEntry, dropIfUnchanged, formatHistory, formatRounds, listHistory, listRounds, restoreHistory, snapshotBeforeWrite, undoRound } from '../src/node/history';
 import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
@@ -1035,7 +1037,17 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       guard(() => {
         if (action === 'rounds') return text(formatRounds(listRounds(dir)));
         if (action === 'undo_round') {
-          const r = undoRound(dir, { force });
+          let r: ReturnType<typeof undoRound>;
+          try {
+            r = undoRound(dir, { force });
+          } catch (e) {
+            if (!(e instanceof ConflictError)) throw e;
+            return refuse(
+              'conflict',
+              `alguém gravou o projeto depois da rodada${e.changes ? `\nO que mudou depois dela:\n${formatChanges(e.changes)}` : ' (não sei dizer o que mudou: a versão que a rodada deixou não está mais guardada)'}`,
+              "para desfazer mesmo assim (perdendo essas mudanças) use project_history {action:'undo_round', force:true}; ou desfaça só o que precisa com restore de um ponto",
+            );
+          }
           return text(`Rodada desfeita: o projeto voltou ao estado de ${r.restored.at} (${r.restored.label}).${r.undoId ? ` Para refazer: restore ${r.undoId}.` : ''}`);
         }
         if (action === 'restore') {
