@@ -1,4 +1,4 @@
-// Agent requests made from the timeline (v1.5 B11–B12): the range tool on the ruler.
+// Agent requests made from the timeline (v1.5 B11–B12): the range tool on the ruler and the clickable gap on a layer row.
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
@@ -9,10 +9,22 @@ type Win = { __editor: { getState: () => EditorState } };
 
 /** Saves a project (one folder per name) with a 4 s scene — `box` "Caixa" 0–4 and `title` "Título" 2,5–4 — and opens it at 0 s, nothing selected. */
 async function openSaved(page: Page, request: APIRequestContext, name: string): Promise<string> {
-  const p = project({ name, width: 640, height: 360, scenes: [scene('s', 4, [
+  return openProject(page, request, project({ name, width: 640, height: 360, scenes: [scene('s', 4, [
     layer.rect({ id: 'box', name: 'Caixa', x: 320, y: 180, width: 120, height: 80, color: '#3366ff' }),
     layer.text('Título', { id: 'title', name: 'Título', start: 2.5, duration: 1.5, x: 320, y: 100 }),
-  ])] });
+  ])] }));
+}
+
+/** Same, with a 4 s scene where `bg` "Fundo" fills 0–4 and `box` "Caixa" sits on 1–3 (a gap on each side of it). */
+async function openSavedGap(page: Page, request: APIRequestContext, name: string): Promise<string> {
+  return openProject(page, request, project({ name, width: 640, height: 360, scenes: [scene('s', 4, [
+    layer.rect({ id: 'bg', name: 'Fundo', x: 320, y: 180, width: 640, height: 360, color: '#101820' }),
+    layer.rect({ id: 'box', name: 'Caixa', start: 1, duration: 2, x: 320, y: 180, width: 120, height: 80, color: '#3366ff' }),
+  ])] }));
+}
+
+async function openProject(page: Page, request: APIRequestContext, p: ReturnType<typeof project>): Promise<string> {
+  const name = p.name;
   const saved = await request.post('/api/project/save-as', { data: { name, fromDir: null, project: p, overwrite: true } });
   expect(saved.ok(), await saved.text()).toBe(true);
   const { dir } = await saved.json() as { dir: string };
@@ -57,5 +69,22 @@ test('trecho: D e arrastar na régua viram pedido "range" com o quadro do meio',
   expect(r.time).toBeCloseTo(1.5, 1);
   expect(r.layerIds).toEqual(['box']);
   // requests.json lands before its PNGs (the first capture also starts the browser)
+  await expect.poll(() => fs.existsSync(path.join(dir, r.image)), { timeout: 30_000 }).toBe(true);
+});
+
+test('vão: "+" na linha vazia abre "O que entra aqui?" e vira pedido "gap"', async ({ page, request }) => {
+  const dir = await openSavedGap(page, request, 'vao-e2e'); // cena 4 s: 'bg' "Fundo" 0–4, 'box' "Caixa" 1–3
+  await page.getByTestId('gap-before-box').click();
+  await expect(page.getByTestId('gap-context')).toHaveText('De 0,0 s a 1,0 s, antes de "Caixa" entrar. Toca: Fundo.');
+  await page.getByRole('button', { name: 'Uma legenda' }).click();
+  await expect(page.getByLabel('Pedido para o vão')).toHaveValue('Uma legenda');
+  await page.getByTestId('gap-send').click();
+  await page.getByTestId('requests-button').click();
+  await page.getByTestId('requests-send').click();
+  const file = path.join(dir, '.motionlabs', 'requests.json');
+  await expect.poll(() => fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).requests.length).toBe(1);
+  const [r] = JSON.parse(fs.readFileSync(file, 'utf8')).requests;
+  expect(r).toMatchObject({ kind: 'gap', from: 0, to: 1, time: 0.5, rowLayerId: 'box', after: 'box', text: 'Uma legenda' });
+  expect(r.before).toBeUndefined();
   await expect.poll(() => fs.existsSync(path.join(dir, r.image)), { timeout: 30_000 }).toBe(true);
 });

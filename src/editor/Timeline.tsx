@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 import { ClipHoverBar } from './ClipHoverBar';
 import { ClipThumbs } from './ClipThumbs';
 import { RangeDraftBands, RangeRulerOverlay } from './RangeTool';
+import { RowGaps } from './RowGaps';
 import { SeamBadges } from './SeamBadges';
 import { TimelineTools, useZoomToSelection } from './TimelineToolbar';
 import { bladeAt, snapContext } from './timelineActions';
@@ -552,6 +553,7 @@ export function Timeline() {
                       <ClipHoverBar layerId={l.id} width={w(l.duration)} />
                       <div className="edge right" onPointerDown={(e) => startDrag(e, { kind: 'layer-end', id: l.id, d0: l.duration })} />
                     </div>
+                    <RowGaps scene={scene} layer={l} x={x} pps={pps} />
                     <SeamBadges scene={scene} layerId={l.id} x={x} />
                   </div>
                 </div>

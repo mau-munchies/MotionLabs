@@ -4,6 +4,7 @@
  */
 import { EPS, findLayer, sceneIndexAt } from '../model/project';
 import type { Project, Scene } from '../model/schema';
+import { formatSec } from '../model/timeRange';
 import { timelineQuery } from '../model/timelineQuery';
 
 export interface SnapContext {
@@ -189,4 +190,71 @@ export function rangeRequestFields(project: Project, from: number, to: number): 
   const hits = timelineQuery(project, { from: from + 0.001, to: Math.max(from + 0.001, to - 0.001) });
   const scene = project.scenes[sceneIndexAt(project, time)];
   return { from, to, time, layerIds: [...new Set(hits.map((h) => h.layerId))], sceneId: scene?.id, sceneName: scene?.name };
+}
+
+/** An empty stretch of a layer's row, in seconds local to the scene. `before` / `after`: the layer ending where it starts / starting where it ends. */
+export interface RowGap {
+  side: 'before' | 'after';
+  from: number;
+  to: number;
+  before?: string;
+  after?: string;
+}
+
+/**
+ * The empty stretches on each side of layer `layerId`'s bar: back to the end of the closest layer that ends before it (or the
+ * scene start), and on to the start of the closest one that begins after it (or the scene end). Camera, null and hidden layers
+ * are not neighbours. Only stretches of 2 frames or more.
+ */
+export function findRowGaps(scene: Scene, layerId: string, fps: number): RowGap[] {
+  const row = scene.layers.find((l) => l.id === layerId);
+  if (!row) return [];
+  const rowEnd = row.start + row.duration;
+  const others = scene.layers.filter((l) => l.id !== layerId && l.visible && l.type !== 'camera' && l.type !== 'null');
+  const gaps: RowGap[] = [];
+
+  let prev: Scene['layers'][number] | undefined;
+  for (const o of others) if (o.start + o.duration <= row.start + EPS && (!prev || o.start + o.duration > prev.start + prev.duration)) prev = o;
+  const beforeFrom = prev ? prev.start + prev.duration : 0;
+  if (row.start - beforeFrom + EPS >= 2 / fps) gaps.push({ side: 'before', from: r3(Math.max(0, beforeFrom)), to: r3(row.start), ...(prev ? { before: prev.id } : {}), after: layerId });
+
+  let next: Scene['layers'][number] | undefined;
+  for (const o of others) if (o.start >= rowEnd - EPS && (!next || o.start < next.start)) next = o;
+  const afterTo = next ? next.start : scene.duration;
+  const to = Math.min(scene.duration, afterTo);
+  if (to - rowEnd + EPS >= 2 / fps) gaps.push({ side: 'after', from: r3(rowEnd), to: r3(to), before: layerId, ...(next ? { after: next.id } : {}) });
+  return gaps;
+}
+
+/** the gap as film seconds `[a, b]` */
+const gapFilm = (project: Project, sceneIndex: number, gap: RowGap) => {
+  const start = project.scenes[sceneIndex].start;
+  return { a: r3(start + gap.from), b: r3(start + gap.to) };
+};
+
+/** One sentence of context for the "O que entra aqui?" popover: the stretch (film time), its neighbour and what plays there. */
+export function gapContext(project: Project, sceneIndex: number, gap: RowGap, rowLayerId: string): string {
+  const scene = project.scenes[sceneIndex];
+  const name = (id?: string) => scene.layers.find((l) => l.id === id)?.name;
+  const { a, b } = gapFilm(project, sceneIndex, gap);
+  const row = name(rowLayerId);
+  const neighbour = gap.side === 'before' ? name(gap.before) : name(gap.after);
+  const playing = [...new Set(timelineQuery(project, { from: a + 0.001, to: Math.max(a + 0.001, b - 0.001) }).filter((h) => h.layerId !== rowLayerId).map((h) => h.layerName))];
+  const span = `De ${formatSec(a)} a ${formatSec(b)}`;
+  const side = gap.side === 'before'
+    ? `${span}, antes de "${row}" entrar.${neighbour ? ` Logo depois de "${neighbour}".` : ''}`
+    : `${span}, depois que "${row}" sai.${neighbour ? ` Até "${neighbour}" entrar.` : ''}`;
+  return `${side}${playing.length ? ` Toca: ${playing.join(', ')}.` : ' Nada mais toca aqui.'}`;
+}
+
+/** Fields of a "gap" request: film seconds of the stretch (`time` = its middle, the frame the PNG shows), the row's layer and the neighbours. */
+export function gapRequestFields(
+  project: Project, sceneIndex: number, gap: RowGap, rowLayerId: string,
+): { from: number; to: number; time: number; rowLayerId: string; layerId: string; layerName: string; before?: string; after?: string; sceneId: string; sceneName: string } {
+  const scene = project.scenes[sceneIndex];
+  const { a, b } = gapFilm(project, sceneIndex, gap);
+  return {
+    from: a, to: b, time: r3((a + b) / 2), rowLayerId, layerId: rowLayerId, layerName: scene.layers.find((l) => l.id === rowLayerId)?.name ?? rowLayerId,
+    ...(gap.before ? { before: gap.before } : {}), ...(gap.after ? { after: gap.after } : {}), sceneId: scene.id, sceneName: scene.name,
+  };
 }

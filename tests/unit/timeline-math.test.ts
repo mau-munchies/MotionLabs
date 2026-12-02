@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  edgeTargets, findSeams, layersEndingBefore, layersStartingAfter, peakSlice, rangeFromDrag, rangeRequestFields, waveformColumns, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
+  edgeTargets, findRowGaps, findSeams, gapContext, gapRequestFields, layersEndingBefore, layersStartingAfter, peakSlice, rangeFromDrag, rangeRequestFields, waveformColumns, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
 } from '../../src/editor/timelineMath';
 import { bladeCut } from '../../src/editor/timelineActions';
 import { normalizeProject } from '../../src/model/project';
@@ -10,6 +10,15 @@ import { layer, project, scene } from '../../src/sdk';
 const ctx = (o: Partial<SnapContext> = {}): SnapContext => ({ fps: 30, pps: 100, magnet: true, beatOn: false, targets: [], ...o });
 const L = (id: string, start: number, duration: number, extra: object = {}) => ({ id, name: id, type: 'shape', start, duration, locked: false, visible: true, ...extra });
 const sc = (start: number, duration: number, layers: object[]) => ({ id: 's', name: 's', start, duration, layers }) as unknown as Scene;
+/** 'Abre' 0–2 s with `x`; 'Meio' 2–6 s with `bg` "Fundo" (the whole scene) and `box` "Caixa" 1–3 s local */
+const twoScenes = () => {
+  const p = project({ name: 'z', width: 640, height: 360, scenes: [
+    scene('Abre', 2, [layer.rect({ id: 'x', name: 'X', width: 10, height: 10 })]),
+    scene('Meio', 4, [layer.rect({ id: 'bg', name: 'Fundo', width: 10, height: 10 }), layer.rect({ id: 'box', name: 'Caixa', start: 1, duration: 2, width: 10, height: 10 })]),
+  ] });
+  normalizeProject(p);
+  return p;
+};
 
 describe('timeline math', () => {
   it('ímã desligado: só o quadro', () => {
@@ -99,11 +108,39 @@ describe('timeline math', () => {
   });
 
   it('campos do pedido de trecho em segundos do filme, com duas cenas', () => {
-    const p = project({ name: 'z', width: 640, height: 360, scenes: [
-      scene('Abre', 2, [layer.rect({ id: 'x', name: 'X', width: 10, height: 10 })]),
-      scene('Meio', 4, [layer.rect({ id: 'bg', name: 'Fundo', width: 10, height: 10 }), layer.rect({ id: 'box', name: 'Caixa', start: 1, duration: 2, width: 10, height: 10 })]),
-    ] });
-    normalizeProject(p);
+    const p = twoScenes();
     expect(rangeRequestFields(p, 1.5, 2.5)).toEqual({ from: 1.5, to: 2.5, time: 2, layerIds: ['x', 'bg'], sceneId: p.scenes[1].id, sceneName: 'Meio' });
+  });
+
+  it('vãos de uma linha: antes e depois da barra, até a cena ou a vizinha', () => {
+    expect(findRowGaps(sc(0, 4, [L('box', 1, 2)]), 'box', 30)).toEqual([
+      { side: 'before', from: 0, to: 1, after: 'box' },
+      { side: 'after', from: 3, to: 4, before: 'box' },
+    ]);
+    expect(findRowGaps(sc(0, 4, [L('title', 0, 0.5), L('box', 1, 2), L('tag', 3.5, 0.5)]), 'box', 30)).toEqual([
+      { side: 'before', from: 0.5, to: 1, before: 'title', after: 'box' },
+      { side: 'after', from: 3, to: 3.5, before: 'box', after: 'tag' },
+    ]);
+    expect(findRowGaps(sc(0, 4, [L('box', 0, 4)]), 'box', 30)).toEqual([]);
+    expect(findRowGaps(sc(0, 4, [L('box', 0.04, 3.9)]), 'box', 30)).toEqual([]); // < 2 quadros
+  });
+  it('contexto e campos do vão em segundos do filme (segunda cena)', () => {
+    const p = twoScenes();
+    const [g] = findRowGaps(p.scenes[1], 'box', 30);
+    expect(gapContext(p, 1, g, 'box')).toBe('De 2,0 s a 3,0 s, antes de "Caixa" entrar. Toca: Fundo.');
+    expect(gapRequestFields(p, 1, g, 'box')).toEqual({ from: 2, to: 3, time: 2.5, rowLayerId: 'box', layerId: 'box', layerName: 'Caixa', after: 'box', sceneId: p.scenes[1].id, sceneName: 'Meio' });
+  });
+  it('vão depois da barra, sem nada tocando', () => {
+    const p = twoScenes();
+    p.scenes[1].layers = p.scenes[1].layers.filter((l) => l.id === 'box');
+    const g = findRowGaps(p.scenes[1], 'box', 30).find((x) => x.side === 'after')!;
+    expect(gapContext(p, 1, g, 'box')).toBe('De 5,0 s a 6,0 s, depois que "Caixa" sai. Nada mais toca aqui.');
+  });
+  it('vizinhas que não contam: câmera, nulo e camada oculta', () => {
+    const row = L('box', 1, 2);
+    expect(findRowGaps(sc(0, 4, [L('cam', 0, 0.5, { type: 'camera' }), L('n', 3.5, 0.5, { type: 'null' }), L('hid', 0, 0.5, { visible: false }), row]), 'box', 30)).toEqual([
+      { side: 'before', from: 0, to: 1, after: 'box' },
+      { side: 'after', from: 3, to: 4, before: 'box' },
+    ]);
   });
 });
