@@ -117,3 +117,15 @@ export function outputVideo(format: ExportFormat, s: Pick<EncodeSettings, 'width
   const height = Math.max(2, Math.round((s.height * width) / s.width / 2) * 2);
   return { width, height, fps: gifFps(s), frames: outputFrameCount(format, s) };
 }
+
+const BYTES_PER_PIXEL: Record<ExportFormat, number> = { mp4: 0.12, 'webm-alpha': 0.15, 'mov-alpha': 1.2, png: 3, gif: 0.3 };
+
+/** Rough size of the output, to check the disk before rendering (png: the folder and the zip coexist; draft mp4 is lighter). */
+export function estimateRenderBytes(
+  format: ExportFormat,
+  s: Pick<EncodeSettings, 'width' | 'height' | 'fps' | 'durationSec' | 'gif'> & { draft?: boolean },
+): number {
+  const o = outputVideo(format, s);
+  const bpp = format === 'mp4' && s.draft ? 0.04 : BYTES_PER_PIXEL[format];
+  return Math.round(o.width * o.height * o.frames * bpp);
+}
