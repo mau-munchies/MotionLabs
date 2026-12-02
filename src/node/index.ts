@@ -51,7 +51,7 @@ export { reframeDir, reframeSize, reframeTarget, formatReframe, REFRAME_ASPECTS,
 export { reframeProject, type ReframeOptions, type ReframeReport } from '../model/reframe';
 export { applyBrand, brandsRoot, createBrand, formatBrand, listBrands, readBrand, updateBrand, type BrandKit } from './brand';
 // pedidos do humano no Studio (apontar o que mudar) e a seleção dele: o agente lê, atende e marca como feito
-export { MAX_REQUESTS, readRequests, addRequests, markRequestsDone, readSelection, writeSelection, formatRequests, formatSelection, type AgentRequest, type NewRequest, type HumanSelection, type RequestKind, type RequestStatus } from './requests';
+export { MAX_REQUESTS, OPEN_STATUSES, REQUEST_FRAME, lastReply, replyRequests, declineRequests, readRequests, addRequests, markRequestsDone, readSelection, writeSelection, formatRequests, formatSelection, type AgentRequest, type NewRequest, type HumanSelection, type RequestKind, type RequestStatus, type RequestMessage } from './requests';
 export { projectVersion } from './projectVersion';
 export { snapshotBeforeWrite, dropIfUnchanged, listHistory, restoreHistory, formatHistory, HISTORY_KEEP, type HistoryEntry } from './history';
 // variáveis: o vídeo como modelo ({{var.x}}) e variações em lote (CSV/JSON → uma pasta de projeto por linha)
