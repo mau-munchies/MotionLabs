@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  edgeTargets, layersEndingBefore, layersStartingAfter, selectionSpan, snapMove, snapTimeline, zoomToRange, type SnapContext,
+  edgeTargets, layersEndingBefore, layersStartingAfter, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
 } from '../../src/editor/timelineMath';
 import { bladeCut } from '../../src/editor/timelineActions';
 import { normalizeProject } from '../../src/model/project';
@@ -56,5 +56,17 @@ describe('timeline math', () => {
     expect(bladeCut(s, 'box', 1, 30)).toBe(false);
     expect(bladeCut(s, 'box', 3, 30)).toBe(false);
     expect(bladeCut(s, 'box', 2, 30)).toBe(true);
+  });
+  it('quantas miniaturas cabem', () => {
+    expect(thumbSlots(200, 24, 16 / 9)).toEqual({ count: 5, tileW: 43 });
+    expect(thumbSlots(10, 24, 0.5)).toEqual({ count: 1, tileW: 16 });
+    expect(thumbSlots(10000, 24, 1).count).toBe(60);
+  });
+  it('quadros da tira de um vídeo (trimIn, velocidade, loop, fim do clipe)', () => {
+    const v = { duration: 4, trimIn: 1, rate: 1, loop: false, assetDuration: 10, fps: 30 };
+    expect(videoThumbIndices(v, 4)).toEqual([45, 75, 105, 135]);
+    expect(videoThumbIndices({ ...v, rate: 2 }, 2)).toEqual([90, 210]);
+    expect(videoThumbIndices({ ...v, loop: true, assetDuration: 3 }, 4)).toEqual([45, 75, 15, 45]);
+    expect(videoThumbIndices({ ...v, assetDuration: 3 }, 4)).toEqual([45, 75, 89, 89]);
   });
 });

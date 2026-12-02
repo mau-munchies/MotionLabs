@@ -96,3 +96,26 @@ export function zoomToRange(from: number, to: number, avail: number): { pps: num
   const pps = Math.min(600, Math.max(10, (avail * 0.9) / span));
   return { pps, scrollLeft: Math.max(0, from * pps - 0.05 * avail) };
 }
+
+/** thumbnails that fit a bar `widthPx` wide: tiles as wide as the clip's aspect makes them at `heightPx` (at least 16 px) */
+export function thumbSlots(widthPx: number, heightPx: number, aspect: number, maxSlots = 60): { count: number; tileW: number } {
+  const tileW = Math.max(16, Math.round(heightPx * aspect));
+  return { count: Math.min(maxSlots, Math.max(1, Math.ceil(widthPx / tileW))), tileW };
+}
+
+/**
+ * Frame-cache indices shown by the thumbnails of a video bar: the middle of each of the `count` slices of the clip,
+ * read at its playback rate from `trimIn` (wrapping inside the asset when it loops, clamped to its last frame).
+ * Time remap (`props.time`) is ignored: the strip shows the clip without remapping.
+ */
+export function videoThumbIndices(
+  v: { duration: number; trimIn: number; rate: number; loop: boolean; assetDuration: number; fps: number },
+  count: number,
+): number[] {
+  const last = Math.max(0, Math.floor(v.assetDuration * v.fps) - 1);
+  return Array.from({ length: count }, (_, i) => {
+    let src = v.trimIn + ((i + 0.5) / count) * v.duration * v.rate;
+    if (v.loop && v.assetDuration > 0) src %= v.assetDuration;
+    return Math.max(0, Math.min(last, Math.floor(src * v.fps + 1e-6)));
+  });
+}

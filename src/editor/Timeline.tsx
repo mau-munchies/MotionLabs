@@ -6,6 +6,7 @@ import { type Layer, type Project } from '../model/schema';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
 import { ClipHoverBar } from './ClipHoverBar';
+import { ClipThumbs } from './ClipThumbs';
 import { TimelineTools, useZoomToSelection } from './TimelineToolbar';
 import { bladeAt, snapContext } from './timelineActions';
 import { snapMove, snapTimeline } from './timelineMath';
@@ -539,6 +540,7 @@ export function Timeline() {
                       data-testid={`layer-bar-${l.id}`}
                     >
                       <div className="edge left" onPointerDown={(e) => startDrag(e, { kind: 'layer-start', id: l.id, s0: l.start, d0: l.duration })} />
+                      {(l.type === 'video' || l.type === 'image') && <ClipThumbs layer={l} width={Math.max(4, w(l.duration))} />}
                       {animated.flatMap(({ path: p }) =>
                         (l.keyframes[p] ?? []).map((k) => (
                           <span key={`${p}${k.id}`} className="kf-dot" style={{ left: w(k.time) }} />

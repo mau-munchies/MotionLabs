@@ -375,6 +375,8 @@ code { user-select: text; overflow-wrap: anywhere; }
 .layer-bar { position: absolute; top: 6px; bottom: 6px; background: var(--track); border: 1px solid var(--track-line); border-radius: 5px; cursor: grab; }
 .layer-bar.selected { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
 .layer-bar.hidden-layer { opacity: .4; }
+.clip-thumbs { position: absolute; inset: 0; display: flex; overflow: hidden; border-radius: 4px; opacity: .85; pointer-events: none; }
+.clip-thumbs img { flex: none; height: 100%; object-fit: cover; }
 .clip-hoverbar { display: none; position: absolute; top: 2px; right: 10px; gap: 1px; padding: 2px; background: var(--raised); border-radius: var(--r-md); box-shadow: var(--shadow-pop); z-index: 3; cursor: default; }
 .layer-bar:hover > .clip-hoverbar, .clip-hoverbar:has([aria-expanded="true"]) { display: flex; }
 .timeline[data-tool="blade"] .clip-hoverbar { display: none !important; }
