@@ -4,6 +4,7 @@ import { useEditor } from '../state/store';
 import { isLayerActive, layerLocalTime } from '../model/project';
 import { addLayer, closeGapAtPlayhead, importFiles, openProjectDir, pickFiles, ASSET_ACCEPT, rippleDeleteSelection } from './actions';
 import { askAboutLayer } from './agentRequests';
+import { openBrandKit } from './BrandKitDialog';
 import { comboToKeyInit, relativeDay, type Searchable } from './commandSearch';
 import type { IconName } from './Icon';
 import { LAYER_ICON } from './LayersPanel';
@@ -85,6 +86,7 @@ export function buildCommands(projects: ProjectInfo[], now: number): Command[] {
     { id: 'import-files', group: 'Ações', label: 'Importar arquivos…', icon: 'upload', run: async () => { const files = await pickFiles(ASSET_ACCEPT); if (files.length) await importFiles(files); } },
     { id: 'ripple-delete', group: 'Ações', label: 'Excluir e fechar o vão', icon: 'trash', run: rippleDeleteSelection },
     { id: 'close-gap', group: 'Ações', label: 'Fechar o vão no cursor', icon: 'fit', run: closeGapAtPlayhead },
+    { id: 'brand-kit', group: 'Ações', label: 'Brand Kit…', icon: 'palette', run: openBrandKit },
   );
   if (s.selectedLayerIds.length === 1) {
     const id = s.selectedLayerIds[0];

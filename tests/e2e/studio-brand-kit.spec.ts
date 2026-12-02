@@ -1,15 +1,19 @@
-// Brand Kit no servidor do Studio: rotas /api/brands (só API; o painel é de outra tarefa).
+// Brand Kit: rotas /api/brands do servidor e a tela do Studio (diálogo grande, amostras, aplicar ao projeto).
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { layer, project, scene } from '../../src/sdk';
 import { E2E_PROJECTS_DIR } from '../../playwright.config';
 
 const IMAGE = fs.readFileSync(path.resolve('tests/fixtures/test-image.png'));
 const KIT = path.join(E2E_PROJECTS_DIR, '_brands', 'kit-api');
 
+const KIT_UI = path.join(E2E_PROJECTS_DIR, '_brands', 'kit-e2e');
+const KIT_BAD = path.join(E2E_PROJECTS_DIR, '_brands', 'kit-e2e-b');
+type Win = { __editor: { getState: () => any } };
+
 test.afterAll(() => {
-  fs.rmSync(KIT, { recursive: true, force: true });
+  for (const d of [KIT, KIT_UI, KIT_BAD]) fs.rmSync(d, { recursive: true, force: true });
 });
 
 test('API do Brand Kit: criar, ler, salvar inteiro, enviar arquivo, aplicar e recusas', async ({ request }) => {
@@ -101,4 +105,74 @@ test('API do Brand Kit: criar, ler, salvar inteiro, enviar arquivo, aplicar e re
   expect(none.status()).toBe(400);
   expect((await none.json()).error).toContain('Salve o projeto');
   fs.rmSync(empty, { recursive: true, force: true });
+});
+
+/** Saves a 640x360 project and opens it as the Studio would after "Abrir" (saved, clean). */
+async function openSaved(page: Page, request: import('@playwright/test').APIRequestContext): Promise<string> {
+  const p = project({ name: 'marca-e2e', width: 640, height: 360, scenes: [scene('s', 2, [layer.rect({ id: 'r', x: 100, y: 100, width: 50, height: 50, color: '#3366ff' })])] });
+  const saved = await request.post('/api/project/save-as', { data: { name: 'marca-e2e', fromDir: null, project: p, overwrite: true } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const { dir } = await saved.json() as { dir: string };
+  await page.goto('/');
+  await page.getByTestId('preview-canvas').waitFor();
+  await page.evaluate(({ dir, project }) => (window as unknown as Win).__editor.getState().loadProject(project, dir, dir), { dir, project: JSON.parse(JSON.stringify(p)) });
+  return dir;
+}
+
+test('Brand Kit: criar, editar cores/fonte/logo, ver amostras, salvar e aplicar (um Ctrl+Z desfaz)', async ({ page, request }) => {
+  fs.rmSync(KIT_UI, { recursive: true, force: true });
+  const dir = await openSaved(page, request);
+
+  // abrir pelo botão do topo; criar o kit pelo nome (id por slug)
+  await page.getByTestId('brand-kit-button').click();
+  await expect(page.getByTestId('brand-kit')).toBeVisible();
+  await page.getByTestId('brand-kit-new').click();
+  await page.getByTestId('dialog-input').fill('Kit E2E');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.locator('[data-testid="brand-kit-item"][data-id="kit-e2e"]')).toBeVisible();
+  await expect(page.getByTestId('brand-sample')).toHaveCount(4);
+
+  // a cor da assinatura aparece na amostra do lower-third: ponto (300,310) do projeto, (150,155) do canvas 320x180
+  await page.getByTestId('brand-color-signature').fill('#ff3366');
+  const px = () => page.locator('[data-sample="lower-third"]').evaluate((c: HTMLCanvasElement) => [...c.getContext('2d')!.getImageData(150, 155, 1, 1).data]);
+  await expect.poll(async () => { const [r, g, b] = await px(); return Math.abs(r - 255) <= 8 && Math.abs(g - 51) <= 8 && Math.abs(b - 102) <= 8; }).toBe(true);
+
+  // logo: o envio vira miniatura
+  await page.getByTestId('brand-logo-input').setInputFiles(path.resolve('tests/fixtures/test-image.png'));
+  await expect(page.getByTestId('brand-logo-thumb')).toBeVisible();
+
+  // salvar: o servidor tem o kit
+  await page.getByTestId('brand-save').click();
+  await expect.poll(async () => (await (await request.get('/api/brands/kit-e2e')).json()).brand.palette?.signature).toBe('#ff3366');
+  const kit = (await (await request.get('/api/brands/kit-e2e')).json()).brand;
+  expect(kit.files.logo).toBe('test-image.png');
+
+  // aplicar ao projeto: projeto aberto e disco
+  await page.getByTestId('brand-apply').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__editor.getState().project.brand?.id)).toBe('kit-e2e');
+  expect(await page.evaluate(() => (window as unknown as Win).__editor.getState().project.settings.brand)).toBe('kit-e2e');
+  const disk = JSON.parse(fs.readFileSync(path.join(dir, 'project.json'), 'utf8'));
+  expect(disk.brand.id).toBe('kit-e2e');
+  expect(disk.settings.brand).toBe('kit-e2e');
+
+  // fechar e desfazer: uma vez volta ao projeto sem marca
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('brand-kit')).toBeHidden();
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__editor.getState().project.brand)).toBeUndefined();
+});
+
+test('Brand Kit: regra never inválida não salva', async ({ page, request }) => {
+  fs.rmSync(KIT_BAD, { recursive: true, force: true });
+  const made = await request.post('/api/brands', { data: { brand: { id: 'kit-e2e-b', name: 'Kit B' } } });
+  expect(made.ok(), await made.text()).toBe(true);
+  await page.goto('/');
+  await page.getByTestId('preview-canvas').waitFor();
+  await page.getByTestId('brand-kit-button').click();
+  await page.locator('[data-testid="brand-kit-item"][data-id="kit-e2e-b"]').click();
+  await page.getByTestId('brand-never-rules').fill('[{');
+  await expect(page.getByTestId('brand-never-error')).toBeVisible();
+  await expect(page.getByTestId('brand-save')).toBeDisabled();
+  await page.getByTestId('brand-never-rules').fill('[]');
+  await expect(page.getByTestId('brand-never-error')).toBeHidden();
 });
