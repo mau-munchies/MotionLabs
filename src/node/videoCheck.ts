@@ -494,6 +494,16 @@ export async function checkVideo(file: string, o: { dir?: string; start?: number
 
 const TIER_LABEL: Record<Tier, string> = { ok: 'OK', note: 'NOTE', fix: 'FIX' };
 
+/**
+ * As checagens que NÃO rodaram por falta de meios (a loudness que o ffmpeg não mediu, o MP4 mais velho que o projeto, os
+ * cortes sem o projeto). "O arquivo não tem som" não conta: não há o que medir.
+ */
+export function notRanChecks(r: Pick<VideoCheckResult, 'skipped' | 'loudness'>): string[] {
+  const out = r.skipped.filter((s) => s.why !== 'o arquivo não tem som').map((s) => String(s.check));
+  if (r.loudness && r.loudness.lufs === null && !out.includes('loudness')) out.push('loudness');
+  return out;
+}
+
 /** a primeira linha: veredito, contagem por severidade, duração */
 function verdictLine(r: VideoCheckResult): string {
   const fixes = r.events.filter((e) => e.tier === 'fix').length;
@@ -522,6 +532,8 @@ export function formatVideoCheckBrief(r: VideoCheckResult): string {
   const lines = [verdictLine(r), ...eventLines(fixes.slice(0, 3))];
   if (fixes.length > 3) lines.push(`+${fixes.length - 3} a corrigir: rode video_check para ver`);
   if (notes) lines.push(`${notes} ${notes === 1 ? 'nota' : 'notas'}: rode video_check para ver`);
+  const skipped = notRanChecks(r).length;
+  if (skipped) lines.push(`${skipped} ${skipped === 1 ? 'checagem não rodou' : 'checagens não rodaram'}: rode video_check para ver`);
   return lines.join('\n');
 }
 

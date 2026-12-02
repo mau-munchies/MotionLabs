@@ -68,7 +68,15 @@ export interface LintDelta {
   round: { added: number; before: number } | null;
 }
 
-const memoryFile = (dir: string) => path.join(motionlabsDir(resolveProjectDir(dir)), 'lint-last.json');
+/** Quem pergunta: cada ferramenta lembra do que ELA viu (o review enxerga regras que só existem com render). */
+export type LintTool = 'lint' | 'review';
+
+const memoryFile = (dir: string, tool: LintTool = 'lint') => path.join(motionlabsDir(resolveProjectDir(dir)), tool === 'lint' ? 'lint-last.json' : `${tool}-last.json`);
+
+/** Regras que só o review (com navegador) produz: ficam fora da comparação da rodada, que olha só o lint estático. */
+export function isRenderOnlyRule(rule: string): boolean {
+  return rule === 'layer-error' || rule === 'html-overflow' || rule === 'uniform-frame' || rule.startsWith('pixel-');
+}
 
 function readState(file: string): LintMemoryState | 'none' | 'unreadable' {
   if (!fs.existsSync(file)) return 'none';
@@ -100,7 +108,7 @@ function roundDelta(dir: string, project: Project, issues: LintIssue[], lint: (p
     if (raw === null) return null;
     const v = validateProject(raw);
     if (!v.ok) return null;
-    const keysOf = (p: Project, list: LintIssue[]) => new Set(list.filter((i) => i.severity !== 'info').map((i) => issueKey(p, i)));
+    const keysOf = (p: Project, list: LintIssue[]) => new Set(list.filter((i) => i.severity !== 'info' && !isRenderOnlyRule(i.rule)).map((i) => issueKey(p, i)));
     const before = keysOf(v.project, lint(v.project));
     const now = keysOf(project, issues);
     let added = 0;
@@ -113,10 +121,10 @@ function roundDelta(dir: string, project: Project, issues: LintIssue[], lint: (p
 }
 
 /** Compara `issues` com a checagem anterior deste projeto e grava o estado novo. Nunca lança. */
-export function lintWithMemory(dir: string, project: Project, issues: LintIssue[], scope: string, lint: (p: Project) => LintIssue[]): LintDelta {
+export function lintWithMemory(dir: string, project: Project, issues: LintIssue[], scope: string, lint: (p: Project) => LintIssue[], tool: LintTool = 'lint'): LintDelta {
   const delta: LintDelta = { previous: 'none', added: [], unchanged: [], resolved: [], round: null };
   try {
-    const file = memoryFile(dir);
+    const file = memoryFile(dir, tool);
     const prev = readState(file);
     const labels: Record<string, string> = {};
     for (const i of issues) labels[issueKey(project, i)] = labelOf(project, i);

@@ -158,7 +158,7 @@ export async function reviewProject(dirOrFile: string, o: ReviewOptions = {}): P
     html: hasHtml ? unmeasured.size : undefined, uniform: !!uniform, pixels: o.pixels ? pixelsError ?? true : undefined,
   });
   if (o.video !== false) checks.push(await videoCheckEntry(dir));
-  const memory = lintWithMemory(dir, project, finalIssues, lintScope({ rules: o.lint?.rules, pixels: o.pixels }), (p) => finalizeIssues(lintProject(p, { ...o.lint, dir }), o.lint));
+  const memory = lintWithMemory(dir, project, finalIssues, lintScope({ rules: o.lint?.rules, pixels: o.pixels }), (p) => finalizeIssues(lintProject(p, { ...o.lint, dir }), o.lint), 'review');
   return { dir, invalid: [], issues: finalIssues, sheet, times, seconds: (Date.now() - started) / 1000, critique: critique(project, finalIssues), checks, memory };
 }
 
@@ -282,11 +282,14 @@ export async function videoCheckEntry(dir: string): Promise<ReviewCheck> {
     /* sem project.json legível: o review já teria falhado */
   }
   try {
-    const { checkVideo } = await import('./videoCheck');
+    const { checkVideo, notRanChecks } = await import('./videoCheck');
     const r = await checkVideo(file, { dir });
     const fixes = r.events.filter((e) => e.tier === 'fix').length;
     const notes = r.events.filter((e) => e.tier === 'note').length;
     if (r.tier === 'fix') return { name, state: 'fail', detail: `${rel}: ${N(fixes, 'item a corrigir', 'itens a corrigir')}${notes ? `, ${N(notes, 'nota', 'notas')}` : ''}; rode video_check para ver` };
+    // checagem do video_check que não rodou: passar seria afirmar o que ninguém mediu
+    const skipped = notRanChecks(r);
+    if (skipped.length) return { name, state: 'unverified', detail: `${rel}: ${N(skipped.length, 'checagem do video_check não rodou', 'checagens do video_check não rodaram')} (${skipped.join(', ')})` };
     return { name, state: 'pass', detail: `${rel}: ${notes ? N(notes, 'nota', 'notas') : 'OK'}` };
   } catch (e) {
     return { name, state: 'unverified', detail: `video_check não rodou (${(e as Error).message.split('\n')[0]})` };

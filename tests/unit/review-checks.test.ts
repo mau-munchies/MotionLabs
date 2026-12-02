@@ -6,10 +6,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildMcpServer } from '../../mcp/server';
-import { formatLint } from '../../src/node/lint';
-import { formatLintDelta, type LintDelta } from '../../src/node/lintMemory';
+import { formatLint, lintProject } from '../../src/node/lint';
+import { snapshotBeforeWrite } from '../../src/node/history';
+import { formatLintDelta, lintWithMemory, type LintDelta } from '../../src/node/lintMemory';
 import { formatReview, formatChecks, motionSpecChecks, uniformIssues, videoCheckEntry, type ReviewResult } from '../../src/node/review';
-import { formatVideoCheckBrief, type VideoCheckResult } from '../../src/node/videoCheck';
+import { formatVideoCheckBrief, notRanChecks, type VideoCheckResult } from '../../src/node/videoCheck';
 import { writeProject } from '../../src/node';
 import { layer, project, scene } from '../../src/sdk';
 
@@ -158,5 +159,52 @@ describe('project_lint (MCP): memória e agrupamento', () => {
     expect(grouped).toContain('Desde a última checagem');
     expect(grouped).toMatch(/tiny-text ×1/);
     expect((await call('project_lint', { dir, rules: { pacing: false } })).text).toContain('Regras/pixels diferentes');
+  });
+});
+
+describe('memória do lint separada por ferramenta', () => {
+  const renderOnly = (rule: 'html-overflow' | 'uniform-frame' | 'layer-error') =>
+    ({ rule, severity: 'warn', path: 'scenes[0]', time: 1, message: `só com render ${rule}`, fix: 'x' }) as never;
+  const base = () => project({ name: 'm', aspect: '9:16', scenes: [scene('Abre', 3, [layer.text('Oi', { id: 'T', x: 540, y: 960, size: 20 })])] });
+  const lint = (p: ReturnType<typeof base>) => lintProject(p).filter((i) => i.rule === 'tiny-text');
+
+  it('lint → review → lint: sem RESOLVED e sem "novos" de mentira', () => {
+    const p = base();
+    const dir = tmp(p);
+    const first = lintWithMemory(dir, p, lint(p), 's', lint, 'lint');
+    expect(first.previous).toBe('none');
+    // o review vê regras que só existem com render; tem o próprio arquivo
+    const rev = lintWithMemory(dir, p, [...lint(p), renderOnly('html-overflow'), renderOnly('uniform-frame')], 's', lint, 'review');
+    expect(rev.previous).toBe('none');
+    const again = lintWithMemory(dir, p, lint(p), 's', lint, 'lint');
+    expect(again.previous).toBe('ok');
+    expect([again.added.length, again.resolved.length]).toEqual([0, 0]);
+    expect(again.unchanged.length).toBe(1);
+    const rev2 = lintWithMemory(dir, p, [...lint(p), renderOnly('html-overflow')], 's', lint, 'review');
+    expect(rev2.resolved.map((r) => r.rule)).toEqual(['uniform-frame']); // o que o PRÓPRIO review parou de ver
+    expect(fs.existsSync(path.join(dir, '.motionlabs', 'review-last.json'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, '.motionlabs', 'lint-last.json'))).toBe(true);
+  });
+
+  it('a rodada só conta o lint estático: regra de render não vira "novo"', () => {
+    const clean = base();
+    (clean.scenes[0].layers[0].props as { fontSize: number }).fontSize = 90;
+    const dir = tmp(clean);
+    snapshotBeforeWrite(dir, 'project_write');
+    writeProject(dir, base());
+    const d = lintWithMemory(dir, base(), [...lint(base()), renderOnly('layer-error'), renderOnly('html-overflow')], 's', lint, 'review');
+    expect(d.round).toEqual({ added: 1, before: 0 });
+  });
+});
+
+describe('vídeo: checagens que não rodaram', () => {
+  it('notRanChecks ignora "sem som" e conta a loudness que o ffmpeg não mediu', () => {
+    expect(notRanChecks({ skipped: [{ check: 'loudness', why: 'o arquivo não tem som' }, { check: 'av-offset', why: 'o arquivo não tem som' }] })).toEqual([]);
+    expect(notRanChecks({ skipped: [{ check: 'cortes', why: 'sem o projeto' }], loudness: { lufs: null, truePeak: null } })).toEqual(['cortes', 'loudness']);
+  });
+  it('a linha curta do render_video diz quantas checagens não rodaram', () => {
+    const base: VideoCheckResult = { file: 'a.mp4', duration: 8, frames: 240, seconds: 1.9, tier: 'ok', events: [], ran: ['salto'], skipped: [{ check: 'cortes', why: 'sem o projeto' }] };
+    expect(formatVideoCheckBrief(base).split('\n').at(-1)).toBe('1 checagem não rodou: rode video_check para ver');
+    expect(formatVideoCheckBrief({ ...base, skipped: [{ check: 'loudness', why: 'o arquivo não tem som' }] })).not.toContain('não rodou');
   });
 });
