@@ -66,14 +66,31 @@ export function applyResult(r: ActionResult, ok: string): boolean {
   return true;
 }
 
+let busy = false;
+/** Há uma ação das rodadas em andamento (para quem quiser desabilitar o botão). */
+export const isAgentActionBusy = (): boolean => busy;
+
 /**
  * Roda uma ação que grava o projeto no disco e adota o resultado. Com alterações não salvas pergunta antes (salvar,
  * descartar — elas continuam no Ctrl+Z — ou cancelar, que não faz nada). Conflito: `onConflict` decide (devolve se deu
- * certo); sem ele, avisa com o motivo e a dica.
+ * certo); sem ele, avisa com o motivo e a dica. Uma ação por vez: um segundo clique (duplo clique) enquanto a primeira roda é ignorado.
  */
 export async function runAgentAction(
   run: () => Promise<ActionResult>,
   opts: { onConflict?: (r: Refused) => Promise<boolean>; ok?: string } = {},
+): Promise<boolean> {
+  if (busy) return false;
+  busy = true;
+  try {
+    return await runUnlocked(run, opts);
+  } finally {
+    busy = false;
+  }
+}
+
+async function runUnlocked(
+  run: () => Promise<ActionResult>,
+  opts: { onConflict?: (r: Refused) => Promise<boolean>; ok?: string },
 ): Promise<boolean> {
   if (S().dirty) {
     const choice = await dialog.choose(

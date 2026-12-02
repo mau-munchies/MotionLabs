@@ -81,7 +81,8 @@ test('rodada com fases e mudanças; Mostrar; prévia ao passar o mouse', async (
   expect(await time(page)).toBe(0);
   await s.locator('[data-layer="t1"]').hover();
   await expect(page.getByTestId('agent-change-preview')).toBeVisible({ timeout: 2_000 });
-  await expect(page.getByTestId('agent-change-preview')).toHaveJSProperty('width', 160);
+  // largura em CSS (o atributo width do canvas vale 160 × devicePixelRatio)
+  expect((await page.getByTestId('agent-change-preview').boundingBox())?.width).toBeCloseTo(160, 0);
   await expect(page.locator('.ar-preview')).toContainText(/Como estava depois da mudança \d · \d,\d s/);
   await shots(page, 'agent-rounds');
   await page.mouse.move(600, 600);
