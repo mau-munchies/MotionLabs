@@ -42,6 +42,7 @@ grade dão erro dizendo como criá-la (`motionlabs audio analyze --set-beat`). N
 2. **Storyboard antes do JSON**: liste cenas com tempo, texto exato e o movimento de cada uma. Mantenha **4–8 cenas em 15 s**.
    Anote do briefing **o que ele pede no gancho** (ex.: "mão segurando o celular", o nome do app) e **os números** — um
    valor por coisa, igual em todas as cenas.
+   Vídeo novo: STORYLINES.md (3, uma ousada) → CONCEITO.md → SPEC.md (todo adjetivo em número, ritmo a cada 1–2 s, BANNED); na entrega, GAPS.md (referência `direcao`).
    Se o humano usa o Studio, leia `editor_requests` antes de mexer (pedidos apontados por ele) e marque como feito ao terminar; enquanto ele trabalha, fique de plantão com `motionlabs requests <pasta> --wait` em segundo plano (referência `studio-agente`).
 3. **Crie o projeto** (`project_create` / `motionlabs init`) e **importe assets** (`asset_import` / `motionlabs assets`). Guarde os ids retornados.
    Antes do primeiro render da sessão, rode `doctor` (MCP; CLI `motionlabs doctor`); se faltar algo, mostre o comando e pare (referência `projeto`).
@@ -522,4 +523,5 @@ ou o arquivo `docs/guide/<nome>.md`. A referência completa do SDK (cada funçã
 | `audio` | pôr som: trilha e efeitos **sintetizados** sem licença (`audio music` / `audio sfx` / MCP `audio_generate`), trilha própria, voz, ducking, loudness e grade de batidas (BPM, cortes na batida) |
 | `lottie` | importar uma animação Lottie ou exportar o projeto como Lottie |
 | `http` | não tiver MCP nem shell: a API HTTP do `motionlabs serve` |
+| `direcao` | começar um vídeo novo ou entregá-lo: as 3 storylines (uma ousada), o SPEC.md com números e ritmo a cada 1–2 s, a BANNED viva (crítico → montador), o GAPS.md honesto e `motionlabs direction` |
 | `studio-agente` | um humano está com o Studio aberto no projeto: gravar com `baseVersion` e tratar `Recusado (conflict)`, pedidos que ele aponta (`editor_requests`), recarga automática, conflito com as edições dele, pontos de restauração e voltar uma rodada (`project_history`, `rounds`, `undo_round`) |

@@ -70,7 +70,14 @@ Nota geral: X,X  ·  Veredito: APROVADO | CORRIGIR
 1. ...
 ## Não mexer (está bom)
 - ...
+## Para a BANNED
+- [12,4 s] botão estourando a borda no pulo
 ```
+
+**`## Para a BANNED`** é o que você puniu **nesta rodada**, uma linha por item, com o tempo (`- [12,4 s] botão
+estourando a borda no pulo`). O montador copia essas linhas para a `## BANNED` do `SPEC.md` e confere cada uma antes de
+entregar; **você não edita o SPEC.md**. Leia a `## BANNED` que já está nele e confira nos quadros se a lista foi
+respeitada. Sem nada a acrescentar, escreva `- (nada novo nesta rodada)`.
 
 **Veredito APROVADO** só com nota geral ≥ 8,5, nenhum critério < 7,5 e nenhum item "bloqueia". Cada item tem tempo,
 o que se vê e a correção concreta (parâmetro, receita, texto, segundo) — nada de "melhorar o ritmo". No máximo 6
