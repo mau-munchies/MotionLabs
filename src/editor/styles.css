@@ -381,6 +381,10 @@ code { user-select: text; overflow-wrap: anywhere; }
 .layer-bar:hover > .clip-hoverbar, .clip-hoverbar:has([aria-expanded="true"]) { display: flex; }
 .timeline[data-tool="blade"] .clip-hoverbar { display: none !important; }
 .clip-hoverbar .ui-icon-button { width: 24px; height: 22px; padding: 0; }
+.seam-badge { position: absolute; top: -7px; width: 16px; height: 16px; transform: translateX(-50%); z-index: 4; }
+.seam-badge .ui-icon-button { width: 16px; height: 16px; min-height: 0; padding: 0; border-radius: 50%; background: var(--raised); box-shadow: var(--shadow-pop); color: var(--accent-ink); }
+.seam-badge .ui-icon-button svg { width: 11px; height: 11px; }
+.timeline[data-tool="blade"] .seam-badge { display: none; }
 .kf-dot { position: absolute; top: 50%; width: 6px; height: 6px; background: var(--kf); transform: translate(-50%, -50%) rotate(45deg); pointer-events: none; opacity: .8; }
 .kf { position: absolute; top: 50%; width: 10px; height: 10px; background: var(--kf); border: 1px solid var(--surface); transform: translate(-50%, -50%) rotate(45deg); cursor: ew-resize; z-index: 2; }
 .kf.spring { border-radius: 50% 0 50% 0; }

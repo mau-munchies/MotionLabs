@@ -77,6 +77,30 @@ export function layersStartingAfter(scene: Scene, localT: number): string[] {
   return scene.layers.filter((l) => selectable(l) && l.start >= localT - EPS).map((l) => l.id);
 }
 
+/** a seam: media layer `a` ends where media layer `b` starts; `t` = end of `a`, local to the scene */
+export interface Seam {
+  aId: string;
+  bId: string;
+  t: number;
+}
+
+/**
+ * Seams between media layers (video / image) of a scene: `b` starts after `a` (never together) within one frame of
+ * where `a` ends — the `nextClip` rule of the SDK. A layer that fills the whole scene (a background) never forms one.
+ * Sorted by `t`.
+ */
+export function findSeams(scene: Scene, fps: number): Seam[] {
+  const media = scene.layers.filter((l) => (l.type === 'video' || l.type === 'image') && !(l.start <= EPS && l.start + l.duration >= scene.duration - EPS));
+  const seams: Seam[] = [];
+  for (const a of media) {
+    const t = a.start + a.duration;
+    for (const b of media) {
+      if (b !== a && b.start > a.start + EPS && Math.abs(b.start - t) <= 1 / fps + EPS) seams.push({ aId: a.id, bId: b.id, t });
+    }
+  }
+  return seams.sort((x, y) => x.t - y.t);
+}
+
 /** film-time extent of the selected layers, or null when none is found */
 export function selectionSpan(project: Project, ids: string[]): { from: number; to: number } | null {
   let from = Infinity;

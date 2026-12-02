@@ -7,6 +7,7 @@ import { useEditor } from '../state/store';
 import { Icon } from './Icon';
 import { ClipHoverBar } from './ClipHoverBar';
 import { ClipThumbs } from './ClipThumbs';
+import { SeamBadges } from './SeamBadges';
 import { TimelineTools, useZoomToSelection } from './TimelineToolbar';
 import { bladeAt, snapContext } from './timelineActions';
 import { snapMove, snapTimeline } from './timelineMath';
@@ -549,6 +550,7 @@ export function Timeline() {
                       <ClipHoverBar layerId={l.id} width={w(l.duration)} />
                       <div className="edge right" onPointerDown={(e) => startDrag(e, { kind: 'layer-end', id: l.id, d0: l.duration })} />
                     </div>
+                    <SeamBadges scene={scene} layerId={l.id} x={x} />
                   </div>
                 </div>
 

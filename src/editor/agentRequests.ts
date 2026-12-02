@@ -55,7 +55,8 @@ async function askText(title: string, label: string): Promise<string | null> {
 }
 
 let serial = 0;
-async function addDraft(kind: RequestKind, extra: Partial<Draft>, title: string, label: string): Promise<boolean> {
+/** false (with a toast saying why) when a new draft cannot be added now */
+function canAddDraft(): boolean {
   if (useEditor.getState().compStack.length) {
     toast('Saia da composição aberta antes de apontar um pedido (o agente enxerga o projeto inteiro).', 'info');
     return false;
@@ -64,12 +65,24 @@ async function addDraft(kind: RequestKind, extra: Partial<Draft>, title: string,
     toast(`No máximo ${MAX_DRAFTS} pedidos por envio: envie ou apague algum.`, 'info');
     return false;
   }
+  return true;
+}
+
+/** Keeps a draft with a text already written (`extra` overrides the playhead context). False when no draft can be added now. */
+export function addDraftWithText(kind: RequestKind, extra: Partial<Draft>, text: string): boolean {
+  if (!canAddDraft()) return false;
+  const id = `rq_${Date.now().toString(36)}${(serial++).toString(36)}`;
+  useRequests.setState((s) => ({ drafts: [...s.drafts, { id, kind, text, ...context(), ...extra }], panelOpen: false }));
+  return true;
+}
+
+/** Asks what the agent should do (a dialog), then keeps the draft; the playhead context is read before the dialog opens. */
+export async function addDraft(kind: RequestKind, extra: Partial<Draft>, title: string, label: string): Promise<boolean> {
+  if (!canAddDraft()) return false;
   const ctx = context();
   const text = await askText(title, label);
   if (!text) return false;
-  const id = `rq_${Date.now().toString(36)}${(serial++).toString(36)}`;
-  useRequests.setState((s) => ({ drafts: [...s.drafts, { id, kind, text, ...ctx, ...extra }], panelOpen: false }));
-  return true;
+  return addDraftWithText(kind, { ...ctx, ...extra }, text);
 }
 
 /** "Pedir ao agente sobre esta camada" — a camada selecionada no inspector. */

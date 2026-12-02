@@ -77,3 +77,19 @@ test('forma de onda: trilha desenha os picos; a rota devolve ≤ 2000 pontos e g
   expect(fs.readdirSync(path.join(dir, '.motionlabs', 'cache')).some((f) => f.startsWith('waveform-'))).toBe(true);
   expect((await request.get(`/api/waveform?dir=${encodeURIComponent(dir)}&asset=nao-existe`)).status()).toBe(404);
 });
+
+const layerStart = (page: Page, id: string) => page.evaluate((i) => (window as unknown as Win).__editor.getState().project.scenes[0].layers.find((l) => l.id === i)!.start, id);
+
+test('selo na emenda: crossfade de 0,4 s entre duas imagens; pedir ao agente vira rascunho', async ({ page }) => {
+  await openMedia(page);
+  await page.getByTestId('seam-a-b').click();
+  await page.getByTestId('seam-crossfade').click();
+  await expect.poll(() => layerStart(page, 'b')).toBeCloseTo(1.6, 3);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => layerStart(page, 'b')).toBeCloseTo(2, 3);
+  await page.getByTestId('seam-a-b').click();
+  await page.getByTestId('seam-ask').click();
+  await page.getByTestId('dialog-input').fill('Uma transição mais suave');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('requests-count')).toHaveText('1');
+});

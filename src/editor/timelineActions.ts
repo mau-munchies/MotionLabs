@@ -1,9 +1,11 @@
 /** Timeline actions that read the editor store: blade cut, snap context and "select by playhead". */
 import { useEditor } from '../state/store';
-import { EPS, findLayer, sceneIndexAt } from '../model/project';
+import { EPS, findLayer, sceneIndexAt, uid } from '../model/project';
 import type { Scene } from '../model/schema';
 import { formatSec } from '../model/timeRange';
+import { transition, type ClipTransition } from '../sdk/edit';
 import { splitAt } from './actions';
+import { addDraft } from './agentRequests';
 import { isBeatMagnetOn } from './BeatLines';
 import { edgeTargets, layersEndingBefore, layersStartingAfter, snapTimeline, type SnapContext } from './timelineMath';
 import { useTimelineTools } from './timelineTools';
@@ -76,4 +78,46 @@ export function selectBeforePlayhead() {
 /** `]` — selects the layers (not camera / locked) that start at or after the playhead */
 export function selectAfterPlayhead() {
   selectByPlayhead(layersStartingAfter, 'Nenhuma camada começa depois da agulha');
+}
+
+const SEAM_TRANSITION_SECONDS = 0.4;
+/** half-width (s) of the span an agent request about a seam points at */
+const SEAM_ASK_SPAN = 0.25;
+
+/** Seam badge: applies a transition (0.4 s) from clip `aId` into clip `bId` in ONE undo step; an error goes to the status bar. */
+export function applySeamTransition(aId: string, bId: string, kind: ClipTransition) {
+  try {
+    S().commit((p) => {
+      const hit = findLayer(p, aId);
+      if (!hit) return;
+      transition(hit.scene, aId, bId, { kind, duration: SEAM_TRANSITION_SECONDS, width: p.settings.width, height: p.settings.height, dipId: uid('ly') });
+    });
+  } catch (e) {
+    S().setStatus((e as Error).message);
+    return;
+  }
+  S().setStatus(kind === 'cut' ? 'Corte seco na emenda' : `Transição (${kind}) na emenda`);
+}
+
+/** Seam badge: asks what to do at the passage from `aId` to `bId` and keeps it as a "range" draft around the seam. */
+export async function askAboutSeam(aId: string, bId: string): Promise<boolean> {
+  const { project } = S();
+  const a = findLayer(project, aId);
+  const b = findLayer(project, bId);
+  if (!a || !b) return false;
+  const { scene } = a;
+  const t = a.layer.start + a.layer.duration;
+  return addDraft(
+    'range',
+    {
+      from: scene.start + Math.max(0, t - SEAM_ASK_SPAN),
+      to: scene.start + Math.min(scene.duration, t + SEAM_ASK_SPAN),
+      time: scene.start + t,
+      layerIds: [aId, bId],
+      sceneId: scene.id,
+      sceneName: scene.name,
+    },
+    'Pedir ao agente sobre esta emenda',
+    `O que fazer na passagem de "${a.layer.name}" para "${b.layer.name}"?`,
+  );
 }

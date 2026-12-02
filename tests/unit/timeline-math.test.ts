@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  edgeTargets, layersEndingBefore, layersStartingAfter, peakSlice, waveformColumns, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
+  edgeTargets, findSeams, layersEndingBefore, layersStartingAfter, peakSlice, waveformColumns, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
 } from '../../src/editor/timelineMath';
 import { bladeCut } from '../../src/editor/timelineActions';
 import { normalizeProject } from '../../src/model/project';
@@ -56,6 +56,14 @@ describe('timeline math', () => {
     expect(bladeCut(s, 'box', 1, 30)).toBe(false);
     expect(bladeCut(s, 'box', 3, 30)).toBe(false);
     expect(bladeCut(s, 'box', 2, 30)).toBe(true);
+  });
+  it('emendas entre mídias a até 1 quadro; fundo da cena e texto não contam', () => {
+    // 2.015625 = 2 + 1/64: dentro de 1 quadro (1/30) e exato em ponto flutuante
+    const s = sc(0, 6, [L('a', 0, 2, { type: 'video' }), L('b', 2.015625, 2, { type: 'video' }), L('t', 4.015625, 1, { type: 'text' }), L('c', 4.015625, 1.5, { type: 'image' }), L('bg', 0, 6, { type: 'image' })]);
+    expect(findSeams(s, 30)).toEqual([{ aId: 'a', bId: 'b', t: 2 }, { aId: 'b', bId: 'c', t: 4.015625 }]);
+  });
+  it('vão maior que 1 quadro não é emenda', () => {
+    expect(findSeams(sc(0, 6, [L('a', 0, 2, { type: 'video' }), L('b', 2.1, 2, { type: 'video' })]), 30)).toEqual([]);
   });
   it('quantas miniaturas cabem', () => {
     expect(thumbSlots(200, 24, 16 / 9)).toEqual({ count: 5, tileW: 43 });
