@@ -1,4 +1,5 @@
 import { captureFrame } from './capture';
+import { registerMediaRoutes } from './media';
 import { registerRequestRoutes } from './requests';
 import { registerReviewRoutes } from './review';
 import fs from 'node:fs';
@@ -219,6 +220,7 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
   // pedidos do humano ao agente + a seleção dele (.motionlabs/ do projeto)
   registerRequestRoutes(app, { baseUrl: opts.baseUrl });
   registerReviewRoutes(app);
+  registerMediaRoutes(app);
 
   // ---------- export ----------
   app.post('/api/export', h((req, res) => {

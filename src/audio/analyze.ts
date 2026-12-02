@@ -53,6 +53,24 @@ export function rmsEnvelope(samples: Float32Array, sampleRate: number, rate = 60
   return out;
 }
 
+/** Points of a waveform for a file `duration` seconds long: 50 per second, at most 2000 (at least 1). */
+export function waveformPointCount(duration: number): number {
+  return Math.min(2000, Math.max(1, Math.ceil(duration * 50)));
+}
+
+/** Waveform peaks: the largest |sample| of each of `count` equal slices, normalized so the loudest is 1 (3 decimals). */
+export function waveformPeaks(samples: Float32Array, count: number): number[] {
+  const n = Math.max(1, Math.min(count, samples.length));
+  const out = new Array<number>(n).fill(0);
+  for (let i = 0; i < samples.length; i++) {
+    const b = Math.floor((i * n) / samples.length);
+    const v = Math.abs(samples[i]);
+    if (v > out[b]) out[b] = v;
+  }
+  const max = Math.max(...out);
+  return max > 0 ? out.map((v) => Math.round((v / max) * 1000) / 1000) : out;
+}
+
 /** Onset strength: positive change of log energy per hop (half-wave rectified flux), lightly smoothed. */
 export function onsetEnvelope(samples: Float32Array, sampleRate: number, hopSec = 0.005): { values: Float64Array; hop: number; lag: number } {
   const hop = Math.max(1, Math.round(sampleRate * hopSec));

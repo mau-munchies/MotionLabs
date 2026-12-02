@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  edgeTargets, layersEndingBefore, layersStartingAfter, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
+  edgeTargets, layersEndingBefore, layersStartingAfter, peakSlice, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
 } from '../../src/editor/timelineMath';
 import { bladeCut } from '../../src/editor/timelineActions';
 import { normalizeProject } from '../../src/model/project';
@@ -68,5 +68,11 @@ describe('timeline math', () => {
     expect(videoThumbIndices({ ...v, rate: 2 }, 2)).toEqual([90, 210]);
     expect(videoThumbIndices({ ...v, loop: true, assetDuration: 3 }, 4)).toEqual([45, 75, 15, 45]);
     expect(videoThumbIndices({ ...v, assetDuration: 3 }, 4)).toEqual([45, 75, 89, 89]);
+  });
+  it('fatia de picos para as colunas visíveis', () => {
+    const peaks = [0.1, 0.5, 1, 0.2];
+    expect(peakSlice(peaks, 4, 0, 4, 2)).toEqual([0.5, 1]);
+    expect(peakSlice(peaks, 4, 1, 2, 2)).toEqual([0.5, 1]);
+    expect(peakSlice(peaks, 4, 3, 2, 2)).toEqual([0.2, 0]);
   });
 });

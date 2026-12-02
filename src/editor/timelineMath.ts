@@ -97,6 +97,23 @@ export function zoomToRange(from: number, to: number, avail: number): { pps: num
   return { pps, scrollLeft: Math.max(0, from * pps - 0.05 * avail) };
 }
 
+/**
+ * Waveform columns for the part of a file shown by a bar: per column the largest peak in its slice of
+ * `[offset, offset + len)` seconds (the peaks spread evenly over `duration`); past the end of the file it is 0.
+ */
+export function peakSlice(peaks: number[], duration: number, offset: number, len: number, columns: number): number[] {
+  const n = peaks.length;
+  return Array.from({ length: columns }, (_, c) => {
+    const ts = offset + (c * len) / columns;
+    const te = offset + ((c + 1) * len) / columns;
+    const i0 = Math.floor((ts / duration) * n);
+    const i1 = Math.min(n, Math.max(i0 + 1, Math.ceil((te / duration) * n)));
+    let max = 0;
+    for (let i = Math.max(0, i0); i < i1; i++) if (peaks[i] > max) max = peaks[i];
+    return max;
+  });
+}
+
 /** thumbnails that fit a bar `widthPx` wide: tiles as wide as the clip's aspect makes them at `heightPx` (at least 16 px) */
 export function thumbSlots(widthPx: number, heightPx: number, aspect: number, maxSlots = 60): { count: number; tileW: number } {
   const tileW = Math.max(16, Math.round(heightPx * aspect));

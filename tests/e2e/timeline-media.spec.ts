@@ -48,7 +48,7 @@ export async function openMedia(page: Page) {
   await page.goto('/');
   await page.getByTestId('preview-canvas').waitFor();
   await page.evaluate(([proj, d]) => (window as unknown as Win).__editor.getState().loadProject(proj as never, d as string, d as string), [JSON.parse(JSON.stringify(p)), dir] as const);
-  return { dir, tmp };
+  return { dir, tmp, snd };
 }
 
 test('miniaturas: imagem e vídeo desenham a tira', async ({ page }) => {
@@ -62,4 +62,18 @@ test('miniaturas: imagem e vídeo desenham a tira', async ({ page }) => {
   expect(await thumbs.locator('img').first().getAttribute('src')).toContain('/api/video-frame');
   await expect.poll(() => thumbs.locator('img').first().evaluate((i: HTMLImageElement) => i.naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
   await expect(page.getByTestId('layer-bar-a').getByTestId('clip-thumbs').locator('img').first()).toHaveAttribute('src', /\/api\/file/);
+});
+
+test('forma de onda: trilha desenha os picos; a rota devolve ≤ 2000 pontos e guarda o cache; asset errado = 404', async ({ page, request }) => {
+  test.setTimeout(180_000);
+  const { dir, snd } = await openMedia(page);
+  const wave = page.getByTestId('audio-block').getByTestId('waveform');
+  await expect(wave).toBeVisible({ timeout: 60_000 });
+  expect(Number(await wave.getAttribute('data-points'))).toBeGreaterThan(0);
+  const r = await request.get(`/api/waveform?dir=${encodeURIComponent(dir)}&asset=${snd.id}&h=${snd.hash}`);
+  const body = await r.json() as { peaks: number[] };
+  expect(body.peaks.length).toBeGreaterThan(250); // 6 s × 50/s ≈ 300 (a reamostragem pode somar 1)
+  expect(body.peaks.length).toBeLessThanOrEqual(2000);
+  expect(fs.readdirSync(path.join(dir, '.motionlabs', 'cache')).some((f) => f.startsWith('waveform-'))).toBe(true);
+  expect((await request.get(`/api/waveform?dir=${encodeURIComponent(dir)}&asset=nao-existe`)).status()).toBe(404);
 });

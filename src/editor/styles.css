@@ -555,6 +555,8 @@ code { user-select: text; overflow-wrap: anywhere; }
 .marker { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--marker); pointer-events: none; }
 .marker span { position: absolute; left: 4px; top: 14px; font-size: 9px; color: var(--marker); white-space: nowrap; }
 .audio-block { position: absolute; top: 4px; bottom: 4px; border-radius: 6px; background: color-mix(in srgb, var(--audio) 30%, transparent); border: 1px solid var(--audio); font-size: 11px; padding: 0 8px; display: flex; align-items: center; overflow: hidden; }
+.audio-block .waveform { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--audio); opacity: .55; pointer-events: none; }
+.audio-block .ellipsis { position: relative; }
 .audio-block.muted { opacity: 0.45; }
 .graph-editor { width: 100%; max-width: 760px; height: auto; display: block; background: var(--inset); border: 1px solid var(--border); border-radius: 8px; touch-action: none; user-select: none; }
 .graph-grid line { stroke: var(--border); stroke-width: 1; }
