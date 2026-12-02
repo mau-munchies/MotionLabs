@@ -95,6 +95,6 @@ describe('styles: demo of each style', () => {
       const v = validateProject(JSON.parse(JSON.stringify(p)));
       expect(v.ok ? [] : v.issues).toEqual([]);
       if (v.ok)
-        expect(lintProject(v.project).filter((i) => i.severity === 'warn' || i.rule === 'off-style').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
+        expect(lintProject(v.project, { rules: { 'film-silent': false } }).filter((i) => i.severity === 'warn' || i.rule === 'off-style').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
     }, 30_000); // a full ~15 s project through the whole lint (~4 s since the round-3 rules)
 });

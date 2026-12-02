@@ -20,7 +20,7 @@ describe('v1.1 recipes · 9:16 · default params at other scene lengths', () => 
       if (id === 'prompt-typing' && d === 3) continue; // refused (below)
       it(`${id} · ${d} s: no warning`, () => {
         const { p } = make(id, d);
-        expect(lintProject(p).filter((i) => i.severity === 'warn' && i.rule !== 'pacing').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
+        expect(lintProject(p, { rules: { 'film-silent': false } }).filter((i) => i.severity === 'warn' && i.rule !== 'pacing').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
       });
     }
 
@@ -51,7 +51,7 @@ describe('cta-bounce keeps alive (cf P3: it ended still)', () => {
         const at = (t: number) => { const ps = finger.props.points; const lt = t - finger.start; const i = ps.findIndex((q) => q.time > lt); return i <= 0 ? ps[Math.max(0, i < 0 ? ps.length - 1 : 0)] : ps[i - 1]; };
         for (const t of [1.55, 1.8, 2.0]) expect([at(t).x, at(t).y]).toEqual([button.x, button.y]);
       }
-      expect(lintProject(p).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
+      expect(lintProject(p, { rules: { 'film-silent': false } }).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
     }
     const still = project({ name: 'c', aspect: '9:16', scenes: [scene('CTA', 4, [])] });
     applyRecipe(still, 'cta-bounce', { keepAlive: false }, { scene: 0 });

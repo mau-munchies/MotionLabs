@@ -223,7 +223,7 @@ describe('options and output', () => {
       box({ y: 1300, keys: motion.popIn(0.2) }),
     ]));
     // preset snippets are building blocks: pacing and empty frames are judged on whole videos
-    expect(lintProject(clean, { rules: { pacing: false, 'empty-frame': false, 'empty-first-frame': false } }).filter((i) => i.severity !== 'info')).toEqual([]);
+    expect(lintProject(clean, { rules: { 'film-silent': false, pacing: false, 'empty-frame': false, 'empty-first-frame': false } }).filter((i) => i.severity !== 'info')).toEqual([]);
   });
 });
 

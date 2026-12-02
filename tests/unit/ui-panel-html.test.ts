@@ -28,7 +28,7 @@ describe('ui-panel-3d · html', () => {
       expect(r.notes.join(' ')).toMatch(new RegExp(`html ocupa ${screen.props.width}×${screen.props.height} px`));
       const v = validateProject(JSON.parse(JSON.stringify(p)));
       expect(v.ok ? [] : v.issues).toEqual([]);
-      expect(lintProject(p).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
+      expect(lintProject(p, { rules: { 'film-silent': false } }).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
     });
 
   it('without html: the title and support as before, no html layer and no note', () => {

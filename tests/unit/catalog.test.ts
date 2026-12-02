@@ -59,7 +59,7 @@ describe('catalog: every recipe, default params', () => {
       expect(valid(p)).toEqual([]);
       expect(result.added.length + (result.target ? 1 : 0)).toBeGreaterThan(0);
       // a recipe is a building block, not a finished video: pacing, empty frames and a still ending are judged on whole projects
-      const warnings = lintProject(p, { rules: { pacing: false, 'empty-frame': false, 'thin-after-cover': false, 'empty-first-frame': false, 'static-ending': false } }).filter((i) => i.severity !== 'info');
+      const warnings = lintProject(p, { rules: { 'film-silent': false, pacing: false, 'empty-frame': false, 'thin-after-cover': false, 'empty-first-frame': false, 'static-ending': false } }).filter((i) => i.severity !== 'info');
       expect(warnings.map((w) => `${w.rule} ${w.path}: ${w.message}`)).toEqual([]);
     });
 });
@@ -272,7 +272,7 @@ describe('v1.1 recipes: 3D, light, easings and live text, lint-clean in 9:16, 16
         const p = project({ name: id, aspect, background: '#0E1016', scenes: [scene('a', r.preview?.duration ?? 4, [])] });
         applyRecipe(p, id, {}, { scene: 0 });
         expect(valid(p)).toEqual([]);
-        const warnings = lintProject(p, { rules: { pacing: false, 'empty-frame': false, 'thin-after-cover': false, 'empty-first-frame': false, 'static-ending': false } }).filter((i) => i.severity !== 'info');
+        const warnings = lintProject(p, { rules: { 'film-silent': false, pacing: false, 'empty-frame': false, 'thin-after-cover': false, 'empty-first-frame': false, 'static-ending': false } }).filter((i) => i.severity !== 'info');
         expect(warnings.map((w) => `${w.rule} ${w.path}: ${w.message}`)).toEqual([]);
       });
 

@@ -21,7 +21,7 @@ describe('testimonial-rich', () => {
       it(`${aspect} · ${d} s: valid, lint without warnings (pacing and empty frames included)`, () => {
         const v = validateProject(JSON.parse(JSON.stringify(make({}, aspect, d))));
         expect(v.ok ? [] : v.issues).toEqual([]);
-        if (v.ok) expect(lintProject(v.project).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
+        if (v.ok) expect(lintProject(v.project, { rules: { 'film-silent': false } }).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
       });
 
   it('marker bands sit behind the phrase, one per line it spans, each after its words and after the previous band', () => {
@@ -122,7 +122,7 @@ describe('testimonial-rich', () => {
     expect(() => make({ quote: LONG, highlight: 'sem planilha nenhuma' }, '9:16', 6)).toThrow(/frase longa demais para um depoimento de 6\.0 s.*pede ~\d+ s/);
     const p = make({ quote: LONG, highlight: 'sem planilha nenhuma' }, '9:16', 16);
     const v = validateProject(JSON.parse(JSON.stringify(p)));
-    expect(v.ok ? lintProject(v.project).filter((i) => i.severity === 'warn') : ['inválido']).toEqual([]);
+    expect(v.ok ? lintProject(v.project, { rules: { 'film-silent': false } }).filter((i) => i.severity === 'warn') : ['inválido']).toEqual([]);
     // the whole block fits the frame: author, role and counter are inside the card
     const card = named(p, 'Card')[0] as Extract<Layer, { type: 'shape' }>;
     expect(card.y + card.props.height / 2).toBeLessThanOrEqual(1920);
@@ -249,7 +249,7 @@ describe('testimonial-rich assembled (QA blind round 2 / round 3: the card opene
     for (const aspect of ['9:16', '1:1', '16:9'] as const) {
       const v = validateProject(JSON.parse(JSON.stringify(make({ assembled: true }, aspect, 5))));
       expect(v.ok ? [] : v.issues).toEqual([]);
-      if (v.ok) expect(lintProject(v.project).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
+      if (v.ok) expect(lintProject(v.project, { rules: { 'film-silent': false } }).filter((i) => i.severity === 'warn').map((i) => `${i.rule}: ${i.message}`)).toEqual([]);
     }
     expect(() => make({ assembled: true, highlight: '', quote: 'Uma frase bem longa que precisa de muito tempo para ser lida inteira por quem assiste ao vídeo no celular' }, '9:16', 2)).toThrow(/frase longa demais/);
   });

@@ -24,7 +24,7 @@ describe('zoom-through-screen', () => {
       applyRecipe(p, r.id, { duration: 0.7 }, { layer: id });
       const v = validateProject(JSON.parse(JSON.stringify(p)));
       expect(v.ok ? [] : v.issues).toEqual([]);
-      expect(lintProject(v.ok ? v.project : p, { rules: { pacing: false, 'empty-frame': false, 'thin-after-cover': false, 'empty-first-frame': false } }).filter((i) => i.severity === 'warn')).toEqual([]);
+      expect(lintProject(v.ok ? v.project : p, { rules: { 'film-silent': false, pacing: false, 'empty-frame': false, 'thin-after-cover': false, 'empty-first-frame': false } }).filter((i) => i.severity === 'warn')).toEqual([]);
 
       const A = p.scenes[0].layers.find((l) => l.id === id)! as Extract<Layer, { type: 'component' }>;
       const B = byName(p, 0, '· mergulho');

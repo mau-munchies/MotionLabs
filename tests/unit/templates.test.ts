@@ -21,7 +21,7 @@ describe('curated templates (examples/projects)', () => {
 
   it.each(list)('%s validates and lints without warnings (pacing and empty frames included)', (d) => {
     const p = readProject(path.join(DIR, d));
-    const warns = lintProject(p).filter((i) => i.severity === 'warn').map((i) => `${i.rule} ${i.path}: ${i.message}`);
+    const warns = lintProject(p, { rules: { 'film-silent': false } }).filter((i) => i.severity === 'warn').map((i) => `${i.rule} ${i.path}: ${i.message}`);
     expect(warns).toEqual([]);
   }, 60_000);
 });

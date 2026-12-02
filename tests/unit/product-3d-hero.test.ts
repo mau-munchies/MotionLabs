@@ -24,7 +24,7 @@ describe('product-3d-hero', () => {
     it(`${aspect}: validates and lints clean — still ending and final hold included`, () => {
       const { p } = make(aspect, { subtitle: 'edição limitada' });
       expect(valid(p)).toEqual([]);
-      const warnings = lintProject(p, {}).filter((i) => i.severity !== 'info');
+      const warnings = lintProject(p, { rules: { 'film-silent': false } }).filter((i) => i.severity !== 'info');
       expect(warnings.map((w) => `${w.rule} ${w.path}: ${w.message}`)).toEqual([]);
     });
 

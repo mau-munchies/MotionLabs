@@ -27,7 +27,7 @@ import { activeSpans, scrambleEnd, swapEnd, swapEvery, swapTargets, typingEnd } 
 import { lineEms } from '../model/textFit';
 import { BUNDLED_FONTS } from '../render/bundledFonts';
 import { cleanFontFamily } from '../model/project';
-import { videoAudioSkipped } from '../audio/videoAudio';
+import { videoAudioClips, videoAudioSkipped } from '../audio/videoAudio';
 
 export type Severity = 'error' | 'warn' | 'info';
 
@@ -91,6 +91,13 @@ export const LINT_RULES = [
   // v1.3 — variables ({{var.x}})
   'variable-unknown',
   'variable-unused',
+  // v1.4 — a silent film, the animation map (what happens when) and the camera
+  'film-silent',
+  'dead-zone',
+  'tween-pace',
+  'offscreen-most',
+  'stagger-irregular',
+  'camera',
 ] as const;
 export type LintRule = (typeof LINT_RULES)[number];
 
@@ -2444,7 +2451,281 @@ export function lintProject(raw: Project, opts: LintOptions = {}): LintIssue[] {
   ruleNames(ctx);
   ruleTaps(ctx);
   ruleVariables(raw, ctx);
+  ruleFilmSilent(ctx);
+  ruleDeadZone(ctx);
+  ruleTweenPace(ctx);
+  ruleOffscreenMost(ctx);
+  ruleStaggerIrregular(ctx);
+  ruleCamera(ctx);
   return finalizeIssues(ctx.issues, opts);
+}
+
+// ---------- the animation map (v1.4): silence, dead zones, tween pace, off-screen layers, stagger, camera ----------
+
+/** film-silent: 3 s or more with no soundtrack and no video carrying sound — on the feed the sound holds the attention */
+function ruleFilmSilent({ project, issues }: Ctx) {
+  if (project.settings.durationSec < 3 || project.audio?.length || videoAudioClips(project).length) return;
+  issues.push({
+    rule: 'film-silent', severity: 'warn', path: 'audio', time: 0,
+    message: 'vídeo sem som: nenhuma trilha nem vídeo com áudio — no feed o som segura a atenção',
+    fix: 'motionlabs audio music <pasta> --style … (ou asset_import + project.audio); mudo de propósito: rules {"film-silent": false}',
+  });
+}
+
+interface Seg {
+  path: string;
+  canon: string;
+  a: Keyframe;
+  b: Keyframe;
+  /** project seconds */
+  t0: number;
+  t1: number;
+}
+
+/** Changing keyframe segments of a layer in project time (loops and paths replaced by a motion path left out). */
+function layerSegments(layer: Layer, scene: Scene): Seg[] {
+  const base = scene.start + layer.start;
+  const out: Seg[] = [];
+  for (const [path, kfs] of Object.entries(layer.keyframes)) {
+    const canon = canonicalPath(path);
+    if (asList(layer.expressions?.[path] ?? layer.expressions?.[canon]).some((e) => e.type === 'loop')) continue;
+    if ((canon === 'x' || canon === 'y') && layer.motionPath?.points.length) continue;
+    for (let i = 0; i < kfs.length - 1; i++)
+      if (changed(kfs[i], kfs[i + 1])) out.push({ path, canon, a: kfs[i], b: kfs[i + 1], t0: base + kfs[i].time, t1: base + kfs[i + 1].time });
+  }
+  return out;
+}
+
+/** Layer-local windows of a text animator's phases (entrance, typing, scramble, swap, exit). */
+function animatorWindows(layer: Layer): Interval[] {
+  if (layer.type !== 'text' || !layer.props.animator) return [];
+  const a = layer.props.animator;
+  const steps = textSteps(layer);
+  const out: Interval[] = [];
+  if (a.in) out.push([a.in.delay, a.in.delay + a.in.duration + Math.max(0, steps - 1) * a.in.stagger]);
+  if (a.typing) out.push([a.typing.delay, typingEnd(a.typing, layer.props.content)]);
+  if (a.scramble) out.push([a.scramble.delay, scrambleEnd(a.scramble, steps)]);
+  if (a.swap) out.push([a.swap.at, swapEnd(a.swap, steps, textSteps(layer, swapTargets(a.swap).at(-1)))]);
+  if (a.out) out.push([layer.duration - a.out.delay - (a.out.duration + Math.max(0, steps - 1) * a.out.stagger), layer.duration - a.out.delay]);
+  return out;
+}
+
+/**
+ * dead-zone: the film in 0.5 s buckets from 0 to D − 1.5. A bucket is active when something NEW happens in it: a keyframe
+ * segment that changes value (≥ 0.15 s, not hold) on a visible layer, a text animator window, a scene cut, or the first
+ * second of a component instance. Expressions, procedurals, video and loops are idle: they do not count. 2+ idle buckets
+ * in a row are reported (info) — the last 1.5 s (the ending) is not judged here.
+ */
+function ruleDeadZone({ project, issues }: Ctx) {
+  const STEP = 0.5;
+  const n = Math.floor((project.settings.durationSec - 1.5) / STEP + 1e-9);
+  if (n < 2) return;
+  const active: boolean[] = new Array(n).fill(false);
+  const mark = (a: number, b: number) => {
+    const to = Math.max(b, a + 1e-6);
+    for (let k = Math.max(0, Math.floor(a / STEP + 1e-9)); k < n && k * STEP < to - 1e-9; k++) if ((k + 1) * STEP > a + 1e-9) active[k] = true;
+  };
+  project.scenes.forEach((sc, si) => {
+    if (si > 0) mark(sc.start, sc.start);
+    const end = sc.start + sc.duration;
+    for (const layer of sc.layers) {
+      if (!isShown(layer) || layer.start >= sc.duration) continue;
+      const base = sc.start + layer.start;
+      for (const s of layerSegments(layer, sc))
+        if (s.b.time - s.a.time >= 0.15 - 1e-9 && s.a.easing.type !== 'hold' && s.t0 < end) mark(s.t0, Math.min(s.t1, end));
+      for (const [a, b] of animatorWindows(layer)) if (base + a < end) mark(base + Math.max(0, a), Math.min(base + Math.max(a, b), end));
+      if (layer.type === 'component') mark(base, Math.min(base + 1, end));
+    }
+  });
+  for (let k = 0; k < n; ) {
+    if (active[k]) {
+      k++;
+      continue;
+    }
+    let e = k;
+    while (e < n && !active[e]) e++;
+    if (e - k >= 2) {
+      const a = k * STEP;
+      const b = e * STEP;
+      issues.push({
+        rule: 'dead-zone', severity: 'info', path: `scenes[${Math.max(0, project.scenes.findIndex((sc) => a < sc.start + sc.duration - 1e-6))}]`, time: r2(a),
+        message: `sem evento novo por ${(b - a).toFixed(1)} s (${fmt(a)}–${fmt(b)}): idle não conta como acontecimento`,
+        fix: `traga a próxima entrada para ${fmt((a + b) / 2)} (meio do vão) ou corte o trecho`,
+      });
+    }
+    k = e;
+  }
+}
+
+const PACE_PATHS = new Set(['x', 'y', 'scale', 'scaleX', 'scaleY', 'opacity', 'rotation']);
+
+/**
+ * tween-pace: a segment of x/y/scale/opacity/rotation under 0.2 s reads as a jump; over 2 s it drags — except linear
+ * (a deliberate drift, judged by linear-motion), a camera, or a layer that covers the frame (a background).
+ */
+function ruleTweenPace({ project, th, issues }: Ctx) {
+  const { width: W, height: H, fps } = project.settings;
+  each(project, (layer, scene, _si, _li, at) => {
+    if (!isShown(layer)) return;
+    let covers: boolean | undefined;
+    const done = new Set<string>();
+    for (const s of layerSegments(layer, scene)) {
+      if (!PACE_PATHS.has(s.canon) || s.a.easing.type === 'hold') continue;
+      const dt = s.b.time - s.a.time;
+      if (dt <= 1 / fps + 1e-6) continue; // a one-frame step is a cut, not a tween
+      const fast = dt < 0.2;
+      if (!fast && !(dt > 2 && s.a.easing.type !== 'linear' && layer.type !== 'camera')) continue;
+      if (!fast) {
+        covers ??= coversFrame(layer, scene, th.charWidth, W, H);
+        if (covers) continue;
+      }
+      const key = `${s.path}|${fast}`;
+      if (done.has(key)) continue;
+      done.add(key);
+      issues.push({
+        rule: 'tween-pace', severity: 'info', path: `${at}.keyframes["${s.path}"]`, layer: layer.name, time: r2(s.t0),
+        message: fast ? `tween rápido: ${dt.toFixed(2)} s em "${s.path}" — lê como salto` : `tween lento: ${dt.toFixed(2)} s em "${s.path}" — arrasta`,
+        fix: fast
+          ? 'use 0.3–0.6 s numa entrada (0.2–0.35 s numa microinteração); um salto de propósito é corte, não tween'
+          : 'encurte para 0.5–1.2 s numa entrada (até 2 s); deriva lenta de propósito: easing linear',
+      });
+    }
+  });
+}
+
+/** offscreen-most: the layer's box is entirely outside the frame in more than half of the time it is visible (info) */
+function ruleOffscreenMost({ project, th, issues }: Ctx) {
+  const { width: W, height: H } = project.settings;
+  each(project, (layer, scene, _si, _li, at) => {
+    if (!isShown(layer) || layer.type === 'null' || layer.type === 'camera') return;
+    const win = windowEnd(layer, scene);
+    if (win <= 0) return;
+    const step = Math.max(0.1, win / 120);
+    let seen = 0;
+    let out = 0;
+    for (let lt = 0; lt < win - 1e-9; lt += step) {
+      if (worldOpacity(layer, scene, lt) <= 0.05) continue;
+      const { rect: r } = worldRect(layer, lt, scene, th.charWidth);
+      if (!(r.x1 > r.x0 || r.y1 > r.y0)) continue; // no box (empty vector…)
+      seen++;
+      if (r.x1 <= 0 || r.x0 >= W || r.y1 <= 0 || r.y0 >= H) out++;
+    }
+    if (!seen || out / seen <= 0.5) return;
+    issues.push({
+      rule: 'offscreen-most', severity: 'info', path: at, layer: layer.name, time: r2(scene.start + layer.start),
+      message: `fora do quadro em ${Math.round((out / seen) * 100)}% do tempo visível`,
+      fix: 'traga a camada para dentro do quadro (x/y), ou apague-a se sobrou de uma versão anterior; se uma câmera a revela de propósito, ignore',
+    });
+  });
+}
+
+/**
+ * stagger-irregular: 3+ layers of a scene whose first segment animates the same paths for the same duration (±0.05 s)
+ * and whose starts fit within 4× that duration — a stagger. Reported (info) when the largest deviation of the gaps
+ * between starts is above 30% of their mean, with the regular starts as the fix.
+ */
+function ruleStaggerIrregular({ project, issues }: Ctx) {
+  project.scenes.forEach((sc, si) => {
+    const items: { key: string; start: number; dur: number }[] = [];
+    for (const layer of sc.layers) {
+      if (!isShown(layer) || layer.type === 'null' || layer.type === 'camera') continue;
+      const segs = layerSegments(layer, sc).filter((s) => s.a.easing.type !== 'hold');
+      if (!segs.length) continue;
+      const first = Math.min(...segs.map((s) => s.t0));
+      const head = segs.filter((s) => Math.abs(s.t0 - first) < 1e-6);
+      items.push({ key: [...new Set(head.map((s) => s.canon))].sort().join(','), start: first - sc.start, dur: head[0].b.time - head[0].a.time });
+    }
+    const clusters: { key: string; dur: number; starts: number[] }[] = [];
+    for (const it of items) {
+      const c = clusters.find((x) => x.key === it.key && Math.abs(x.dur - it.dur) <= 0.05 + 1e-9);
+      if (c) c.starts.push(it.start);
+      else clusters.push({ key: it.key, dur: it.dur, starts: [it.start] });
+    }
+    for (const c of clusters) {
+      if (c.starts.length < 3) continue;
+      const starts = [...c.starts].sort((a, b) => a - b);
+      const span = starts[starts.length - 1] - starts[0];
+      if (!(span < 4 * c.dur)) continue;
+      const gp = starts.slice(1).map((t, i) => t - starts[i]);
+      const mean = span / gp.length;
+      if (!(mean > 1e-6) || Math.max(...gp.map((g) => Math.abs(g - mean))) <= 0.3 * mean) continue;
+      issues.push({
+        rule: 'stagger-irregular', severity: 'info', path: `scenes[${si}]`, time: r2(sc.start + starts[0]),
+        message: `stagger irregular em ${starts.length} camadas que entram do mesmo jeito: vãos de ${gp.map((g) => g.toFixed(2)).join(', ')} s entre os inícios (média ${mean.toFixed(2)} s)`,
+        fix: `comece em ${starts.map((_, i) => (starts[0] + i * mean).toFixed(2)).join(', ')} s (passo ${mean.toFixed(2)} s)`,
+      });
+    }
+  });
+}
+
+/** the noise floor of a camera movement, by property (null: not a camera movement) */
+function cameraNoise(canon: string): number | null {
+  if (canon === 'x' || canon === 'y') return 2;
+  if (canon === 'scale' || canon === 'scaleX' || canon === 'scaleY') return 0.005;
+  if (canon === 'rotation') return 0.5;
+  return canon.startsWith('props.') ? 1 : null;
+}
+
+/**
+ * camera (warn): more than 2 movements on one camera (movements = segments above the noise, merged when they overlap or
+ * sit under 0.1 s apart); a spring/back/elastic/bounce segment (the world swings on a string); two visible cameras
+ * active at once (only the first in the list counts).
+ */
+function ruleCamera({ project, issues }: Ctx) {
+  const t2 = (t: number) => r2(t).toFixed(2);
+  project.scenes.forEach((sc, si) => {
+    const cams = sc.layers.map((l, li) => ({ l, li })).filter((c) => c.l.type === 'camera' && c.l.visible);
+    for (const { l, li } of cams) {
+      const at = `scenes[${si}].layers[${li}]`;
+      const segs = layerSegments(l, sc).filter((s) => {
+        const noise = cameraNoise(s.canon);
+        return noise !== null && typeof s.a.value === 'number' && typeof s.b.value === 'number' && Math.abs(s.b.value - s.a.value) >= noise - 1e-9;
+      });
+      const moves: Interval[] = [];
+      for (const s of [...segs].sort((p, q) => p.t0 - q.t0)) {
+        const last = moves[moves.length - 1];
+        if (last && s.t0 <= last[1] + 0.1) last[1] = Math.max(last[1], s.t1);
+        else moves.push([s.t0, s.t1]);
+      }
+      if (moves.length > 2)
+        issues.push({
+          rule: 'camera', severity: 'warn', path: at, layer: l.name, time: r2(moves[0][0]),
+          message: `a câmera faz ${moves.length} movimentos nesta cena (${moves.map(([a, b]) => `${t2(a)}–${t2(b)} s`).join(', ')}): mais de 2 por plano vira passeio`,
+          fix: 'deixe 1–2 movimentos por plano (um empurrão e, no máximo, um reposicionamento) e corte para outra cena em vez de continuar passeando',
+        });
+      const bad = segs.filter((s) => ['spring', 'back', 'elastic', 'bounce'].includes(s.a.easing.type)).sort((p, q) => p.t0 - q.t0)[0];
+      if (bad)
+        issues.push({
+          rule: 'camera', severity: 'warn', path: `${at}.keyframes["${bad.path}"]`, layer: l.name, time: r2(bad.t0),
+          message: 'câmera com mola/back: o mundo balança num barbante',
+          fix: 'expoOut nos pousos, easeInOut no reposicionamento',
+        });
+    }
+    // two cameras active at once: the later ones in the list are ignored
+    const win = (l: Layer): Interval => [l.start, Math.min(l.start + l.duration, sc.duration)];
+    const reported: Interval[] = [];
+    cams.forEach(({ l, li }, k) => {
+      const [b0, b1] = win(l);
+      let from = Infinity;
+      let to = -Infinity;
+      for (const prev of cams.slice(0, k)) {
+        const [a0, a1] = win(prev.l);
+        const o0 = Math.max(a0, b0);
+        const o1 = Math.min(a1, b1);
+        if (o1 > o0 + 1e-6) {
+          from = Math.min(from, o0);
+          to = Math.max(to, o1);
+        }
+      }
+      if (from === Infinity || reported.some(([r0, r1]) => from >= r0 - 1e-6 && to <= r1 + 1e-6)) return;
+      reported.push([from, to]);
+      issues.push({
+        rule: 'camera', severity: 'warn', path: `scenes[${si}].layers[${li}]`, layer: l.name, time: r2(sc.start + from),
+        message: `duas câmeras ativas em ${t2(sc.start + from)}–${t2(sc.start + to)} s: só a primeira da lista vale`,
+        fix: 'deixe uma câmera por vez: encurte a primeira (duration) e comece a segunda onde ela termina, ou apague a que sobra',
+      });
+    });
+  });
 }
 
 // ---------- the agent's variation (v1.1): hook, numbers, pointer on a phone, last frame ----------
