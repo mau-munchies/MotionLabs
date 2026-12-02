@@ -66,6 +66,8 @@ const paths = {
   volume: 'M4 9h4l5-4v14l-5-4H4ZM17 9a4 4 0 0 1 0 6',
   volumeOff: 'M4 9h4l5-4v14l-5-4H4ZM17 9l4 6m0-6-4 6',
   fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  blade: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12',
+  magnet: 'M6 3v8a6 6 0 0 0 12 0V3h-4v8a2 2 0 0 1-4 0V3ZM6 7h4M14 7h4',
 } as const;
 
 export type IconName = keyof typeof paths;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   edgeTargets, layersEndingBefore, layersStartingAfter, selectionSpan, snapMove, snapTimeline, zoomToRange, type SnapContext,
 } from '../../src/editor/timelineMath';
+import { bladeCut } from '../../src/editor/timelineActions';
 import { normalizeProject } from '../../src/model/project';
 import type { Scene } from '../../src/model/schema';
 import { layer, project, scene } from '../../src/sdk';
@@ -49,5 +50,11 @@ describe('timeline math', () => {
     expect(zoomToRange(1, 3, 1000)).toEqual({ pps: 450, scrollLeft: 400 });
     expect(zoomToRange(0, 0.1, 1000)).toEqual({ pps: 600, scrollLeft: 0 });
     expect(zoomToRange(2, 2, 1000)).toEqual({ pps: 600, scrollLeft: 1150 });
+  });
+  it('lâmina só corta dentro da barra (a 1 quadro das bordas)', () => {
+    const s = sc(0, 4, [L('box', 1, 2)]);
+    expect(bladeCut(s, 'box', 1, 30)).toBe(false);
+    expect(bladeCut(s, 'box', 3, 30)).toBe(false);
+    expect(bladeCut(s, 'box', 2, 30)).toBe(true);
   });
 });

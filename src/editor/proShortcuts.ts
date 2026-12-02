@@ -1,3 +1,5 @@
+import { selectAfterPlayhead, selectBeforePlayhead } from './timelineActions';
+import { useTimelineTools, ZOOM_SELECTION_EVENT } from './timelineTools';
 import { clearIn, clearOut, jkl, markInAtPlayhead, markOutAtPlayhead, toggleMute, toggleStageFullscreen } from './player';
 
 /**
@@ -32,6 +34,21 @@ export function runProShortcut(id: string): boolean {
       return true;
     case 'fullscreen':
       toggleStageFullscreen();
+      return true;
+    case 'tool-blade':
+      useTimelineTools.getState().setTool('blade');
+      return true;
+    case 'tool-snap':
+      useTimelineTools.getState().toggleMagnet();
+      return true;
+    case 'zoom-selection':
+      window.dispatchEvent(new Event(ZOOM_SELECTION_EVENT));
+      return true;
+    case 'select-before':
+      selectBeforePlayhead();
+      return true;
+    case 'select-after':
+      selectAfterPlayhead();
       return true;
     default:
       return false;

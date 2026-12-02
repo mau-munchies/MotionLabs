@@ -347,6 +347,9 @@ code { user-select: text; overflow-wrap: anywhere; }
 .timeline-title > .ui-icon { color: var(--muted); }
 .tl-toolbar label { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 10px; }
 .tl-toolbar input[type="range"] { width: 90px; }
+.tl-tools { display: inline-flex; align-items: center; gap: 2px; }
+.tl-tools button.icon { width: 28px; height: 28px; }
+.timeline[data-tool="blade"] .layer-bar { cursor: crosshair; }
 .timeline-hint { margin-left: auto; display: flex; align-items: center; gap: 7px; }
 .tl-scroll { flex: 1; overflow: auto; position: relative; min-height: 0; }
 .tl-content { position: relative; min-height: 100%; }

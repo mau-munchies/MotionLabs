@@ -20,6 +20,7 @@ import { SHORTCUTS_EVENT } from './ShortcutsDialog';
 import { useSoundtrack } from './soundtrack';
 import { usePlaybackClock } from './playbackClock';
 import { runProShortcut } from './proShortcuts';
+import { useTimelineTools } from './timelineTools';
 import { togglePlay } from './player';
 import { LibraryPanel } from './LibraryPanel';
 import { ReviewPanel } from './ReviewPanel';
@@ -117,6 +118,7 @@ export function App() {
           break;
         case 'select':
           s.setTool('select');
+          useTimelineTools.getState().setTool('select');
           break;
         case 'escape':
           if (s.tool === 'pen') s.setTool('select');

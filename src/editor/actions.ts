@@ -476,30 +476,40 @@ function editError(e: unknown) {
   S().setStatus((e as Error).message);
 }
 
+/**
+ * Splits the given layers at film time `time` in ONE undo step; layers whose cut falls outside (start, start + duration)
+ * are skipped. Returns the ids of the second halves and the notes of the cuts. Throws what the edit throws.
+ */
+export function splitAt(time: number, ids: string[]): { second: string[]; notes: string[] } {
+  const second: string[] = [];
+  const notes: string[] = [];
+  S().commit((p) => {
+    for (const id of ids) {
+      const hit = findLayer(p, id);
+      if (!hit) continue;
+      const t = time - hit.scene.start;
+      if (t <= hit.layer.start || t >= hit.layer.start + hit.layer.duration) continue;
+      const r = splitInScene(hit.scene, id, t, { id: uid('ly'), keyId: () => uid('kf') });
+      second.push(r.second.id);
+      notes.push(...r.notes);
+    }
+  });
+  return { second, notes };
+}
+
 /** Splits the selected layers at the playhead (Ctrl+Shift+D). */
 export function splitAtPlayhead() {
   const { selectedLayerIds, time } = S();
   if (!selectedLayerIds.length) return S().setStatus('Selecione a camada a dividir');
-  const second: string[] = [];
-  const notes: string[] = [];
+  let r: { second: string[]; notes: string[] };
   try {
-    S().commit((p) => {
-      for (const id of selectedLayerIds) {
-        const hit = findLayer(p, id);
-        if (!hit) continue;
-        const t = time - hit.scene.start;
-        if (t <= hit.layer.start || t >= hit.layer.start + hit.layer.duration) continue;
-        const r = splitInScene(hit.scene, id, t, { id: uid('ly'), keyId: () => uid('kf') });
-        second.push(r.second.id);
-        notes.push(...r.notes);
-      }
-    });
+    r = splitAt(time, selectedLayerIds);
   } catch (e) {
     return editError(e);
   }
-  if (!second.length) return S().setStatus('O cursor não está dentro da camada selecionada');
-  S().selectLayers(second);
-  S().setStatus(`Dividida no cursor${notes.length ? ` — ${[...new Set(notes)].join('; ')}` : ''}`);
+  if (!r.second.length) return S().setStatus('O cursor não está dentro da camada selecionada');
+  S().selectLayers(r.second);
+  S().setStatus(`Dividida no cursor${r.notes.length ? ` — ${[...new Set(r.notes)].join('; ')}` : ''}`);
 }
 
 /** Deletes the selected layers pulling what comes after them (ripple). */

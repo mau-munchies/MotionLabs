@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { snapTime } from '../audio/beat';
 import { InOutOverlay, InOutRulerBand } from './TimelineOverlays';
-import { BeatMagnetToggle, BeatOverlay, isBeatMagnetOn, RulerBeats, SoundtrackRow } from './BeatLines';
+import { BeatMagnetToggle, BeatOverlay, RulerBeats, SoundtrackRow } from './BeatLines';
 import { findLayer, sceneIndexAt, snapToFrame, totalDuration } from '../model/project';
 import { type Layer, type Project } from '../model/schema';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
+import { TimelineTools, useZoomToSelection } from './TimelineToolbar';
+import { bladeAt, snapContext } from './timelineActions';
+import { snapMove, snapTimeline } from './timelineMath';
+import { useTimelineTools } from './timelineTools';
 import { EmptyState } from './ui';
 
 export const PROP_LABEL: Record<string, string> = {
@@ -233,6 +236,7 @@ export function Timeline() {
   const [pps, setPps] = useState(80);
   const [namesWidth, setNamesWidth] = useState(labelWidth);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const tool = useTimelineTools((s) => s.tool);
   const drag = useRef<{ d: DragKind; x0: number } | null>(null);
   const fitted = useRef(false);
 
@@ -258,6 +262,7 @@ export function Timeline() {
       fit();
     }
   });
+  useZoomToSelection({ scrollRef, namesWidth, setPps, fit });
 
   // expand selected layers automatically so their keyframes are reachable
   useEffect(() => {
@@ -288,8 +293,14 @@ export function Timeline() {
     const s = useEditor.getState();
     const d = cur.d;
     const dt = (e.clientX - cur.x0) / pps;
-    // frame snap, or the nearest beat when the beat magnet is on (BeatLines.tsx); `base` = absolute time of t's origin
-    const snapAt = (t: number, base: number) => snapTime(t, base, s.project, isBeatMagnetOn(), pps);
+    // magnet: edges of the other layers / scene / playhead (and the beat when its button is on), else the frame grid.
+    // `base` = absolute time of t's origin; `id` = the layer being dragged (its own edges are not targets)
+    const sceneOf = (id: string) => s.project.scenes.find((sc) => sc.layers.some((l) => l.id === id));
+    const snapAt = (t: number, base: number, id?: string, keepOwnEdges = false) => {
+      const sc = id ? sceneOf(id) : undefined;
+      const ctx = sc ? snapContext(sc, pps, { exclude: keepOwnEdges ? undefined : id, playhead: s.time }) : { ...snapContext(s.project.scenes[0], pps), targets: [] };
+      return snapTimeline(t, base, ctx);
+    };
     const snap = (t: number) => snapAt(t, 0);
     const sceneBase = (id: string) => {
       const hit = findLayer(s.project, id);
@@ -308,13 +319,18 @@ export function Timeline() {
 
     switch (d.kind) {
       case 'scrub':
-        s.setTime(snap(timeFromClientX(e.clientX)));
+        {
+          // the scrub snaps to edges of the scene under the pointer (no exclusion, no playhead: it IS the playhead)
+          const t = timeFromClientX(e.clientX);
+          const under = s.project.scenes[sceneIndexAt(s.project, t)];
+          s.setTime(snapTimeline(t, 0, snapContext(under, pps)));
+        }
         break;
       case 'scene':
         s.live((p) => void (p.scenes[d.index].duration = Math.max(minDur, snap(d.d0 + dt))));
         break;
       case 'layer-move':
-        onLayer(d.id, (l) => void (l.start = Math.max(0, snapAt(d.s0 + dt, sceneBase(d.id)))));
+        onLayer(d.id, (l) => void (l.start = Math.max(0, snapMove(d.s0 + dt, l.duration, sceneBase(d.id), snapContext(sceneOf(d.id)!, pps, { exclude: d.id, playhead: s.time })))));
         break;
       case 'layer-slip':
         // dragging right pulls earlier content into the bar (NLE slip)
@@ -328,7 +344,7 @@ export function Timeline() {
       case 'layer-start':
         onLayer(d.id, (l) => {
           const end = d.s0 + d.d0;
-          const ns = Math.min(end - minDur, Math.max(0, snapAt(d.s0 + dt, sceneBase(d.id))));
+          const ns = Math.min(end - minDur, Math.max(0, snapAt(d.s0 + dt, sceneBase(d.id), d.id)));
           // keep keyframes at the same absolute time while trimming the start
           shiftLayerContent(l, l.start - ns);
           l.start = ns;
@@ -336,12 +352,12 @@ export function Timeline() {
         });
         break;
       case 'layer-end':
-        onLayer(d.id, (l) => void (l.duration = Math.max(minDur, snapAt(d.d0 + dt, layerBase(d.id)))));
+        onLayer(d.id, (l) => void (l.duration = Math.max(minDur, snapAt(d.d0 + dt, layerBase(d.id), d.id))));
         break;
       case 'kf': {
         // the clicked keyframe snaps; the others keep their distance to it
         const lead = d.items[0];
-        const shift = snapAt(lead.t0 + dt, layerBase(lead.id)) - lead.t0;
+        const shift = snapAt(lead.t0 + dt, layerBase(lead.id), lead.id, true) - lead.t0;
         const minShift = Math.max(...d.items.map((it) => -it.t0));
         const delta = Math.max(shift, minShift);
         s.live((p: Project) => {
@@ -408,7 +424,7 @@ export function Timeline() {
   const sel = useEditor.getState();
 
   return (
-    <div className="timeline">
+    <div className="timeline" data-tool={tool}>
       <TimelineResizer />
       <div className="tl-toolbar">
         <span className="timeline-title"><Icon name="film" size={16} />Linha do tempo<span className="count-badge">{total.toFixed(1)}s</span></span>
@@ -418,6 +434,7 @@ export function Timeline() {
         </label>
         <button className="small" onClick={fit} title="Encaixar o vídeo inteiro na largura">Encaixar</button>
         <BeatMagnetToggle />
+        <TimelineTools />
         <span className="muted small-text timeline-hint">
           Arraste para explorar <span>·</span> <kbd>Espaço</kbd> para reproduzir
         </span>
@@ -502,6 +519,11 @@ export function Timeline() {
                       className={`layer-bar ${isSel ? 'selected' : ''} ${l.visible ? '' : 'hidden-layer'}`}
                       style={{ left: x(base), width: Math.max(4, w(l.duration)) }}
                       onPointerDown={(e) => {
+                        if (useTimelineTools.getState().tool === 'blade') {
+                          e.stopPropagation();
+                          bladeAt(l.id, timeFromClientX(e.clientX), pps);
+                          return;
+                        }
                         // Shift/Ctrl+click toggles it in the selection (same as the Layers panel) without dragging
                         if (pickLayer(e, l.id)) return;
                         if (e.altKey && l.type === 'video') {
