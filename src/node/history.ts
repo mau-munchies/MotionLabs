@@ -35,7 +35,7 @@ interface HistoryFile extends HistoryEntry {
 
 const ID_RE = /^\d{13}-\d+$/;
 /** prefixo do ponto que restoreHistory cria do estado atual antes de voltar (dá para refazer) */
-const UNDO_LABEL = 'antes de voltar para ';
+export const UNDO_LABEL = 'antes de voltar para ';
 
 export function historyDir(dir: string): string {
   return path.join(resolveProjectDir(dir), '.motionlabs', 'history');

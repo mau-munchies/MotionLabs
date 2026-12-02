@@ -187,7 +187,7 @@ export function registerWatch(app: Express, httpServer: Server, hostAllowed: (ho
     const id = req.body?.id;
     if (!dir || typeof id !== 'string') return fail(res, new Error('Parâmetros: dir, id'));
     try {
-      const r = restoreHistory(dir, id);
+      const r = restoreHistory(dir, id, 'humano'); // o Studio é uma pessoa pedindo para voltar
       markOwnWrite(dir); // o editor recarrega por esta resposta, sem passar pelo aviso de "mudou por fora"
       res.json({ dir, project: readProject(dir), ...r });
     } catch (e) {

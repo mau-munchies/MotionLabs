@@ -17,6 +17,7 @@ import { AssetSchema, parseProject, type Asset } from '../src/model/schema';
 import { probeVideo, VIDEO_EXTENSIONS, videoFrameFile } from '../src/node/video';
 import { PREVIEW_DIR } from '../src/catalog/preview';
 import { buildInfo } from './buildInfo';
+import { registerAgentRoutes } from './agent';
 import { registerWatch } from './watch';
 import {
   copyAssets,
@@ -168,6 +169,8 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
     const port = new URL(opts.baseUrl()).port;
     return ['127.0.0.1', 'localhost', '[::1]'].some((n) => host === `${n}:${port}`);
   });
+  // aba Agente: sessões, prévia de um ponto, desfazer uma mudança e a rodada
+  registerAgentRoutes(app);
 
   // ---------- Lottie: import a .json/.lottie into the editor, export the editor's project ----------
   app.post('/api/lottie/import', raw, h((req, res) => {
