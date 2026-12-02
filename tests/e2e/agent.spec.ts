@@ -130,6 +130,23 @@ test('MCP: tools list, create, import, write (valid + invalid), stills image, re
     const probe = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0',
       '-show_entries', 'stream=width,height,nb_read_frames', '-of', 'json', out], { encoding: 'utf8' });
     expect(JSON.parse(probe.stdout).streams[0]).toMatchObject({ width: 960, height: 540, nb_read_frames: '30' });
+
+    // idempotente: nada mudou desde o render, então responde na hora e o project_read mostra o estado do export
+    expect(textOf(await call('render_video', { dir, out }))).toContain('Já estava renderizado e atualizado');
+    expect(textOf(await call('project_read', { dir }))).toMatch(/último export: .*out\.mp4 · mp4 · atualizado/);
+    // force refaz; wait_seconds: 0 devolve o job na hora e quem repete entra no mesmo job
+    const started = (await client.callTool({ name: 'render_video', arguments: { dir, out, force: true, wait_seconds: 0 } })) as { structuredContent?: { status: string; job: string } };
+    expect(started.structuredContent).toMatchObject({ status: 'rendering' });
+    const job = started.structuredContent!.job;
+    expect(textOf(await call('render_video', { dir, out, force: true, wait_seconds: 0 }))).toContain(`job ${job}`);
+    const progress: unknown[] = [];
+    const wait = () => client.callTool({ name: 'render_wait', arguments: { job, wait_seconds: 45 } }, undefined, { onprogress: (p) => progress.push(p) });
+    let w = textOf((await wait()) as never);
+    for (let i = 0; i < 5 && w.startsWith('Renderizando'); i++) w = textOf((await wait()) as never);
+    expect(w).toContain('MP4 (H.264):');
+    expect(progress.length).toBeGreaterThanOrEqual(1);
+    expect(textOf(await call('render_video', { dir, format: 'gif', draft: true }))).toMatch(/^Recusado \(invalid\): draft só sai em mp4/);
+    expect(textOf(await call('render_wait', { job: 'rinexistente' }))).toMatch(/^Recusado \(not_found\): job rinexistente não existe/);
   } finally {
     await client.close();
   }
