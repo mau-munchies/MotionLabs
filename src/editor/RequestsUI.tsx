@@ -177,7 +177,7 @@ function RequestsPanel() {
 type Pick1 = { option: number } | { typed: string };
 
 /** O cartão de pergunta do agente: uma resposta por pergunta (uma opção ou texto livre); só envia com todas respondidas. */
-function QuestionCardView({ card }: { card: QuestionCard }) {
+export function QuestionCardView({ card }: { card: QuestionCard }) {
   const [picks, setPicks] = useState<Record<string, Pick1>>({});
   const [busy, setBusy] = useState(false);
   const valid = (a?: Pick1) => !!a && ('option' in a || a.typed.trim().length > 0);
@@ -243,7 +243,7 @@ function DraftRow({ d, n }: { d: Draft; n: number }) {
 
 const STATUS_LABEL: Record<AgentRequest['status'], string> = { pendente: 'pendente', em_andamento: 'em andamento', feito: 'feito', recusado: 'recusado' };
 
-function SentRow({ r }: { r: AgentRequest }) {
+export function SentRow({ r }: { r: AgentRequest }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async () => {
