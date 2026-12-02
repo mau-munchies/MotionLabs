@@ -1,8 +1,11 @@
 import { CONTENT } from '../contentDefaults';
-export function ColorField({ label, value, onChange, tooltip }: { label: string; value: string; onChange: (v: string) => void; tooltip?: string }) {
-  // <input type=color> only accepts #rrggbb: expand #rgb/#rgba, drop alpha
+/** <input type=color> only accepts #rrggbb: expand #rgb/#rgba, drop alpha */
+export function hex6Of(value: string): string {
   const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])([0-9a-f])?$/i.exec(value);
-  const hex6 = short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}` : /^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : CONTENT.black;
+  return short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}` : /^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : CONTENT.black;
+}
+export function ColorField({ label, value, onChange, tooltip }: { label: string; value: string; onChange: (v: string) => void; tooltip?: string }) {
+  const hex6 = hex6Of(value);
   return (
     <label className="field" title={tooltip}>
       <span className="field-label">{label}</span>

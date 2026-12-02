@@ -260,6 +260,19 @@ code { user-select: text; overflow-wrap: anywhere; }
 .cursor-path { fill: none; stroke: var(--kf); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .cursor-point { fill: var(--kf); stroke: var(--over-dark); cursor: move; }
 .cursor-point-label { fill: var(--kf); font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--over-dark); stroke-width: 3px; }
+/* Faixa flutuante (FloatingStrip.tsx): posição vem de stripPlacement; sobre o palco, nunca entra no render. */
+.strip { position: absolute; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--raised); border-radius: 10px; box-shadow: var(--shadow-pop); white-space: nowrap; }
+.strip .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; min-height: 0; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.strip .chip:hover:not(:disabled) { background: var(--hover); }
+.strip .chip.ask { color: var(--accent-ink); background: var(--accent-soft); font-weight: 600; }
+.strip .field { margin: 0; gap: 4px; padding: 0 4px; }
+.strip .field-label { min-width: 0; }
+.strip .field input:not([type="color"]) { flex: none; width: 46px; padding: 3px 5px; text-align: right; font-variant-numeric: tabular-nums; }
+.strip .strip-font { width: 118px; height: 28px; padding: 0 6px; }
+.strip .strip-color { position: relative; width: 28px; padding: 0; justify-content: center; cursor: pointer; }
+.strip .dotc { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); }
+.strip .strip-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.strip .vsep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
 .canvas-scale { position: absolute; bottom: 13px; right: 16px; display: flex; align-items: center; gap: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 9px; }
 .canvas-scale span { color: var(--text); font-variant-numeric: tabular-nums; }
 .canvas-scale { z-index: 5; padding: 2px; }

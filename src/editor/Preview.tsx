@@ -17,6 +17,7 @@ import { EmptyState } from './ui';
 import { usePathTools } from './usePathTools';
 import { AnnotationLayer } from './RequestsUI';
 import { StageGrid, StageGuides, StageRulers, StageSafe, ZoomMenu } from './StageChrome';
+import { FloatingStrip } from './FloatingStrip';
 import { fitPad, useViewport } from './viewportStore';
 import { backingScale, gridSpacing, resolveView, screenToWorld, wheelFactor, type Rect } from './viewport';
 import { overlays } from './ui/overlay';
@@ -222,6 +223,10 @@ export function Preview() {
   const pathTools = usePathTools({ k, scene, ectx, active, settings: project.settings });
   const selectedActive = active.filter(({ layer }) => selected.includes(layer.id));
   const single = selectedActive.length === 1 && selected.length === 1 ? selectedActive[0] : null;
+  // the floating strip (FloatingStrip.tsx): one active, unlocked layer, no text being typed on the stage, select tool
+  const stripTarget = single && !single.layer.locked && !textEdit && pathTools.tool === 'select'
+    ? { layer: single.layer, localT: single.localT, corners: markerCorners(single.layer, single.localT) }
+    : null;
 
   const handles = useMemo(() => {
     if (!single || single.layer.type === 'cursor') return null;
@@ -865,6 +870,7 @@ export function Preview() {
       <StageGuides />
       {rulers && <StageRulers />}
       <ZoomMenu />
+      <FloatingStrip view={view} target={stripTarget} />
       {menu && (
         <ContextMenu
           at={menu}
