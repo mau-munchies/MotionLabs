@@ -43,7 +43,8 @@ How to run it:
    returns; if the user picks another or wants changes, send that back to the director.
 3. Call **`motionlabs-montador`** with the folder ("build from CONCEITO.md").
 4. **Blind pass, then the critic.** A subagent cannot open another, so you (the orchestrator) do the blind pass: render
-   `<project>/.motionlabs/critica/geral.png` (`stills --every 0.25`) and `cortes.png` (`stills --cuts`), call
+   `<project>/.motionlabs/critica/geral.png` (`stills <dir> <out.png> --every 0.25`, or MCP `render_stills` with `every: 0.25` and
+   `out: ".motionlabs/critica/geral.png"`) and `cortes.png` (`stills --cuts`, or `render_stills` with `cuts: true` and `out`), call
    **`motionlabs-critico`** with `MODO CEGO` and only those two paths (it reads just the images and answers what it
    sees per second, writing nothing). Then call the critic normally with the folder, the briefing and those notes: they
    enter its "Medido vs. olhado" table as "olhado (cego)".

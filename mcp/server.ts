@@ -103,7 +103,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       instructions:
         'Motionlabs cria vídeos de motion design a partir de um project.json. Leia motion_guide antes do primeiro vídeo. ' +
         'Fluxo: project_create → asset_import → project_write (projeto inteiro) → project_lint (corrija os avisos) → ' +
-        'render_stills (revise as imagens e corrija) → render_video. ' +
+        'render_stills (revise as imagens e corrija) → render_video (leia o video_check). ' +
         'Grave sempre com baseVersion (versão do project_read). ' +
         'Antes de animar à mão, procure uma receita pronta: motion_catalog_search → motion_apply. ' +
         'Se faltar ffmpeg ou navegador, rode doctor. ' +
@@ -167,7 +167,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       description:
         'Sem ref: o NÚCLEO do guia — fluxo obrigatório, regras de qualidade, direção de arte, formato essencial do project.json, ' +
         'receitas por tipo de cena e o índice de referências. Leia inteiro antes do primeiro vídeo. Com ref: uma referência ' +
-        'por tema (projeto, texto, composicao, camera-3d, modelo-3d, html, vetor, video, audio, componentes, procedurais, catalogo, lint, lottie, http, studio-agente).',
+        'por tema (projeto, texto, composicao, camera-3d, modelo-3d, html, vetor, video, audio, componentes, procedurais, catalogo, lint, revisao, lottie, http, studio-agente).',
       inputSchema: { ref: z.string().optional().describe('nome de uma referência do índice do núcleo (ex.: "texto"); vazio = o núcleo') },
       annotations: { readOnlyHint: true },
     },
@@ -1046,17 +1046,30 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         columns: z.number().int().positive().default(6),
         thumbWidth: z.number().int().positive().default(240),
         cuts: z.boolean().optional().describe('tira em volta de cada corte: −0,3 s a +0,5 s a cada 0,1 s'),
+        out: z.string().optional().describe('grava também a folha neste PNG (caminho relativo à pasta do projeto, ou absoluto; cria as pastas) — para passar a imagem adiante, como a passada cega do crítico'),
       },
-      annotations: { readOnlyHint: true },
     },
-    async (a) =>
+    async ({ out, ...a }) =>
       guard(async () => {
         const p = readProject(a.dir);
+        let target: string | undefined;
+        if (out) {
+          target = path.resolve(resolveProjectDir(a.dir), out);
+          // over HTTP the sheet may only land inside the root (http.ts already confines it; this also holds for in-process servers)
+          const rl = root ? path.relative(root, target) : '';
+          if (root && (rl.startsWith('..') || path.isAbsolute(rl))) return refuse('invalid', `out fica fora da pasta permitida: ${out}`, 'passe um caminho dentro da pasta do projeto');
+        }
         const r = await renderStills(a.dir, { ...a, times: timesArg(a.times, p, 'times'), every: timeArg(a.every, p, 'every') });
+        let saved: string[] = [];
+        if (target) {
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.writeFileSync(target, r.sheet);
+          saved = [`Folha gravada em ${place(target)}`];
+        }
         return {
           content: [
             { type: 'image' as const, data: r.sheet.toString('base64'), mimeType: 'image/png' },
-            { type: 'text' as const, text: [`${r.times.length} frames: ${r.times.map((t) => t.toFixed(2)).join(', ')}`, ...uniformNotes(r.uniform)].join('\n') },
+            { type: 'text' as const, text: [`${r.times.length} frames: ${r.times.map((t) => t.toFixed(2)).join(', ')}`, ...uniformNotes(r.uniform), ...saved].join('\n') },
           ],
         };
       }),

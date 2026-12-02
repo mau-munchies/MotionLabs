@@ -41,10 +41,11 @@ Como conduzir:
    ou quiser mudanças, devolva ao diretor. Uma dúvida que muda o vídeo (e só ela) vai ao usuário por `ask_user`.
 3. Chame o **montador** com a pasta ("monte a partir do CONCEITO.md").
 4. **Passada cega, depois o crítico.** Um subagente não abre outro, então a passada cega é sua (orquestrador): gere
-   `<projeto>/.motionlabs/critica/geral.png` (`render_stills` com `every: 0.25`) e `cortes.png` (`render_stills` com
-   `cuts: true`), chame o **crítico** com `MODO CEGO` e só esses dois caminhos (ele lê só as imagens e devolve o que vê
-   por segundo, sem gravar). Depois chame o crítico normal com a pasta, o briefing e essas notas: elas entram na tabela
-   "Medido vs. olhado" como "olhado (cego)".
+   as duas folhas com `render_stills` e `out` (relativo à pasta do projeto; a resposta traz "Folha gravada em …"):
+   `geral.png` (`every: 0.25`, `out: ".motionlabs/critica/geral.png"`) e `cortes.png` (`cuts: true`,
+   `out: ".motionlabs/critica/cortes.png"`). Chame o **crítico** com `MODO CEGO` e só esses dois caminhos (ele lê só as
+   imagens e devolve o que vê por segundo, sem gravar). Depois chame o crítico normal com a pasta, o briefing e essas
+   notas: elas entram na tabela "Medido vs. olhado" como "olhado (cego)".
 5. Se o veredito for **CORRIGIR** (sobrou P0), chame o montador ("corrija a CRITICA.md rodada N") e repita o passo 4
    (passada cega incluída).
    **No máximo 3 rodadas**; se ainda não aprovar, renderize assim mesmo e diga os itens abertos.

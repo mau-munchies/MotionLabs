@@ -125,3 +125,12 @@ describe('critic priorities (P0/P1/P2)', () => {
     expect(formatCritique(c)).toMatch(/\n {2}\(\+\d+\)/);
   });
 });
+
+describe('critic priorities: repeated fix keeps the earliest', () => {
+  it('mesmo nível + fix: fica o item de menor tempo', () => {
+    const mk = (time: number) => ({ rule: 'tiny-text', severity: 'warn', path: 'scenes[0]', time, message: `em ${time}`, fix: 'mesmo fix' }) as LintIssue;
+    const c = critique(video(), [mk(5), mk(2), mk(9)]);
+    const own = c.priorities.filter((x) => x.source === 'tiny-text');
+    expect(own.map((x) => x.time)).toEqual([2]);
+  });
+});

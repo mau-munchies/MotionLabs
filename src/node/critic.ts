@@ -79,10 +79,11 @@ function prioritize(issues: LintIssue[], signals: CriticSignal[]): PriorityItem[
     if (same) { if (LEVEL_ORDER[level] < LEVEL_ORDER[same.level]) same.level = level; continue; }
     items.push({ level, source: s.criterion, message: s.message, fix: s.fix });
   }
+  // sorted first, so the copy kept for a repeated level + fix is the earliest in time
   const seen = new Set<string>();
   return items
-    .filter((x) => { const k = `${x.level}|${x.fix}`; if (seen.has(k)) return false; seen.add(k); return true; })
-    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || (a.time ?? Infinity) - (b.time ?? Infinity));
+    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || (a.time ?? Infinity) - (b.time ?? Infinity))
+    .filter((x) => { const k = `${x.level}|${x.fix}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
 const GENERIC_DISPLAY = new Set(['inter', 'space grotesk', 'arial', 'helvetica', 'roboto', 'sans-serif', 'system-ui']);
