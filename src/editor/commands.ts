@@ -75,7 +75,7 @@ export function buildCommands(projects: ProjectInfo[], now: number): Command[] {
 
   // Ações: the effective shortcuts that have a key (the stage view ones live in Vista), then the actions that have none
   for (const sc of shortcuts) {
-    if (!sc.keys.length || sc.group === 'Vista' || sc.id === 'palette') continue;
+    if (!sc.keys.length || sc.group === 'Vista' || sc.id === 'palette' || sc.id === 'ask-agent') continue; // ask-agent vira a entrada com o nome da camada, abaixo
     out.push({ id: sc.id, group: 'Ações', label: sc.label, icon: GROUP_ICON[sc.group], keys: formatCombo(sc.keys[0]), run: () => runShortcut(sc.id) });
   }
   out.push(
@@ -89,7 +89,8 @@ export function buildCommands(projects: ProjectInfo[], now: number): Command[] {
   if (s.selectedLayerIds.length === 1) {
     const id = s.selectedLayerIds[0];
     const name = s.project.scenes.flatMap((sc) => sc.layers).find((l) => l.id === id)?.name;
-    if (name) out.push({ id: 'ask-layer', group: 'Ações', label: `Pedir ao agente sobre “${name}”`, icon: 'comment', run: () => askAboutLayer(id) });
+    const ask = shortcuts.find((sc) => sc.id === 'ask-agent');
+    if (name) out.push({ id: 'ask-layer', group: 'Ações', label: `Pedir ao agente sobre “${name}”`, icon: 'comment', keys: ask?.keys.length ? formatCombo(ask.keys[0]) : undefined, run: () => askAboutLayer(id) });
   }
 
   for (const p of projects) {

@@ -52,7 +52,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const choose = (command: Command) => {
     onClose();
-    Promise.resolve(command.run()).catch((e) => toast((e as Error).message, 'error'));
+    Promise.resolve().then(() => command.run()).catch((e) => toast((e as Error).message, 'error'));
   };
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
