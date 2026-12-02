@@ -38,7 +38,7 @@ Como conduzir:
    Pergunte só o que falta e bloqueia; no resto, decida com bom senso.
 2. Chame o **diretor** com o briefing completo e a pasta (`videos/<slug>.motion`). Mostre ao usuário as 3 histórias
    (`STORYLINES.md`, a recomendada primeiro, uma delas ousada) e o resumo que ele devolve; se o usuário escolher outra
-   ou quiser mudanças, devolva ao diretor. Uma dúvida que muda o vídeo (e só ela) vai ao usuário por `ask_user`.
+   ou quiser mudanças, devolva ao diretor. Uma dúvida que muda o vídeo (e só ela) você mesmo faz ao usuário, na conversa (o plugin não tem Studio: um cartão de `ask_user` não chegaria a ninguém).
 3. Chame o **montador** com a pasta ("monte a partir do CONCEITO.md").
 4. **Passada cega, depois o crítico.** Um subagente não abre outro, então a passada cega é sua (orquestrador): gere
    as duas folhas com `render_stills` e `out` (relativo à pasta do projeto; a resposta traz "Folha gravada em …"):

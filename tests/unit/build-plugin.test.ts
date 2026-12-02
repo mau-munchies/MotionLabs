@@ -1,10 +1,11 @@
 // Pacote do plugin: reescrita dos agentes, varredura de nomes/caminhos proibidos e geração completa.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BUILD_MARKER, FORBIDDEN_WORDS, applyRewrites, assertSafeOut, buildPlugin, mcpToolNames, rewriteAgentTools, scanForbidden, wordHits } from '../../scripts/build-plugin';
+import { BUILD_MARKER, FORBIDDEN_WORDS, applyRewrites, assertSafeOut, buildPlugin, gitHistoryWarning, mcpToolNames, rewriteAgentTools, scanForbidden, wordHits } from '../../scripts/build-plugin';
 
 const sha = (w: string) => createHash('sha256').update(w).digest('hex');
 const hashOfFiles = (files: string[]) => files.map((f) => `${f}:${sha(fs.readFileSync(f, 'utf8'))}`);
@@ -87,11 +88,34 @@ describe('build-plugin', () => {
       }
       expect(fs.readFileSync(path.join(out, 'bin', 'motionlabs.mjs'), 'utf8')).not.toMatch(/tsx|cli-fingerprint|cli-build/);
       expect(fs.existsSync(path.join(out, BUILD_MARKER))).toBe(true);
+      // a marca do build nunca vai para o repositório do pacote
+      expect(fs.readFileSync(path.join(out, '.gitignore'), 'utf8').split(/[\s]+/)).toContain(BUILD_MARKER);
+      // o plugin não tem Studio: ninguém vê um cartão de ask_user; a pergunta é feita na conversa
+      for (const f of ['skills/motionlabs-video/SKILL.md', 'agents/motionlabs-montador.md']) {
+        const md = fs.readFileSync(path.join(out, f), 'utf8');
+        expect(md, f).not.toMatch(/(vai ao usuário por|→) `ask_user`/);
+        expect(md, f).toContain('na conversa');
+      }
       expect(scanForbidden(out)).toEqual([]);
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
     }
   }, 180_000);
+
+  it('gitHistoryWarning: avisa só quando o .git do pacote já tem commits', () => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-gitwarn-'));
+    try {
+      expect(gitHistoryWarning(base)).toBeNull();
+      execFileSync('git', ['init', '-q', base]);
+      expect(gitHistoryWarning(base)).toBeNull();
+      fs.writeFileSync(path.join(base, 'a.txt'), 'x');
+      execFileSync('git', ['-C', base, 'add', 'a.txt']);
+      execFileSync('git', ['-C', base, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'x']);
+      expect(gitHistoryWarning(base)).toMatch(/já tem 1 commit/);
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
+  });
 
   it('os originais não mudam', async () => {
     const files = ['agents/motionlabs-diretor.md', 'agents/motionlabs-critico.md', 'agents/motionlabs-montador.md', 'skills/motionlabs-video/SKILL.md', 'plugin/launcher.mjs'].map((f) => path.resolve(f));

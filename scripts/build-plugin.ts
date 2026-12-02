@@ -2,6 +2,7 @@
 //   npm run plugin:build -- --out <pasta>        (padrão: ../Motionlabs-plugin)
 // O pacote não leva código-fonte: leva a CLI e o MCP já compilados (dist/cli), a página de render (dist/render), o
 // runner de procedurais, o guia do agente, a skill e os agentes (com os nomes das ferramentas do plugin).
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -162,6 +163,22 @@ export function assertSafeOut(out: string, root: string = ROOT) {
     throw new Error(`recuso limpar ${out}: a pasta não está vazia e não tem a marca ${BUILD_MARKER} de um build anterior deste script. Nada foi apagado. Use uma pasta vazia ou nova.`);
 }
 
+/**
+ * `clean()` preserva o `.git` do pacote: se ele já tem commits (de um build anterior), publicar empurraria esse histórico.
+ * Devolve o aviso (ou null); o build o imprime.
+ */
+export function gitHistoryWarning(out: string): string | null {
+  if (!fs.existsSync(path.join(out, '.git'))) return null;
+  try {
+    const n = Number(execFileSync('git', ['-C', out, 'rev-list', '--all', '--count'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+    return n > 0
+      ? `aviso: ${out}/.git já tem ${n} commit(s) de builds anteriores e o build não os apaga. Antes de publicar, confira o histórico (git log) ou apague a pasta .git e rode git init de novo.`
+      : null;
+  } catch {
+    return null; // .git vazio ou git ausente: nada a avisar
+  }
+}
+
 /** apaga tudo em `out` menos `.git` (só depois de `assertSafeOut`) */
 function clean(out: string) {
   fs.mkdirSync(out, { recursive: true });
@@ -173,6 +190,8 @@ export async function buildPlugin(opts: { out: string; skipRender?: boolean }): 
   assertSafeOut(out);
   const version: string = JSON.parse(read('package.json')).version;
   const known = new Set(await mcpToolNames());
+  const gitWarning = gitHistoryWarning(out);
+  if (gitWarning) console.warn(gitWarning);
   clean(out);
   put(out, BUILD_MARKER, `gerado por scripts/build-plugin.ts; só uma pasta com este arquivo (ou vazia) é limpa por um novo build
 `);
@@ -213,7 +232,7 @@ export async function buildPlugin(opts: { out: string; skipRender?: boolean }): 
     const file = `${a}.md`;
     put(out, `agents/${file}`, rewriteAgentTools(applyRewrites(file, read('agents', file), TEXT_REWRITES[file]), known));
   }
-  put(out, 'agents/motionlabs-montador.md', read('plugin', 'agents', 'motionlabs-montador.md'));
+  put(out, 'agents/motionlabs-montador.md', rewriteAgentTools(read('plugin', 'agents', 'motionlabs-montador.md'), known));
 
   // instalação a frio só do que não dá para embutir (playwright); a versão acompanha a do Motionlabs
   const pkg = JSON.parse(read('plugin', 'package.json'));
@@ -225,7 +244,8 @@ export async function buildPlugin(opts: { out: string; skipRender?: boolean }): 
   putJson(out, 'package-lock.json', lock);
 
   put(out, 'README.md', read('plugin', 'README.md').replaceAll('{{version}}', version));
-  put(out, '.gitignore', 'node_modules/\n');
+  // a marca do build não vai para o repositório do pacote
+  put(out, '.gitignore', `node_modules/\n${BUILD_MARKER}\n`);
 
   const found = scanForbidden(out);
   if (found.length) {

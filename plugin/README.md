@@ -75,7 +75,10 @@ npm run plugin:smoke -- <pasta-do-pacote>
 claude plugin validate --strict <pasta-do-pacote>
 ```
 
-Publicar só depois de decidir publicar (a decisão é do responsável pelo projeto):
+Publicar só depois de decidir publicar (a decisão é do responsável pelo projeto). O arquivo `.motionlabs-plugin-build`
+(a marca que deixa o build limpar a pasta) fica no `.gitignore` do pacote e nunca entra num commit. O build preserva o
+`.git` da pasta: se ele já tem commits de um build anterior, o build avisa — confira `git log` (ou apague a pasta
+`.git` e comece de novo) antes de empurrar.
 
 ```
 cd <pasta-do-pacote> && git init && git add -A && git commit -m "motionlabs {{version}}" && gh repo create <dono>/motionlabs-plugin --private --source . --push

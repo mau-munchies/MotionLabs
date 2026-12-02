@@ -76,7 +76,7 @@ terminar com `Há N pedido(s) novo(s)…`:
 2. `editor_requests { dir }` e responda **cada pedido**: `action: "reply"` (com `ids` e `text`) dizendo como entra no
    plano, ou `action: "decline"` (com `ids` e `reason`) quando contradiz o CONCEITO (ex.: "o conceito fixa a paleta em
    3 cores").
-3. Dúvida que muda o que você fará → `ask_user` (2–4 opções, a recomendada marcada); sem resposta, siga o caminho seguro
+3. Dúvida que muda o que você fará → devolva a pergunta ao orquestrador, que a faz à pessoa na conversa (2–4 opções, a recomendada marcada; o plugin não tem Studio, então não use `ask_user`); sem resposta, siga o caminho seguro
    e diga qual foi.
 4. Ajuste, continue a montagem e só marque `action: "done"` **depois de conferir nos quadros** que o pedido foi atendido.
 
