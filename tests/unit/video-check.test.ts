@@ -285,6 +285,19 @@ describe('transição não é defeito (zona de ±0,6 s em volta do início de ca
     expect(only(analyzeContinuity(g(f)), 'congelado')).toEqual([expect.objectContaining({ tier: 'fix' })]);
   });
 
+  it('vazio: 3 s de tela vazia no início de cena é fix; 2 quadros vazios no corte é note', () => {
+    const k = (n: number, from: number) => [...Array(n)].map((_, i) => mov(from + i));
+    const long = [...k(5, 0), ...Array(30).fill(solid(0)), ...k(10, 100)]; // 0,5 s a 3,5 s vazios, cena nova em 0,5 s
+    expect(only(analyzeContinuity(g(long), { zones: [0, 0.5], cuts: [0.5], capHolds: true }), 'vazio')).toEqual([expect.objectContaining({ tier: 'fix', at: 0.5, end: 3.5 })]);
+    const short = [...k(10, 0), ...Array(2).fill(solid(0)), ...k(10, 100)]; // 2 quadros em 1,0 s, o corte
+    const ev = only(analyzeContinuity(g(short), { zones: [0, 1], cuts: [1], capHolds: true }), 'vazio');
+    expect(ev).toEqual([expect.objectContaining({ tier: 'note' })]);
+    expect(ev[0].message).toContain('(transição)');
+    // tela vazia que só encosta na zona (começa antes dela) também continua fix
+    const edge = [...k(5, 0), ...Array(8).fill(solid(0)), ...k(10, 100)]; // 0,5 s a 1,3 s; a zona de 1,8 s vai de 1,2 a 2,4
+    expect(only(analyzeContinuity(g(edge), { zones: [1.8] }), 'vazio')).toEqual([expect.objectContaining({ tier: 'fix' })]);
+  });
+
   it('só os eventos dentro da janela de ±0,6 s viram nota (transição)', () => {
     const f = ramp(60);
     f[15] = solid(200); // 1,5 s

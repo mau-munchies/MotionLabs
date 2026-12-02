@@ -98,7 +98,7 @@ type Raw = VideoEvent & { a: number; b: number };
  * Procura problemas de continuidade nos quadros (cinza, já reduzidos). `cuts`: instantes (s, do filme) dos cortes de cena —
  * um degrau ali é corte seco, não defeito. `start`: instante do 1º quadro (soma aos tempos dos eventos).
  * Com o projeto conhecido: `zones` (início de cada cena, s) abre uma zona de transição de ±`zoneRadius` (0,6 s) em que
- * jitter, salto e vazio viram só nota "(transição)" — whip, glitch e cobertura mexem na imagem de propósito — e
+ * jitter, salto e vazio (este só até 1,2 s) INTEIROS dentro da zona viram só nota "(transição)" — whip, glitch e cobertura mexem na imagem de propósito — e
  * `capHolds` limita congelado e nada-novo a nota (segurar um quadro é decisão de ritmo; o lint do projeto já cobre).
  */
 export function analyzeContinuity(
@@ -286,9 +286,10 @@ export function analyzeContinuity(
   }
 
   const radius = o.zoneRadius ?? TRANSITION_RADIUS;
-  const inZone = (e: VideoEvent) => (o.zones ?? []).some((z) => e.at <= z + radius + EPS && (e.end ?? e.at) >= z - radius - EPS);
+  // só o evento INTEIRO dentro da zona é transição (uma tela vazia que começa perto do corte e segue por segundos é defeito); vazio: até 1,2 s
+  const inZone = (e: VideoEvent) => (o.zones ?? []).some((z) => e.at >= z - radius - EPS && (e.end ?? e.at) <= z + radius + EPS);
   for (const e of events) {
-    if ((e.check === 'salto' || e.check === 'jitter' || e.check === 'vazio') && inZone(e)) {
+    if ((e.check === 'salto' || e.check === 'jitter' || (e.check === 'vazio' && (e.end ?? e.at) - e.at <= 1.2 + EPS)) && inZone(e)) {
       e.tier = 'note';
       e.message += ' (transição)';
     }
