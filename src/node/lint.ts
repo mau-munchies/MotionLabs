@@ -5,6 +5,7 @@
  * Each issue has a rule id, a severity, the exact path, the time (project seconds) and a concrete fix.
  */
 import fs from 'node:fs';
+import { join as joinPath } from 'node:path';
 import { easingFn } from '../model/easing';
 import { assetFile } from './assetPath';
 import { evaluatedLayer, hexToRgb, lerpColor, numAt, valueAt } from '../model/interpolate';
@@ -27,6 +28,8 @@ import { activeSpans, scrambleEnd, swapEnd, swapEvery, swapTargets, typingEnd } 
 import { lineEms } from '../model/textFit';
 import { BUNDLED_FONTS } from '../render/bundledFonts';
 import { cleanFontFamily } from '../model/project';
+import { didYouMean } from '../model/closest';
+import { parseMotionSpec, specId, specKind, type MotionSpec, type SpecCheck, type SpecResult } from '../model/motionSpec';
 import { videoAudioClips, videoAudioSkipped } from '../audio/videoAudio';
 
 export type Severity = 'error' | 'warn' | 'info';
@@ -98,6 +101,8 @@ export const LINT_RULES = [
   'offscreen-most',
   'stagger-irregular',
   'camera',
+  // v1.4 — what the director asked for (motion-spec.json), checked
+  'motion-spec',
 ] as const;
 export type LintRule = (typeof LINT_RULES)[number];
 
@@ -179,6 +184,8 @@ export interface LintOptions {
   thresholds?: Partial<LintThresholds>;
   /** the project folder: lets the checks that read asset files run (the colors inside the brand's logo SVG) */
   dir?: string;
+  /** the director's motion spec (motion-spec.json): given, it is used as is; null, none; absent, read from `<dir>/motion-spec.json` when it exists */
+  spec?: MotionSpec | null;
 }
 
 const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warn: 1, info: 2 };
@@ -2457,6 +2464,7 @@ export function lintProject(raw: Project, opts: LintOptions = {}): LintIssue[] {
   ruleOffscreenMost(ctx);
   ruleStaggerIrregular(ctx);
   ruleCamera(ctx);
+  ruleMotionSpec(ctx, opts);
   return finalizeIssues(ctx.issues, opts);
 }
 
@@ -4336,6 +4344,231 @@ function ruleVariables(raw: Project, { issues }: Ctx) {
       path: `variables.${name}`,
       message: `a variável "${name}" está declarada e nada a usa`,
       fix: `escreva {{var.${name}}} no texto/cor/imagem que ela deve controlar, ou apague a variável`,
+    });
+  }
+}
+
+// ---------- the director's motion spec (v1.4): motion-spec.json, checked ----------
+
+interface SpecLayer {
+  layer: Layer;
+  scene: Scene;
+}
+type Resolved = { found: SpecLayer[] } | { state: 'fail' | 'unverified'; detail: string; fix?: string };
+
+const specKey = (s: string) => s.trim().toLowerCase();
+
+/** the scene layers a spec item names: by id, or by name (ignoring case and outer spaces) */
+function resolveSpecLayer(project: Project, ref: string): Resolved {
+  const key = specKey(ref);
+  const found: SpecLayer[] = [];
+  const names: string[] = [];
+  const ids: string[] = [];
+  each(project, (layer, scene) => {
+    names.push(layer.name);
+    ids.push(layer.id);
+    if (layer.id === ref || specKey(layer.name) === key) found.push({ layer, scene });
+  });
+  if (found.length) return { found };
+  const hit = (l: { id?: unknown; name?: unknown }) => l.id === ref || (typeof l.name === 'string' && specKey(l.name) === key);
+  if ((project.comps ?? []).some((c) => c.layers.some(hit)) || (project.components ?? []).some((c) => c.layers.some(hit)))
+    return { state: 'unverified', detail: `"${ref}": camada dentro de composição: meça a camada que a contém` };
+  return {
+    state: 'fail',
+    detail: `camada "${ref}" não existe${didYouMean(ref, [...names, ...ids].filter(Boolean))}`,
+    fix: 'use o nome ou o id exato de uma camada das cenas (project_read lista as camadas)',
+  };
+}
+
+/** a procedural draws its own content: where it "appears" cannot be read from the JSON */
+const PROCEDURAL_UNVERIFIED = 'o procedural desenha o próprio conteúdo: confira na folha';
+
+/** the first instant (film seconds, every 1/fps) any of the layers is on screen whole — Infinity when never */
+function firstOnScreen(project: Project, found: SpecLayer[], th: LintThresholds): number {
+  const { width, height, fps, durationSec } = project.settings;
+  const frame = { width, height };
+  let first = Infinity;
+  for (const { layer, scene } of found) {
+    const s0 = scene.start + layer.start;
+    const stop = Math.min(durationSec, s0 + windowEnd(layer, scene));
+    for (let k = Math.max(0, Math.ceil(s0 * fps - 1e-6)); k / fps < stop && k / fps < first; k++) {
+      if (!onScreen(layer, scene, Math.max(0, k / fps - s0), frame, th.charWidth)) continue;
+      first = k / fps;
+      break;
+    }
+  }
+  return first;
+}
+
+type Outcome = Pick<SpecResult, 'state' | 'detail' | 'fix' | 'time'>;
+
+/** How far the layer's box leaves the frame (px, the worst sample) while it is visible in [from, to] film seconds. */
+function worstExit(project: Project, found: SpecLayer[], th: LintThresholds, from: number, to: number): { px: number; time: number } | null {
+  const { width: W, height: H, fps } = project.settings;
+  let worst: { px: number; time: number } | null = null;
+  for (const { layer, scene } of found) {
+    if (!isShown(layer)) continue;
+    const s0 = scene.start + layer.start;
+    const wEnd = s0 + windowEnd(layer, scene);
+    for (let k = Math.max(0, Math.ceil(Math.max(s0, from) * fps - 1e-6)); k / fps <= to + 1e-9 && k / fps < wEnd - 1e-9; k++) {
+      const lt = Math.max(0, k / fps - s0);
+      if (worldOpacity(layer, scene, lt) <= 0.05) continue;
+      const r = worldRect(layer, lt, scene, th.charWidth).rect;
+      if (rectArea(r) <= 0) continue;
+      const px = Math.max(0, -r.x0, r.x1 - W, -r.y0, r.y1 - H);
+      if (!worst || px > worst.px + 1e-9) worst = { px, time: k / fps };
+    }
+  }
+  return worst;
+}
+
+/** The largest stretch of [start, end] without motion: of the named layer's, or (no layer) of the film as pacing weighs it. */
+function largestStill(project: Project, th: LintThresholds, start: number, end: number, names: Set<string> | null): { gap: number; from: number } {
+  const STEP = 1 / 30;
+  const motions = pacingMotions(project, th.charWidth).filter((m) => !names || names.has(m.layer));
+  const moving = (t: number) => {
+    let sum = 0;
+    for (const m of motions) if (m.from - STEP / 2 <= t && t <= m.to + STEP / 2 && (names ? true : (sum += m.salience) >= th.pacingSalience)) return true;
+    return false;
+  };
+  let best = { gap: 0, from: start };
+  let from: number | null = null;
+  const n = Math.ceil((end - start) / STEP - 1e-9);
+  for (let i = 0; i <= n; i++) {
+    const t = Math.min(end, start + i * STEP);
+    if (!moving(t)) from ??= t;
+    else if (from !== null) {
+      if (t - from > best.gap + 1e-9) best = { gap: t - from, from };
+      from = null;
+    }
+  }
+  if (from !== null && end - from > best.gap + 1e-9) best = { gap: end - from, from };
+  return best;
+}
+
+function runSpecCheck(project: Project, check: SpecCheck, th: LintThresholds): Outcome {
+  const { fps } = project.settings;
+  const one = (ref: string): Resolved => {
+    const r = resolveSpecLayer(project, ref);
+    if (!('found' in r)) return r;
+    const real = r.found.filter((f) => f.layer.type !== 'procedural');
+    return real.length ? { found: real } : { state: 'unverified', detail: `"${ref}": ${PROCEDURAL_UNVERIFIED}` };
+  };
+
+  if (check.appearsBy) {
+    const { layer: ref, t } = check.appearsBy;
+    const r = one(ref);
+    if (!('found' in r)) return r;
+    const at = firstOnScreen(project, r.found, th);
+    if (at <= t + 1e-6) return { state: 'pass', detail: `"${ref}" aparece inteiro em ${fmt(at)} (pedido: até ${fmt(t)})`, time: r2(at) };
+    const target = fmt(Math.max(0, t - Math.max(2 / fps, 0.1)));
+    const folga = Math.max(2 / fps, 0.1).toFixed(2);
+    const fix = `pouse "${ref}" até ${target} (folga ${folga} s): start/delay menores ou entrada mais curta`;
+    if (!Number.isFinite(at))
+      return { state: 'fail', detail: `"${ref}" nunca fica visível de verdade (opacidade > 0,5, dentro do quadro, letras já entradas); pedido: até ${fmt(t)}`, fix, time: 0 };
+    return { state: 'fail', detail: `"${ref}" só aparece inteiro em ${fmt(at)} (pedido: até ${fmt(t)})`, fix, time: r2(at) };
+  }
+
+  if (check.before) {
+    const { layer: ref, other } = check.before;
+    const a = one(ref);
+    if (!('found' in a)) return a;
+    const b = one(other);
+    if (!('found' in b)) return b;
+    const ta = firstOnScreen(project, a.found, th);
+    const tb = firstOnScreen(project, b.found, th);
+    if (Number.isFinite(ta) && (!Number.isFinite(tb) || ta < tb - 1 / fps + 1e-6))
+      return { state: 'pass', detail: `"${ref}" aparece em ${fmt(ta)}, antes de "${other}" (${Number.isFinite(tb) ? fmt(tb) : 'nunca'})`, time: r2(ta) };
+    const detail = Number.isFinite(ta)
+      ? `"${ref}" aparece em ${fmt(ta)}, não antes de "${other}" (${fmt(tb)})`
+      : `"${ref}" nunca fica visível de verdade, então não aparece antes de "${other}"`;
+    return {
+      state: 'fail', detail, time: r2(Number.isFinite(ta) ? ta : 0),
+      fix: Number.isFinite(tb)
+        ? `faça "${ref}" entrar antes de ${fmt(tb - 1 / fps)} (start/delay menores) ou atrase "${other}"`
+        : `traga "${ref}" para o quadro (opacidade > 0,5, dentro do quadro)`,
+    };
+  }
+
+  if (check.staysInFrame) {
+    const { layer: ref, start, end } = check.staysInFrame;
+    const r = resolveSpecLayer(project, ref);
+    if (!('found' in r)) return r;
+    const w = worstExit(project, r.found, th, start ?? 0, end ?? Infinity);
+    if (!w) return { state: 'unverified', detail: `"${ref}" não fica visível na janela pedida: nada a medir` };
+    const px = Math.round(w.px);
+    if (w.px <= 2) return { state: 'pass', detail: `"${ref}" fica dentro do quadro`, time: r2(w.time) };
+    if (w.px < 8) return { state: 'pass', detail: `toca a borda (${px} px em ${fmt(w.time)})`, time: r2(w.time) };
+    return {
+      state: 'fail', detail: `"${ref}" sai do quadro em ${px} px (${fmt(w.time)})`, time: r2(w.time),
+      fix: `traga "${ref}" para dentro do quadro em ${fmt(w.time)}: x/y menores ou a camada menor${start === undefined && end === undefined ? '; se ela entra ou sai de cena de propósito, limite a janela com start/end' : ''}`,
+    };
+  }
+
+  const { start, end, layer: ref, maxStill = 1 } = check.keepsMoving!;
+  let names: Set<string> | null = null;
+  if (ref !== undefined) {
+    const r = resolveSpecLayer(project, ref);
+    if (!('found' in r)) return r;
+    names = new Set(r.found.map((f) => f.layer.name));
+  }
+  const { gap, from } = largestStill(project, th, start, Math.min(end, project.settings.durationSec), names);
+  const who = ref !== undefined ? `"${ref}" fica sem movimento` : 'o filme fica sem movimento';
+  if (gap <= maxStill + 1e-6) return { state: 'pass', detail: `maior vão sem movimento: ${gap.toFixed(2)} s (pedido: até ${maxStill} s)`, time: r2(from) };
+  return {
+    state: 'fail', time: r2(from),
+    detail: `${who} por ${gap.toFixed(2)} s entre ${fmt(from)} e ${fmt(from + gap)} (pedido: até ${maxStill} s)`,
+    fix: `ponha um movimento perto de ${fmt(from + gap / 2)} (meio do vão): uma entrada mais cedo, um push-in lento ou corte o trecho`,
+  };
+}
+
+/**
+ * Checks the director's spec against the project. Each item gives pass, fail or unverified (what the JSON cannot show:
+ * a layer inside a composition or a component, the content a procedural draws). Layers are named by id or name.
+ */
+export function checkMotionSpec(project: Project, spec: MotionSpec, thresholds?: Partial<LintThresholds>): SpecResult[] {
+  const p = resolveVariables(project);
+  projection = { width: p.settings.width, height: p.settings.height, perspective: p.settings.perspective };
+  current = p;
+  return runSpec(p, spec, { ...DEFAULT_THRESHOLDS, ...thresholds });
+}
+
+function runSpec(project: Project, spec: MotionSpec, th: LintThresholds): SpecResult[] {
+  return spec.checks.map((check) => ({ id: specId(check), kind: specKind(check), ...runSpecCheck(project, check, th) }));
+}
+
+/**
+ * motion-spec: every failing item of the spec is a warn (`motion-spec.json#<id>`); an unreadable or invalid file is one
+ * error. The spec comes from `opts.spec`, else from `<dir>/motion-spec.json` when the file exists (it is optional).
+ */
+function ruleMotionSpec({ project, th, issues, dir }: Ctx, opts: LintOptions) {
+  let spec = opts.spec;
+  if (spec === undefined) {
+    const file = dir ? joinPath(dir, 'motion-spec.json') : '';
+    if (!file || !fs.existsSync(file)) return;
+    const bad = (why: string) =>
+      issues.push({
+        rule: 'motion-spec', severity: 'error', path: 'motion-spec.json', time: 0,
+        message: `motion-spec.json inválido: ${why}`,
+        fix: 'corrija o arquivo: { "checks": [ { "id"?, "why"?, e uma só de appearsBy | before | staysInFrame | keepsMoving } ] } (até 50 itens, tempos em segundos do filme)',
+      });
+    let json: unknown;
+    try {
+      json = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+    } catch (e) {
+      return void bad(`JSON malformado (${e instanceof Error ? e.message : String(e)})`);
+    }
+    const parsed = parseMotionSpec(json);
+    if ('error' in parsed) return void bad(parsed.error);
+    spec = parsed.spec;
+  }
+  if (!spec?.checks.length) return;
+  for (const r of runSpec(project, spec, th)) {
+    if (r.state !== 'fail') continue;
+    issues.push({
+      rule: 'motion-spec', severity: 'warn', path: `motion-spec.json#${r.id}`, time: r.time,
+      message: r.detail,
+      fix: r.fix ?? 'ajuste a animação ou o item em motion-spec.json',
     });
   }
 }

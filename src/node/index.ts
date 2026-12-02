@@ -56,3 +56,6 @@ export { snapshotBeforeWrite, dropIfUnchanged, listHistory, restoreHistory, form
 // variáveis: o vídeo como modelo ({{var.x}}) e variações em lote (CSV/JSON → uma pasta de projeto por linha)
 export { applyVariables, checkVariableValues, formatVariants, makeVariants, parseCsv, readVariantTable, type MakeVariantsOptions, type VariantReport, type VariantRow } from './variants';
 export { resolveVariables, variableRefs, variableValues, type VariableValues } from '../model/variables';
+// motion spec (motion-spec.json): o que o diretor pede do filme, conferido pelo lint
+export { checkMotionSpec } from './lint';
+export { parseMotionSpec, MotionSpecSchema, SpecCheckSchema, type MotionSpec, type SpecCheck, type SpecResult, type SpecState } from '../model/motionSpec';
