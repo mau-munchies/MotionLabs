@@ -23,7 +23,7 @@ import { analyzeAsset } from '../src/audio/decode';
 import { exportLottie } from '../src/node/lottieExport';
 import { EXPORT_FORMATS, FORMAT_INFO, isExportFormat, type ExportFormat } from '../server/formats';
 import { prepareVideoFrames } from '../src/node/video';
-import { dropIfUnchanged, formatHistory, listHistory, restoreHistory, snapshotBeforeWrite } from '../src/node/history';
+import { annotateEntry, dropIfUnchanged, formatHistory, listHistory, restoreHistory, snapshotBeforeWrite } from '../src/node/history';
 
 const HELP = `motionlabs — motion design videos from project.json
 
@@ -243,9 +243,9 @@ async function main() {
       : cmd === 'audio' && (sub1 === 'music' || sub1 === 'sfx' || sub1 === 'sfx-auto' || sub1 === 'beat-cuts') && !o['dry-run'] ? args[1]
       : undefined;
     if (target && !o.help && !o['dry-run']) {
-      const id = snapshotBeforeWrite(target, `cli ${cmd}${sub1 && cmd !== 'svg' && cmd !== 'edit' && cmd !== 'apply' && cmd !== 'assets' ? ` ${sub1}` : ''}`);
-      // a command that failed or changed nothing leaves no restore point behind
-      process.on('exit', () => dropIfUnchanged(target, id));
+      const id = snapshotBeforeWrite(target, `cli ${cmd}${sub1 && cmd !== 'svg' && cmd !== 'edit' && cmd !== 'apply' && cmd !== 'assets' ? ` ${sub1}` : ''}`, Date.now(), 'cli');
+      // a command that failed or changed nothing leaves no restore point behind; otherwise it records what changed
+      process.on('exit', () => { if (id && !dropIfUnchanged(target, id)) annotateEntry(target, id); });
     }
   }
 

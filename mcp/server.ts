@@ -46,7 +46,7 @@ import { timeArg, timesArg } from '../src/node/timeArg';
 import { addStyleFinish, styleLine } from '../src/node/styleFinish';
 import { projectVersion, rememberVersion } from '../src/node/projectVersion';
 import { refusalFromError } from './reply';
-import { dropIfUnchanged, formatHistory, listHistory, restoreHistory, snapshotBeforeWrite } from '../src/node/history';
+import { annotateEntry, dropIfUnchanged, formatHistory, formatRounds, listHistory, listRounds, restoreHistory, snapshotBeforeWrite, undoRound } from '../src/node/history';
 import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
 
@@ -135,7 +135,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
               // a tool that failed or changed nothing leaves no restore point behind
               return Promise.resolve()
                 .then(() => handler(...args))
-                .finally(() => { dropIfUnchanged(dir, id); });
+                .finally(() => { if (id && !dropIfUnchanged(dir, id)) annotateEntry(dir, id); });
             }
           : handler,
       );
@@ -1020,11 +1020,24 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       description:
         'Cada gravação de agente (project_write, motion_apply, timeline_edit, ...) guarda antes a versão anterior do project.json ' +
         '(os últimos 20). action "list": lista (id, hora, ferramenta que gravou); action "restore" + id: volta o projeto para ' +
-        'o estado guardado (o estado atual também vira um ponto, dá para refazer). O humano vê a mesma lista no Studio.',
-      inputSchema: { dir: z.string(), action: z.enum(['list', 'restore']).default('list'), id: z.string().optional().describe('id de um ponto (action restore)') },
+        'o estado guardado (o estado atual também vira um ponto, dá para refazer). O humano vê a mesma lista no Studio. ' +
+        'action "rounds": as rodadas (gravações seguidas do mesmo autor, até 2 min entre elas), cada uma com o que mudou por camada; ' +
+        'action "undo_round": desfaz a rodada mais nova — recusa (conflict) se alguém mexeu no projeto depois dela; ' +
+        'force: true desfaz mesmo assim, perdendo o que mudou depois.',
+      inputSchema: {
+        dir: z.string(),
+        action: z.enum(['list', 'restore', 'rounds', 'undo_round']).default('list'),
+        id: z.string().optional().describe('id de um ponto (action restore)'),
+        force: z.boolean().optional().describe('action undo_round: desfaz mesmo que alguém tenha mexido depois da rodada'),
+      },
     },
-    async ({ dir, action, id }) =>
+    async ({ dir, action, id, force }) =>
       guard(() => {
+        if (action === 'rounds') return text(formatRounds(listRounds(dir)));
+        if (action === 'undo_round') {
+          const r = undoRound(dir, { force });
+          return text(`Rodada desfeita: o projeto voltou ao estado de ${r.restored.at} (${r.restored.label}).${r.undoId ? ` Para refazer: restore ${r.undoId}.` : ''}`);
+        }
         if (action === 'restore') {
           if (!id) return fail('Informe o id do ponto (veja action "list").');
           const r = restoreHistory(dir, id);
