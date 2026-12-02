@@ -55,6 +55,7 @@ import { didYouMean } from '../src/model/closest';
 import { formatTimelineQuery, timelineQuery } from '../src/model/timelineQuery';
 import { formatHistory, formatRounds, listHistory, listRounds, restoreHistory, undoRound } from '../src/node/history';
 import { declineRequests, formatRequests, formatSelection, markRequestsDone, readRequests, readSelection, replyRequests } from '../src/node/requests';
+import { askUser, formatCard, readQuestions, waitForAnswer, type QuestionAbout } from '../src/node/questions';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
 
 /** a time in the flexible notation: seconds (2.4), "2.4s", frames "f72", beats "b12", bars "bar3", sums "b12+f3" */
@@ -1199,6 +1200,75 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
       inputSchema: { dir: z.string() },
     },
     async ({ dir }) => guard(() => text(formatSelection(readSelection(dir)))),
+  );
+
+  server.registerTool(
+    'ask_user',
+    {
+      title: 'Perguntar à pessoa no Studio',
+      description:
+        'Pergunta à pessoa no Studio por um cartão (até 4 perguntas, 2–4 opções, marque a recomendada). ' +
+        'Só pergunte o que muda o que você vai fazer. Se ela dispensar ou não responder, siga o caminho seguro e diga qual.',
+      inputSchema: {
+        dir: z.string(),
+        questions: z
+          .array(
+            z.object({
+              text: z.string().min(1).max(200),
+              options: z.array(z.object({ label: z.string().min(1).max(90), recommended: z.boolean().optional() })).min(2).max(4),
+              about: z
+                .union([
+                  z.object({ time: z.number().min(0) }),
+                  z.object({ from: z.number().min(0), to: z.number().min(0) }),
+                  z.object({ layer: z.string().min(1) }),
+                ])
+                .optional()
+                .describe('o que a pergunta aponta no vídeo: { time } um segundo, { from, to } um trecho ou { layer } id ou nome de uma camada'),
+            }),
+          )
+          .min(1)
+          .max(4)
+          .optional()
+          .describe('cria um cartão novo (o cartão aberto anterior expira)'),
+        card: z.string().optional().describe('id de um cartão já enviado: só espera/lê a resposta dele (ignorado se passar questions)'),
+        wait_seconds: z.number().min(0).max(600).optional().describe('quanto esperar a resposta (padrão 300; 0 = não esperar, devolve como retomar)'),
+      },
+    },
+    async ({ dir, questions, card, wait_seconds }) =>
+      guard(async () => {
+        if (!questions?.length && !card) return refuse('invalid', 'passe questions ou card', 'questions cria um cartão; card lê a resposta de um já enviado');
+        const wait = wait_seconds ?? 300;
+        let id = card ?? '';
+        if (questions?.length) {
+          const p = readProject(dir);
+          const layers = p.scenes.flatMap((s) => s.layers);
+          const known = [...layers.map((l) => l.name), ...layers.map((l) => l.id)].filter((x): x is string => !!x);
+          const length = p.settings.durationSec;
+          const prepared: Parameters<typeof askUser>[1] = [];
+          for (const [i, q] of questions.entries()) {
+            const n = i + 1;
+            let about = q.about as QuestionAbout | undefined;
+            if (about && 'layer' in about) {
+              const ref = about.layer;
+              const hit = layers.find((l) => l.id === ref) ?? layers.find((l) => l.name === ref);
+              if (!hit) return refuse('unknown_name', `camada inexistente: ${ref}${didYouMean(ref, known)}`, 'use o id ou o nome de uma camada (project_read)');
+              about = { layer: hit.id, ...(hit.name ? { layerName: hit.name } : {}) };
+            } else if (about && 'from' in about) {
+              if (about.from >= about.to) return refuse('invalid', `pergunta ${n}: from (${about.from}) precisa ser menor que to (${about.to})`, 'passe o trecho com from antes de to, em segundos do filme');
+              if (about.to > length + 1e-6) return refuse('invalid', `pergunta ${n}: o trecho termina em ${about.to} s, além da duração do filme (${length.toFixed(2)} s)`, 'use tempos dentro do filme (segundos)');
+            } else if (about && about.time > length + 1e-6) {
+              return refuse('invalid', `pergunta ${n}: o tempo ${about.time} s está além da duração do filme (${length.toFixed(2)} s)`, 'use um segundo dentro do filme');
+            }
+            prepared.push({ text: q.text, options: q.options, ...(about ? { about } : {}) });
+          }
+          id = askUser(dir, prepared).id;
+        } else if (!readQuestions(dir).some((c) => c.id === id)) {
+          return refuse('not_found', `cartão inexistente: ${id}`, 'use o id que o ask_user devolveu ao criar o cartão');
+        }
+        const done = await waitForAnswer(dir, id, wait);
+        const resume = `ask_user {"dir":${JSON.stringify(place(resolveProjectDir(dir)))},"card":"${id}","wait_seconds":300}`;
+        return text(formatCard(done, { waited: wait, resume }));
+      }),
   );
 
   server.registerPrompt(

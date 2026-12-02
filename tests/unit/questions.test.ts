@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { answerQuestion, askUser, dismissQuestion, formatCard, questionsFile, readQuestions, waitForAnswer } from '../../src/node/questions';
+import { answerQuestion, askUser, dismissQuestion, formatCard, formatQuestionList, questionsFile, readQuestions, waitForAnswer } from '../../src/node/questions';
 
 const dirs: string[] = [];
 const tmp = () => {
@@ -108,6 +108,39 @@ describe('cartões de pergunta', () => {
     expect((await waitForAnswer(dir, card.id, 5, 50)).status).toBe('dispensada');
   });
 
+  it('waitForAnswer com segundos inválidos (NaN, negativo, infinito) devolve na hora', async () => {
+    const dir = tmp();
+    const card = askUser(dir, Q);
+    for (const s of [Number.NaN, -5, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const t0 = Date.now();
+      expect((await waitForAnswer(dir, card.id, s, 20)).status).toBe('aberta');
+      expect(Date.now() - t0).toBeLessThan(1000);
+    }
+  });
+
+  it('readQuestions tolera arquivo de formato errado e entradas nulas', () => {
+    const dir = tmp();
+    fs.mkdirSync(path.dirname(questionsFile(dir)), { recursive: true });
+    for (const body of [{ cards: 'x' }, { cards: { a: 1 } }, { cards: null }, [], null, 'x']) {
+      fs.writeFileSync(questionsFile(dir), JSON.stringify(body));
+      expect(readQuestions(dir)).toEqual([]);
+    }
+    fs.unlinkSync(questionsFile(dir));
+    const good = askUser(dir, Q);
+    const raw = JSON.parse(fs.readFileSync(questionsFile(dir), 'utf8'));
+    raw.cards.unshift(null, 3, 'x');
+    fs.writeFileSync(questionsFile(dir), JSON.stringify(raw));
+    expect(readQuestions(dir).map((c) => c.id)).toEqual([good.id]);
+  });
+
+  it('resposta digitada quebrada por CR sozinho e U+2028 também ganha o prefixo ">"', () => {
+    const dir = tmp();
+    const card = askUser(dir, [Q[0]]);
+    const typed = ['a', 'b', 'c', 'd'].join('X').replace('X', String.fromCharCode(13)).replace('X', String.fromCharCode(0x2028)).replace('X', String.fromCharCode(13, 10));
+    const done = answerQuestion(dir, card.id, { q1: { typed } });
+    expect(formatCard(done, { waited: 0 })).toContain('outra resposta:\n   > a\n   > b\n   > c\n   > d\n');
+  });
+
   it('waitForAnswer com 0 s devolve na hora sem expirar; formata cartão aberto', async () => {
     const dir = tmp();
     const card = askUser(dir, Q);
@@ -117,5 +150,16 @@ describe('cartões de pergunta', () => {
     expect(formatCard(r, { waited: 0 })).toBe(`Cartão ${card.id} enviado ao Studio (1 pergunta(s)).`);
     expect(formatCard(r, { waited: 0, resume: 'editor_questions wait' })).toBe(`Cartão ${card.id} enviado ao Studio (1 pergunta(s)).\nPara ver a resposta: editor_questions wait`);
     await expect(waitForAnswer(dir, 'qa_naoexiste', 0)).rejects.toThrow(/qa_naoexiste/);
+  });
+
+  it('formatQuestionList numera as opções a partir de 1 e marca a recomendada', () => {
+    const dir = tmp();
+    expect(formatQuestionList([])).toBe('Nenhum cartão de pergunta aberto.');
+    const card = askUser(dir, Q);
+    const text = formatQuestionList(readQuestions(dir));
+    expect(text).toContain("Cartão " + card.id + " — aberta — 1 pergunta(s)");
+    expect(text).toContain(["Pergunta 1: Qual final? (em 1 s)", "   1. CTA com contagem (recomendada)", "   2. Logo parado"].join(String.fromCharCode(10)));
+    answerQuestion(dir, card.id, { q1: { option: 1 } });
+    expect(formatQuestionList(readQuestions(dir))).toContain('   → resposta: Logo parado');
   });
 });

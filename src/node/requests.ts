@@ -211,7 +211,7 @@ export function readSelection(dir: string): HumanSelection | null {
 }
 
 /** Quebras de linha de qualquer tipo (CR, LF, CRLF, NEL, LS, PS) — nenhuma linha da pessoa escapa do prefixo ">". */
-const LINE_BREAK = /\r\n|[\r\n\u2028\u2029\u0085]/;
+export const LINE_BREAK = /\r\n|[\r\n\u2028\u2029\u0085]/;
 const oneLine = (t: string) => t.split(LINE_BREAK).join(' ').replace(/\s+/g, ' ').trim();
 
 const mmss = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;

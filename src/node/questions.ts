@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readTextWithRetry, writeFileAtomic } from './fsRetry';
-import { motionlabsDir } from './requests';
+import { LINE_BREAK, motionlabsDir } from './requests';
 
 /** Cartões guardados (os mais novos). */
 export const MAX_CARDS = 20;
@@ -60,7 +60,8 @@ const save = (dir: string, cards: QuestionCard[]) => writeJson(questionsFile(dir
 
 /** Os cartões da pasta (mais antigos primeiro); `status` filtra. Estado desconhecido vira `expirada`. */
 export function readQuestions(dir: string, opts: { status?: CardStatus } = {}): QuestionCard[] {
-  const raw = readJson<{ cards?: QuestionCard[] }>(questionsFile(dir))?.cards ?? [];
+  const cards = (readJson<{ cards?: unknown }>(questionsFile(dir)) as { cards?: unknown } | null)?.cards;
+  const raw = (Array.isArray(cards) ? cards : []).filter((c): c is QuestionCard => !!c && typeof c === 'object' && typeof (c as QuestionCard).id === 'string');
   const all = raw.map((c) => (STATUSES.includes(c.status) ? c : { ...c, status: 'expirada' as const }));
   return opts.status ? all.filter((c) => c.status === opts.status) : all;
 }
@@ -153,7 +154,8 @@ export async function waitForAnswer(dir: string, cardId: string, seconds: number
     if (!c) throw new Error(`cartão ${cardId} não encontrado`);
     return c;
   };
-  const deadline = Date.now() + Math.max(0, seconds) * 1000;
+  if (!Number.isFinite(seconds) || seconds < 0) seconds = 0; // NaN, negativo ou infinito: devolve na hora (sem laço sem fim)
+  const deadline = Date.now() + seconds * 1000;
   for (;;) {
     const c = find();
     if (c.status !== 'aberta' || seconds <= 0) return c;
@@ -163,8 +165,10 @@ export async function waitForAnswer(dir: string, cardId: string, seconds: number
   }
   try {
     return closeOpen(dir, cardId, (c, now) => ({ ...c, status: 'expirada', closedAt: now }));
-  } catch {
-    return find(); // a pessoa respondeu (ou dispensou) no último instante
+  } catch (e) {
+    const now = find(); // a pessoa respondeu (ou dispensou) no último instante
+    if (now.status === 'aberta') throw new Error(`não consegui marcar o cartão ${cardId} como expirado: ${(e as Error).message}`);
+    return now;
   }
 }
 
@@ -182,7 +186,7 @@ export function formatCard(card: QuestionCard, opts: { waited: number; resume?: 
       const lines = card.questions.map((q, i) => {
         const a = card.answers?.[q.id];
         if (!a) return `${i + 1}. ${q.text} → (sem resposta)`;
-        if (a.typed) return `${i + 1}. ${q.text} → outra resposta:\n${a.label.split(/\r?\n/).map((l) => `   > ${l}`).join('\n')}`;
+        if (a.typed) return `${i + 1}. ${q.text} → outra resposta:\n${a.label.split(LINE_BREAK).map((l) => `   > ${l}`).join('\n')}`;
         const rec = a.option !== undefined && q.options[a.option]?.recommended;
         return `${i + 1}. ${q.text} → "${a.label}"${rec ? ' (a recomendada)' : ''}`;
       });
@@ -195,4 +199,23 @@ export function formatCard(card: QuestionCard, opts: { waited: number; resume?: 
     default:
       return `Cartão ${card.id} enviado ao Studio (${card.questions.length} pergunta(s)).${opts.resume ? `\nPara ver a resposta: ${opts.resume}` : ''}`;
   }
+}
+
+const aboutText = (a?: QuestionAbout) =>
+  !a ? '' : 'time' in a ? ` (em ${a.time} s)` : 'from' in a ? ` (de ${a.from} a ${a.to} s)` : ` (camada ${a.layerName ?? a.layer})`;
+
+/** A lista de cartões para a pessoa (CLI): opções numeradas a partir de 1, a recomendada marcada, respostas dos fechados. */
+export function formatQuestionList(cards: QuestionCard[]): string {
+  if (!cards.length) return 'Nenhum cartão de pergunta aberto.';
+  return cards
+    .map((c) => {
+      const head = `Cartão ${c.id} — ${c.status} — ${c.questions.length} pergunta(s)`;
+      const qs = c.questions.map((q, i) => {
+        const opts = q.options.map((o, j) => `   ${j + 1}. ${o.label}${o.recommended ? ' (recomendada)' : ''}`).join('\n');
+        const a = c.answers?.[q.id];
+        return `Pergunta ${i + 1}: ${q.text}${aboutText(q.about)}\n${opts}${a ? `\n   → resposta: ${a.typed ? `(digitada) ${a.label}` : a.label}` : ''}`;
+      });
+      return `${head}\n${qs.join('\n')}`;
+    })
+    .join('\n\n');
 }

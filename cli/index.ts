@@ -44,6 +44,9 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
       --done id1,id2 [--note texto]   marca como feito (o Studio mostra a nota)
       --reply id1,id2 --note texto     responde (o pedido passa a em andamento; a pessoa vê no Studio)
       --decline id1,id2 --reason motivo   recusa com motivo obrigatório
+  questions <pasta>              cartões de pergunta ao humano no Studio (abertos; --all também os fechados), opções numeradas a partir de 1
+      --answer <cartão> --pick 1,2      responde por ele (uma opção por pergunta, na ordem)
+      --dismiss <cartão>                dispensa o cartão (o agente segue o caminho seguro)
   selection <pasta>              o que o humano tem selecionado agora no Studio (cena, tempo, camadas)
   timeline <pasta>               o que está na tela: --at <t> ou --from <t> --to <t> (tempos do FILME) · --layer <id|nome>
                                  cada linha traz o tempo do filme, a cena + deslocamento local, o que anima e scenes[i].layers[j]
@@ -231,6 +234,9 @@ async function main() {
       reply: { type: 'string' },
       decline: { type: 'string' },
       reason: { type: 'string' },
+      answer: { type: 'string' },
+      pick: { type: 'string' },
+      dismiss: { type: 'string' },
     },
   });
   const json = !!o.json;
@@ -503,6 +509,45 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       const list = readRequests(dir, o.all ? {} : { status: 'pendente' });
       const context = o.all ? [] : readRequests(dir, { status: 'em_andamento' });
       out(json, formatRequests(resolveProjectDir(dir), list, { context }), list);
+      return;
+    }
+
+    case 'questions': {
+      const dir = need(0, 'a pasta do projeto');
+      const { answerQuestion, dismissQuestion, formatQuestionList, readQuestions } = await import('../src/node/questions');
+      if (o.answer !== undefined) {
+        const card = readQuestions(dir).find((c) => c.id === o.answer);
+        if (!card) throw new UsageError(`cartão desconhecido: ${o.answer}`);
+        if (o.pick === undefined) throw new UsageError('--answer precisa de --pick 1,2 (uma opção por pergunta, na ordem; números como na lista)');
+        const picks = o.pick.split(',').map((x) => x.trim());
+        if (picks.length !== card.questions.length) throw new UsageError(`--pick precisa de ${card.questions.length} número(s), um por pergunta (recebi ${picks.length})`);
+        const answers: Record<string, { option: number }> = {};
+        card.questions.forEach((q, i) => {
+          const n = Number(picks[i]);
+          if (!/^\d+$/.test(picks[i]) || n < 1 || n > q.options.length) throw new UsageError(`pergunta ${i + 1}: --pick precisa de 1 a ${q.options.length} (recebi "${picks[i]}")`);
+          answers[q.id] = { option: n - 1 };
+        });
+        let done;
+        try {
+          done = answerQuestion(dir, card.id, answers);
+        } catch (e) {
+          throw new UsageError((e as Error).message);
+        }
+        out(json, `Respondido: ${done.id} — ${card.questions.map((q, i) => `${i + 1}. ${done.answers?.[q.id]?.label}`).join(' · ')}`, done);
+        return;
+      }
+      if (o.dismiss !== undefined) {
+        let done;
+        try {
+          done = dismissQuestion(dir, o.dismiss);
+        } catch (e) {
+          throw new UsageError((e as Error).message);
+        }
+        out(json, `Dispensado: ${done.id}`, done);
+        return;
+      }
+      const list = readQuestions(dir, o.all ? {} : { status: 'aberta' });
+      out(json, formatQuestionList(list), list);
       return;
     }
 
