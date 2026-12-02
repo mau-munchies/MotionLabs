@@ -4,8 +4,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { diffProjects, formatChanges, type ProjectChanges } from '../model/projectDiff';
-import { ConflictError, ProjectError, resolveProjectDir, writeProject } from './io';
-import { projectVersion, recallVersion } from './projectVersion';
+import type { Project } from '../model/schema';
+import { ConflictError, ProjectError, resolveProjectDir, validateProject, writeProject } from './io';
+import { projectVersion, recallVersion, versionOfText } from './projectVersion';
 
 export const HISTORY_KEEP = 20;
 
@@ -153,14 +154,31 @@ export function listHistory(dir: string): HistoryEntry[] {
   return out;
 }
 
-/** Devolve o projeto ao estado guardado em `id`. Antes, guarda o estado atual (dá para refazer). */
-export function restoreHistory(dir: string, id: string): { restored: HistoryEntry; undoId: string | null } {
+/**
+ * Recusa de uma operação do histórico (desfazer uma mudança, desfazer a rodada do agente): nada foi gravado. `hint` diz
+ * o que fazer em vez disso.
+ */
+export class HistoryConflict extends ProjectError {
+  readonly kind = 'conflict';
+  constructor(
+    message: string,
+    public hint: string,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Devolve o projeto ao estado guardado em `id`. Antes, guarda o estado atual (dá para refazer), com `author` (quem pediu
+ * para voltar: o agente pelo MCP, o humano pelo Studio).
+ */
+export function restoreHistory(dir: string, id: string, author: Author = 'agente'): { restored: HistoryEntry; undoId: string | null } {
   if (!ID_RE.test(id)) throw new ProjectError(`id de histórico inválido: ${id}`);
   const abs = resolveProjectDir(dir);
   const file = path.join(historyDir(abs), `${id}.json`);
   if (!fs.existsSync(file)) throw new ProjectError(`ponto de restauração não encontrado: ${id}`);
   const b = JSON.parse(fs.readFileSync(file, 'utf8')) as HistoryFile;
-  const undoId = snapshotBeforeWrite(abs, `${UNDO_LABEL}${id}`);
+  const undoId = snapshotBeforeWrite(abs, `${UNDO_LABEL}${id}`, Date.now(), author);
   writeProject(abs, b.project);
   if (undoId) annotateEntry(abs, undoId); // desfazer o desfazer (refazer) também confere se alguém mexeu depois
   return { restored: entryOf(id, b), undoId };
@@ -234,11 +252,21 @@ export function listRounds(dir: string, gapMs = 120_000): Round[] {
 /**
  * Volta ao ponto `first` da rodada mais nova. Recusa (ConflictError) se o project.json já não é o que a rodada deixou
  * (alguém mexeu depois), a não ser com `force`. Ponto sem afterVersion (da 1.3) não dá para conferir: volta.
+ * `by: 'agente'` (o MCP): se a rodada mais nova é do humano (ele mexeu, desfez ou voltou algo no Studio depois), recusa
+ * com HistoryConflict; com `force`, volta ao início da rodada mais nova que não é do humano. `by: 'humano'` (o Studio):
+ * a rodada mais nova, e o ponto "antes de voltar para" fica com autor humano.
  */
-export function undoRound(dir: string, opts: { force?: boolean } = {}): { restored: HistoryEntry; undoId: string | null } {
+export function undoRound(dir: string, opts: { force?: boolean; by?: Author } = {}): { restored: HistoryEntry; undoId: string | null } {
   const abs = resolveProjectDir(dir);
-  const round = listRounds(abs)[0];
+  const rounds = listRounds(abs);
+  const round = rounds[0];
   if (!round) throw new ProjectError('nenhuma rodada para desfazer (o histórico está vazio)');
+  if (opts.by === 'agente' && round.author === 'humano') {
+    if (!opts.force) throw new HistoryConflict('o humano mexeu no projeto depois da sua última rodada', 'o humano mexeu depois; use project_history restore');
+    const mine = rounds.find((r) => r.author !== 'humano');
+    if (!mine) throw new ProjectError('nenhuma rodada do agente para desfazer (só há rodadas do humano)');
+    return restoreHistory(abs, mine.first.id, 'agente');
+  }
   const left = round.last.afterVersion;
   const current = projectVersion(abs);
   if (left && current !== left && !opts.force) {
@@ -253,7 +281,152 @@ export function undoRound(dir: string, opts: { force?: boolean } = {}): { restor
     }
     throw new ConflictError(left, current, changes);
   }
-  return restoreHistory(abs, round.first.id);
+  return restoreHistory(abs, round.first.id, opts.by === 'humano' ? 'humano' : 'agente');
+}
+
+/** O ponto gravado logo depois de `id` (ordem cronológica, qualquer autor), ou null. Nunca lança. */
+export function nextPointId(dir: string, id: string): string | null {
+  try {
+    const all = ids(historyDir(dir));
+    const i = all.indexOf(id);
+    return i >= 0 && i + 1 < all.length ? all[i + 1] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * O projeto logo depois da gravação do ponto `id`: o atual se ninguém mexeu depois; senão a versão guardada (o
+ * writeProject guarda cada versão gravada); senão o projeto do ponto seguinte; senão null. Nunca lança.
+ */
+export function stateAfter(dir: string, id: string): unknown | null {
+  try {
+    if (!ID_RE.test(id)) return null;
+    const abs = resolveProjectDir(dir);
+    const entry = JSON.parse(fs.readFileSync(path.join(historyDir(abs), `${id}.json`), 'utf8')) as HistoryFile;
+    const left = entry.afterVersion;
+    if (left) {
+      try {
+        const text = fs.readFileSync(path.join(abs, 'project.json'), 'utf8');
+        if (versionOfText(text) === left) return JSON.parse(text);
+      } catch {
+        /* sem project.json legível: tenta as outras fontes */
+      }
+      const kept = recallVersion(abs, left);
+      if (kept !== null) return kept;
+    }
+    const next = nextPointId(abs, id);
+    return next ? readPoint(abs, next) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** prefixo do ponto que revertLayerChange cria (autor humano) antes de desfazer uma mudança */
+export const REVERT_LABEL = 'desfazer mudança ';
+
+interface RawLayer {
+  id?: string;
+  name?: string;
+  parent?: string | null;
+  matte?: { layer?: string } | null;
+  props?: { compId?: string; assetId?: string };
+}
+interface RawScene {
+  id?: string;
+  layers?: RawLayer[];
+}
+interface RawProject {
+  scenes?: RawScene[];
+  comps?: { id?: string }[];
+  assets?: { id?: string }[];
+}
+
+function sceneIn(p: unknown, sceneId: string): RawScene | undefined {
+  const scenes = (p as RawProject | null)?.scenes;
+  return Array.isArray(scenes) ? scenes.find((s) => s?.id === sceneId) : undefined;
+}
+function layerIn(s: RawScene | undefined, layerId: string): RawLayer | undefined {
+  return Array.isArray(s?.layers) ? s.layers.find((l) => l?.id === layerId) : undefined;
+}
+const named = (l: RawLayer) => `"${l.name ?? l.id}"`;
+
+/**
+ * Desfaz o que a rodada `roundIds` (do ponto mais antigo ao mais novo) fez numa camada só, mantendo o resto do projeto.
+ * Antes = o projeto do primeiro ponto; depois = stateAfter do último; atual = project.json. Recusa (HistoryConflict,
+ * nada gravado) se não dá para saber como a camada ficou, se ela mudou depois da rodada, se a cena sumiu ou se outras
+ * camadas, comps ou assets dependem da mudança. Grava como humano (ponto "desfazer mudança …") e devolve o projeto.
+ */
+export function revertLayerChange(
+  dir: string,
+  roundIds: string[],
+  target: { sceneId: string; layerId: string },
+): { project: Project; undoId: string | null } {
+  const { sceneId, layerId } = target;
+  if (!roundIds.length) throw new ProjectError('rodada vazia: passe os ids dos pontos da rodada');
+  const bad = roundIds.find((id) => !ID_RE.test(id));
+  if (bad !== undefined) throw new ProjectError(`id de histórico inválido: ${bad}`);
+  const abs = resolveProjectDir(dir);
+  const before = historyProject(abs, roundIds[0]);
+  if (before === null) throw new ProjectError(`ponto de restauração não encontrado: ${roundIds[0]}`);
+  const after = stateAfter(abs, roundIds[roundIds.length - 1]);
+  let text: string;
+  let current: RawProject;
+  try {
+    text = fs.readFileSync(path.join(abs, 'project.json'), 'utf8');
+    current = JSON.parse(text) as RawProject;
+  } catch (e) {
+    throw new ProjectError(
+      (e as NodeJS.ErrnoException).code === 'ENOENT' ? `project.json não encontrado em ${abs}` : `project.json ilegível: ${(e as Error).message}`,
+    );
+  }
+
+  const b = layerIn(sceneIn(before, sceneId), layerId);
+  if (after === null) throw new HistoryConflict('não sei como a camada ficou depois da rodada (esse estado não está mais guardado)', 'use Voltar até aqui');
+  const a = layerIn(sceneIn(after, sceneId), layerId);
+  const scene = sceneIn(current, sceneId);
+  const c = layerIn(scene, layerId);
+  if (JSON.stringify(a) !== JSON.stringify(c)) throw new HistoryConflict('a camada mudou depois da rodada', 'use Voltar até aqui');
+  if (!scene || !Array.isArray(scene.layers)) throw new HistoryConflict('a cena não existe mais', 'desfaça a rodada inteira');
+  if (JSON.stringify(b) === JSON.stringify(a)) throw new ProjectError(`a camada ${layerId} não mudou nessa rodada: não há o que desfazer`);
+
+  const layers = scene.layers;
+  const whole = 'desfaça a rodada inteira';
+  if (!b) {
+    const user = layers.find((l) => l !== c && (l.parent === layerId || l.matte?.layer === layerId));
+    if (user) throw new HistoryConflict(`a camada ${named(user)} depende dela (${user.parent === layerId ? 'como pai' : 'como matte'})`, whole);
+  } else {
+    const present = new Set(layers.map((l) => l.id));
+    if (b.parent && !present.has(b.parent)) throw new HistoryConflict(`a camada usava como pai "${b.parent}", que não existe mais na cena`, whole);
+    if (b.matte?.layer && !present.has(b.matte.layer)) throw new HistoryConflict(`a camada usava como matte "${b.matte.layer}", que não existe mais na cena`, whole);
+    const compId = b.props?.compId;
+    if (compId && !(current.comps ?? []).some((x) => x?.id === compId)) throw new HistoryConflict(`a camada desenhava a comp "${compId}", que não existe mais no projeto`, whole);
+    const assetId = b.props?.assetId; // '' = forma embutida do modelo 3D, sem asset
+    if (assetId && !(current.assets ?? []).some((x) => x?.id === assetId)) throw new HistoryConflict(`a camada usava o asset "${assetId}", que não existe mais no projeto`, whole);
+  }
+
+  const next = structuredClone(current);
+  const list = sceneIn(next, sceneId)!.layers!;
+  const at = list.findIndex((l) => l?.id === layerId);
+  if (!b) list.splice(at, 1);
+  else if (at < 0) {
+    const was = sceneIn(before, sceneId)!.layers!.findIndex((l) => l?.id === layerId);
+    list.splice(Math.min(was, list.length), 0, structuredClone(b));
+  } else list[at] = structuredClone(b);
+  const valid = validateProject(next);
+  if (!valid.ok) throw new ProjectError('desfazer essa mudança deixaria o projeto inválido — nada foi gravado', valid.issues);
+
+  const undoId = snapshotBeforeWrite(abs, `${REVERT_LABEL}${b?.name ?? a?.name} · ${sceneId}/${layerId} · rodada ${roundIds[0]}`, Date.now(), 'humano');
+  let project: Project;
+  try {
+    // baseVersion: se alguém gravou entre a leitura e aqui, recusa (ConflictError) sem gravar
+    project = writeProject(abs, next, { baseVersion: versionOfText(text) });
+  } catch (e) {
+    dropIfUnchanged(abs, undoId);
+    throw e;
+  }
+  if (undoId) annotateEntry(abs, undoId);
+  return { project, undoId };
 }
 
 const camadas = (n: number) => `${n} ${n === 1 ? 'camada' : 'camadas'}`;

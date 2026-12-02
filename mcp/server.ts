@@ -60,7 +60,7 @@ import { formatChanges } from '../src/model/projectDiff';
 import { didYouMean } from '../src/model/closest';
 import { formatTimelineQuery, timelineQuery } from '../src/model/timelineQuery';
 import { formatMeasure, measureLayer } from '../src/node/measure';
-import { formatHistory, formatRounds, listHistory, listRounds, restoreHistory, undoRound } from '../src/node/history';
+import { HistoryConflict, formatHistory, formatRounds, listHistory, listRounds, restoreHistory, undoRound } from '../src/node/history';
 import { declineRequests, formatRequests, formatSelection, markRequestsDone, readRequests, readSelection, replyRequests } from '../src/node/requests';
 import { askUser, formatCard, readQuestions, waitForAnswer, type QuestionAbout } from '../src/node/questions';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
@@ -1282,7 +1282,8 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         '(os últimos 20). action "list": lista (id, hora, ferramenta que gravou); action "restore" + id: volta o projeto para ' +
         'o estado guardado (o estado atual também vira um ponto, dá para refazer). O humano vê a mesma lista no Studio. ' +
         'action "rounds": as rodadas (gravações seguidas do mesmo autor, até 2 min entre elas), cada uma com o que mudou por camada; ' +
-        'action "undo_round": desfaz a rodada mais nova — recusa (conflict) se alguém mexeu no projeto depois dela; ' +
+        'action "undo_round": desfaz a sua rodada mais nova — recusa (conflict) se alguém mexeu depois, inclusive se o humano ' +
+        'desfez ou voltou algo no Studio (aí use restore de um ponto); ' +
         'force: true desfaz mesmo assim, perdendo o que mudou depois.',
       inputSchema: {
         dir: z.string(),
@@ -1297,8 +1298,9 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         if (action === 'undo_round') {
           let r: ReturnType<typeof undoRound>;
           try {
-            r = undoRound(dir, { force });
+            r = undoRound(dir, { force, by: 'agente' });
           } catch (e) {
+            if (e instanceof HistoryConflict) return refuse('conflict', e.message, e.hint);
             if (!(e instanceof ConflictError)) throw e;
             return refuse(
               'conflict',

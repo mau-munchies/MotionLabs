@@ -239,4 +239,23 @@ describe('project_history no MCP: rounds e undo_round', () => {
       await close();
     }
   });
+
+  it('undo_round depois de o humano voltar algo no Studio: Recusado (conflict) com a dica de restore', async () => {
+    const dir = sceneProject();
+    const { call, close } = await mcp();
+    try {
+      const p = JSON.parse(fs.readFileSync(path.join(dir, 'project.json'), 'utf8'));
+      p.scenes[0].layers[0].props.width = 333;
+      expect((await call('project_write', { dir, project: p })).isError).toBe(false);
+      const agentPoint = listHistory(dir)[0].id;
+      restoreHistory(dir, agentPoint, 'humano'); // o humano volta pelo Studio
+      const refused = await call('project_history', { dir, action: 'undo_round' });
+      expect(refused.isError).toBe(true);
+      expect(refused.text.startsWith('Recusado (conflict):')).toBe(true);
+      expect(refused.text).toContain('o humano mexeu depois; use project_history restore');
+      expect(JSON.parse(fs.readFileSync(path.join(dir, 'project.json'), 'utf8')).scenes[0].layers[0].props.width).toBe(100);
+    } finally {
+      await close();
+    }
+  });
 });
