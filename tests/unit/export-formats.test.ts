@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXPORT_FORMATS, ffmpegArgs, frameSize, outputFrameCount } from '../../server/formats';
+import { EXPORT_FORMATS, draftSettings, ffmpegArgs, frameSize, outputFrameCount } from '../../server/formats';
 
 const S = { width: 1080, height: 1920, fps: 30, durationSec: 4, transparent: false };
 const mix = { inputs: ['-i', 'a.wav'], filter: '[1:a]anull[a0];[a0]apad[aout]', clips: [], files: ['a.wav'], envelopes: [] };
@@ -54,5 +54,25 @@ describe('QA P3-69: the render summary reports the file, not the project', async
     expect(outputVideo('gif', { width: 1080, height: 1920, fps: 30, durationSec: 7 })).toEqual({ width: 480, height: 854, fps: 15, frames: 105 });
     expect(outputVideo('gif', { width: 1080, height: 1920, fps: 30, durationSec: 7, gif: { fps: 10, width: 320 } })).toEqual({ width: 320, height: 568, fps: 10, frames: 70 });
     expect(outputVideo('mp4', { width: 1080, height: 1920, fps: 30, durationSec: 7 })).toEqual({ width: 1080, height: 1920, fps: 30, frames: 210 });
+  });
+});
+
+describe('draft: rascunho', () => {
+  it('metade da resolução (par), metade do fps (mín. 12), crf 28', () => {
+    expect(draftSettings({ width: 1920, height: 1080, fps: 30 })).toEqual({ width: 960, height: 540, fps: 15, scale: 0.5 });
+    expect(draftSettings({ width: 1080, height: 1350, fps: 24 })).toEqual({ width: 540, height: 676, fps: 12, scale: 0.5 });
+    const a = ffmpegArgs('mp4', { width: 960, height: 540, fps: 15, durationSec: 1, transparent: false, draft: true }, null, 'o.mp4');
+    expect(a.join(' ')).toContain('-crf 28 -preset veryfast');
+    expect(a.join(' ')).not.toContain('-crf 16');
+  });
+  it('o fps do rascunho nunca passa do fps do projeto', () => {
+    expect(draftSettings({ width: 100, height: 100, fps: 8 }).fps).toBe(8);
+    expect(draftSettings({ width: 100, height: 100, fps: 60 }).fps).toBe(30);
+    expect(draftSettings({ width: 100, height: 100, fps: 12 }).fps).toBe(12);
+  });
+  it('sem draft o comando do mp4 é o mesmo de sempre', () => {
+    const plain = ffmpegArgs('mp4', S, null, 'o.mp4');
+    expect(ffmpegArgs('mp4', { ...S, draft: false }, null, 'o.mp4')).toEqual(plain);
+    expect(plain.join(' ')).toContain('-crf 16 -preset medium');
   });
 });

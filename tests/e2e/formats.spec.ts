@@ -52,7 +52,7 @@ function staticProject(opts: { animatedSvg?: boolean } = {}) {
 const LOGO_SVG = (animated: boolean) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40" fill="#3A86FF"><title>x</title>${animated ? '<animate attributeName="r" from="10" to="45" dur="1s" repeatCount="indefinite"/>' : ''}</circle></svg>`;
 
-async function exportAs(page: Page, request: APIRequestContext, format: string, extra: { project?: object; svg?: string; transparent?: boolean; dedup?: boolean } = {}) {
+async function exportAs(page: Page, request: APIRequestContext, format: string, extra: { project?: object; svg?: string; transparent?: boolean; dedup?: boolean; draft?: boolean } = {}) {
   const { dir } = await (await request.post('/api/workdir')).json();
   const { project = smallProject(), svg, ...rest } = extra;
   if (svg) {
@@ -94,6 +94,14 @@ test('webm-alpha: VP9 with an alpha plane — transparent corner, opaque circle'
   expect(corner[3]).toBe(0);
   expect(center[3]).toBeGreaterThan(250);
   expect(center[0]).toBeGreaterThan(200); // #FBC751
+});
+
+test('draft: mp4 em metade da resolução e do fps (160×284, 30 quadros)', async ({ page, request }) => {
+  test.setTimeout(600_000);
+  const out = await exportAs(page, request, 'mp4', { draft: true });
+  expect(probe(out)).toMatchObject({ codec_name: 'h264', width: 160, height: 284, nb_read_frames: '30' });
+  const bad = await request.post('/api/export', { data: { project: smallProject(), dir: (await (await request.post('/api/workdir')).json()).dir, format: 'gif', draft: true } });
+  expect(bad.ok()).toBe(false);
 });
 
 test('mov-alpha: ProRes 4444 with alpha', async ({ page, request }) => {

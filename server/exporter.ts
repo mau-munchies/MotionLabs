@@ -11,7 +11,7 @@ import { parseProject, type Project } from '../src/model/schema';
 import AdmZip from 'adm-zip';
 import { audioMix, loudnessMeasureArgs, parseLoudnorm, withLoudnorm, type AudioMix } from '../src/audio/mix';
 import { activeRegion, peakTime } from '../src/audio/envelope';
-import { FORMAT_INFO, estimateRenderBytes, ffmpegArgs, frameSize, isExportFormat, outputFrameCount, type ExportFormat } from './formats';
+import { FORMAT_INFO, draftSettings, estimateRenderBytes, ffmpegArgs, frameSize, isExportFormat, outputFrameCount, type ExportFormat } from './formats';
 import { classifyRenderFailure, diskPreflight, renderNeedBytes, watchStall, type RenderFailure } from '../src/node/renderFailure';
 import { staticFrameRuns } from '../src/model/staticFrames';
 import { animatedAssetIds } from '../src/node/animatedAssets';
@@ -60,6 +60,12 @@ export interface Job {
   format: ExportFormat;
   transparent: boolean;
   gif?: { fps?: number; width?: number };
+  /** the draft preset (mp4): half the resolution, reduced fps, fast encode */
+  draft: boolean;
+  /** size of the frames the pages send and the file holds (the project's, or the draft's) */
+  size: { width: number; height: number };
+  /** renderFrame scale of those frames (1, or the draft's) */
+  scale: number;
   /** file (or folder, for png) being written; removed on failure/cancel */
   partial?: string;
   /** frames identical to the previous one (staticFrameRuns): the pages skip them and the previous frame is written again */
@@ -144,6 +150,8 @@ export interface JobOptions {
   stallSec?: number;
   /** reuse frames that come out identical to the previous one (default true; false = draw every frame) */
   dedup?: boolean;
+  /** rascunho: só mp4 — metade da resolução, fps reduzido, encode rápido */
+  draft?: boolean;
 }
 
 /**
@@ -169,6 +177,10 @@ export function createJob(projectData: unknown, dir: string, outPath: string, op
   normalizeProject(project); // durations are derived from the scenes; never trust the client's copy
   const { width, height, fps, durationSec } = project.settings;
   if (width % 2 || height % 2) throw new Error('Largura e altura precisam ser números pares para exportar H.264.');
+  if (opts.draft && format !== 'mp4') throw new Error('draft só sai em mp4');
+  // the draft's frame rate replaces the project's in the job's copy (frames, repeats and the page all follow it)
+  const d = opts.draft ? draftSettings({ width, height, fps }) : null;
+  if (d) project.settings.fps = d.fps;
   const job: Job = {
     id: randomUUID(),
     project,
@@ -176,7 +188,7 @@ export function createJob(projectData: unknown, dir: string, outPath: string, op
     outPath: path.resolve(outPath),
     state: 'starting',
     frame: 0,
-    total: Math.max(1, Math.round(durationSec * fps)),
+    total: Math.max(1, Math.round(durationSec * project.settings.fps)),
     startedAt: Date.now(),
     stallSec: opts.stallSec ?? 180,
     ffmpegLog: '',
@@ -189,6 +201,9 @@ export function createJob(projectData: unknown, dir: string, outPath: string, op
     format,
     transparent: info.alpha === 'always' || (info.alpha === 'optional' && !!opts.transparent),
     ...(opts.gif ? { gif: opts.gif } : {}),
+    draft: !!d,
+    size: d ? { width: d.width, height: d.height } : { width, height },
+    scale: d ? d.scale : 1,
     repeats: repeatsOf(project, dir, opts),
   };
   if (!info.audio && project.audio?.length) job.warnings.push(`a trilha sonora não vai no ${format.toUpperCase()} (exporte o áudio à parte)`);
@@ -201,9 +216,10 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
   try {
     const ff = ffmpegAvailable();
     if (!ff.ok) throw new Error(ffmpegMissingMessage(job.dir));
-    const { width, height, fps } = job.project.settings;
+    const { fps } = job.project.settings;
+    const { width, height } = job.size;
     fs.mkdirSync(path.dirname(job.outPath), { recursive: true });
-    diskPreflight(job.outPath, renderNeedBytes(estimateRenderBytes(job.format, { width, height, fps, durationSec: job.project.settings.durationSec, gif: job.gif })));
+    diskPreflight(job.outPath, renderNeedBytes(estimateRenderBytes(job.format, { width, height, fps, durationSec: job.project.settings.durationSec, gif: job.gif, draft: job.draft })));
     const info = FORMAT_INFO[job.format];
     // png: frames go to a folder, zipped (or renamed) at the end; the rest: one partial file
     const sequence = job.format === 'png';
@@ -228,7 +244,7 @@ export async function runJob(job: Job, baseUrl: string): Promise<void> {
       for (const e of mix.envelopes) fs.writeFileSync(e.file, Buffer.from(e.data.buffer, e.data.byteOffset, e.data.byteLength));
     }
     if (mix && info.audio && job.project.settings.loudness != null) mix = normalizeLoudness(job, mix, job.project.settings.loudness);
-    const settings = { width, height, fps, durationSec: job.project.settings.durationSec, transparent: job.transparent, gif: job.gif };
+    const settings = { width, height, fps, durationSec: job.project.settings.durationSec, transparent: job.transparent, gif: job.gif, draft: job.draft };
     job.ffmpeg = spawn('ffmpeg', ffmpegArgs(job.format, settings, info.audio ? mix : null, sequence ? path.join(partial, 'frame_%05d.png') : partial));
     job.ffmpeg.stderr.on('data', (d) => (job.ffmpegLog += d.toString()));
     const ffExit = new Promise<number>((res) => job.ffmpeg!.on('close', (code) => res(code ?? -1)));
@@ -398,8 +414,7 @@ async function cleanup(job: Job) {
 }
 
 export function frameBytes(job: Job) {
-  const { width, height } = job.project.settings;
-  return frameSize(job.format, width, height);
+  return frameSize(job.format, job.size.width, job.size.height);
 }
 
 /**

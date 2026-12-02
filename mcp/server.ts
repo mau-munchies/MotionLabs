@@ -1059,7 +1059,8 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         'Exporta o vídeo. format: mp4 (H.264, padrão, com trilha), webm-alpha (VP9 com transparência), mov-alpha (ProRes 4444 com transparência), ' +
         'png (sequência PNG num .zip — ou numa pasta se out não termina em .zip; transparent: true deixa o fundo transparente) ou gif ' +
         '(gifFps/gifWidth, padrão 15 fps e 480 px). Os formatos com transparência ignoram settings.background; GIF e PNG saem sem áudio. ' +
-        'Leva ~3 s por segundo de vídeo em 1080p. Retorna o caminho do arquivo.',
+        'Leva ~3 s por segundo de vídeo em 1080p. draft: true faz um rascunho (mp4, metade da resolução e do fps) para conferir o ritmo antes do final. ' +
+        'Retorna o caminho do arquivo.',
       inputSchema: {
         dir: z.string(),
         out: z.string().optional().describe('padrão: <pasta>/exports/<nome>.<extensão do formato>'),
@@ -1068,14 +1069,16 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         gifFps: z.number().int().min(1).max(50).optional().describe('gif: quadros por segundo (padrão 15)'),
         gifWidth: z.number().int().min(16).max(3840).optional().describe('gif: largura em px (padrão 480)'),
         check: z.boolean().optional().describe('roda o video_check no MP4 (padrão: sim)'),
+        draft: z.boolean().optional().describe('rascunho (só mp4): metade da resolução e do fps, encode rápido — grava <nome>.draft.mp4 (padrão do out) e não substitui o final'),
       },
     },
-    async ({ dir, out, format, transparent, gifFps, gifWidth, check }) =>
+    async ({ dir, out, format, transparent, gifFps, gifWidth, check, draft }) =>
       guard(async () => {
+        if (draft && format !== 'mp4') return fail('Recusado: draft só sai em mp4');
         const abs = resolveProjectDir(dir);
-        const target = out ?? path.join(abs, 'exports', `${path.basename(abs).replace(/\.motion$/, '')}${FORMAT_INFO[format].ext}`);
+        const target = out ?? path.join(abs, 'exports', `${path.basename(abs).replace(/\.motion$/, '')}${draft ? '.draft' : ''}${FORMAT_INFO[format].ext}`);
         const gif = gifFps || gifWidth ? { fps: gifFps, width: gifWidth } : undefined;
-        const r = await renderVideo(abs, target, undefined, { format, transparent, gif });
+        const r = await renderVideo(abs, target, undefined, { format, transparent, gif, ...(draft ? { draft: true } : {}) });
         const warn = r.warnings?.length ? `\nAvisos:\n${r.warnings.map((w) => `- ${w}`).join('\n')}` : '';
         const lufs = r.loudness ? `\n${loudnessLine(r.loudness)}` : '';
         // mp4: confere todos os quadros do arquivo que saiu (video_check); check: false pula

@@ -102,8 +102,14 @@ async function runJob(jobId: string) {
   // RGBA formats (alpha video, png) draw on their own canvas with an alpha channel; the MP4 path is untouched
   const rgbaOut = input.pixels === 'rgba';
   if (input.transparent) project.settings.background = 'rgba(0,0,0,0)'; // the background fill paints nothing
-  const ctx = rgbaOut ? alphaCtx(project.settings.width, project.settings.height) : getCtx();
-  const { width, height, fps } = project.settings;
+  // the frames' size and scale come from the job (a draft is smaller than the project); prepare sized the canvas to the project
+  const width: number = input.width ?? project.settings.width;
+  const height: number = input.height ?? project.settings.height;
+  const scale: number = input.scale ?? 1;
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = rgbaOut ? alphaCtx(width, height) : getCtx();
+  const { fps } = project.settings;
   const total = Math.max(1, Math.round(project.settings.durationSec * fps));
 
   const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/jobs/${jobId}/frames`);
@@ -142,9 +148,9 @@ async function runJob(jobId: string) {
     if (repeated(i)) continue;
     await waitUntil(() => sent - acked < MAX_IN_FLIGHT);
     // video frames load on demand: render again until every frame it needs is decoded
-    await renderLoaded(assets, () => renderFrame(project, i / fps, ctx, 1));
+    await renderLoaded(assets, () => renderFrame(project, i / fps, ctx, scale));
     // a frame that other frames will copy is never drawn with a "Carregando…" placeholder: wait for the image, draw again
-    if (skip.length) await settleImages(() => renderFrame(project, i / fps, ctx, 1));
+    if (skip.length) await settleImages(() => renderFrame(project, i / fps, ctx, scale));
     const rgba = ctx.getImageData(0, 0, width, height).data;
     const msg = new Uint8Array(4 + (rgbaOut ? width * height * 4 : width * height * 1.5));
     new DataView(msg.buffer).setUint32(0, i, true);

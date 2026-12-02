@@ -85,3 +85,28 @@ describe('export com quadros repetidos', () => {
     expect(repeatRuns(new Set())).toEqual([]);
   });
 });
+
+describe('rascunho (draft)', () => {
+  it('troca o fps do job, o tamanho dos quadros e a escala; os repetidos seguem o fps novo', () => {
+    // 1 s a 30 fps, 40×24: draft = 20×12 a 15 fps (15 quadros)
+    const p = { ...tinyProject(30, 0), settings: { durationSec: 1, aspect: 'custom', width: 40, height: 24, fps: 30, background: '#000000' } };
+    const job = createJob(p, os.tmpdir(), out(), { draft: true });
+    expect(job.project.settings.fps).toBe(15);
+    expect(job.size).toEqual({ width: 20, height: 12 });
+    expect(job.scale).toBe(0.5);
+    expect(job.total).toBe(15);
+    expect(frameBytes(job)).toBe(20 * 12 * 1.5);
+    // projeto parado: quase todos se repetem, contados nos 15 quadros do rascunho (não nos 30 do projeto)
+    expect(job.repeats.size).toBeGreaterThan(10);
+    expect(Math.max(...job.repeats)).toBeLessThan(15);
+    const full = createJob(p, os.tmpdir(), out());
+    expect(full.project.settings.fps).toBe(30);
+    expect(full.size).toEqual({ width: 40, height: 24 });
+    expect(full.scale).toBe(1);
+    expect(full.total).toBe(30);
+  });
+  it('só mp4: outro formato é recusado', () => {
+    expect(() => createJob(tinyProject(), os.tmpdir(), out(), { draft: true, format: 'gif' })).toThrow('draft só sai em mp4');
+    expect(() => createJob(tinyProject(), os.tmpdir(), out(), { draft: true, format: 'png' })).toThrow('draft só sai em mp4');
+  });
+});

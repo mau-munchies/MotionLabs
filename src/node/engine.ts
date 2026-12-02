@@ -134,7 +134,7 @@ async function renderVideoImpl(
   dirOrFile: string,
   outPath: string,
   onProgress?: (frame: number, total: number, state: Job['state']) => void,
-  opts: JobOptions & { draft?: boolean } = {},
+  opts: JobOptions = {},
 ): Promise<RenderResult> {
   const dir = resolveProjectDir(dirOrFile);
   if (!ffmpegAvailable().ok) throw new RenderError(classifyRenderFailure({ message: ffmpegMissingMessage(dir) }));
@@ -142,10 +142,11 @@ async function renderVideoImpl(
   const engine = await startEngine();
   const job = createJob(project, dir, path.resolve(outPath), opts);
   const started = Date.now();
-  const { width, height, fps, durationSec } = job.project.settings;
-  const file = outputVideo(job.format, { ...job.project.settings, gif: job.gif });
+  const { fps, durationSec } = job.project.settings;
+  const file = outputVideo(job.format, { ...job.project.settings, ...job.size, gif: job.gif });
+  const { width, height } = job.size; // meta: the frames' size (the project's, or the draft's)
   // the meta is informative: a project the fingerprint cannot read just goes without one
-  const renderOpts: RenderOpts = { format: job.format, transparent: job.transparent, gif: job.gif, draft: opts.draft };
+  const renderOpts: RenderOpts = { format: job.format, transparent: job.transparent, gif: job.gif, draft: job.draft };
   let fingerprint: string | null = null;
   try {
     fingerprint = renderFingerprint(dir, renderOpts);
