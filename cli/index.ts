@@ -104,7 +104,7 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
                                  até ~24 frames; grava <pasta>/review.png) — --every <s> | --times 0,1.5 --width 240 --all
                                  --off regra1,regra2 | --only regra1,regra2 (como no lint)
   stills <pasta> [saida.png]     folha de frames para revisão visual
-      --every <s> | --times 0,1.5,3   --columns 6 --width 270
+      --every <s> | --times 0,1.5,3 | --cuts (tira de -0,3 a +0,5 s em volta de cada corte)   --columns 6 --width 270
   render <pasta> [saida]         exporta o vídeo (padrão MP4 H.264, com a trilha de project.audio)
       --format mp4|webm-alpha|mov-alpha|png|gif   webm-alpha/mov-alpha = fundo transparente (overlays);
                                  png = sequência em .zip (ou pasta, se a saída não terminar em .zip; --transparent
@@ -916,6 +916,7 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       const dir = need(0, 'a pasta do projeto');
       const target = args[1] ?? path.join(resolveProjectDir(dir), 'stills.png');
       const { writeStills } = await import('../src/node/engine');
+      const { uniformNotes } = await import('../src/node/engineState');
       const { timeArg, timesArg } = await import('../src/node/timeArg');
       const tp = readProject(dir);
       const r = await writeStills(dir, target, {
@@ -923,8 +924,16 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
         times: timesArg(o.times, tp, '--times'),
         columns: num(o.columns),
         thumbWidth: num(o.width),
+        cuts: o.cuts ? true : undefined,
       });
-      out(json, `Folha de frames: ${r.outPath} (${r.times.length} frames)`, { outPath: r.outPath, times: r.times });
+      out(
+        json,
+        [
+          `Folha de frames: ${r.outPath} (${r.times.length} frames)`,
+          ...uniformNotes(r.uniform),
+        ].join('\n'),
+        { outPath: r.outPath, times: r.times, uniform: r.uniform },
+      );
       return;
     }
 

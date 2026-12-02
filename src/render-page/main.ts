@@ -5,6 +5,7 @@ import { parseProject, type Project } from '../model/schema';
 import { assets, ensureFonts, renderLoaded } from '../render/assets';
 import { layerErrors, renderFrame } from '../render/renderFrame';
 import { htmlRoot } from '../render/htmlLayer';
+import { UNIFORM_SHARE, lumaOf, nearUniform } from '../render/uniform';
 import { htmlOverflow, type HtmlLine, type HtmlProblem } from '../render/htmlCheck';
 import type { HtmlProps } from '../model/schema';
 
@@ -186,9 +187,13 @@ if (jobId) {
   const sheetErrors = new Map<string, { message: string; time: number }>();
   (window as unknown as { __sheetErrors: () => { id: string; message: string; time: number }[] }).__sheetErrors = () =>
     [...sheetErrors].map(([id, e]) => ({ id, ...e }));
+  // thumbnails of the last sheet that came out (almost) one flat colour: a hole, or a coverage peak
+  const sheetUniform: { time: number; color: string }[] = [];
+  (window as unknown as { __sheetUniform: () => { time: number; color: string }[] }).__sheetUniform = () => [...sheetUniform];
   // contact sheet for agents' visual QA: each frame rendered at thumbnail scale, labelled with time and frame
   window.__sheet = async (times: number[], columns: number, thumbWidth: number) => {
     sheetErrors.clear();
+    sheetUniform.length = 0;
     const p = project();
     const { width, height, fps } = p.settings;
     const tw = Math.round(thumbWidth);
@@ -210,6 +215,18 @@ if (jobId) {
     for (const [i, t] of times.entries()) {
       await renderLoaded(assets, () => renderFrame(p, t, tctx, tw / width));
       for (const [id, message] of layerErrors) if (!sheetErrors.has(id)) sheetErrors.set(id, { message, time: t });
+      const px = tctx.getImageData(0, 0, tw, th).data;
+      if (nearUniform(lumaOf(px)).share >= UNIFORM_SHARE) {
+        let r = 0, g = 0, b = 0;
+        const n = px.length / 4;
+        for (let k = 0; k < px.length; k += 4) {
+          r += px[k];
+          g += px[k + 1];
+          b += px[k + 2];
+        }
+        const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, '0');
+        sheetUniform.push({ time: t, color: `#${hex(r)}${hex(g)}${hex(b)}` });
+      }
       const x = gap + (i % cols) * (tw + gap);
       const y = gap + Math.floor(i / cols) * (th + label + gap);
       sctx.drawImage(thumb, x, y + label);

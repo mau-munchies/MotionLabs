@@ -41,13 +41,42 @@ export interface StillsOptions {
   columns?: number;
   /** width of each thumbnail in px (default 270) */
   thumbWidth?: number;
+  /** a strip around each cut: −0,3 s to +0,5 s every 0,1 s of every scene start after 0 (ignores `every` and `times`) */
+  cuts?: boolean;
 }
 
-/** Times of a contact sheet: explicit times (clamped to the video) or one every N s (default 0.5), at most 200. */
-export function stillTimes(durationSec: number, fps: number, opts: StillsOptions): number[] {
-  if (opts.times?.length) return opts.times.map((t) => Math.min(Math.max(0, t), durationSec - 1 / fps));
+/**
+ * Times of a contact sheet: explicit times (clamped to the video), a strip around each cut (`cuts`, from `sceneStarts`)
+ * or one every N s (default 0.5), at most 200.
+ */
+export function stillTimes(durationSec: number, fps: number, opts: StillsOptions, sceneStarts: number[] = []): number[] {
+  const last = durationSec - 1 / fps;
+  if (opts.cuts) {
+    const seen = new Set<number>();
+    const out: number[] = [];
+    for (const start of sceneStarts) {
+      if (!(start > 1e-9)) continue;
+      for (let k = -3; k <= 5; k++) {
+        const frame = Math.round(Math.min(Math.max(0, start + k * 0.1), last) * fps);
+        if (seen.has(frame)) continue;
+        seen.add(frame);
+        out.push(frame / fps);
+      }
+    }
+    if (out.length) return out.slice(0, 200);
+  }
+  if (opts.times?.length) return opts.times.map((t) => Math.min(Math.max(0, t), last));
   const every = opts.every && opts.every > 0 ? opts.every : 0.5;
   const out: number[] = [];
   for (let t = 0; t < durationSec - 1e-9; t += every) out.push(Math.round(t * fps) / fps);
   return out.slice(0, 200);
+}
+
+/** The warning lines for the thumbnails of a sheet that came out one flat colour (one line per colour). */
+export function uniformNotes(uniform: { time: number; color: string }[]): string[] {
+  const byColor = new Map<string, number[]>();
+  for (const u of uniform) byColor.set(u.color, [...(byColor.get(u.color) ?? []), u.time]);
+  return [...byColor].map(
+    ([color, ts]) => `Quadro quase uniforme (${color}) em ${ts.map((t) => t.toFixed(2)).join(', ')} s: buraco ou pico de cobertura? Confira; se for buraco, traga conteúdo para esse instante.`,
+  );
 }

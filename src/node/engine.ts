@@ -155,6 +155,8 @@ export interface StillsResult {
   times: number[];
   width: number;
   height: number;
+  /** thumbnails that came out (almost) one flat colour: a hole, or a coverage peak. `color` is the mean RGB as hex */
+  uniform: { time: number; color: string }[];
 }
 
 /** Renders frames with the same renderFrame used by the export and returns a labelled contact sheet. */
@@ -162,28 +164,30 @@ async function renderStillsImpl(dirOrFile: string, opts: StillsOptions = {}): Pr
   const dir = resolveProjectDir(dirOrFile);
   const project = readProject(dir);
   const { fps, durationSec } = project.settings;
-  const times = stillTimes(durationSec, fps, opts);
+  const times = stillTimes(durationSec, fps, opts, project.scenes.map((s) => s.start));
   const engine = await startEngine();
   const browser = await getBrowser();
   const page = await browser.newPage();
   try {
     await page.goto(`${engine.baseUrl}/render.html`);
     await page.waitForFunction(() => (window as unknown as { __renderReady?: boolean }).__renderReady === true);
-    const dataUrl = await page.evaluate(
+    const { dataUrl, uniform } = await page.evaluate(
       async ({ project, dir, times, columns, thumbWidth }) => {
         const w = window as unknown as {
           __project: unknown;
           __prepare: (p: unknown, d: string) => Promise<void>;
           __sheet: (t: number[], c: number, w: number) => Promise<string>;
+          __sheetUniform: () => { time: number; color: string }[];
         };
         w.__project = project;
         await w.__prepare(project, dir);
-        return w.__sheet(times, columns, thumbWidth);
+        const dataUrl = await w.__sheet(times, columns, thumbWidth);
+        return { dataUrl, uniform: w.__sheetUniform() };
       },
       { project, dir, times, columns: opts.columns ?? 6, thumbWidth: opts.thumbWidth ?? 270 },
     );
     const sheet = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
-    return { sheet, times, width: project.settings.width, height: project.settings.height };
+    return { sheet, times, width: project.settings.width, height: project.settings.height, uniform };
   } finally {
     await page.close().catch(() => undefined);
   }

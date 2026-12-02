@@ -1971,7 +1971,7 @@ resolveProjectDir('videos/lancamento.motion/project.json') // aceita a pasta ou 
 ```
 
 ### renderStills
-Renders frames with the same renderFrame as the export and returns a labelled contact sheet: `renderStills(dir, opts?)` → `{ sheet (PNG Buffer), times, width, height }`. Options: `times` (seconds, explicit) or `every` (one frame every N s, default 0.5; at most 200 frames), `columns` (default 6), `thumbWidth` (px per thumbnail, default 270).
+Renders frames with the same renderFrame as the export and returns a labelled contact sheet: `renderStills(dir, opts?)` → `{ sheet (PNG Buffer), times, width, height, uniform }` (`uniform`: thumbnails that came out one flat colour, `{ time, color }[]`). Options: `times` (seconds, explicit), `every` (one frame every N s, default 0.5; at most 200 frames) or `cuts` (a strip −0.3 s…+0.5 s every 0.1 s around each cut), `columns` (default 6), `thumbWidth` (px per thumbnail, default 270).
 ```ts
 renderStills(...args: Parameters<typeof renderStillsImpl>): ReturnType<typeof renderStillsImpl>
 ```

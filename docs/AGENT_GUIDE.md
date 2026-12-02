@@ -470,6 +470,7 @@ As regras que mais derrubam nota numa avaliação às cegas — e a correção t
 - [ ] Contraste: produto/texto não somem no fundo (garrafa verde em fundo verde = erro clássico).
 - [ ] Nada importante coberto por outra camada (confira a ordem das camadas).
 - [ ] Vetores/letras na orientação certa (SVG exportado de alguns editores vem espelhado — verifique o primeiro frame parado).
+- [ ] A resposta de `render_stills` avisa "Quadro quase uniforme" (buraco ou pico de cobertura)? Confira esse instante; `cuts: true` (CLI `--cuts`) mostra a tira de −0,3 s a +0,5 s em volta de cada corte.
 - [ ] Transições: último frame da cena A = cor de fundo da cena B; nenhum "piscar" de cor.
 - [ ] Cada texto fica parado tempo suficiente para ler; nada quica quando deveria estar sendo lido.
 - [ ] O fim segura parado 0,6–1,5 s (nem menos, nem segundos a fio).

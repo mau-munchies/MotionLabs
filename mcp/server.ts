@@ -22,6 +22,7 @@ import {
   writeProject,
 } from '../src/node/io';
 import { loudnessLine, renderStills, renderVideo, stopEngine } from '../src/node/engine';
+import { uniformNotes } from '../src/node/engineState';
 import { checkVideo, formatVideoCheck } from '../src/node/videoCheck';
 import { prepareVideoFrames } from '../src/node/video';
 import { formatReview, reviewProject } from '../src/node/review';
@@ -1033,6 +1034,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         every: TimeSpec.optional().describe('ou: um frame a cada N (padrão 0.5 s; aceita "b1" = uma por batida)'),
         columns: z.number().int().positive().default(6),
         thumbWidth: z.number().int().positive().default(240),
+        cuts: z.boolean().optional().describe('tira em volta de cada corte: −0,3 s a +0,5 s a cada 0,1 s'),
       },
       annotations: { readOnlyHint: true },
     },
@@ -1043,7 +1045,7 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
         return {
           content: [
             { type: 'image' as const, data: r.sheet.toString('base64'), mimeType: 'image/png' },
-            { type: 'text' as const, text: `${r.times.length} frames: ${r.times.map((t) => t.toFixed(2)).join(', ')}` },
+            { type: 'text' as const, text: [`${r.times.length} frames: ${r.times.map((t) => t.toFixed(2)).join(', ')}`, ...uniformNotes(r.uniform)].join('\n') },
           ],
         };
       }),
