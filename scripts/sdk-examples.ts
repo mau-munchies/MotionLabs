@@ -3,7 +3,7 @@
 import {
   applyFinish, audioTrack, parseTime, timeline, bar, beat, beatPulse, comp, defineComponent, defineProcedural, ease, envelopeValues, expr, frameSize, fx, kf, layer,
   coversOnTop, defineBrand, icon, isCover, mask, mergeKeys, mesh, encodePng, motion, onBeats, path, project, scene, snapToBeat, style, svg, textAnim, transitions, v, type Asset,
-  EditError, closeGap, cutOnBeat, deleteLayer, freeId, nextClip, sequence, slipVideo, split, splitInScene, splitLayer, transition, variable, vref,
+  EditError, closeGap, formatTimelineQuery, timelineQuery, cutOnBeat, deleteLayer, freeId, nextClip, sequence, slipVideo, split, splitInScene, splitLayer, transition, variable, vref,
 } from '../src/sdk';
 
 const photo: Asset = { id: 'as_foto', originalName: 'foto.jpg', relativePath: 'assets/foto.jpg', type: 'image', hash: 'h', width: 1600, height: 1200 };
@@ -17,6 +17,12 @@ const H = 1920;
 const cuts = () => project({ name: 'edição', aspect: '9:16', assets: [clip], scenes: [scene('Edição', 6, [
   layer.video(clip, { id: 'a', width: W, duration: 3 }), layer.video(clip, { id: 'b', width: W, start: 3, duration: 3, trimIn: 5 }),
 ])] }).scenes[0];
+
+/** two scenes for timelineQuery: a title that fades in, then a logo */
+const cuts2 = () => project({ name: 'consulta', aspect: '9:16', scenes: [
+  scene('Abre', 2, [layer.text('Título', { id: 'titulo', x: 540, y: 960, keys: { opacity: [kf(0.2, 0), kf(0.8, 1)] } })]),
+  scene('Fim', 3, [layer.text('Logo', { id: 'logo', x: 540, y: 960, start: 1 })]),
+] });
 
 export const EXAMPLES: Record<string, () => unknown> = {
   // ---------- project, scenes, keyframes ----------
@@ -284,6 +290,8 @@ export const EXAMPLES: Record<string, () => unknown> = {
   'splitLayer': () => splitLayer(cuts().layers[0], 1.2).second, // layer seconds; keyframes, motion path and morphs are cut exactly
   'splitInScene': () => splitInScene(cuts(), 'a', 1.2), // scene seconds; the 2nd part goes right above the 1st, with a free id
   'deleteLayer': () => deleteLayer(cuts(), 'a', { ripple: true }), // b moves to 0 s and the scene gets 3 s shorter
+  'timelineQuery': () => timelineQuery(cuts2(), { from: 0.5, to: 1.5 }), // layers on screen, film time and scene-local time apart
+  'formatTimelineQuery': () => formatTimelineQuery(timelineQuery(cuts2(), { at: 1 }), { at: 1 }), // one line per layer, or "nada na tela nesse trecho"
   'closeGap': () => { const s = cuts(); s.layers[1].start = 4; return closeGap(s, 3.5); }, // gap 3–4 s closed
   'slipVideo': () => slipVideo(cuts().layers[1], -2, clip.duration), // same bar, trimIn 5 → 3
   'transition': () => transition(cuts(), 'a', 'b', { kind: 'dip', duration: 0.6, width: W, height: H }),

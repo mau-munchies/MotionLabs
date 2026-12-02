@@ -42,6 +42,8 @@ Tempos (--at, --delta, --duration, --times, --every): 2.4 · "f72" (frames) · "
       --wait [--timeout s]          espera chegar um pedido pendente (um agente de plantão roda isto em segundo plano)
       --done id1,id2 [--note texto]   marca como feito (o Studio mostra a nota)
   selection <pasta>              o que o humano tem selecionado agora no Studio (cena, tempo, camadas)
+  timeline <pasta>               o que está na tela: --at <t> ou --from <t> --to <t> (tempos do FILME) · --layer <id|nome>
+                                 cada linha traz o tempo do filme, a cena + deslocamento local, o que anima e scenes[i].layers[j]
   info <pasta>                   resumo: cenas, duração, assets (ids)
   assets <pasta> <arquivos...>   importa imagens/SVG/fontes/áudio/vídeo, LUTs .cube e modelos 3D (.glb, .obj+.mtl); imprime os ids
       --family <nome> --weight <n>   (fontes)
@@ -198,6 +200,8 @@ async function main() {
       params: { type: 'string' },
       layer: { type: 'string' },
       at: { type: 'string' },
+      from: { type: 'string' },
+      to: { type: 'string' },
       scene: { type: 'string' },
       x: { type: 'string' },
       y: { type: 'string' },
@@ -415,6 +419,18 @@ async function main() {
       );
       out(json, formatLint(issues, o.all), issues);
       if (issues.some((i) => i.severity === 'error')) process.exitCode = 1;
+      return;
+    }
+
+    case 'timeline': {
+      const dir = need(0, 'a pasta do projeto');
+      if (o.at === undefined && (o.from === undefined || o.to === undefined)) throw new UsageError('passe --at <t> ou --from <t> --to <t>');
+      const { timeArg } = await import('../src/node/timeArg');
+      const { formatTimelineQuery, timelineQuery } = await import('../src/model/timelineQuery');
+      const tp = readProject(dir);
+      const q = o.at !== undefined ? { at: timeArg(o.at, tp, '--at'), layer: o.layer } : { from: timeArg(o.from, tp, '--from'), to: timeArg(o.to, tp, '--to'), layer: o.layer };
+      const hits = timelineQuery(tp, q);
+      out(json, formatTimelineQuery(hits, q), hits);
       return;
     }
 

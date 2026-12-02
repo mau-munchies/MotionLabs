@@ -77,6 +77,7 @@ export type { DrawOptions, Geometry, GroupTransform, ItemKeys, StopsInput } from
 export { fx, mask, finalizeNamed } from './fx';
 export { EditError, closeGap, cutOnBeat, deleteLayer, freeId, nextClip, sequence, slipVideo, split, splitInScene, splitLayer, transition, type ClipTransition, type SequenceOptions, type TransitionOptions } from './edit';
 export type { MaskOptions, Named } from './fx';
+export { formatTimelineQuery, timelineQuery, type QueryHit, type TimelineQuery } from '../model/timelineQuery';
 
 export type {
   Project, Scene, Layer, Keyframe, Easing, TextAnimator, TextAnimPhase, Asset, AnimProp, Expression, MotionPath, MotionPoint, BlendMode,

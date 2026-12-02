@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['src/sdk/index.ts', 'src/sdk/vector.ts', 'src/sdk/fx.ts', 'src/sdk/procedural.ts', 'src/sdk/components.ts', 'src/sdk/audio.ts', 'src/sdk/edit.ts', 'src/sdk/style.ts', 'src/sdk/mesh.ts', 'src/styles/brand.ts', 'src/sdk/icons.ts'];
+const FILES = ['src/sdk/index.ts', 'src/sdk/vector.ts', 'src/sdk/fx.ts', 'src/sdk/procedural.ts', 'src/sdk/components.ts', 'src/sdk/audio.ts', 'src/sdk/edit.ts', 'src/model/timelineQuery.ts', 'src/sdk/style.ts', 'src/sdk/mesh.ts', 'src/styles/brand.ts', 'src/sdk/icons.ts'];
 
 export interface RefEntry {
   /** "layer.text", "scene", "v.ring" */
@@ -363,6 +363,7 @@ const GROUP_TITLES: Record<string, string> = {
   components: 'Componentes',
   audio: 'Áudio e batida',
   edit: 'Edição (cortes, sequências, transições)',
+  timelineQuery: 'Consulta da timeline (o que está na tela)',
   node: 'Node (`motionlabs/node`): arquivos, assets, render, Lottie e catálogo',
 };
 

@@ -50,6 +50,7 @@ import { refuse, refusalFromError } from './reply';
 import { createEnvelope } from './envelope';
 import { formatChanges } from '../src/model/projectDiff';
 import { didYouMean } from '../src/model/closest';
+import { formatTimelineQuery, timelineQuery } from '../src/model/timelineQuery';
 import { formatHistory, formatRounds, listHistory, listRounds, restoreHistory, undoRound } from '../src/node/history';
 import { formatRequests, formatSelection, markRequestsDone, readRequests, readSelection } from '../src/node/requests';
 import { applyBrand, createBrand, formatBrand, formatBrandList, listBrands, readBrand, updateBrand } from '../src/node/brand';
@@ -924,6 +925,33 @@ export function buildMcpServer(opts: { http?: { root: string } } = {}) {
             { type: 'image' as const, data: r.sheet.toString('base64'), mimeType: 'image/png' },
           ],
         };
+      }),
+  );
+
+  server.registerTool(
+    'timeline_query',
+    {
+      title: 'O que está na tela',
+      description:
+        'Quais camadas estão na tela em um instante (at) ou entre dois (from e to), cena por cena, de trás para a frente. Cada linha traz o tempo do FILME ' +
+        '(entra–sai), a cena e o deslocamento LOCAL dentro dela ("cena 2 "Abre" +0.200"), as props que estão animando na janela e o caminho ' +
+        '(scenes[i].layers[j]). Com layer (id ou nome), só aquela camada em todas as cenas. Use antes de editar para não confundir tempo do filme com tempo da cena.',
+      inputSchema: {
+        dir: z.string(),
+        at: TimeSpec.optional().describe(`um instante do filme — ${TIME_HELP}`),
+        from: TimeSpec.optional().describe(`início da janela, em segundos do filme (use com to) — ${TIME_HELP}`),
+        to: TimeSpec.optional().describe(`fim da janela, em segundos do filme (use com from) — ${TIME_HELP}`),
+        layer: z.string().optional().describe('id ou nome de uma camada: só ela, em todas as cenas'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) =>
+      guard(() => {
+        const hasWindow = a.from !== undefined && a.to !== undefined;
+        if (a.at === undefined && !hasWindow) return refuse('invalid', 'faltou o instante: passe at, ou from e to', 'passe at ou from e to');
+        const tp = readProject(a.dir);
+        const q = a.at !== undefined ? { at: timeArg(a.at, tp, 'at'), layer: a.layer } : { from: timeArg(a.from, tp, 'from'), to: timeArg(a.to, tp, 'to'), layer: a.layer };
+        return text(formatTimelineQuery(timelineQuery(tp, q), q));
       }),
   );
 

@@ -21,6 +21,7 @@ Keyframes ficam na camada e o tempo é relativo ao início dela; a cena define o
 - **Componentes**: [`defineComponent`](#definecomponent)
 - **Áudio e batida**: [`beat`](#beat) · [`bar`](#bar) · [`snapToBeat`](#snaptobeat) · [`onBeats`](#onbeats) · [`beatPulse`](#beatpulse) · [`audioTrack`](#audiotrack) · [`envelopeValues`](#envelopevalues)
 - **Edição (cortes, sequências, transições)**: [`splitLayer`](#splitlayer) · [`freeId`](#freeid) · [`splitInScene`](#splitinscene) · [`deleteLayer`](#deletelayer) · [`closeGap`](#closegap) · [`slipVideo`](#slipvideo) · [`transition`](#transition) · [`cutOnBeat`](#cutonbeat) · [`split`](#split) · [`sequence`](#sequence) · [`nextClip`](#nextclip) · [`EditError`](#editerror)
+- **Consulta da timeline (o que está na tela)**: [`timelineQuery`](#timelinequery) · [`formatTimelineQuery`](#formattimelinequery)
 - **style**: [`style`](#style) · [`applyFinish`](#applyfinish)
 - **mesh**: [`encodePng`](#encodepng) · [`mesh`](#mesh)
 - **brand**: [`defineBrand`](#definebrand)
@@ -1416,6 +1417,26 @@ Thrown by the edit operations with a message for the agent/user (cut outside the
 try { splitLayer(cuts().layers[0], 9); } catch (e) { return e instanceof EditError; }
 ```
 
+## Consulta da timeline (o que está na tela)
+
+### timelineQuery
+What is on screen at `at`, or anywhere between `from` and `to` (seconds of the film): one hit per visible layer, scene by scene, back to front, with film time (`filmStart`/`filmEnd`) and scene-local time (`localStart`) apart, and the props whose keyframes cross the window (`animating`, in film seconds). `layer` (id or name) keeps only that layer; an unknown one throws with a "você quis dizer" suggestion. Times rounded to 3 places.
+```ts
+timelineQuery(project: Project, q: TimelineQuery): QueryHit[]
+```
+```ts
+timelineQuery(cuts2(), { from: 0.5, to: 1.5 }) // layers on screen, film time and scene-local time apart
+```
+
+### formatTimelineQuery
+The hits as text, one line per layer (`1.200–3.000 s (cena 2 "Abre" +0.200) "Título" text · animando x 1.2–1.8 · scenes[1].layers[3]`), or `nada na tela nesse trecho`.
+```ts
+formatTimelineQuery(hits: QueryHit[], _q?: TimelineQuery): string
+```
+```ts
+formatTimelineQuery(timelineQuery(cuts2(), { at: 1 }), { at: 1 }) // one line per layer, or "nada na tela nesse trecho"
+```
+
 ## style
 
 ### style
@@ -2600,6 +2621,30 @@ Inclui também tudo de [`OnBeatsOptions`](#onbeatsoptions).
 | `color?` | `string` | dip color |
 | `width?` | `number` | frame size (dip / whip) |
 | `height?` | `number` |  |
+
+### QueryHit
+
+| opção | tipo | descrição |
+|---|---|---|
+| `scene` | `number` |  |
+| `sceneName` | `string` |  |
+| `layerId` | `string` |  |
+| `layerName` | `string` |  |
+| `type` | `string` |  |
+| `filmStart` | `number` | segundos do filme em que a camada entra e sai (cortada pelo fim da cena) |
+| `filmEnd` | `number` |  |
+| `localStart` | `number` | segundos dentro da cena em que a camada entra |
+| `animating` | `{ prop: string` | props com keyframes cujo intervalo [primeiro, último] cruza a janela pedida, em segundos do filme |
+| `path` | `string` |  |
+
+### TimelineQuery
+
+| opção | tipo | descrição |
+|---|---|---|
+| `at?` | `number` |  |
+| `from?` | `number` |  |
+| `to?` | `number` |  |
+| `layer?` | `string` |  |
 
 ### StyleTextOptions
 Options of the kit's text helpers: every layer.text option, plus the letter case.
