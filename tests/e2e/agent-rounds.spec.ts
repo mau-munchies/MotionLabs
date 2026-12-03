@@ -111,6 +111,26 @@ test('linha nova no feed sobe com cascata; as que já estavam ali não animam', 
   expect(names.filter((n) => !n.enter).every((n) => n.name === 'none')).toBe(true);
 });
 
+test('linhas que chegaram com a aba Agente fechada não animam ao reabrir a aba', async ({ page }) => {
+  seedRound();
+  await openAgentTab(page, dir);
+  const rows = page.getByTestId('agent-change');
+  await expect(rows).toHaveCount(2);
+  await page.getByTestId('left-tab-structure').click();
+  await expect(page.getByTestId('agent-rounds-list')).toHaveCount(0);
+  appendActivity(dir, ev('write', 'start', 3_000, 'c3'));
+  const id = snapshotBeforeWrite(dir, 'project_write', Date.now() - 2_000, 'agente')!;
+  const p = structuredClone(readProject(dir));
+  p.scenes[0].layers.find((l) => l.id !== 'r1' && l.id !== 't1')!.opacity = 0.5;
+  writeProject(dir, p);
+  annotateEntry(dir, id);
+  appendActivity(dir, ev('write', 'end', 1_000, 'c3'));
+  await page.waitForTimeout(1_500); // the watch has seen the change while the tab was closed
+  await page.getByTestId('left-tab-agent').click();
+  await expect(rows).toHaveCount(3, { timeout: 6_000 });
+  expect(await rows.evaluateAll((els) => els.map((el) => el.classList.contains('enter')))).toEqual([false, false, false]);
+});
+
 test('desfazer uma mudança: só aquela camada volta; vira um passo do Ctrl+Z; ponto humano', async ({ page }) => {
   seedRound();
   await openAgentTab(page, dir);

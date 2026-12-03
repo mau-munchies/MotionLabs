@@ -244,7 +244,10 @@ export function AgentRounds() {
   const [preview, setPreview] = useState<{ change: SessionChange; anchor: HTMLElement } | null>(null);
   const ready = dir !== null && dir === savedDir;
   const list = ready ? sessions : [];
-  const arrivals = useArrivals(dir, ready, list.flatMap((s) => s.changes.map((c) => changeKey(s, c))));
+  // the store outlives the tab: the list it holds when the tab opens can be stale (rows came while the tab was closed), so the
+  // baseline of the arrivals is the first list loaded after this mount (useRoundsFeed reloads on mount)
+  const atMount = useRef(sessions);
+  const arrivals = useArrivals(dir, ready && sessions !== atMount.current, list.flatMap((s) => s.changes.map((c) => changeKey(s, c))));
   return (
     <div className="ar-list" data-testid="agent-rounds-list">
       <div className="ar-group">Rodadas</div>
