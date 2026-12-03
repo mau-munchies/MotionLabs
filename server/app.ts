@@ -21,6 +21,7 @@ import { PREVIEW_DIR } from '../src/catalog/preview';
 import { buildInfo } from './buildInfo';
 import { registerAgentRoutes } from './agent';
 import { registerWatch } from './watch';
+import { crossSiteGuard } from './csrf';
 import {
   copyAssets,
   exportsDir,
@@ -69,6 +70,8 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
     if (['127.0.0.1', 'localhost', '[::1]'].some((h) => host === `${h}:${port}`)) return next();
     res.status(403).type('text/plain').send('Host não permitido');
   });
+  // CSRF: POST/PUT/DELETE de outro site (Sec-Fetch-Site cross-site, ou Origin que não é o Studio) não chega às rotas
+  app.use('/api', crossSiteGuard(opts.baseUrl));
   const raw = express.raw({ type: '*/*', limit: UPLOAD_LIMIT });
   app.use('/api', express.json({ limit: '100mb' }));
 
