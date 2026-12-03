@@ -3,6 +3,7 @@
    painted. Contrasts measured in docs/STUDIO-FASE1-PROPOSTA.md (text ≥ 4.5:1, icons and marks ≥ 3:1, both themes). */
 :root { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+.scheme-dark { color-scheme: dark; }
 :root {
   /* surfaces: app shell → cards → fields → menus/popovers; the stage behind the frame */
   --shell: light-dark(#F2F2F5, #111114);
@@ -55,9 +56,11 @@
   --protect-mid-ink: #B8C0D4;
   --preview-bg: #0B0F19;
   /* shadows: floating chrome gets a 1px ring that defines its edge */
-  --shadow-card: 0 1px 2px light-dark(rgb(28 27 34 / .05), rgb(0 0 0 / .4));
-  --shadow: 0 16px 45px light-dark(rgb(37 32 57 / .07), rgb(0 0 0 / .33)), 0 2px 6px light-dark(rgb(37 32 57 / .04), rgb(0 0 0 / .2));
-  --shadow-pop: 0 14px 36px light-dark(rgb(28 27 34 / .14), rgb(0 0 0 / .55)), 0 0 0 1px light-dark(rgb(28 27 34 / .07), rgb(255 255 255 / .06));
+  --shadow-card: 0 1px 2px light-dark(rgb(28 27 34/.06), rgb(0 0 0/.4)), 0 10px 30px light-dark(rgb(28 27 34/.06), rgb(0 0 0/.28));
+  --shadow:0 16px 45px light-dark(rgb(37 32 57 / .07), rgb(0 0 0 / .33)), 0 2px 6px light-dark(rgb(37 32 57 / .04), rgb(0 0 0 / .2));
+  --shadow-pop: 0 0 0 1px light-dark(rgb(28 27 34/.07), rgb(255 255 255/.1)), 0 2px 4px light-dark(rgb(28 27 34/.06), rgb(0 0 0/.2)), 0 12px 32px -6px light-dark(rgb(28 27 34/.18), rgb(0 0 0/.8));
+  --shadow-stage: 0 20px 60px light-dark(rgb(12 12 15/.25), rgb(0 0 0/.5));
+  --shadow-drag: 0 8px 24px light-dark(rgb(28 27 34 / .16), rgb(0 0 0 / .4));
   --shadow-modal: 0 30px 100px light-dark(rgb(28 27 34 / .2), rgb(0 0 0 / .6));
   --shadow-primary: 0 2px 3px rgb(78 50 139 / .09);
   --scrim: light-dark(rgb(16 16 24 / .4), rgb(0 0 0 / .55));
@@ -71,7 +74,32 @@
   --grid-line: color-mix(in oklab, var(--accent) 26%, transparent);
   --safe-ui: color-mix(in oklab, var(--marker) 22%, transparent);
 
-  --names-w: 240px;
+  /* the skin of v1.5 (spec §2): geometry, then movement. No new color: only mixes and aliases of the tokens above */
+  --r-panel: 20px; --r-ctl: 8px; --r-pop: 10px; --r-strip: 14px; --r-pill: 999px;
+  --hdr-h: 44px; --surface-pt: 14px; --surface-px: 22px; --panel-gap: 14px; --rail-w: 44px; --stage-pad: 14px;
+  --left-w: clamp(280px, 34vw, 400px); --right-w: clamp(264px, 20vw, 320px);
+  --tl-bar-h: 40px; --tl-ruler-h: 24px; --tl-row-h: 48px; --tl-lane-h: 28px; --names-w: 232px; --tl-inset: 3px; --tl-band-h: 16px; --tl-clip-r: 8px;
+  --ctl: 28px;
+  --dur-tip: 100ms; --dur-press: 120ms; --dur-hover: 150ms; --dur-open: 120ms; --dur-close: 90ms; --dur-expand: 160ms;
+  --dur-pop: 140ms; --dur-dialog: 200ms; --dur-dialog-out: 140ms; --dur-toast: 160ms; --dur-grid: 160ms; --dur-fold: 200ms;
+  --dur-zoom: 220ms; --dur-clip: 60ms; --dur-bar: 200ms; --dur-rise: 200ms; --dur-glide: 900ms; --dur-leave: 700ms; --stagger: 40ms;
+  --ease-out: cubic-bezier(.22,1,.36,1); --ease-expo: cubic-bezier(.23,1,.32,1); --ease-drawer: cubic-bezier(.32,.72,0,1);
+  --ease-io: cubic-bezier(.4,0,.2,1); --ease-in: cubic-bezier(.4,0,1,1); --ease-cubic: cubic-bezier(.33,1,.68,1);
+  /* roles: what is selected is violet, the playhead is the text color; clips and timeline lines are washes of the text */
+  --selection: var(--accent);
+  --playhead: var(--text);
+  --clip-bg: color-mix(in oklab, var(--text) 7%, var(--surface));
+  --clip-band: color-mix(in oklab, var(--text) 13%, var(--surface));
+  --row-line: color-mix(in oklab, var(--text) 6%, transparent);
+  --tick: color-mix(in oklab, var(--text) 10%, transparent);
+}
+/* reduced motion: every duration is 0 (motion.ts reads the same tokens, so JS animations jump to their end too) */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-tip: 0ms; --dur-press: 0ms; --dur-hover: 0ms; --dur-open: 0ms; --dur-close: 0ms; --dur-expand: 0ms;
+    --dur-pop: 0ms; --dur-dialog: 0ms; --dur-dialog-out: 0ms; --dur-toast: 0ms; --dur-grid: 0ms; --dur-fold: 0ms;
+    --dur-zoom: 0ms; --dur-clip: 0ms; --dur-bar: 0ms; --dur-rise: 0ms; --dur-glide: 0ms; --dur-leave: 0ms; --stagger: 0ms;
+  }
 }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 html, body, #root { height: 100%; margin: 0; }
@@ -355,7 +383,7 @@ code { user-select: text; overflow-wrap: anywhere; }
 .timecode .muted { margin-left: 6px; font-weight: 400; font-size: 9px; }
 .playback .status { margin-left: auto; color: var(--muted); font-size: 10px; max-width: 32%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Timeline geometry is shared with Timeline.tsx (240px labels, 26px ruler). */
+/* Timeline geometry is shared with Timeline.tsx (--names-w labels, 26px ruler). */
 .timeline { display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--border); min-height: 0; position: relative; }
 .tl-resizer { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: row-resize; z-index: 5; touch-action: none; }
 .tl-resizer::after { content: ''; position: absolute; left: 50%; top: 3px; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px; background: var(--border); transition: background .15s; }

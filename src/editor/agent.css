@@ -12,9 +12,9 @@
 @media (max-width: 760px) { .timeline-lock > span { display: none; } }
 
 /* Cursor do agente no palco e pinos dos pedidos por estado (v1.5 plano A). */
-.agent-cursor { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; will-change: transform; transition: transform 900ms var(--ease, cubic-bezier(.22, 1, .36, 1)); }
-.agent-cursor svg { display: block; fill: var(--accent); stroke: #fff; stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .45)); }
-.agent-cursor-label { position: absolute; left: 14px; top: 17px; white-space: nowrap; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; line-height: 1.4; box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+.agent-cursor { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; will-change: transform; transition: transform var(--dur-glide) var(--ease-out); }
+.agent-cursor svg { display: block; fill: var(--accent); stroke: var(--over-light); stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 1px 2px color-mix(in oklab, var(--over-dark) 45%, transparent)); }
+.agent-cursor-label { position: absolute; left: 14px; top: 17px; white-space: nowrap; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--over-light); font-size: 11px; font-weight: 600; line-height: 1.4; box-shadow: 0 1px 4px color-mix(in oklab, var(--over-dark) 35%, transparent); }
 @media (prefers-reduced-motion: reduce) { .agent-cursor { transition: none; } }
 
 /* contorno (pendente) · cheio e pulsando (em andamento) · verde com ✓ (feito) · vermelho com × (recusado) */
@@ -23,7 +23,7 @@
 .annot .pin-done .a-shape.sent { stroke: var(--ok); stroke-dasharray: none; fill: color-mix(in oklab, var(--ok) 18%, transparent); }
 .annot .pin-no .a-shape.sent { stroke: var(--danger); stroke-dasharray: none; fill: color-mix(in oklab, var(--danger) 14%, transparent); }
 .annot .pin-badge circle { stroke: var(--on-annot); stroke-width: 1.5; }
-.annot .pin-badge text { fill: #fff; font-size: 12px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }
+.annot .pin-badge text { fill: var(--over-light); font-size: 12px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }
 .annot .pin-done .pin-badge circle { fill: var(--ok); }
 .annot .pin-no .pin-badge circle { fill: var(--danger); }
 @keyframes pin-pulse { from { opacity: .5; } to { opacity: 1; } }
@@ -37,7 +37,7 @@
 .agent-status small { display: block; font-weight: 450; color: var(--text-2); }
 .agent-status .agent-dot, .agent-status .pulse, .ar-live { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .agent-status .agent-dot { background: var(--off); }
-.agent-status .pulse, .ar-live { background: var(--accent); animation: agent-pulse 1.4s var(--ease, cubic-bezier(.22, 1, .36, 1)) infinite; }
+.agent-status .pulse, .ar-live { background: var(--accent); animation: agent-pulse 1.4s var(--ease-out) infinite; }
 @keyframes agent-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
 @media (prefers-reduced-motion: reduce) { .agent-status .pulse, .ar-live { animation: none; } }
 .agent-group > summary { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px; cursor: pointer; font-size: 11px; font-weight: 600; color: var(--muted); list-style: none; }
@@ -56,7 +56,7 @@
 .ar-list { display: flex; flex-direction: column; gap: 6px; }
 .ar-group { padding: 8px 4px 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .ar-empty { margin: 0; padding: 2px 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
-.ar-session { border: 1px solid var(--border); border-radius: var(--r-md, 8px); padding-bottom: 4px; }
+.ar-session { border: 1px solid var(--border); border-radius: var(--r-ctl); padding-bottom: 4px; }
 .ar-head { display: flex; align-items: center; gap: 5px; padding: 6px 4px 4px 10px; font-size: 12px; font-weight: 600; line-height: 1.2; min-height: 28px; }
 .ar-title, .ar-head > [data-testid="agent-session-readonly"] { flex: none; white-space: nowrap; }
 .ar-muted { min-width: 0; font-weight: 450; font-size: 10.5px; letter-spacing: -.01em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -66,7 +66,7 @@
 .ar-changes { list-style: none; margin: 2px 0 0; padding: 0; }
 .ar-change { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; font-size: 12px; color: var(--text-2); }
 .ar-change:hover, .ar-change:focus-within { background: var(--hover); }
-.ar-n { font: 600 10px/1 var(--mono, monospace); color: var(--muted); }
+.ar-n { font: 600 10px/1 monospace; color: var(--muted); }
 .ar-what { min-width: 0; display: flex; flex-direction: column; }
 .ar-what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ar-what small { font-size: 10px; color: var(--muted); }
@@ -77,5 +77,5 @@
 .ar-change.undone .ar-acts { opacity: 1; }
 .ar-wentback { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--warn); border-left: 2px solid var(--warn); }
 .ar-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-.ar-preview { position: fixed; z-index: 1100; display: flex; flex-direction: column; gap: 4px; padding: 6px; width: max-content; max-width: 172px; background: var(--raised); border-radius: var(--r-md, 8px); box-shadow: var(--shadow-pop); font-size: 10px; color: var(--muted); pointer-events: none; }
+.ar-preview { position: fixed; z-index: 1100; display: flex; flex-direction: column; gap: 4px; padding: 6px; width: max-content; max-width: 172px; background: var(--raised); border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); font-size: 10px; color: var(--muted); pointer-events: none; }
 .ar-preview canvas { display: block; border-radius: 3px; max-width: 160px; height: auto; }

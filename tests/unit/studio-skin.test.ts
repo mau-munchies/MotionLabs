@@ -1,0 +1,96 @@
+// The skin of Studio v1.5: geometry, shadow and motion tokens (spec §2) and the motion helpers in src/editor/motion.ts.
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { EASE, cubicBezier, geometricLerp, parseDur, tween } from '../../src/editor/motion';
+
+const css = fs.readFileSync(path.resolve('src/editor/styles.css'), 'utf8');
+const block = css.slice(0, css.indexOf('\n* {'));
+const REDUCED = /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{([^}]*)\}\s*\}/;
+const reduced = block.match(REDUCED);
+/** the token block without the reduced-motion override */
+const root = block.replace(REDUCED, '');
+
+/** [name, value] of every custom property declared in a piece of CSS (comments dropped, whitespace collapsed) */
+function declarations(text: string): [string, string][] {
+  const plain = text.replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...plain.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].replace(/\s+/g, ' ').trim()]);
+}
+const tokenNames = () => declarations(root).map(([n]) => n);
+const tokenValue = (name: string) => declarations(root).find(([n]) => n === name)?.[1];
+const reducedRootDecls = () => Object.fromEntries(declarations(reduced?.[1] ?? ''));
+
+// spec §2, copied literally
+const SPEC_BLOCK = `
+--r-panel: 20px; --r-ctl: 8px; --r-pop: 10px; --r-strip: 14px; --r-pill: 999px;
+--hdr-h: 44px; --surface-pt: 14px; --surface-px: 22px; --panel-gap: 14px; --rail-w: 44px; --stage-pad: 14px;
+--left-w: clamp(280px, 34vw, 400px); --right-w: clamp(264px, 20vw, 320px);
+--tl-bar-h: 40px; --tl-ruler-h: 24px; --tl-row-h: 48px; --tl-lane-h: 28px; --names-w: 232px; --tl-inset: 3px; --tl-band-h: 16px; --tl-clip-r: 8px;
+--dur-tip: 100ms; --dur-press: 120ms; --dur-hover: 150ms; --dur-open: 120ms; --dur-close: 90ms; --dur-expand: 160ms;
+--dur-pop: 140ms; --dur-dialog: 200ms; --dur-dialog-out: 140ms; --dur-toast: 160ms; --dur-grid: 160ms; --dur-fold: 200ms;
+--dur-zoom: 220ms; --dur-clip: 60ms; --dur-bar: 200ms; --dur-rise: 200ms; --dur-glide: 900ms; --dur-leave: 700ms; --stagger: 40ms;
+--ease-out: cubic-bezier(.22,1,.36,1); --ease-expo: cubic-bezier(.23,1,.32,1); --ease-drawer: cubic-bezier(.32,.72,0,1);
+--ease-io: cubic-bezier(.4,0,.2,1); --ease-in: cubic-bezier(.4,0,1,1); --ease-cubic: cubic-bezier(.33,1,.68,1);
+/* sombras (substituem as atuais) */
+--shadow-card: 0 1px 2px light-dark(rgb(28 27 34/.06), rgb(0 0 0/.4)), 0 10px 30px light-dark(rgb(28 27 34/.06), rgb(0 0 0/.28));
+--shadow-pop: 0 0 0 1px light-dark(rgb(28 27 34/.07), rgb(255 255 255/.1)), 0 2px 4px light-dark(rgb(28 27 34/.06), rgb(0 0 0/.2)), 0 12px 32px -6px light-dark(rgb(28 27 34/.18), rgb(0 0 0/.8));
+--shadow-stage: 0 20px 60px light-dark(rgb(12 12 15/.25), rgb(0 0 0/.5));
+`;
+
+describe('tokens da pele', () => {
+  it('cada declaração do spec §2 está no bloco de tokens, com o valor exato', () => {
+    const spec = declarations(SPEC_BLOCK);
+    expect(spec.length).toBeGreaterThan(40);
+    for (const [name, value] of spec) expect(tokenValue(name), name).toBe(value);
+  });
+  it('cada token do spec §2 é declarado uma única vez (um valor antigo não fica por baixo)', () => {
+    const names = tokenNames();
+    for (const [name] of declarations(SPEC_BLOCK)) expect(names.filter((n) => n === name), name).toHaveLength(1);
+  });
+  it('aliases e misturas sem cor nova', () => {
+    expect(tokenValue('--ctl')).toBe('28px');
+    expect(tokenValue('--selection')).toBe('var(--accent)');
+    expect(tokenValue('--playhead')).toBe('var(--text)');
+    expect(tokenValue('--clip-bg')).toBe('color-mix(in oklab, var(--text) 7%, var(--surface))');
+    expect(tokenValue('--clip-band')).toBe('color-mix(in oklab, var(--text) 13%, var(--surface))');
+    expect(tokenValue('--row-line')).toBe('color-mix(in oklab, var(--text) 6%, transparent)');
+    expect(tokenValue('--tick')).toBe('color-mix(in oklab, var(--text) 10%, transparent)');
+    expect(tokenValue('--shadow-drag')).toBe('0 8px 24px light-dark(rgb(28 27 34 / .16), rgb(0 0 0 / .4))');
+    for (const [name] of declarations(SPEC_BLOCK)) if (!name.startsWith('--shadow')) expect(tokenValue(name)).not.toMatch(/#|rgb|hsl/);
+  });
+  it('a pele escura de um trecho só troca color-scheme', () => {
+    expect(css).toContain('.scheme-dark { color-scheme: dark; }');
+  });
+  it('reduced motion zera todo --dur-* e o --stagger', () => {
+    const durs = tokenNames().filter((n) => n.startsWith('--dur-') || n === '--stagger');
+    expect(durs.length).toBe(19);
+    expect(reducedRootDecls()).toEqual(Object.fromEntries(durs.map((n) => [n, '0ms'])));
+  });
+});
+
+describe('motion.ts', () => {
+  it('parseDur', () => {
+    expect(parseDur('160ms')).toBe(160);
+    expect(parseDur('0.2s')).toBe(200);
+    expect(parseDur('x')).toBe(0);
+  });
+  it('curvas', () => {
+    expect(cubicBezier(0, 0, 1, 1)(0.3)).toBeCloseTo(0.3, 3);
+    for (const e of Object.values(EASE)) {
+      expect(e(0)).toBeCloseTo(0, 5);
+      expect(e(1)).toBeCloseTo(1, 5);
+    }
+    expect(EASE.out(0.5)).toBeGreaterThan(0.8);
+  });
+  it('geometricLerp', () => {
+    expect(geometricLerp(80, 320, 0.5)).toBeCloseTo(160, 6);
+    expect(geometricLerp(80, 320, 1)).toBe(320);
+  });
+  it('tween com 0 ms termina na hora, sem rAF', () => {
+    const seen: number[] = [];
+    let done = 0;
+    tween({ from: 1, to: 5, ms: 0, ease: EASE.out, onFrame: (v) => seen.push(v), onDone: () => done++ });
+    expect(seen).toEqual([5]);
+    expect(done).toBe(1);
+  });
+});

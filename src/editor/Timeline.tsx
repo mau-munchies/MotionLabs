@@ -95,7 +95,7 @@ function animatedPaths(l: Layer): { path: string; keyed: boolean; expr: boolean 
   return all.map((path) => ({ path, keyed: keyed.includes(path), expr: expr.includes(path) }));
 }
 
-const labelWidth = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--names-w')) || 240;
+const labelWidth = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--names-w')) || 232;
 
 type DragKind =
   | { kind: 'scrub' }

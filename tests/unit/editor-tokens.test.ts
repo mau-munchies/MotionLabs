@@ -10,6 +10,8 @@ const css = fs.readFileSync(path.join(DIR, 'styles.css'), 'utf8');
 const split = css.indexOf('\n* {');
 const block = css.slice(0, split);
 const rules = css.slice(split);
+/** every stylesheet of the editor (styles.css, agent.css, ...): the same rules hold for all of them */
+const sheets = fs.readdirSync(DIR, { recursive: true }).map(String).filter((f) => f.endsWith('.css'));
 const sources = fs.readdirSync(DIR, { recursive: true }).map(String).filter((f) => /\.(ts|tsx)$/.test(f) && f !== 'contentDefaults.ts');
 const COLOR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(\s*\d/g;
 /** custom properties the TSX sets at runtime (style objects), not in the token block */
@@ -32,9 +34,17 @@ const ratio = (a: string, b: string) => {
 };
 
 describe('editor tokens', () => {
-  it('no color outside the token block of styles.css', () => {
-    const lines = rules.split('\n').map((l, i) => [i + 1 + block.split('\n').length - 1, l] as const).filter(([, l]) => COLOR.test(l) && (COLOR.lastIndex = 0, true));
-    expect(lines.map(([n, l]) => `styles.css:${n} ${l.trim().slice(0, 120)}`)).toEqual([]);
+  it('no color outside the token block of styles.css (and none at all in the other stylesheets)', () => {
+    const found: string[] = [];
+    for (const f of sheets) {
+      // in styles.css only the rules after the token block count; the first of them is on the line the block ends at
+      const [text, first] = f === 'styles.css' ? [rules, block.split('\n').length] : [fs.readFileSync(path.join(DIR, f), 'utf8'), 1];
+      text.split('\n').forEach((l, i) => {
+        COLOR.lastIndex = 0;
+        if (COLOR.test(l)) found.push(`${f}:${i + first} ${l.trim().slice(0, 120)}`);
+      });
+    }
+    expect(found).toEqual([]);
   });
 
   it('no color written in the editor code (content colors go in contentDefaults.ts)', () => {
@@ -50,12 +60,13 @@ describe('editor tokens', () => {
   });
 
   it('every var(--x) used by the editor is defined (a typo would paint nothing, or its fallback)', () => {
-    const defined = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+    const read = (f: string) => fs.readFileSync(path.join(DIR, f), 'utf8');
+    const defined = new Set(sheets.flatMap((f) => [...read(f).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1])));
     const used = new Set<string>();
-    for (const f of ['styles.css', ...sources]) for (const m of fs.readFileSync(path.join(DIR, f), 'utf8').matchAll(/var\((--[\w-]+)/g)) used.add(m[1]);
+    for (const f of [...sheets, ...sources]) for (const m of read(f).matchAll(/var\((--[\w-]+)/g)) used.add(m[1]);
     expect([...used].filter((v) => !defined.has(v) && !RUNTIME.includes(v))).toEqual([]);
     // and no fallback hiding a missing token (only the runtime ones may fall back, before the TSX sets them)
-    const fallbacks = [...css.matchAll(/var\((--[\w-]+),/g)].map((m) => m[1]).filter((v) => !RUNTIME.includes(v));
+    const fallbacks = sheets.flatMap((f) => [...read(f).matchAll(/var\((--[\w-]+),/g)].map((m) => `${f} ${m[1]}`)).filter((v) => !RUNTIME.includes(v.split(' ')[1]));
     expect(fallbacks).toEqual([]);
   });
 
