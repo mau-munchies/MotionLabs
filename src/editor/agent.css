@@ -45,7 +45,7 @@
 @media (prefers-reduced-motion: reduce) { .agent-status .pulse::after, .ar-live::after { animation: none; } }
 .agent-group > summary { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px; cursor: pointer; font-size: 11px; font-weight: 600; color: var(--muted); list-style: none; }
 .agent-group > summary::-webkit-details-marker { display: none; }
-.agent-group > summary::before { content: '▸'; margin-right: 6px; font-size: 9px; transition: transform .15s; }
+.agent-group > summary::before { content: '▸'; margin-right: 6px; font-size: 9px; transition: transform var(--dur-hover) var(--ease-out); }
 .agent-group[open] > summary::before { transform: rotate(90deg); }
 .agent-group > summary > .count-badge { margin-left: auto; }
 .agent-tab .req-item.sent { grid-template-columns: 68px 1fr; }

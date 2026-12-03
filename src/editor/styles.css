@@ -526,7 +526,7 @@ html.resizing .main { transition: none; }
 .scene-block .edge:hover { background: var(--accent-line); }
 /* the clip (spec §5): a 16 px name band over a body (the words of a text, thumbnails, the waveform), a 2 px ring when selected */
 .layer-bar { position: absolute; top: var(--tl-inset); bottom: var(--tl-inset); border-radius: var(--tl-clip-r); background: var(--clip-bg); color: var(--text); cursor: grab; transition: background-color var(--dur-clip) ease-out, box-shadow var(--dur-bar) var(--ease-out); }
-.layer-bar::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--text); opacity: 0; pointer-events: none; z-index: 3; transition: opacity var(--dur-clip) ease-out; }
+.layer-bar::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--text); opacity: 0; pointer-events: none; z-index: 3; transition: opacity var(--dur-clip) var(--ease-out); }
 .layer-bar:hover::after { opacity: .06; }
 .layer-bar.selected::after { opacity: 1; background: transparent; box-shadow: inset 0 0 0 2px var(--selection), inset 0 0 0 3px var(--surface); }
 .layer-bar.hidden-layer { opacity: .4; }

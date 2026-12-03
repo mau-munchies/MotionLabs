@@ -216,7 +216,7 @@ describe('micro-movimento (D7)', () => {
   const MOTION: [selector: string, mustContain: string][] = [
     ['button', 'var(--dur-hover)'], ['button:active:not(:disabled)', 'scale(.96)'], ['.sel-box', 'opacity var(--dur-open) var(--ease-out)'],
     ['.strip', 'rise-in var(--dur-bar) var(--ease-expo)'], ['.strip > *', 'calc(var(--i) * var(--stagger))'],
-    ['.layer-bar::after', 'opacity var(--dur-clip)'], ['.layer-bar .edge::before', 'opacity var(--dur-open)'],
+    ['.layer-bar::after', 'opacity var(--dur-clip) var(--ease-out)'], ['.agent-group > summary::before', 'transform var(--dur-hover) var(--ease-out)'], ['.layer-bar .edge::before', 'opacity var(--dur-open)'],
     ['.clip-hoverbar', 'var(--dur-close) var(--ease-in)'], ['.layer-bar:hover > .clip-hoverbar', 'var(--dur-bar) var(--ease-expo)'],
     ['.tl-gap .plus', 'scale(.6)'], ['.seam-badge .ui-icon-button:hover:not(:disabled)', 'scale(1.12)'],
     ['.pbar .scrub .track', 'transform var(--dur-hover)'], ['.crumb .comp-crumb', 'crumb-in 180ms var(--ease-drawer)'],
@@ -243,7 +243,10 @@ describe('micro-movimento (D7)', () => {
     for (const sel of ['.ar-live::after', '.agent-status .pulse::after', '.ar-phase[data-open="true"] .ar-phase-label', '.layer-bar.arriving', '.layer-bar.arriving::before', '.annot .pin-work .a-shape.sent']) expect(stillWhenReduced(sel), sel).toBe(true);
   });
   it('nada no CSS anima a agulha nem o quadro durante a reprodução', () => {
-    for (const sel of ['.playhead', '.playhead-seg', '.stage', '.pbar .scrub .played']) expect(ruleBody(sel), sel).not.toMatch(/transition|animation/);
+    for (const sel of ['.playhead', '.playhead-seg', '.stage', '.pbar .scrub .played']) {
+      expect(ruleBody(sel), `${sel} existe`).not.toBe('');
+      expect(ruleBody(sel), sel).not.toMatch(/transition|animation/);
+    }
   });
 });
 
