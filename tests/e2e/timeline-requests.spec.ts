@@ -100,3 +100,58 @@ test('vão: abrir o "+" de um vão fecha o popover do outro (só um aberto)', as
   await expect(page.getByTestId('gap-before-box')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByTestId('gap-after-box')).toHaveAttribute('aria-expanded', 'true');
 });
+
+test('trecho: Esc no meio do arraste não deixa faixa fantasma ao voltar à ferramenta', async ({ page, request }) => {
+  await openSaved(page, request, 'trecho-esc-e2e');
+  await page.keyboard.press('d');
+  const bar = (await page.getByTestId('layer-bar-box').boundingBox())!;
+  const ruler = (await page.getByTestId('ruler').boundingBox())!;
+  const xAt = (t: number) => bar.x + (bar.width * t) / 4;
+  await page.mouse.move(xAt(1), ruler.y + ruler.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(xAt(2), ruler.y + ruler.height / 2, { steps: 4 });
+  await expect(page.getByTestId('range-live')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('tool-select')).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.up();
+  await page.keyboard.press('d');
+  await expect(page.getByTestId('tool-range')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('range-ruler')).toBeVisible();
+  await expect(page.getByTestId('range-live')).toHaveCount(0);
+});
+
+test('trecho na segunda cena: from, to, time e layerIds vão em tempo do FILME', async ({ page, request }) => {
+  // cena 'a' 0–3 s (camada 'a1'); cena 'b' 3–7 s (camada 'b1' 0–4 s locais, 'b2' em 1,5–2,5 s locais = 4,5–5,5 s do filme)
+  const dir = await openProject(page, request, project({ name: 'trecho-2cenas-e2e', width: 640, height: 360, scenes: [
+    scene('a', 3, [layer.rect({ id: 'a1', name: 'Antes', x: 320, y: 180, width: 100, height: 60, color: '#aa3333' })]),
+    scene('b', 4, [
+      layer.rect({ id: 'b1', name: 'Fundo B', x: 320, y: 180, width: 640, height: 360, color: '#101820' }),
+      layer.rect({ id: 'b2', name: 'Detalhe', start: 1.5, duration: 1, x: 320, y: 180, width: 120, height: 80, color: '#3366ff' }),
+    ]),
+  ] }));
+  await page.evaluate(() => (window as unknown as Win).__editor.getState().setTime(3.5)); // a timeline mostra a cena sob o playhead
+  await page.keyboard.press('d');
+  await expect(page.getByTestId('tool-range')).toHaveAttribute('aria-pressed', 'true');
+  const bar = (await page.getByTestId('layer-bar-b1').boundingBox())!; // film 3–7
+  const ruler = (await page.getByTestId('ruler').boundingBox())!;
+  const xAt = (t: number) => bar.x + (bar.width * (t - 3)) / 4;
+  await page.mouse.move(xAt(4), ruler.y + ruler.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(xAt(5), ruler.y + ruler.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await page.getByTestId('dialog-input').fill('Mais devagar');
+  await page.getByTestId('dialog-ok').click();
+  await page.getByTestId('requests-button').click();
+  await expect(page.getByTestId('request-draft')).toContainText('4,0–5,0 s');
+  await page.getByTestId('requests-send').click();
+  const file = path.join(dir, '.motionlabs', 'requests.json');
+  await expect.poll(() => fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).requests.length).toBe(1);
+  const [r] = JSON.parse(fs.readFileSync(file, 'utf8')).requests;
+  expect(r.kind).toBe('range');
+  expect(r.from).toBeCloseTo(4, 1);
+  expect(r.to).toBeCloseTo(5, 1);
+  expect(r.time).toBeCloseTo(4.5, 1);
+  expect([...r.layerIds].sort()).toEqual(['b1', 'b2']); // só o que toca o trecho, e nada da cena 'a'
+  expect(r.sceneName).toBe('b'); // a cena do quadro do meio
+  await expect.poll(() => fs.existsSync(path.join(dir, r.image)), { timeout: 30_000 }).toBe(true);
+});

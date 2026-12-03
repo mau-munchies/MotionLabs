@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { totalDuration } from '../model/project';
 import { formatSpan } from '../model/timeRange';
 import { useEditor } from '../state/store';
@@ -17,6 +17,12 @@ export function RangeRulerOverlay({ timeAt, pps }: { timeAt: (clientX: number) =
   const tool = useTimelineTools((s) => s.tool);
   const anchor = useRef<number | null>(null);
   const [live, setLive] = useState<{ a: number; b: number } | null>(null);
+  // Esc mid-drag switches the tool but leaves this mounted: drop the stale drag so re-entering the tool draws no ghost band
+  useEffect(() => {
+    if (tool === 'range') return;
+    anchor.current = null;
+    setLive(null);
+  }, [tool]);
   if (tool !== 'range') return null;
 
   /** film time under the pointer: clipped to the film, snapped to the edges of every scene and layer (else to the frame) */
