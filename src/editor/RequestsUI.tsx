@@ -7,6 +7,7 @@ import { answerCard, copyForAgent, copyText, dismissCard, finishAnnotation, form
 import { Icon, type IconName } from './Icon';
 import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
+import type { MenuItem } from './ui/Menu';
 import { Popover } from './ui/Popover';
 import { nextPinExpiry, trackSettled, visiblePins, type PinStatus } from './pins';
 
@@ -122,8 +123,20 @@ export function AnnotationLayer({ width, height }: { width: number; height: numb
   );
 }
 
-/** Toolbar group: annotate modes + the "Pedidos ao agente" panel. */
-export function AgentRequestsTools() {
+const ANNOTATE: { mode: AnnotateMode; icon: IconName; label: string; testId: string }[] = [
+  { mode: 'stroke', icon: 'edit', label: 'Apontar: desenhar traço no quadro', testId: 'annotate-stroke' },
+  { mode: 'rect', icon: 'rect', label: 'Apontar: retângulo no quadro', testId: 'annotate-rect' },
+  { mode: 'pin', icon: 'pin', label: 'Apontar: pino num ponto e segundo', testId: 'annotate-pin' },
+];
+
+/** The three "Apontar" modes as items of a menu (the stage dock's "Mais ferramentas" when the stage is narrow); same testIds as the buttons. */
+export function useAnnotateItems(): MenuItem[] {
+  const mode = useRequests((s) => s.mode);
+  return ANNOTATE.map((a) => ({ label: a.label, icon: a.icon, checked: mode === a.mode, testId: a.testId, onSelect: () => useRequests.getState().setMode(mode === a.mode ? null : a.mode) }));
+}
+
+/** Toolbar group: annotate modes + the "Pedidos ao agente" panel. `compact`: the three modes live in the "Mais ferramentas" menu (see `useAnnotateItems`), only the panel button stays. */
+export function AgentRequestsTools({ compact }: { compact?: boolean }) {
   useAgentSync();
   const mode = useRequests((s) => s.mode);
   const open = useRequests((s) => s.panelOpen);
@@ -133,11 +146,9 @@ export function AgentRequestsTools() {
   const anchor = useRef<HTMLButtonElement>(null);
   const set = (m: AnnotateMode) => useRequests.getState().setMode(mode === m ? null : m);
   return <>
-    <IconButton icon="edit" aria-label="Apontar: desenhar traço no quadro" data-testid="annotate-stroke" on={mode === 'stroke'} onClick={() => set('stroke')} />
-    <IconButton icon="rect" aria-label="Apontar: retângulo no quadro" data-testid="annotate-rect" on={mode === 'rect'} onClick={() => set('rect')} />
-    <IconButton icon="pin" aria-label="Apontar: pino num ponto e segundo" data-testid="annotate-pin" on={mode === 'pin'} onClick={() => set('pin')} />
-    <Button ref={anchor} size="sm" icon="comment" className="req-button" data-testid="requests-button" aria-expanded={open} onClick={() => useRequests.getState().setPanelOpen(!open)}>
-      <span>Pedidos</span>{(count > 0 || waiting > 0) && <i className="req-count" data-testid="requests-count">{count > 0 ? count : waiting}</i>}{asking > 0 && <i className="req-count question" data-testid="question-badge" aria-label="O agente tem uma pergunta">?</i>}
+    {!compact && ANNOTATE.map((a) => <IconButton key={a.mode} icon={a.icon} aria-label={a.label} data-testid={a.testId} on={mode === a.mode} onClick={() => set(a.mode)} />)}
+    <Button ref={anchor} size="sm" icon="comment" className="req-button" title="Pedidos ao agente" data-testid="requests-button" aria-expanded={open} onClick={() => useRequests.getState().setPanelOpen(!open)}>
+      <span className="req-label">Pedidos</span>{(count > 0 || waiting > 0) && <i className="req-count" data-testid="requests-count">{count > 0 ? count : waiting}</i>}{asking > 0 && <i className="req-count question" data-testid="question-badge" aria-label="O agente tem uma pergunta">?</i>}
     </Button>
     {open && <Popover anchor={anchor} label="Pedidos ao agente" onClose={() => useRequests.getState().setPanelOpen(false)}><RequestsPanel /></Popover>}
   </>;

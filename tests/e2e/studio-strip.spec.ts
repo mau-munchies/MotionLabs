@@ -113,6 +113,19 @@ test('perto do topo a faixa vai para baixo', async ({ page, request }) => {
   expect(bar.y).toBeGreaterThanOrEqual(sel.y + sel.height - 0.5);
 });
 
+test('a faixa nunca fica sob a doca de ferramentas nem sob a barra do player', async ({ page, request }) => {
+  await openSaved(page, request);
+  // a camada ocupa o quadro todo: sem espaço acima nem abaixo, a faixa tem de parar nos limites do palco
+  await page.evaluate(() => (window as unknown as Win).__editor.getState().commit((p: any) => { const l = p.scenes[0].layers.find((l: any) => l.id === 'box'); l.x = 320; l.y = 180; l.props.width = 640; l.props.height = 360; }));
+  await select(page, ['box']);
+  await expect(strip(page)).toBeVisible();
+  const bar = (await strip(page).boundingBox())!;
+  const dock = (await page.getByRole('toolbar', { name: 'Adicionar camadas' }).boundingBox())!;
+  const pbar = (await page.locator('.pbar').boundingBox())!;
+  expect(bar.y).toBeGreaterThanOrEqual(dock.y + dock.height);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(pbar.y);
+});
+
 test('trocar mídia com arquivo do tipo errado: aviso e nada entra no projeto', async ({ page, request }) => {
   await openSaved(page, request);
   await select(page, ['img']);

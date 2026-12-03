@@ -10,10 +10,16 @@ import { exportFixture } from './fixtures';
 import { inspectorSection, projectMenu } from './studioNavigation';
 
 let dir = '';
+// the kit this spec makes lives in the e2e folder shared by every run: one left by an earlier (crashed or cancelled) run would answer 409 and skew the toasts
+const KIT_DIR = path.join(E2E_PROJECTS_DIR, '_brands', 'kit-e2e-lock');
+const removeKit = () => fs.rmSync(KIT_DIR, { recursive: true, force: true });
 const write = (call: string): ActivityEvent => ({ at: new Date().toISOString(), call, tool: 'write_tool', kind: 'write', phase: 'start' });
 const state = <T,>(page: Page, pick: string) => page.evaluate(`(${pick})(window.__editor.getState())`) as Promise<T>;
 
+test.afterEach(removeKit);
+
 test.beforeEach(async ({ page }) => {
+  removeKit();
   dir = path.join(E2E_PROJECTS_DIR, `lock-surfaces-${Date.now()}.motion`);
   fs.mkdirSync(E2E_PROJECTS_DIR, { recursive: true });
   createProject(dir, { name: 'Original' });
@@ -41,7 +47,7 @@ test('com o agente gravando: Ctrl+S pergunta antes de sobrescrever; "Cancelar" n
 
 test('com o agente gravando: Brand Kit "Aplicar" e "Gravar movimento" barram com o aviso da trava', async ({ page, request }) => {
   const made = await request.post('/api/brands', { data: { brand: { id: 'kit-e2e-lock', name: 'Kit trava' } } });
-  expect(made.ok() || made.status() === 409, await made.text()).toBe(true);
+  expect(made.ok(), await made.text()).toBe(true);
   await page.evaluate(() => { const s = (window as any).__editor.getState(); s.setTime(1); s.selectLayers(['r1']); });
   appendActivity(dir, write('c2'));
   await expect(page.getByTestId('timeline-lock')).toBeVisible();

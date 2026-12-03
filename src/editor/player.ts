@@ -170,13 +170,13 @@ export function toggleMute(): void {
   } catch { /* sem storage: só não lembra */ }
 }
 
-/** O palco (`preview-area`) em tela cheia; com algo já em tela cheia, sai. Esc também sai, pelo navegador. */
+/** O cartão do palco (`stage-card`: quadro, ferramentas e player) em tela cheia; com algo já em tela cheia, sai. Esc também sai, pelo navegador. */
 export function toggleStageFullscreen(): void {
   if (document.fullscreenElement) {
     void document.exitFullscreen().catch(() => undefined);
     return;
   }
-  const stage = document.querySelector('[data-testid="preview-area"]');
+  const stage = document.querySelector('[data-testid="stage-card"]');
   if (!stage?.requestFullscreen) return;
   stage.requestFullscreen().catch(() => toast('O navegador não deixou abrir em tela cheia.', 'error'));
 }

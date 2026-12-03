@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand';
 import { useEditor } from '../state/store';
+import { STAGE_BOTTOM_INSET, STAGE_ROW_EXTRA, STAGE_TOP_INSET } from './layoutMath';
 import {
   EMPTY_GUIDES, FIT_VIEW, RULER, clampZoom, fitView, panBy, rectView, resolveView, sanitizeGuides, zoomAt, zoomTo,
   type GridStep, type Guides, type Pad, type Pt, type Rect, type Size, type View,
@@ -56,12 +57,15 @@ interface ViewportState extends Prefs {
   cursor: Pt | null;
   /** a guide being dragged (index null = a new one) — drawn live; committed on release */
   dragGuide: { axis: Axis; index: number | null; pos: number; over: boolean } | null;
+  /** the stage card is too narrow for the dock, crumb and zoom chip in one row (set by App from the card width) */
+  crowded: boolean;
   /** Preview registers how to get the selection's bounds (world px) for "Ampliar seleção" */
   selectionBounds: (() => Rect | null) | null;
 
   setPref: <K extends keyof Prefs>(key: K, value: Prefs[K]) => void;
   toggle: (key: 'rulers' | 'grid' | 'safe' | 'guidesVisible' | 'guidesLocked' | 'snap') => void;
   setGeometry: (size: Size, world: Size) => void;
+  setCrowded: (crowded: boolean) => void;
   setCursor: (p: Pt | null) => void;
   setDragGuide: (g: ViewportState['dragGuide']) => void;
   setSelectionBounds: (fn: (() => Rect | null) | null) => void;
@@ -80,10 +84,13 @@ interface ViewportState extends Prefs {
   clearGuides: () => void;
 }
 
-/** padding of "Ajustar": breathing room around the frame, plus the rulers when shown */
-export function fitPad(rulers: boolean): Pad {
+/**
+ * padding of "Ajustar": the frame sits between the tool dock (44 px up) and the player bar (76 px down) that float over the stage,
+ * plus the rulers when shown, plus the second row (crumb, zoom) when the stage is too narrow for one row (`crowded`)
+ */
+export function fitPad(rulers: boolean, crowded = false): Pad {
   const r = rulers ? RULER : 0;
-  return { l: 40 + r, t: 40 + r, r: 40, b: 40 };
+  return { l: 24 + r, t: STAGE_TOP_INSET + r + (crowded ? STAGE_ROW_EXTRA : 0), r: 24, b: STAGE_BOTTOM_INSET };
 }
 
 const guidesKeyOf = () => {
@@ -105,6 +112,7 @@ export const useViewport = create<ViewportState>((set, get) => {
     cursor: null,
     dragGuide: null,
     selectionBounds: null,
+    crowded: false,
 
     setPref: (key, value) => {
       set({ [key]: value } as Partial<ViewportState>);
@@ -116,13 +124,14 @@ export const useViewport = create<ViewportState>((set, get) => {
       const s = get();
       if (s.size.w !== size.w || s.size.h !== size.h || s.world.w !== world.w || s.world.h !== world.h) set({ size, world });
     },
+    setCrowded: (crowded) => { if (get().crowded !== crowded) set({ crowded }); },
     setCursor: (cursor) => set({ cursor }),
     setDragGuide: (dragGuide) => set({ dragGuide }),
     setSelectionBounds: (selectionBounds) => set({ selectionBounds }),
 
     currentView: () => {
       const s = get();
-      return resolveView(s.view, s.size, s.world, fitPad(s.rulers));
+      return resolveView(s.view, s.size, s.world, fitPad(s.rulers, s.crowded));
     },
     fit: () => set({ view: FIT_VIEW }),
     zoomBy: (factor, point) => set({ view: zoomAt(get().currentView(), point ?? center(), factor) }),
@@ -131,7 +140,7 @@ export const useViewport = create<ViewportState>((set, get) => {
     zoomToSelection: () => {
       const s = get();
       const r = s.selectionBounds?.();
-      if (r) set({ view: rectView(s.size, r, { ...fitPad(s.rulers), l: 60 + (s.rulers ? RULER : 0), t: 60 + (s.rulers ? RULER : 0), r: 60, b: 60 }) });
+      if (r) set({ view: rectView(s.size, r, { ...fitPad(s.rulers, s.crowded), l: 60 + (s.rulers ? RULER : 0), t: 60 + (s.rulers ? RULER : 0) + (s.crowded ? STAGE_ROW_EXTRA : 0), r: 60, b: 60 }) });
     },
 
     addGuide: (axis, pos) => {

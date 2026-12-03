@@ -12,6 +12,18 @@ export const STAGE_MIN = 200;
 /** at or below this width the phone layout takes over (one panel at a time): nothing folds there */
 export const MOBILE_MAX = 760;
 
+/** the stage card (spec §3, plan D3): the frame fits between the tool dock (top) and the player bar (foot) that float over it */
+export const STAGE_TOP_INSET = 44;
+export const STAGE_BOTTOM_INSET = 76;
+/** below this stage width the pointing tools move into "Mais ferramentas" */
+export const STAGE_NARROW = 560;
+/** below this stage width the dock, the crumb and the zoom chip no longer fit side by side: the crumb and the zoom chip drop to a row under the dock */
+export const STAGE_CROWDED = 988;
+/** the extra top room (px) that second row takes from the frame */
+export const STAGE_ROW_EXTRA = 38;
+/** below this stage width the crumb drops "W × H · fps" */
+export const CRUMB_META_MIN = 760;
+
 const clamp = (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** `--left-w`: clamp(280px, 34vw, 400px) */

@@ -1,10 +1,14 @@
 import { overlays } from './ui/overlay';
 import { PanelBoundary } from './ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../state/store';
 import { assets } from '../render/assets';
 import { importFiles, saveProject } from './actions';
 import { StageToolbar } from './StageToolbar';
+import { StageCrumb } from './StageCrumb';
+import { useElementWidth } from './hooks';
+import { STAGE_CROWDED, STAGE_NARROW } from './layoutMath';
+import { useViewport } from './viewportStore';
 import { TopBar } from './TopBar';
 import { LeftColumn, type LeftTab } from './LeftColumn';
 import { useEffectiveFold } from './leftFold';
@@ -12,7 +16,6 @@ import { Preview } from './Preview';
 import { PlaybackBar } from './PlaybackBar';
 import { Timeline } from './Timeline';
 import { PropertiesPanel } from './PropertiesPanel';
-import { sceneIndexAt } from '../model/project';
 import { Icon } from './Icon';
 import { matchShortcut } from './shortcuts';
 import { activeOverrides } from './shortcutPrefs';
@@ -37,7 +40,10 @@ export function App() {
   const [panel, setPanel] = useState('canvas');
   const [leftTab, setLeftTab] = useState<LeftTab>('structure');
   const leftFolded = useEffectiveFold();
-  const scene = useEditor((s) => s.project.scenes[sceneIndexAt(s.project, s.time)]);
+  const stageRef = useRef<HTMLElement>(null);
+  const stageW = useElementWidth(stageRef);
+  const crowded = stageW > 0 && stageW < STAGE_CROWDED;
+  useEffect(() => useViewport.getState().setCrowded(crowded), [crowded]);
 
   // soundtrack (project.audio) follows the playhead
   useSoundtrack();
@@ -139,10 +145,9 @@ export function App() {
       </nav>
       <div className={`main${leftFolded ? ' left-folded' : ''}`}>
         <LeftColumn tab={leftTab} onTab={setLeftTab} />
-        <section className="center" aria-label="Canvas e reprodução">
-          <StageToolbar />
-          <CompBreadcrumb />
-          <div className="canvas-heading"><span><Icon name="film" size={15} />{scene.name}</span><span>{project.settings.width} × {project.settings.height}<i />{project.settings.fps} fps</span></div>
+        <section ref={stageRef} className="center scheme-dark" aria-label="Canvas e reprodução" data-testid="stage-card" data-crowded={crowded}>
+          <StageToolbar narrow={stageW > 0 && stageW < STAGE_NARROW} />
+          <StageCrumb />
           <PanelBoundary name="Prévia"><Preview /></PanelBoundary>
           <PlaybackBar />
         </section>
@@ -154,19 +159,6 @@ export function App() {
       </div>
       {dragOver && <div className="drop-overlay">Solte para importar (PNG, JPG, WebP, SVG, fontes)</div>}
       <SurfacesHost />
-    </div>
-  );
-}
-
-/** Shown while a composition is open: where you are, and the way back (the edits go back as one undo step). */
-function CompBreadcrumb() {
-  const stack = useEditor((s) => s.compStack);
-  if (!stack.length) return null;
-  const names = [stack[0].parent.name, ...stack.map((f) => f.parent.comps.find((c) => c.id === f.compId)?.name ?? f.compId)];
-  return (
-    <div className="comp-breadcrumb" role="navigation" aria-label="Composição aberta" data-testid="comp-breadcrumb">
-      <button className="small" data-testid="exit-comp" onClick={() => useEditor.getState().exitComp()} title="Volta para fora e aplica as edições (um passo de desfazer)">← Voltar</button>
-      <span>{names.map((n, i) => <span key={i} className={i === names.length - 1 ? 'current' : ''}>{i ? ' › ' : ''}{n.replace(/^.* › /, '')}</span>)}</span>
     </div>
   );
 }

@@ -29,6 +29,25 @@ describe('stripPlacement com régua', () => {
   });
 });
 
+describe('stripPlacement com limites (doca em cima, player embaixo)', () => {
+  const bounds = { top: 44, bottom: 76 };
+  const strip44 = { w: 200, h: 44 }, area800 = { w: 800, h: 600 };
+  it('sem espaço em cima (a doca) vai para baixo da seleção', () => {
+    expect(stripPlacement({ x: 300, y: 50, w: 100, h: 40 }, strip44, area800, 0, bounds)).toMatchObject({ y: 98, below: true });
+  });
+  it('cabe acima só abaixo da doca: 8 de margem + 44 de limite', () => {
+    expect(stripPlacement({ x: 300, y: 200, w: 100, h: 40 }, strip44, area800, 0, bounds)).toMatchObject({ y: 148, below: false });
+    expect(stripPlacement({ x: 300, y: 100, w: 100, h: 40 }, strip44, area800, 0, bounds)).toMatchObject({ below: true });
+  });
+  it('presa antes do player: a faixa nunca entra nos 76 px do pé', () => {
+    const tall = stripPlacement({ x: 300, y: 40, w: 100, h: 520 }, strip44, area800, 0, bounds);
+    expect(tall.y + 44).toBeLessThanOrEqual(600 - 76 - 8);
+  });
+  it('sem limites o resultado é o de sempre', () => {
+    expect(stripPlacement({ x: 100, y: 200, w: 200, h: 100 }, strip, area, 0, { top: 0, bottom: 0 })).toEqual(stripPlacement({ x: 100, y: 200, w: 200, h: 100 }, strip, area));
+  });
+});
+
 describe('moveTarget', () => {
   it('move: normaliza e prende no quadro', () => {
     expect(moveTarget([320, 180], [512, 108], { w: 640, h: 360 })).toEqual({ from: [0.5, 0.5], to: [0.8, 0.3] });

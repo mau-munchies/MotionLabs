@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EASE, cubicBezier, geometricLerp, parseDur, tween } from '../../src/editor/motion';
-import { leftWidth, rightWidth, shouldAutoFold, stageWidth } from '../../src/editor/layoutMath';
+import { CRUMB_META_MIN, leftWidth, rightWidth, shouldAutoFold, stageWidth, STAGE_BOTTOM_INSET, STAGE_NARROW, STAGE_TOP_INSET } from '../../src/editor/layoutMath';
+import { fitPad } from '../../src/editor/viewportStore';
 import { loadFolded } from '../../src/editor/leftFold';
 import { findConflicts, matchShortcut } from '../../src/editor/shortcuts';
 
@@ -125,5 +126,15 @@ describe('casca', () => {
     const hits = (re: RegExp) => files.flatMap((f) => fs.readFileSync(path.join(dir, f), 'utf8').split('\n').flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1} ${l.trim().slice(0, 100)}`] : [])));
     expect(hits(/shortcut="[^"]+"/)).toEqual([]);
     expect(hits(/<kbd>[^<{]+<\/kbd>/)).toEqual([]);
+  });
+});
+
+describe('palco (D3)', () => {
+  it('o respiro do "Ajustar" deixa o quadro entre a doca e o player', () => {
+    expect(fitPad(false)).toEqual({ l: 24, t: 44, r: 24, b: 76 });
+    expect(fitPad(true)).toEqual({ l: 44, t: 64, r: 24, b: 76 });
+  });
+  it('as medidas do palco', () => {
+    expect([STAGE_TOP_INSET, STAGE_BOTTOM_INSET, STAGE_NARROW, CRUMB_META_MIN]).toEqual([44, 76, 560, 760]);
   });
 });

@@ -14,7 +14,8 @@ export function useCurrentView(): View {
   const size = useViewport((s) => s.size);
   const world = useViewport((s) => s.world);
   const rulers = useViewport((s) => s.rulers);
-  return useMemo(() => resolveView(view, size, world, fitPad(rulers)), [view, size, world, rulers]);
+  const crowded = useViewport((s) => s.crowded);
+  return useMemo(() => resolveView(view, size, world, fitPad(rulers, crowded)), [view, size, world, rulers, crowded]);
 }
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
@@ -219,9 +220,10 @@ export function ZoomMenu() {
   const v = useCurrentView();
   const fit = useViewport((s) => s.view.fit);
   useEditor((s) => s.selectedLayerIds);
+  const rulers = useViewport((s) => s.rulers);
   const pct = Math.round(v.zoom * 100);
   return (
-    <div className="canvas-scale" title="Zoom do palco (Ctrl + roda do mouse)">
+    <div className="canvas-scale glass" data-rulers={rulers} title="Zoom do palco (Ctrl + roda do mouse)">
       <Menu label={fit ? `Ajustar ${pct}%` : `${pct}%`} accessibleLabel="Zoom do palco" testId="zoom-menu" className="zoom-trigger" items={zoomItems()} />
     </div>
   );

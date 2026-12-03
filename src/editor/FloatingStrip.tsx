@@ -14,6 +14,7 @@ import { onLayer } from './PropertiesPanel';
 import { NumberField } from './ui';
 import { hex6Of } from './ui/ColorField';
 import { toast } from './ui/Toast';
+import { STAGE_BOTTOM_INSET, STAGE_ROW_EXTRA, STAGE_TOP_INSET } from './layoutMath';
 import { useViewport } from './viewportStore';
 import { RULER, screenToWorld, worldToScreen, type Pt, type View } from './viewport';
 
@@ -74,6 +75,7 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
   const annotating = useRequests((s) => s.mode !== null);
   const project = useEditor((s) => s.project);
   const rulers = useViewport((s) => s.rulers);
+  const crowded = useViewport((s) => s.crowded);
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0, areaW: 0, areaH: 0 });
@@ -104,7 +106,7 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
   const { layer, localT } = target;
   const id = layer.id, fps = project.settings.fps;
   const fields = stripFields(layer);
-  const place = stripPlacement(pointsBounds(withRotHandle(target.corners.map((p) => worldToScreen(view, p)))), { w: size.w, h: size.h }, { w: size.areaW, h: size.areaH }, rulers ? RULER : 0);
+  const place = stripPlacement(pointsBounds(withRotHandle(target.corners.map((p) => worldToScreen(view, p)))), { w: size.w, h: size.h }, { w: size.areaW, h: size.areaH }, rulers ? RULER : 0, { top: STAGE_TOP_INSET + (crowded ? STAGE_ROW_EXTRA : 0), bottom: STAGE_BOTTOM_INSET });
   const edit = (prop: string, v: number | string) => useEditor.getState().commit(onLayer(id, (l) => setAnimatedValue(l, prop, v, localT, fps)), `${id}:${prop}`);
   const num = (prop: string) => Number(valueAt(layer, prop, localT));
   const colorField = (testId: string, title: string) => {

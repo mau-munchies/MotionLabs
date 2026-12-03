@@ -96,7 +96,7 @@ export function MuteButton() {
   );
 }
 
-const isStageFullscreen = () => document.fullscreenElement?.getAttribute('data-testid') === 'preview-area';
+const isStageFullscreen = () => document.fullscreenElement?.getAttribute('data-testid') === 'stage-card';
 
 export function FullscreenButton() {
   const [on, setOn] = useState(isStageFullscreen);

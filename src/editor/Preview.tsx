@@ -145,7 +145,8 @@ export function Preview() {
   // the stage view (viewport.ts): zoom + pan, or "Ajustar" (follows the size of the area). k = project px -> css px.
   const storedView = useViewport((s) => s.view);
   const rulers = useViewport((s) => s.rulers);
-  const view = useMemo(() => resolveView(storedView, size, { w: width, h: height }, fitPad(rulers)), [storedView, size, width, height, rulers]);
+  const crowded = useViewport((s) => s.crowded);
+  const view = useMemo(() => resolveView(storedView, size, { w: width, h: height }, fitPad(rulers, crowded)), [storedView, size, width, height, rulers, crowded]);
   const k = view.zoom;
   const dispW = width * k;
   const dispH = height * k;

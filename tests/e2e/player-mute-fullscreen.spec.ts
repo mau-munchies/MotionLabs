@@ -34,7 +34,7 @@ test('M silencia a prévia e F põe o palco em tela cheia (F de novo sai)', asyn
   await page.keyboard.press('m');
   await expect(page.getByTestId('mute')).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('f');
-  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid') ?? null)).toBe('preview-area');
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid') ?? null)).toBe('stage-card');
   await expect(page.getByTestId('fullscreen')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('f');
   await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
