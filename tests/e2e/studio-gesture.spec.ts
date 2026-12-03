@@ -111,3 +111,52 @@ test('o botão fica desligado, com o motivo, numa camada travada', async ({ page
   await expect(btn).toBeDisabled();
   await expect(btn).toHaveAttribute('title', /travada/);
 });
+
+test('Esc na contagem cancela sem tocar nem deixar nada para trás', async ({ page }) => {
+  await open(page);
+  const before = await state(page, (s) => JSON.stringify(s.project));
+  await startRecording(page);
+  await expect(page.getByTestId('gesture-countdown')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('gesture-countdown')).toBeHidden();
+  await page.waitForTimeout(1_200); // o passo seguinte da contagem não volta
+  await expect(page.getByTestId('gesture-overlay')).toHaveCount(0);
+  expect(await state(page, (s) => s.playing as boolean)).toBe(false);
+  expect(await state(page, (s) => JSON.stringify(s.project))).toBe(before);
+  expect(await state(page, (s) => s.selectedLayerIds as string[])).toEqual(['box']); // o Esc não chegou a desmarcar
+  await expect(page.getByTestId('record-gesture')).toBeEnabled();
+});
+
+test('gravando, Delete e Ctrl+Z não mexem no projeto: soltar grava normalmente', async ({ page }) => {
+  await open(page);
+  const before = await state(page, (s) => s.past.length as number);
+  await startRecording(page);
+  await expect(page.getByTestId('gesture-overlay')).toBeVisible({ timeout: 6000 });
+  const c = await center(page);
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.evaluate(async ({ x, y }) => {
+    const el = document.querySelector('[data-testid="gesture-overlay"]')!;
+    for (let i = 1; i <= 10; i++) {
+      await new Promise((r) => requestAnimationFrame(r));
+      el.dispatchEvent(new PointerEvent('pointermove', { clientX: x + 4 * i, clientY: y, bubbles: true, pointerId: 1, pointerType: 'mouse' }));
+    }
+  }, c);
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Control+z');
+  await page.evaluate(async ({ x, y }) => {
+    const el = document.querySelector('[data-testid="gesture-overlay"]')!;
+    for (let i = 11; i <= 20; i++) {
+      await new Promise((r) => requestAnimationFrame(r));
+      el.dispatchEvent(new PointerEvent('pointermove', { clientX: x + 4 * i, clientY: y, bubbles: true, pointerId: 1, pointerType: 'mouse' }));
+    }
+  }, c);
+  expect(await box(page)).toBeTruthy(); // Delete não apagou a camada no meio da gravação
+  await page.mouse.up();
+  await expect(page.getByTestId('gesture-overlay')).toBeHidden();
+  const l = await box(page);
+  expect(l).toBeTruthy();
+  expect((l.keyframes.x as Kf[]).length).toBeGreaterThanOrEqual(2);
+  expect(await state(page, (s) => s.gesture === null)).toBe(true);
+  expect(await state(page, (s) => s.past.length as number)).toBe(before + 1);
+});

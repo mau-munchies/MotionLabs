@@ -4,8 +4,8 @@
  */
 import { effectiveShortcuts, findConflicts, formatCombo, sanitizeOverrides, SHORTCUTS, type Shortcut, type ShortcutOverrides } from './shortcuts';
 
-/** keys the browser keeps for itself (a page cannot take them) */
-export const RESERVED_COMBOS = ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Shift+T', 'Ctrl+Shift+N', 'Ctrl+Shift+W'];
+/** keys the browser keeps for itself (a page cannot take them), and the keyboard's own navigation (Tab moves the focus, Enter presses) */
+export const RESERVED_COMBOS = ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Shift+T', 'Ctrl+Shift+N', 'Ctrl+Shift+W', 'Tab', 'Shift+Tab', 'Enter'];
 
 export type AssignResult =
   | { kind: 'ok'; overrides: ShortcutOverrides }

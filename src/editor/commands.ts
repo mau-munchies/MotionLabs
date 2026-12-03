@@ -5,9 +5,10 @@ import { isLayerActive, layerLocalTime } from '../model/project';
 import { addLayer, closeGapAtPlayhead, importFiles, openProjectDir, pickFiles, ASSET_ACCEPT, rippleDeleteSelection } from './actions';
 import { askAboutLayer } from './agentRequests';
 import { openBrandKit } from './BrandKitDialog';
-import { comboToKeyInit, relativeDay, type Searchable } from './commandSearch';
+import { relativeDay, type Searchable } from './commandSearch';
 import type { IconName } from './Icon';
 import { LAYER_ICON } from './LayersPanel';
+import { runShortcutAction } from './shortcutActions';
 import { activeOverrides } from './shortcutPrefs';
 import { effectiveShortcuts, formatCombo, type ShortcutGroup } from './shortcuts';
 import { dialog } from './ui/Dialog';
@@ -30,13 +31,11 @@ export interface ProjectInfo { name: string; dir: string; modified: number }
 export const formatSeconds = (t: number): string => `${t.toFixed(1).replace('.', ',')} s`;
 
 /**
- * Presses the shortcut `id` as the user would: its effective combination goes to the body as a keydown, where App.tsx and
- * Preview.tsx handle it. It waits one tick so the palette is already gone (the editor ignores keys while a dialog is open).
+ * Runs the shortcut `id` directly (shortcutActions.ts — the same code its key runs), never as a fake key press: a synthetic ←
+ * would nudge the selected layer and a synthetic Space would grab the stage hand. One tick later, so the palette is gone first.
  */
 export function runShortcut(id: string): void {
-  const combo = effectiveShortcuts(activeOverrides()).find((s) => s.id === id)?.keys[0];
-  if (!combo) return;
-  setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keydown', comboToKeyInit(combo))), 0);
+  setTimeout(() => runShortcutAction(id), 0);
 }
 
 const GROUP_ICON: Partial<Record<ShortcutGroup, IconName>> = { Reprodução: 'play', Edição: 'edit', Arquivo: 'save', Ferramentas: 'wand', Timeline: 'film' };

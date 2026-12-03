@@ -101,3 +101,31 @@ test('botão do topo abre a paleta; sem /api/projects o grupo Projetos fica vazi
   await expect(palette(page)).toHaveCount(0);
   await expect(page.getByTestId('palette-button')).toBeFocused();
 });
+
+test('ações da paleta não viram teclas: Frame seguinte anda a agulha sem empurrar a camada; Reproduzir toca; Ctrl+K na busca fecha', async ({ page, request }) => {
+  await openSaved(page, request);
+  await page.evaluate(() => { const s = (window as unknown as Win).__editor.getState(); s.setTime(0.5); s.selectLayers(['fundo']); });
+  const st = () => page.evaluate(() => { const s = (window as unknown as Win).__editor.getState(); return { t: s.time as number, x: s.project.scenes[0].layers[0].x as number, past: s.past.length as number, playing: s.playing as boolean }; });
+  const before = await st();
+  // o ponteiro sobre o palco: um Espaço sintético viraria a "mão" ali
+  const canvas = (await page.getByTestId('preview-canvas').boundingBox())!;
+  await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+
+  await openPalette(page, 'frame seguinte');
+  await page.keyboard.press('Enter');
+  await expect(palette(page)).toHaveCount(0);
+  await expect.poll(async () => (await st()).t).toBeGreaterThan(before.t);
+  const after = await st();
+  expect(after.x).toBe(before.x);
+  expect(after.past).toBe(before.past);
+
+  await openPalette(page, 'reproduzir / pausar');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await st()).playing).toBe(true);
+  await page.evaluate(() => (window as unknown as Win).__editor.getState().setPlaying(false));
+
+  // Ctrl+K com a busca focada fecha a paleta (não vai para o navegador)
+  await openPalette(page, 'abc');
+  await page.keyboard.press('Control+k');
+  await expect(palette(page)).toHaveCount(0);
+});

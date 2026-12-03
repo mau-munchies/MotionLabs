@@ -3,7 +3,7 @@ import { PanelBoundary } from './ui';
 import { useEffect, useState } from 'react';
 import { useEditor } from '../state/store';
 import { assets } from '../render/assets';
-import { addLayer, copyKeyframes, deleteSelection, duplicateSelection, importFiles, pasteKeyframes, saveProject, splitAtPlayhead } from './actions';
+import { importFiles, saveProject } from './actions';
 import { StageToolbar } from './StageToolbar';
 import { TopBar } from './TopBar';
 import { ScenesPanel } from './ScenesPanel';
@@ -17,16 +17,11 @@ import { sceneIndexAt } from '../model/project';
 import { Icon } from './Icon';
 import { matchShortcut } from './shortcuts';
 import { activeOverrides } from './shortcutPrefs';
-import { askAboutLayer, useRequests } from './agentRequests';
-import { toast } from './ui/Toast';
-import { SHORTCUTS_EVENT } from './ShortcutsDialog';
-import { PALETTE_EVENT } from './CommandPalette';
 import { SurfacesHost } from './SurfacesHost';
 import { useSoundtrack } from './soundtrack';
 import { usePlaybackClock } from './playbackClock';
-import { runProShortcut } from './proShortcuts';
-import { useTimelineTools } from './timelineTools';
-import { togglePlay } from './player';
+import { runShortcutAction } from './shortcutActions';
+import { isGestureRecording } from './GestureRecorder';
 import { LibraryPanel } from './LibraryPanel';
 import { ReviewPanel } from './ReviewPanel';
 import { AgentTab, AgentTabBadge } from './AgentTab';
@@ -92,109 +87,14 @@ export function App() {
         }
         return;
       }
-      // every shortcut comes from shortcuts.ts (the "?" panel lists the same table)
+      // "Gravar movimento" owns the keyboard while a take is on: Esc cancels it (GestureRecorder), nothing else edits mid-take
+      if (isGestureRecording()) return;
+      // every shortcut comes from shortcuts.ts (the "?" panel lists the same table); what each one does, from shortcutActions.ts
       const sc = matchShortcut(e, { typing: isTyping(e), overrides: activeOverrides() });
       if (!sc) return;
       if (sc.id === 'play' && (e.target as HTMLElement | null)?.closest('button, a')) return;
-      // path editing owns Delete/Backspace while a vertex is selected (usePathTools)
-      if (sc.id === 'delete' && s.pathEdit && s.editVertex) return;
-      if (runProShortcut(sc.id)) {
-        e.preventDefault();
-        return;
-      }
-      const step = (frames: number) => {
-        const fps = s.project.settings.fps;
-        s.setPlaying(false);
-        s.setTime((Math.round(s.time * fps) + frames) / fps);
-      };
-      switch (sc.id) {
-        case 'save':
-        case 'save-as':
-          e.preventDefault();
-          void saveProject(sc.id === 'save-as');
-          break;
-        case 'add-text':
-        case 'add-rect':
-        case 'add-ellipse':
-          e.preventDefault();
-          addLayer(sc.id === 'add-text' ? 'text' : sc.id === 'add-rect' ? 'rect' : 'ellipse');
-          break;
-        case 'pen':
-          s.setTool(s.tool === 'pen' ? 'select' : 'pen');
-          break;
-        case 'select':
-          s.setTool('select');
-          useTimelineTools.getState().setTool('select');
-          break;
-        case 'escape':
-          if (s.tool === 'pen') s.setTool('select');
-          else if (s.pathEdit) s.setPathEdit(null);
-          else s.selectLayers([]);
-          break;
-        case 'undo':
-          e.preventDefault();
-          s.undo();
-          break;
-        case 'redo':
-          e.preventDefault();
-          s.redo();
-          break;
-        case 'copy-keyframes':
-          // without selected keyframes Ctrl+C keeps its normal meaning (copy text)
-          if (!s.selectedKeyframes.length) return;
-          e.preventDefault();
-          copyKeyframes();
-          break;
-        case 'paste-keyframes':
-          e.preventDefault();
-          pasteKeyframes();
-          break;
-        case 'split':
-          e.preventDefault();
-          splitAtPlayhead();
-          break;
-        case 'duplicate':
-          e.preventDefault();
-          duplicateSelection();
-          break;
-        case 'play':
-          e.preventDefault();
-          togglePlay();
-          break;
-        case 'frame-back':
-        case 'frame-forward':
-        case 'frame-back-10':
-        case 'frame-forward-10':
-          e.preventDefault();
-          step((sc.id.includes('back') ? -1 : 1) * (sc.id.endsWith('10') ? 10 : 1));
-          break;
-        case 'home':
-          s.setTime(0);
-          break;
-        case 'delete':
-          e.preventDefault();
-          deleteSelection();
-          break;
-        case 'help':
-          e.preventDefault();
-          window.dispatchEvent(new CustomEvent(SHORTCUTS_EVENT));
-          break;
-        case 'palette':
-          e.preventDefault();
-          window.dispatchEvent(new CustomEvent(PALETTE_EVENT));
-          break;
-        case 'ask-agent':
-          e.preventDefault();
-          if (s.selectedLayerIds.length === 1) void askAboutLayer(s.selectedLayerIds[0]);
-          else toast('Selecione uma camada para pedir ao agente', 'info');
-          break;
-        case 'annotate-pin': {
-          e.preventDefault();
-          const r = useRequests.getState();
-          r.setMode(r.mode === 'pin' ? null : 'pin');
-          break;
-        }
-      }
+      if (sc.id.startsWith('view-')) return; // the stage view keys live in Preview.tsx (zoom only over the stage)
+      if (runShortcutAction(sc.id)) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

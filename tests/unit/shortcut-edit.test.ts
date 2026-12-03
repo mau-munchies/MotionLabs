@@ -1,5 +1,5 @@
-import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SHORTCUT_ACTION_IDS } from '../../src/editor/shortcutActions';
 import { assignCombo, bareKeyMap, KEYBOARD_ROWS, normalizeOverrides, RESERVED_COMBOS } from '../../src/editor/shortcutEdit';
 import { activeOverrides, setOverrides } from '../../src/editor/shortcutPrefs';
 import { effectiveShortcuts, matchShortcut, saveShortcutOverrides, SHORTCUTS, shortcutText } from '../../src/editor/shortcuts';
@@ -25,6 +25,8 @@ describe('remapear atalhos: lógica pura', () => {
     expect(r.kind).toBe('refused');
     expect(r.kind === 'refused' && r.reason).toContain('navegador');
     for (const c of RESERVED_COMBOS) expect(assignCombo({}, 'add-text', c).kind, c).toBe('refused');
+    // Tab / Shift+Tab move the focus and Enter presses the focused control: a shortcut there would break the keyboard
+    for (const c of ['Tab', 'Shift+Tab', 'Enter']) expect(assignCombo({}, 'add-text', c).kind, c).toBe('refused');
   });
   it('recusa atalho fixo (como alvo e como conflito)', () => {
     const fixed = SHORTCUTS.find((s) => s.locked && s.keys.length)!;
@@ -107,10 +109,9 @@ describe('preferências ativas', () => {
   });
 });
 
-describe('ganchos do bloco C', () => {
-  it('os ids do bloco C têm tratamento', () => {
-    const app = fs.readFileSync('src/editor/App.tsx', 'utf8');
-    for (const id of ['palette', 'ask-agent', 'annotate-pin']) expect(app).toContain(`case '${id}':`);
-    expect(fs.readFileSync('src/editor/Preview.tsx', 'utf8')).toContain("'view-safe-area'");
+describe('ações dos atalhos', () => {
+  it('todo atalho de teclado da tabela tem ação, e nada além deles', () => {
+    const keyboard = SHORTCUTS.filter((s) => s.keys.length).map((s) => s.id).sort();
+    expect([...SHORTCUT_ACTION_IDS].sort()).toEqual(keyboard);
   });
 });

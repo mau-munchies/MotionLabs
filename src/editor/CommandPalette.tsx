@@ -6,6 +6,8 @@ import { api } from './api';
 import { bestIndex, searchCommands, type Match } from './commandSearch';
 import { buildCommands, type Command, type ProjectInfo } from './commands';
 import { Icon } from './Icon';
+import { activeOverrides } from './shortcutPrefs';
+import { matchShortcut } from './shortcuts';
 import { overlayRoot } from './ui/overlay';
 import { useDismiss } from './ui/useDismiss';
 import { useFocusTrap } from './ui/useFocusTrap';
@@ -56,6 +58,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   };
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
+    // the palette key again (Ctrl+K) closes it, instead of reaching the browser's own Ctrl+K (search bar)
+    if (matchShortcut(e.nativeEvent, { overrides: activeOverrides() })?.id === 'palette') {
+      e.preventDefault();
+      onClose();
+      return;
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (flat.length) setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : flat.length - 1)) % flat.length);

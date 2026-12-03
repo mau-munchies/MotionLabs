@@ -17,14 +17,14 @@ import { EmptyState } from './ui';
 import { usePathTools } from './usePathTools';
 import { AgentCursor } from './AgentCursor';
 import { AnnotationLayer } from './RequestsUI';
-import { GestureRecorder } from './GestureRecorder';
+import { GestureRecorder, isGestureRecording } from './GestureRecorder';
 import { StageGrid, StageGuides, StageRulers, StageSafe, ZoomMenu } from './StageChrome';
 import { FloatingStrip } from './FloatingStrip';
 import { fitPad, useViewport } from './viewportStore';
 import { backingScale, gridSpacing, resolveView, screenToWorld, wheelFactor, type Rect } from './viewport';
 import { overlays } from './ui/overlay';
 import { matchShortcut } from './shortcuts';
-import { togglePlay } from './player';
+import { runShortcutAction } from './shortcutActions';
 import { activeOverrides } from './shortcutPrefs';
 import { ContextMenu } from './ui/Menu';
 import { toast } from './ui/Toast';
@@ -108,6 +108,9 @@ const unionRect = (rs: Rect[]): Rect => {
   const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
   return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
 };
+
+/** stage view keys that only act while the pointer is over the stage */
+const ZOOM_KEYS = new Set(['view-fit', 'view-100', 'view-zoom-in', 'view-zoom-out']);
 
 function activeLayers(project: Project, time: number) {
   const scene = project.scenes[sceneIndexAt(project, time)];
@@ -225,8 +228,9 @@ export function Preview() {
   const pathTools = usePathTools({ k, scene, ectx, active, settings: project.settings });
   const selectedActive = active.filter(({ layer }) => selected.includes(layer.id));
   const single = selectedActive.length === 1 && selected.length === 1 ? selectedActive[0] : null;
-  // the floating strip (FloatingStrip.tsx): one active, unlocked layer, no text being typed on the stage, select tool
-  const stripTarget = single && !single.layer.locked && !textEdit && pathTools.tool === 'select'
+  // the floating strip (FloatingStrip.tsx): one active, unlocked layer, no text being typed on the stage, select tool; never while
+  // playing (the strip hides then — no corners worked out on every frame)
+  const stripTarget = single && !playing && !single.layer.locked && !textEdit && pathTools.tool === 'select'
     ? { layer: single.layer, localT: single.localT, corners: markerCorners(single.layer, single.localT) }
     : null;
 
@@ -671,8 +675,9 @@ export function Preview() {
       setHand((h) => (h === 'panning' ? h : ''));
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (overlays.length) return;
-      // space + drag pans; a plain space still plays/pauses (decided on key-up, when no drag happened)
+      // a dialog, or "Gravar movimento" (Esc is the recorder's own): the stage keys are off
+      if (overlays.length || isGestureRecording()) return;
+      // space + drag pans; a plain space still does what Space is mapped to — play/pause (decided on key-up, when no drag happened)
       if (e.key === ' ' && !e.ctrlKey && !e.metaKey && hover.current && !typing(e) && !(e.target as HTMLElement | null)?.closest('button, a')) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -690,23 +695,18 @@ export function Preview() {
       }
       const sc = matchShortcut(e, { overrides: activeOverrides() });
       if (!sc || !sc.id.startsWith('view-')) return;
-      const vp = useViewport.getState();
-      if (sc.id === 'view-rulers') { e.preventDefault(); vp.toggle('rulers'); return; }
-      if (sc.id === 'view-grid') { e.preventDefault(); vp.toggle('grid'); return; }
-      if (sc.id === 'view-safe-area') { e.preventDefault(); vp.toggle('safe'); return; }
-      if (!hover.current) return; // outside the stage the browser keeps Ctrl+0/1/+/-
-      e.preventDefault();
-      if (sc.id === 'view-fit') vp.fit();
-      else if (sc.id === 'view-100') vp.setZoom(1);
-      else if (sc.id === 'view-zoom-in') vp.zoomBy(1.25);
-      else if (sc.id === 'view-zoom-out') vp.zoomBy(0.8);
+      // the zoom keys only over the stage: elsewhere the browser keeps Ctrl+0/1/+/-
+      if (ZOOM_KEYS.has(sc.id) && !hover.current) return;
+      if (runShortcutAction(sc.id)) e.preventDefault();
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key !== ' ' || !spaceHeld.current) return;
       const used = spaceUsed.current;
       endHand();
+      // no drag happened: Space does what it is mapped to (play/pause unless remapped; nothing if Space is free)
       if (!used) {
-        togglePlay();
+        const sc = matchShortcut(e, { overrides: activeOverrides() });
+        if (sc) runShortcutAction(sc.id);
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
