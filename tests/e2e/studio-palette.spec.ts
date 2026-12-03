@@ -87,6 +87,28 @@ test('Ctrl+K: camada, ação, vista e projeto pela busca', async ({ page, reques
   await expect(palette(page)).toHaveCount(0);
 });
 
+test('o destaque escolhido com ↓ fica no mesmo comando quando o grupo Projetos chega depois', async ({ page, request }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/projects', async (route) => { await gate; await route.continue(); });
+  await openSaved(page, request);
+  await openPalette(page);
+  const items = page.getByTestId('palette-item');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(items.nth(2)).toHaveAttribute('aria-selected', 'true');
+  const chosen = await items.nth(2).getAttribute('data-command');
+  const group = page.locator('[data-testid="palette-group"][data-group="Projetos"]');
+  await expect(group).toHaveCount(0);
+  release();
+  await expect(group).toBeVisible();
+  await expect(page.locator('[data-testid="palette-item"][aria-selected="true"]')).toHaveAttribute('data-command', chosen!);
+  // digitar volta ao melhor acerto
+  await input(page).fill(NAME);
+  await expect(items.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(items.first()).toContainText(NAME);
+});
+
 test('botão do topo abre a paleta; sem /api/projects o grupo Projetos fica vazio, sem aviso', async ({ page }) => {
   await page.route('**/api/projects', (route) => route.abort());
   await page.goto('/');

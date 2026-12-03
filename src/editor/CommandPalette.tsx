@@ -34,7 +34,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   useDismiss(ref, onClose);
   useFocusTrap(ref);
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
+  // the highlighted command by identity (null: none chosen since the last keystroke → the best match)
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const now = useMemo(() => Date.now(), []);
 
@@ -48,8 +49,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const commands = useMemo(() => buildCommands(projects, now), [projects, now]);
   const groups = useMemo(() => searchCommands(commands, query), [commands, query]);
   const flat = useMemo(() => groups.flatMap((g) => g.hits), [groups]);
-  // every keystroke (and the projects arriving) moves the highlight to the best match
-  useLayoutEffect(() => setActive(Math.max(0, bestIndex(groups))), [groups]);
+  // a keystroke clears the choice (the highlight goes to the best match); the projects arriving keep the chosen command where it is
+  const found = activeId === null ? -1 : flat.findIndex((h) => h.item.id === activeId);
+  const active = found >= 0 ? found : Math.max(0, bestIndex(groups));
   useLayoutEffect(() => { ref.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [active, groups]);
 
   const choose = (command: Command) => {
@@ -66,7 +68,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      if (flat.length) setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : flat.length - 1)) % flat.length);
+      if (flat.length) setActiveId(flat[(active + (e.key === 'ArrowDown' ? 1 : flat.length - 1)) % flat.length].item.id);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const hit = flat[active];
@@ -83,7 +85,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           <input
             data-autofocus data-testid="palette-input" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list"
             aria-activedescendant={flat[active] ? `palette-${active}` : undefined} aria-label="Buscar ação, camada, projeto…" placeholder="Buscar ação, camada, projeto…"
-            autoComplete="off" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}
+            autoComplete="off" spellCheck={false} value={query} onChange={(e) => { setQuery(e.target.value); setActiveId(null); }} onKeyDown={onKeyDown}
           />
         </div>
         <div className="palette-list" id="palette-list" role="listbox" aria-label="Resultados">
@@ -96,7 +98,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 return (
                   <div
                     key={h.item.id} id={`palette-${i}`} className="palette-item" role="option" aria-selected={on} data-testid="palette-item" data-command={h.item.id}
-                    onMouseMove={() => { if (!on) setActive(i); }} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(h.item)}
+                    onMouseMove={() => { if (!on) setActiveId(h.item.id); }} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(h.item)}
                   >
                     {h.item.icon && <Icon name={h.item.icon} size={15} />}
                     <Highlighted text={h.item.label} ranges={h.match.ranges} />
