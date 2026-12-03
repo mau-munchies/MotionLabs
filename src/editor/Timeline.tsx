@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { InOutOverlay, InOutRulerBand } from './TimelineOverlays';
 import { BeatMagnetToggle, BeatOverlay, RulerBeats, SoundtrackRow } from './BeatLines';
@@ -243,6 +243,23 @@ function layerKindLine(l: Layer, animatedPaths: number): string {
   const kfs = Object.values(l.keyframes).reduce((n, list) => n + list.length, 0);
   return kfs ? `${LAYER_KIND[l.type]} · ${kfs} keyframe${kfs === 1 ? '' : 's'}` : animatedPaths ? `${LAYER_KIND[l.type]} · animada` : LAYER_KIND[l.type];
 }
+
+/**
+ * The label of a row after the chevron: type icon, name over type line, eye and padlock. Memoized on the layer object (the
+ * project only changes it when it is edited), so a playing timeline, which re-renders on every frame, does not rebuild it.
+ */
+const LayerLabel = memo(function LayerLabel({ layer, animatedPaths }: { layer: Layer; animatedPaths: number }) {
+  return (
+    <>
+      <span className="tl-kind-icon"><Icon name={LAYER_ICON[layer.type]} size={14} /></span>
+      <span className="tl-label">
+        <span className="tl-label-name ellipsis">{layer.name}</span>
+        <small className="tl-label-kind ellipsis">{layerKindLine(layer, animatedPaths)}</small>
+      </span>
+      <LayerToggles layer={layer} />
+    </>
+  );
+});
 
 /** the eye and the padlock of a row label: they show on hover/focus of the row (or when they hold a state), never leave the layout */
 function LayerToggles({ layer }: { layer: Layer }) {
@@ -629,12 +646,7 @@ export function Timeline() {
                     >
                       <Icon name={isOpen ? 'down' : 'chevron'} size={13} />
                     </button>
-                    <span className="tl-kind-icon"><Icon name={LAYER_ICON[l.type]} size={14} /></span>
-                    <span className="tl-label">
-                      <span className="tl-label-name ellipsis">{l.name}</span>
-                      <small className="tl-label-kind ellipsis">{layerKindLine(l, animated.length)}</small>
-                    </span>
-                    <LayerToggles layer={l} />
+                    <LayerLabel layer={l} animatedPaths={animated.length} />
                   </div>
                   <div className="tl-track">
                     <div

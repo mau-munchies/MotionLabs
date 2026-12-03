@@ -71,6 +71,3 @@ export function useKeyLabel(id: string): string {
   const o = useShortcutOverrides();
   return useMemo(() => shortcutKeyLabel(id, o), [id, o]);
 }
-
-/** the same hook under its first name, kept so older imports keep working */
-export const useShortcutKey = useKeyLabel;

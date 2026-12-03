@@ -215,7 +215,7 @@ function zoomItems(keys: ReturnType<typeof useZoomKeys>): MenuItem[] {
   return [
     { label: 'Ajustar', shortcut: keys.fit, testId: 'zoom-fit', onSelect: () => vp.fit() },
     ...ZOOMS.map((z) => ({ label: `${z * 100} %`, shortcut: z === 1 ? keys.hundred : undefined, testId: `zoom-${z * 100}`, onSelect: () => vp.setZoom(z) })),
-    { label: 'Ampliar seleção', testId: 'zoom-selection', disabled: useEditor.getState().selectedLayerIds.length === 0, onSelect: () => vp.zoomToSelection() },
+    { label: 'Ampliar seleção', testId: 'stage-zoom-selection', disabled: useEditor.getState().selectedLayerIds.length === 0, onSelect: () => vp.zoomToSelection() },
     { label: 'Aproximar', shortcut: keys.zoomIn, testId: 'zoom-in', disabled: cur.zoom >= 8, onSelect: () => vp.zoomBy(1.25) },
     { label: 'Afastar', shortcut: keys.zoomOut, testId: 'zoom-out', disabled: cur.zoom <= 0.1, onSelect: () => vp.zoomBy(0.8) },
   ];

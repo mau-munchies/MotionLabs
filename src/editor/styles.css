@@ -559,7 +559,7 @@ html.resizing .main { transition: none; }
 .gap-pop .q:hover { border-color: var(--accent-line); color: var(--accent-ink); }
 .gap-pop .inp { display: flex; align-items: center; gap: 6px; }
 .gap-pop .inp input { flex: 1; font-size: 12px; }
-.kf-dot { position: absolute; bottom: 4.7px; width: 8px; height: 8px; margin-left: -4px; background: var(--kf); transform: rotate(45deg); border-radius: 1.5px; box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; z-index: 2; } /* the diamond's lower tip sits 3 px above the clip edge */
+.kf-dot { position: absolute; bottom: 4.7px; width: 8px; height: 8px; margin-left: -4px; background: var(--kf); transform: rotate(45deg); border-radius: 1.5px; box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; z-index: 2; } /* 8 px diamond turned 45°: half-diagonal 5.66 px, centre 4 px above `bottom`, so its lower tip is 4.7 + 4 − 5.66 ≈ 3 px above the clip edge (the body's foot is the clip's) */
 .kf { position: absolute; top: 50%; width: 10px; height: 10px; background: var(--kf); border: 1px solid var(--surface); transform: translate(-50%, -50%) rotate(45deg); cursor: ew-resize; z-index: 2; }
 .kf.spring { border-radius: 50% 0 50% 0; }
 .kf.selected { background: var(--surface); outline: 2px solid var(--accent); }

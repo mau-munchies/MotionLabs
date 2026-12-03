@@ -134,6 +134,12 @@ test('dicas seguem a troca (Espaço → G); Esc com um diálogo aberto fecha o d
   await page.getByTestId('preview-canvas').waitFor();
   await expect(page.getByTestId('play')).toHaveAttribute('title', 'Play / pause (G)');
   await expect(page.getByTestId('speed')).toHaveAttribute('title', 'Velocidade da reprodução (J/K/L)');
+  // the timeline's "Seleção" pill carries the key of the map too: remap it and the pill follows
+  await expect(page.getByTestId('zoom-selection').locator('kbd')).toHaveText('Z');
+  await page.evaluate(() => localStorage.setItem('ml.shortcuts', JSON.stringify({ play: ['G'], 'zoom-selection': ['Y'] })));
+  await page.reload();
+  await page.getByTestId('preview-canvas').waitFor();
+  await expect(page.getByTestId('zoom-selection').locator('kbd')).toHaveText('Y');
 
   await pressOnStage(page, 'b');
   await expect(page.locator('.timeline')).toHaveAttribute('data-tool', 'blade');

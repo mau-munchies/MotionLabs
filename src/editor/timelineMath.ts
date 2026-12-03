@@ -283,7 +283,8 @@ export function zoomShare(from: number, to: number, v: number): number {
 
 /** the words a text clip shows in its body: runs of white space collapsed to one space, at most `max` characters */
 export function clipWords(text: string, max = 160): string {
-  const t = text.replace(/\s+/g, ' ').trim();
+  // cut before the regex so a very long text is not scanned whole (collapsing white space only shortens: 2×max is enough)
+  const t = text.slice(0, max * 2).replace(/\s+/g, ' ').trim();
   return t.length > max ? t.slice(0, max) : t;
 }
 

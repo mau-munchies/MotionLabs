@@ -87,9 +87,9 @@ export function TimelineZoom({ pps, min, max, onSlide, onStep, onFit }: { pps: n
   return (
     <>
       <div className="tl-zoom" role="group" aria-label="Zoom da linha do tempo">
-        <IconButton icon="minus" aria-label="Menos zoom" data-testid="zoom-out" onClick={() => onStep(1 / ZOOM_STEP)} />
+        <IconButton icon="minus" aria-label="Menos zoom" data-testid="tl-zoom-out" onClick={() => onStep(1 / ZOOM_STEP)} />
         <input type="range" min={min} max={max} value={pps} aria-label="Zoom da linha do tempo (também Ctrl + roda do mouse)" title="Zoom da linha do tempo (também Ctrl + roda do mouse)" onChange={(e) => onSlide(Number(e.target.value))} />
-        <IconButton icon="plus" aria-label="Mais zoom" data-testid="zoom-in" onClick={() => onStep(ZOOM_STEP)} />
+        <IconButton icon="plus" aria-label="Mais zoom" data-testid="tl-zoom-in" onClick={() => onStep(ZOOM_STEP)} />
       </div>
       <button className="small tl-pill" onClick={onFit} title="Encaixar o vídeo inteiro na largura">Encaixar</button>
     </>

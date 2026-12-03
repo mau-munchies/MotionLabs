@@ -489,8 +489,9 @@ test('barra: título, duração, ferramentas em trilho, zoom (−, trilho, +) e 
   await expect(page.locator('.tl-toolbar')).not.toContainText('Arraste para explorar');
   expect(await css(page, '.tl-tools', 'border-top-left-radius')).toBe('12px');
   await expect(page.getByTestId('tool-select')).toHaveCSS('background-color', 'rgb(28, 27, 34)'); // the active tool is inverted
-  await expect(page.getByRole('button', { name: 'Menos zoom' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Mais zoom' })).toBeVisible();
+  await expect(page.getByTestId('tl-zoom-out')).toBeVisible();
+  await expect(page.getByTestId('tl-zoom-in')).toBeVisible();
+  await expect(page.getByTestId('zoom-selection')).toHaveCount(1); // the stage's menu item has its own testid
   await expect(page.getByRole('slider', { name: /Zoom da linha do tempo/ })).toBeVisible();
   await expect(page.getByTestId('zoom-selection').locator('kbd')).toHaveText('Z');
   // "Seleção" is a pill
