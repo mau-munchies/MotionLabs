@@ -2,9 +2,9 @@
  * The shortcut remaps in force: a normalized in-memory copy of what `shortcuts.ts` keeps in localStorage, refreshed when this
  * tab saves (`SHORTCUTS_CHANGED_EVENT`) or another tab does (`storage`). Key handlers call `activeOverrides()` on every key press.
  */
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { normalizeOverrides } from './shortcutEdit';
-import { currentShortcutOverrides, loadShortcutOverrides, saveShortcutOverrides, SHORTCUTS_CHANGED_EVENT, SHORTCUTS_STORAGE_KEY, type ShortcutOverrides } from './shortcuts';
+import { currentShortcutOverrides, effectiveShortcuts, formatCombo, loadShortcutOverrides, saveShortcutOverrides, SHORTCUTS_CHANGED_EVENT, SHORTCUTS_STORAGE_KEY, type ShortcutOverrides } from './shortcuts';
 
 const EMPTY: ShortcutOverrides = {};
 let cache: ShortcutOverrides | null = null;
@@ -55,4 +55,19 @@ function subscribe(onChange: () => void): () => void {
 /** React hook: re-renders when the remaps change */
 export function useShortcutOverrides(): ShortcutOverrides {
   return useSyncExternalStore(subscribe, activeOverrides, () => EMPTY);
+}
+
+/** the first key of shortcut `id` as shown ("Espaço", "Ctrl + K") once the remaps `o` apply; '' when it has no key */
+export function shortcutKeyLabel(id: string, o: ShortcutOverrides): string {
+  const k = effectiveShortcuts(o).find((s) => s.id === id)?.keys[0];
+  return k ? formatCombo(k) : '';
+}
+
+/**
+ * React hook for every tooltip / <kbd> that names a key: follows the user's remaps (never a hand-written "Espaço"), and only
+ * recomputes when they change — not on every render of a bar that re-renders each frame while playing.
+ */
+export function useShortcutKey(id: string): string {
+  const o = useShortcutOverrides();
+  return useMemo(() => shortcutKeyLabel(id, o), [id, o]);
 }

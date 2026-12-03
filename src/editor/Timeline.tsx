@@ -14,7 +14,8 @@ import { RowGaps } from './RowGaps';
 import { SeamBadges } from './SeamBadges';
 import { TimelineTools, useZoomToSelection } from './TimelineToolbar';
 import { bladeAt, snapContext } from './timelineActions';
-import { snapMove, snapTimeline } from './timelineMath';
+import { snapMove, snapTimeline, TIMELINE_PAD as PAD } from './timelineMath';
+import { useShortcutKey } from './shortcutPrefs';
 import { useTimelineTools } from './timelineTools';
 import { EmptyState } from './ui';
 
@@ -95,8 +96,6 @@ function animatedPaths(l: Layer): { path: string; keyed: boolean; expr: boolean 
 }
 
 const labelWidth = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--names-w')) || 240;
-/** gap so the diamond of a keyframe at 0s is not hidden under the names column */
-const PAD = 10;
 
 type DragKind =
   | { kind: 'scrub' }
@@ -230,6 +229,16 @@ function TimelineResizer() {
         set(current() + (e.key === 'ArrowUp' ? 20 : -20));
       }}
     />
+  );
+}
+
+/** "Arraste para explorar · <play key> para reproduzir" — the key the user has now; without one, only the first half */
+function TimelineHint() {
+  const play = useShortcutKey('play');
+  return (
+    <span className="muted small-text timeline-hint">
+      Arraste para explorar{play && <> <span>·</span> <kbd>{play}</kbd> para reproduzir</>}
+    </span>
   );
 }
 
@@ -444,9 +453,7 @@ export function Timeline() {
         <button className="small" onClick={fit} title="Encaixar o vídeo inteiro na largura">Encaixar</button>
         <BeatMagnetToggle />
         <TimelineTools />
-        <span className="muted small-text timeline-hint">
-          Arraste para explorar <span>·</span> <kbd>Espaço</kbd> para reproduzir
-        </span>
+        <TimelineHint />
       </div>
       <div
         className="tl-scroll"
@@ -558,7 +565,7 @@ export function Timeline() {
                       <div className="edge right" onPointerDown={(e) => startDrag(e, { kind: 'layer-end', id: l.id, d0: l.duration })} />
                     </div>
                     <RowGaps scene={scene} layer={l} pad={PAD} pps={pps} />
-                    <SeamBadges scene={scene} layerId={l.id} x={x} />
+                    <SeamBadges scene={scene} layerId={l.id} pad={PAD} pps={pps} />
                   </div>
                 </div>
 

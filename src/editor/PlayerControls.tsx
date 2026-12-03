@@ -4,20 +4,8 @@ import { formatSec } from '../model/timeRange';
 import { Icon } from './Icon';
 import { clearIn, clearOut, jkl, markedRange, marksOnDirChange, saveInOut, toggleMute, toggleStageFullscreen, usePlayer } from './player';
 import { useEffect, useRef, useState } from 'react';
-import { SHORTCUTS_CHANGED_EVENT, effectiveShortcuts, formatCombo } from './shortcuts';
+import { useShortcutKey as useKeyOf } from './shortcutPrefs';
 import { useViewport } from './viewportStore';
-
-/** A tecla atual do atalho (respeita o que o usuário remapeou); some da dica se estiver sem tecla. */
-function useKeyOf(id: string): string {
-  const [, bump] = useState(0);
-  useEffect(() => {
-    const on = () => bump((n) => n + 1);
-    window.addEventListener(SHORTCUTS_CHANGED_EVENT, on);
-    return () => window.removeEventListener(SHORTCUTS_CHANGED_EVENT, on);
-  }, []);
-  const k = effectiveShortcuts().find((s) => s.id === id)?.keys[0];
-  return k ? formatCombo(k) : '';
-}
 
 export function ReverseButton() {
   const key = useKeyOf('play-reverse');
@@ -42,8 +30,9 @@ export function SpeedLabel() {
   const rate = usePlayer((p) => p.rate);
   const direction = usePlayer((p) => p.direction);
   const playing = useEditor((s) => s.playing);
+  const keys = [useKeyOf('play-reverse'), useKeyOf('pause'), useKeyOf('play-forward')].filter(Boolean).join('/');
   return (
-    <span className={`speed ${playing && rate !== 1 ? 'fast' : ''}`} data-testid="speed" title="Velocidade da reprodução (J/K/L)">
+    <span className={`speed ${playing && rate !== 1 ? 'fast' : ''}`} data-testid="speed" title={`Velocidade da reprodução${keys ? ` (${keys})` : ''}`}>
       {direction < 0 ? '-' : ''}{rate}×
     </span>
   );

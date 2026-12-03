@@ -126,3 +126,22 @@ test('bloco C: área segura e pino pela tecla, A pede sobre a camada selecionada
   await page.keyboard.press(pwKey(keyOf('ask-agent')));
   await expect(page.getByTestId('dialog-input')).toBeVisible();
 });
+
+test('dicas seguem a troca (Espaço → G); Esc com um diálogo aberto fecha o diálogo e deixa a lâmina', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => localStorage.setItem('ml.shortcuts', JSON.stringify({ play: ['G'] })));
+  await page.reload();
+  await page.getByTestId('preview-canvas').waitFor();
+  await expect(page.getByTestId('play')).toHaveAttribute('title', 'Play / pause (G)');
+  await expect(page.locator('.timeline-hint kbd')).toHaveText('G');
+  await expect(page.getByTestId('speed')).toHaveAttribute('title', 'Velocidade da reprodução (J/K/L)');
+
+  await pressOnStage(page, 'b');
+  await expect(page.locator('.timeline')).toHaveAttribute('data-tool', 'blade');
+  await openDialog(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('shortcuts')).toHaveCount(0);
+  await expect(page.locator('.timeline')).toHaveAttribute('data-tool', 'blade');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.timeline')).toHaveAttribute('data-tool', 'select');
+});

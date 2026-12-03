@@ -11,10 +11,11 @@ const LABELS: Record<ClipTransition, string> = { cut: 'Corte seco', crossfade: '
 
 /**
  * Badges on the seams where a media layer starts right where another ends (±1 frame): each one is a small menu that
- * applies a 0.4 s transition or asks the agent about the seam. Drawn on the row of the incoming layer `layerId`;
- * `x` maps film time to pixels.
+ * applies a 0.4 s transition or asks the agent about the seam. Drawn on the row of the incoming layer `layerId`; film time
+ * t sits at `pad + t * pps` px (plain numbers, like RowGaps, so the memo holds across the timeline's renders).
  */
-export const SeamBadges = memo(function SeamBadges({ scene, layerId, x }: { scene: Scene; layerId: string; x: (filmTime: number) => number }) {
+export const SeamBadges = memo(function SeamBadges({ scene, layerId, pad, pps }: { scene: Scene; layerId: string; pad: number; pps: number }) {
+  const x = (t: number) => pad + t * pps;
   const fps = useEditor((s) => s.project.settings.fps);
   const names = useMemo(() => new Map(scene.layers.map((l) => [l.id, l.name])), [scene]);
   const seams = useMemo(() => findSeams(scene, fps).filter((s) => s.bId === layerId), [scene, fps, layerId]);

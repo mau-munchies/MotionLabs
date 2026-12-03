@@ -1,23 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
-import { SHORTCUTS_CHANGED_EVENT, effectiveShortcuts, formatCombo } from './shortcuts';
-import { selectionSpan, zoomToRange } from './timelineMath';
+import { useShortcutKey as useKeyOf } from './shortcutPrefs';
+import { selectionSpan, TIMELINE_PAD as PAD, zoomToRange } from './timelineMath';
 import { useTimelineTools, ZOOM_SELECTION_EVENT } from './timelineTools';
-
-const PAD = 10; // the timeline's left padding (Timeline.tsx)
-
-/** The current key of a shortcut (follows the user's remapping); '' when it has none. */
-function useKeyOf(id: string): string {
-  const [, bump] = useState(0);
-  useEffect(() => {
-    const on = () => bump((n) => n + 1);
-    window.addEventListener(SHORTCUTS_CHANGED_EVENT, on);
-    return () => window.removeEventListener(SHORTCUTS_CHANGED_EVENT, on);
-  }, []);
-  const k = effectiveShortcuts().find((x) => x.id === id)?.keys[0];
-  return k ? formatCombo(k) : '';
-}
+import { overlays } from './ui/overlay';
 
 /** "Lâmina (B)" tooltip text; the accessible name stays the bare label. */
 const tip = (label: string, key: string, extra = '') => `${label}${key ? ` (${key})` : ''}${extra}`;
@@ -36,7 +23,7 @@ export function TimelineTools() {
   useEffect(() => {
     if (tool === 'select') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || overlays.length) return; // a dialog/menu open: its Esc closes it, the tool stays
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
       e.stopPropagation();

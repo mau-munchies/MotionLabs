@@ -1,5 +1,6 @@
 // A aba "Agente" do painel esquerdo: o que o agente faz agora, as perguntas dele e os pedidos por estado.
 import './agent.css';
+import { useMemo } from 'react';
 import { useAgentActivity, resolveLayerId } from './agentActivity';
 import { isOpen, useRequests } from './agentRequests';
 import { AgentRounds } from './AgentRounds';
@@ -19,10 +20,14 @@ function AgentStatusCard() {
   const target = useAgentActivity((s) => s.target);
   const events = useAgentActivity((s) => s.events);
   const sent = useRequests((s) => s.sent);
-  const layerName = useEditor((s) => {
-    const id = resolveLayerId(s.project, target);
-    return id ? s.project.scenes.flatMap((sc) => sc.layers).find((l) => l.id === id)?.name : undefined;
-  });
+  const project = useEditor((s) => s.project);
+  // only when the project or the target change (not on every store tick: time, selection...)
+  const layerName = useMemo(() => {
+    const id = resolveLayerId(project, target);
+    if (!id) return undefined;
+    for (const sc of project.scenes) for (const l of sc.layers) if (l.id === id) return l.name;
+    return undefined;
+  }, [project, target]);
   const firstId = events.at(-1)?.requestIds?.[0];
   const subtitle = firstId ? sent.find((r) => r.id === firstId)?.text : undefined;
   const text = state === 'writing' ? (layerName ? `Agente editando · ${layerName}` : 'Agente editando') : STATE_TEXT[state];

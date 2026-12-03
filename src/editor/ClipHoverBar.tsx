@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useEditor } from '../state/store';
 import { findLayer } from '../model/project';
 import { formatSec } from '../model/timeRange';
@@ -43,13 +43,28 @@ const transitions: { label: string; kind: ClipTransition; testId: string }[] = [
 
 /** Hover action bar of a timeline clip: Dividir (at the playhead), Pedir ao agente, Transição, Excluir. */
 export const ClipHoverBar = memo(function ClipHoverBar({ layerId, width }: { layerId: string; width: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // the bar only shows while its clip is hovered (CSS): "can it split here?" is worked out only then, not for every clip on every store tick
+  const [hovered, setHovered] = useState(false);
+  const shown = width >= HOVERBAR_MIN_WIDTH;
+  useEffect(() => {
+    const bar = ref.current?.parentElement;
+    if (!bar) return;
+    const on = () => setHovered(true), off = () => setHovered(false);
+    bar.addEventListener('pointerenter', on);
+    bar.addEventListener('pointerleave', off);
+    if (bar.matches(':hover')) setHovered(true);
+    return () => { bar.removeEventListener('pointerenter', on); bar.removeEventListener('pointerleave', off); };
+  }, [shown]);
   const canSplit = useEditor((s) => {
+    if (!hovered) return false;
+    if (s.playing) return true; // the playhead runs: Dividir stays on and says so if the cut falls outside the clip
     const hit = findLayer(s.project, layerId);
     return !!hit && bladeCut(hit.scene, layerId, s.time - hit.scene.start, s.project.settings.fps);
   });
-  if (width < HOVERBAR_MIN_WIDTH) return null;
+  if (!shown) return null;
   return (
-    <div className="clip-hoverbar" data-testid="clip-hoverbar" onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={ref} className="clip-hoverbar" data-testid="clip-hoverbar" onPointerDown={(e) => e.stopPropagation()}>
       <IconButton icon="blade" aria-label="Dividir" data-testid="clip-split" disabled={!canSplit} onClick={() => splitHere(layerId)} />
       <IconButton icon="comment" aria-label="Pedir ao agente" data-testid="clip-ask" onClick={() => void askAboutLayer(layerId)} />
       <Menu

@@ -7,6 +7,9 @@ import type { Project, Scene } from '../model/schema';
 import { formatSec } from '../model/timeRange';
 import { timelineQuery } from '../model/timelineQuery';
 
+/** the timeline's left padding in px: film time t sits at TIMELINE_PAD + t * pps inside a track (the 0 s diamond stays clear of the names column) */
+export const TIMELINE_PAD = 10;
+
 export interface SnapContext {
   fps: number;
   /** pixels per second of the timeline */

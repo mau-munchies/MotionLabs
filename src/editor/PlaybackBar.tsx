@@ -4,6 +4,10 @@ import { Icon } from './Icon';
 import { markedRange, setPlayback, togglePlay, usePlayer } from './player';
 import { ForwardButton, FullscreenButton, InOutChip, MuteButton, ReverseButton, SpeedLabel, useInOutPersistence } from './PlayerControls';
 import { QUALITY_LABELS, setPreviewQuality, usePreviewPerf, type PreviewQuality } from './previewPerf';
+import { useShortcutKey } from './shortcutPrefs';
+
+/** "Label (key)", or just the label when the shortcut has no key */
+const withKey = (label: string, key: string) => (key ? `${label} (${key})` : label);
 
 export function formatTime(t: number) {
   const m = Math.floor(t / 60);
@@ -28,18 +32,19 @@ export function PlaybackBar() {
     setPlaying(false);
     setTime((frame + d) / fps);
   };
+  const kHome = useShortcutKey('home'), kBack = useShortcutKey('frame-back'), kPlay = useShortcutKey('play'), kForward = useShortcutKey('frame-forward');
 
   return (
     <div className="playback">
-      <button className="icon" title="Ir para o início (Home)" onClick={() => setTime(0)}><Icon name="previous" size={15} /></button>
-      <button className="icon" title="Frame anterior (←)" onClick={() => step(-1)}><Icon name="chevron" size={15} style={{ transform: 'rotate(180deg)' }} /></button>
+      <button className="icon" title={withKey('Ir para o início', kHome)} onClick={() => setTime(0)}><Icon name="previous" size={15} /></button>
+      <button className="icon" title={withKey('Frame anterior', kBack)} onClick={() => step(-1)}><Icon name="chevron" size={15} style={{ transform: 'rotate(180deg)' }} /></button>
       <ReverseButton />
-      <button className="icon play" title="Play / pause (Espaço)" aria-label={playing ? 'Pausar' : 'Reproduzir'} onClick={togglePlay} data-testid="play">
+      <button className="icon play" title={withKey('Play / pause', kPlay)} aria-label={playing ? 'Pausar' : 'Reproduzir'} onClick={togglePlay} data-testid="play">
         <Icon name={playing ? 'pause' : 'play'} size={17} />
       </button>
       <ForwardButton />
       <SpeedLabel />
-      <button className="icon" title="Próximo frame (→)" onClick={() => step(1)}><Icon name="chevron" size={15} /></button>
+      <button className="icon" title={withKey('Próximo frame', kForward)} onClick={() => step(1)}><Icon name="chevron" size={15} /></button>
       <button
         className="icon"
         title="Replay: volta ao início e toca"

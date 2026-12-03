@@ -4,10 +4,8 @@ import { formatSpan } from '../model/timeRange';
 import { useEditor } from '../state/store';
 import { useRequests } from './agentRequests';
 import { askAboutRange, snapContext } from './timelineActions';
-import { rangeFromDrag, snapTimeline } from './timelineMath';
+import { rangeFromDrag, snapTimeline, TIMELINE_PAD as PAD } from './timelineMath';
 import { useTimelineTools } from './timelineTools';
-
-const PAD = 10; // the timeline's left padding (Timeline.tsx): film time t sits at PAD + t * pps inside a track
 
 /**
  * Range tool, on the ruler: drag to mark a span of the film (snapped to the clip / scene edges, never to the playhead) and
