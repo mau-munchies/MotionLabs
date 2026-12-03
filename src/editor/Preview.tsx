@@ -16,6 +16,7 @@ import { Icon } from './Icon';
 import { EmptyState } from './ui';
 import { usePathTools } from './usePathTools';
 import { AnnotationLayer } from './RequestsUI';
+import { GestureRecorder } from './GestureRecorder';
 import { StageGrid, StageGuides, StageRulers, StageSafe, ZoomMenu } from './StageChrome';
 import { FloatingStrip } from './FloatingStrip';
 import { fitPad, useViewport } from './viewportStore';
@@ -861,6 +862,7 @@ export function Preview() {
           return <StageTextEditor layer={ed.layer} matrix={pose.matrix} box={box} k={k} finishRef={finishTextEdit} onClose={() => setTextEdit(null)} />;
         })()}
         <AnnotationLayer width={dispW} height={dispH} />
+        <GestureRecorder k={k} />
       </div>
       {project.scenes[sceneIndexAt(project, time)].layers.length === 0 && pathTools.tool !== 'pen' && <div className="canvas-empty">
         <EmptyState size="lg" as="h1" icon="cursor" eyebrow="UM ESPAÇO PARA CRIAR" title="Dê movimento à sua ideia." help={<>Comece com um texto, uma forma<br />ou algo que você já criou.</>}

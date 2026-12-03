@@ -727,6 +727,15 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .agent-round-label { font-size: 12px; font-weight: 500; color: var(--text); }
 
 /* ---------- Pedidos ao agente: anotações sobre o quadro (só no preview) + painel ---------- */
+/* v1.5 C11: gravar movimento — contagem sobre o palco e a superfície que recebe o arraste (acima do overlay SVG) */
+.record-gesture { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 4px; justify-content: center; }
+.record-gesture .ui-icon { color: var(--annot); }
+.gesture-countdown { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none; font-size: 120px; font-weight: 700; color: #fff; text-shadow: 0 2px 24px rgb(0 0 0 / .55); animation: gesture-tick 1s ease-out; }
+@keyframes gesture-tick { from { transform: scale(1.5); opacity: 0; } 20% { opacity: 1; } to { transform: scale(.9); opacity: .85; } }
+.gesture-overlay { position: absolute; inset: 0; z-index: 6; cursor: crosshair; touch-action: none; outline: 2px dashed var(--annot); outline-offset: -2px; }
+.gesture-overlay.recording { outline-style: solid; }
+.gesture-hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 4px 10px; border-radius: 999px; background: var(--annot); color: var(--on-annot); font-size: 11px; font-weight: 600; pointer-events: none; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .gesture-countdown { animation: none; } }
 .annot { position: absolute; inset: 0; overflow: visible; pointer-events: none; touch-action: none; }
 .annot.on { pointer-events: auto; cursor: crosshair; outline: 2px dashed var(--annot); outline-offset: -2px; }
 .annot .a-shape { fill: none; stroke: var(--annot); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 1.5px var(--on-annot)) drop-shadow(0 0 1.5px var(--on-annot)); }

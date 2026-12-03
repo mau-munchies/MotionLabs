@@ -41,6 +41,7 @@ import { Icon, type IconName } from './Icon';
 import { TextLiveSection } from './TextLivePanel';
 import { CONTENT } from './contentDefaults';
 import { TextVariableNote } from './VariablesDialog';
+import { gestureBlocker, startGestureRecording, useGestureRec } from './GestureRecorder';
 
 /** Changes made while dragging go into one undo step; typed changes merge by key. */
 function change(key: string, fn: (p: Project) => void) {
@@ -50,6 +51,20 @@ function change(key: string, fn: (p: Project) => void) {
 }
 const begin = () => useEditor.getState().beginGesture();
 const end = () => useEditor.getState().endGesture();
+
+/** "Gravar movimento": 3-2-1 e o arraste no palco, tocando o projeto, vira keyframes de x/y (GestureRecorder) */
+function RecordGestureButton({ layer }: { layer: Layer }) {
+  const busy = useGestureRec((s) => s.phase !== 'idle');
+  const blocker = gestureBlocker(layer);
+  return (
+    <button type="button" className="record-gesture" data-testid="record-gesture" disabled={!!blocker || busy}
+      title={blocker ?? 'Conta 3-2-1, toca o projeto a partir da agulha e grava o seu arraste no palco como keyframes de X e Y. Um Ctrl+Z desfaz tudo; Esc cancela.'}
+      onClick={() => startGestureRecording(layer.id)}>
+      <Icon name="circle" size={14} filled />
+      Gravar movimento
+    </button>
+  );
+}
 
 export function onLayer(id: string, fn: (l: Layer, p: Project) => void) {
   return (p: Project) => {
@@ -643,6 +658,7 @@ export function PropertiesPanel() {
               tooltip="0 = topo, 0.5 = centro, 1 = base" />
           </>
         )}
+        <RecordGestureButton layer={layer} />
       </Section>
 
       {layer.type !== 'camera' && (
