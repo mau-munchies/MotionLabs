@@ -743,6 +743,18 @@ test('faixa flutuante sobe em cascata', async ({ page }) => {
   expect(await anim('.sg:nth-child(3)')).toMatchObject({ delay: '0.08s' });
 });
 
+test('faixa flutuante: 44 px de altura, raio 14, 6 px de cada lado (spec §3)', async ({ page }) => {
+  await openTimeline(page);
+  await select(page, 't');
+  const strip = page.getByTestId('floating-strip');
+  await expect(strip).toBeVisible();
+  expect((await box(page, '[data-testid="floating-strip"]')).h).toBe(44);
+  expect(await css(page, '[data-testid="floating-strip"]', 'border-radius')).toBe('14px');
+  expect(await css(page, '[data-testid="floating-strip"]', 'padding-left')).toBe('6px');
+  expect(await css(page, '[data-testid="floating-strip"]', 'padding-right')).toBe('6px');
+  expect(await css(page, '[data-testid="floating-strip"]', 'column-gap')).toBe('2px');
+});
+
 test('a faixa sai por uma cópia de 90 ms, sem testid, e nada clicável sobra', async ({ page }) => {
   await openTimeline(page);
   await select(page, 't');

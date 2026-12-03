@@ -304,7 +304,9 @@ html.resizing .main { transition: none; }
 .cursor-point { fill: var(--kf); stroke: var(--over-dark); cursor: move; }
 .cursor-point-label { fill: var(--kf); font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--over-dark); stroke-width: 3px; }
 /* Faixa flutuante (FloatingStrip.tsx): posição vem de stripPlacement; sobre o palco, nunca entra no render. */
-.strip { position: absolute; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--raised); border-radius: 10px; box-shadow: var(--shadow-pop); white-space: nowrap; animation: rise-in var(--dur-bar) var(--ease-expo) both; }
+.strip { position: absolute; z-index: 5; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 6px; background: var(--raised); border-radius: var(--r-strip); box-shadow: var(--shadow-pop); white-space: nowrap; animation: rise-in var(--dur-bar) var(--ease-expo) both; }
+/* phone (≤ 760 px) keeps today's compact strip */
+@media (max-width: 760px) { .strip { height: auto; padding: 3px; border-radius: 10px; } }
 /* the groups of controls rise one after the other (FloatingStrip puts their order in --i) */
 .strip > * { --i: 0; animation: rise-in var(--dur-bar) var(--ease-expo) both; animation-delay: calc(var(--i) * var(--stagger)); }
 .strip .sg { display: inline-flex; align-items: center; gap: 2px; }
