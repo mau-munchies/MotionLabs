@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const timelineHeight = (page: import('@playwright/test').Page) =>
   page.locator('.timeline').evaluate((el) => Math.round(el.getBoundingClientRect().height));
 const canvasHeight = (page: import('@playwright/test').Page) =>
-  page.locator('.main').evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  page.locator('.center').evaluate((el) => Math.round(el.getBoundingClientRect().height));
 
 test('timeline: drag its top edge to resize vertically; remembered; double-click resets', async ({ page }) => {
   await page.goto('/');

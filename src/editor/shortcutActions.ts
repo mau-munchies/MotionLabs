@@ -8,6 +8,7 @@ import { useEditor } from '../state/store';
 import { addLayer, copyKeyframes, deleteSelection, duplicateSelection, pasteKeyframes, saveProject, splitAtPlayhead } from './actions';
 import { askAboutLayer, useRequests } from './agentRequests';
 import { PALETTE_EVENT } from './CommandPalette';
+import { useLeftFold } from './leftFold';
 import { clearIn, clearOut, jkl, markInAtPlayhead, markOutAtPlayhead, toggleMute, togglePlay, toggleStageFullscreen } from './player';
 import { SHORTCUTS_EVENT } from './ShortcutsDialog';
 import { selectAfterPlayhead, selectBeforePlayhead } from './timelineActions';
@@ -99,6 +100,8 @@ const ACTIONS: Record<string, Action> = {
   'view-rulers': () => useViewport.getState().toggle('rulers'),
   'view-grid': () => useViewport.getState().toggle('grid'),
   'view-safe-area': () => useViewport.getState().toggle('safe'),
+  // the left column <-> its rail (leftFold.ts keeps the choice)
+  'fold-left': () => useLeftFold.getState().toggle(),
   // timeline
   'tool-blade': () => useTimelineTools.getState().setTool('blade'),
   'tool-range': () => {

@@ -1,0 +1,26 @@
+// The grid of the Studio surface in numbers (spec §3). The same values live in styles.css as tokens (--left-w, --right-w,
+// --rail-w, --surface-px, --panel-gap): the CSS draws the columns, this file only answers "does the stage still fit?" so the
+// left column can fold itself into the rail before the stage gets squeezed.
+
+export const HDR_H = 44;
+export const SURFACE_PX = 22;
+export const SURFACE_PT = 14;
+export const PANEL_GAP = 14;
+export const RAIL_W = 44;
+/** the stage never gets narrower than this: the left column folds first */
+export const STAGE_MIN = 200;
+/** at or below this width the phone layout takes over (one panel at a time): nothing folds there */
+export const MOBILE_MAX = 760;
+
+const clamp = (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** `--left-w`: clamp(280px, 34vw, 400px) */
+export const leftWidth = (W: number) => clamp(280, 0.34 * W, 400);
+/** `--right-w`: clamp(264px, 20vw, 320px) */
+export const rightWidth = (W: number) => clamp(264, 0.2 * W, 320);
+
+/** what is left for the stage in a window `W` wide: two side margins, two gaps, the left column (or its rail) and the Inspector */
+export const stageWidth = (W: number, folded: boolean) => W - 2 * SURFACE_PX - 2 * PANEL_GAP - (folded ? RAIL_W : leftWidth(W)) - rightWidth(W);
+
+/** the left column folds by itself when the stage would be narrower than STAGE_MIN (never on a phone) */
+export const shouldAutoFold = (W: number) => W > MOBILE_MAX && stageWidth(W, false) < STAGE_MIN;

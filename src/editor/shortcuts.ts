@@ -87,6 +87,7 @@ export const SHORTCUTS: Shortcut[] = [
   key('view-rulers', 'Mostrar/ocultar réguas', 'Vista', ['Shift+R'], 'stage'),
   key('view-grid', 'Mostrar/ocultar grade', 'Vista', ["Ctrl+'"], 'stage'),
   key('view-safe-area', 'Mostrar/ocultar área segura (Reels / TikTok / Shorts)', 'Vista', ['S'], 'stage'),
+  key('fold-left', 'Recolher / abrir o painel esquerdo', 'Vista', ['Ctrl+\\']),
   gesture('view-wheel-zoom', 'Ctrl + roda  ·  pinça do trackpad', 'Zoom no ponto do cursor', 'Vista'),
   gesture('view-wheel-pan', 'Roda  ·  Shift + roda', 'Mover o palco na vertical / na horizontal', 'Vista'),
   gesture('view-space-pan', 'Espaço + arrastar  ·  botão do meio', 'Mover o palco (mão)', 'Vista'),

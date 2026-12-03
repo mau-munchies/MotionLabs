@@ -6,9 +6,8 @@ import { assets } from '../render/assets';
 import { importFiles, saveProject } from './actions';
 import { StageToolbar } from './StageToolbar';
 import { TopBar } from './TopBar';
-import { ScenesPanel } from './ScenesPanel';
-import { LayersPanel } from './LayersPanel';
-import { AssetsPanel } from './AssetsPanel';
+import { LeftColumn, type LeftTab } from './LeftColumn';
+import { useEffectiveFold } from './leftFold';
 import { Preview } from './Preview';
 import { PlaybackBar } from './PlaybackBar';
 import { Timeline } from './Timeline';
@@ -22,9 +21,6 @@ import { useSoundtrack } from './soundtrack';
 import { usePlaybackClock } from './playbackClock';
 import { runShortcutAction } from './shortcutActions';
 import { isGestureRecording } from './GestureRecorder';
-import { LibraryPanel } from './LibraryPanel';
-import { ReviewPanel } from './ReviewPanel';
-import { AgentTab, AgentTabBadge } from './AgentTab';
 
 function isTyping(e: KeyboardEvent) {
   const el = e.target as HTMLElement | null;
@@ -39,7 +35,8 @@ export function App() {
   const dirty = useEditor((s) => s.dirty);
   const [dragOver, setDragOver] = useState(false);
   const [panel, setPanel] = useState('canvas');
-  const [leftTab, setLeftTab] = useState<'structure' | 'library' | 'review' | 'agent'>('structure');
+  const [leftTab, setLeftTab] = useState<LeftTab>('structure');
+  const leftFolded = useEffectiveFold();
   const scene = useEditor((s) => s.project.scenes[sceneIndexAt(s.project, s.time)]);
 
   // soundtrack (project.audio) follows the playhead
@@ -67,6 +64,22 @@ export function App() {
 
   // playback clock (direction + speed from J/K/L; see playbackClock.ts)
   usePlaybackClock();
+
+  // while the window is being resized the columns follow it at once (no 160 ms glide): html.resizing turns the transition off
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onResize = () => {
+      document.documentElement.classList.add('resizing');
+      clearTimeout(timer);
+      timer = setTimeout(() => document.documentElement.classList.remove('resizing'), 150);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      clearTimeout(timer);
+      document.documentElement.classList.remove('resizing');
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -124,23 +137,8 @@ export function App() {
       <nav className="mobile-panels" aria-label="Painéis do editor">
         {[['layers', 'Camadas'], ['canvas', 'Canvas'], ['properties', 'Propriedades']].map(([value, label]) => <button key={value} aria-pressed={panel === value} onClick={() => setPanel(value)}>{label}</button>)}
       </nav>
-      <div className="main">
-        <aside className="left" aria-label="Cenas, camadas e arquivos">
-          <div className="panel-title"><Icon name={leftTab === 'structure' ? 'layers' : leftTab === 'library' ? 'film' : leftTab === 'review' ? 'check' : 'comment'} size={16} /><span>{leftTab === 'structure' ? 'Estrutura' : leftTab === 'library' ? 'Biblioteca' : leftTab === 'review' ? 'Revisão' : 'Agente'}</span>{leftTab === 'structure' && <span className="count-badge">{scene.layers.length}</span>}</div>
-          <div className="ui-tabs left-tabs" role="tablist" aria-label="Painel esquerdo">
-            {([['structure', 'Estrutura'], ['library', 'Biblioteca'], ['review', 'Revisão'], ['agent', 'Agente']] as const).map(([value, label]) => (
-              <button key={value} role="tab" aria-selected={leftTab === value} data-testid={`left-tab-${value}`} onClick={() => setLeftTab(value)}>{label}{value === 'agent' && <AgentTabBadge />}</button>
-            ))}
-          </div>
-          <div hidden={leftTab !== 'structure'}>
-            <PanelBoundary name="Cenas"><ScenesPanel /></PanelBoundary>
-            <PanelBoundary name="Camadas"><LayersPanel /></PanelBoundary>
-            <PanelBoundary name="Recursos"><AssetsPanel /></PanelBoundary>
-          </div>
-          {leftTab === 'library' && <PanelBoundary name="Biblioteca"><LibraryPanel /></PanelBoundary>}
-          {leftTab === 'review' && <PanelBoundary name="Revisão"><ReviewPanel /></PanelBoundary>}
-          {leftTab === 'agent' && <PanelBoundary name="Agente"><AgentTab /></PanelBoundary>}
-        </aside>
+      <div className={`main${leftFolded ? ' left-folded' : ''}`}>
+        <LeftColumn tab={leftTab} onTab={setLeftTab} />
         <section className="center" aria-label="Canvas e reprodução">
           <StageToolbar />
           <CompBreadcrumb />
@@ -152,8 +150,8 @@ export function App() {
           <div className="panel-title"><Icon name="settings" size={16} /><span>Inspector</span><span className="panel-caption">Design & motion</span></div>
           <PanelBoundary name="Propriedades"><PropertiesPanel /></PanelBoundary>
         </aside>
+        <PanelBoundary name="Linha do tempo"><Timeline /></PanelBoundary>
       </div>
-      <PanelBoundary name="Linha do tempo"><Timeline /></PanelBoundary>
       {dragOver && <div className="drop-overlay">Solte para importar (PNG, JPG, WebP, SVG, fontes)</div>}
       <SurfacesHost />
     </div>

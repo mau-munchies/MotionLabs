@@ -4,11 +4,11 @@ import { formatSec } from '../model/timeRange';
 import { Icon } from './Icon';
 import { clearIn, clearOut, jkl, markedRange, marksOnDirChange, saveInOut, toggleMute, toggleStageFullscreen, usePlayer } from './player';
 import { useEffect, useRef, useState } from 'react';
-import { useShortcutKey as useKeyOf } from './shortcutPrefs';
+import { useKeyLabel } from './shortcutPrefs';
 import { useViewport } from './viewportStore';
 
 export function ReverseButton() {
-  const key = useKeyOf('play-reverse');
+  const key = useKeyLabel('play-reverse');
   return (
     <button className="icon" title={key ? `Voltar (${key})` : 'Voltar'} aria-label={key ? `Voltar (${key})` : 'Voltar'} onClick={() => jkl('J')} data-testid="play-reverse">
       <Icon name="next" size={15} style={{ transform: 'rotate(180deg)' }} />
@@ -17,7 +17,7 @@ export function ReverseButton() {
 }
 
 export function ForwardButton() {
-  const key = useKeyOf('play-forward');
+  const key = useKeyLabel('play-forward');
   return (
     <button className="icon" title={key ? `Avançar (${key})` : 'Avançar'} aria-label={key ? `Avançar (${key})` : 'Avançar'} onClick={() => jkl('L')} data-testid="play-forward">
       <Icon name="next" size={15} />
@@ -30,7 +30,7 @@ export function SpeedLabel() {
   const rate = usePlayer((p) => p.rate);
   const direction = usePlayer((p) => p.direction);
   const playing = useEditor((s) => s.playing);
-  const keys = [useKeyOf('play-reverse'), useKeyOf('pause'), useKeyOf('play-forward')].filter(Boolean).join('/');
+  const keys = [useKeyLabel('play-reverse'), useKeyLabel('pause'), useKeyLabel('play-forward')].filter(Boolean).join('/');
   return (
     <span className={`speed ${playing && rate !== 1 ? 'fast' : ''}`} data-testid="speed" title={`Velocidade da reprodução${keys ? ` (${keys})` : ''}`}>
       {direction < 0 ? '-' : ''}{rate}×
@@ -44,10 +44,10 @@ export function InOutChip() {
   const outPoint = usePlayer((p) => p.outPoint);
   const end = useEditor((s) => totalDuration(s.project));
   const fps = useEditor((s) => s.project.settings.fps);
-  const kIn = useKeyOf('mark-in');
-  const kOut = useKeyOf('mark-out');
-  const kClearIn = useKeyOf('clear-in');
-  const kClearOut = useKeyOf('clear-out');
+  const kIn = useKeyLabel('mark-in');
+  const kOut = useKeyLabel('mark-out');
+  const kClearIn = useKeyLabel('clear-in');
+  const kClearOut = useKeyLabel('clear-out');
   const range = markedRange({ inPoint, outPoint }, end, fps);
   if (!range) return null;
   const hint = [kIn && `${kIn} marca a entrada`, kOut && `${kOut} a saída`, (kClearIn || kClearOut) && `${[kClearIn, kClearOut].filter(Boolean).join(' / ')} limpam`].filter(Boolean).join('; ');
@@ -87,7 +87,7 @@ export function useInOutPersistence() {
 
 export function MuteButton() {
   const muted = usePlayer((p) => p.muted);
-  const key = useKeyOf('mute');
+  const key = useKeyLabel('mute');
   const label = `Som da prévia: ${muted ? 'mudo' : 'ligado'}${key ? ` (${key})` : ''}`;
   return (
     <button className={`icon ${muted ? 'on' : ''}`} title={label} aria-label={label} aria-pressed={muted} onClick={toggleMute} data-testid="mute">
@@ -100,7 +100,7 @@ const isStageFullscreen = () => document.fullscreenElement?.getAttribute('data-t
 
 export function FullscreenButton() {
   const [on, setOn] = useState(isStageFullscreen);
-  const key = useKeyOf('fullscreen');
+  const key = useKeyLabel('fullscreen');
   useEffect(() => {
     const onChange = () => {
       setOn(isStageFullscreen());

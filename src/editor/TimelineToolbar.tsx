@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
-import { useShortcutKey as useKeyOf } from './shortcutPrefs';
+import { useKeyLabel } from './shortcutPrefs';
 import { selectionSpan, TIMELINE_PAD as PAD, zoomToRange } from './timelineMath';
 import { useTimelineTools, ZOOM_SELECTION_EVENT } from './timelineTools';
 import { overlays } from './ui/overlay';
@@ -13,11 +13,11 @@ const tip = (label: string, key: string, extra = '') => `${label}${key ? ` (${ke
 export function TimelineTools() {
   const tool = useTimelineTools((s) => s.tool);
   const magnet = useTimelineTools((s) => s.magnet);
-  const kSelect = useKeyOf('select');
-  const kBlade = useKeyOf('tool-blade');
-  const kRange = useKeyOf('tool-range');
-  const kSnap = useKeyOf('tool-snap');
-  const kZoom = useKeyOf('zoom-selection');
+  const kSelect = useKeyLabel('select');
+  const kBlade = useKeyLabel('tool-blade');
+  const kRange = useKeyLabel('tool-range');
+  const kSnap = useKeyLabel('tool-snap');
+  const kZoom = useKeyLabel('zoom-selection');
 
   // outside "select", Esc goes back to it first (before the global Esc deselects), like the annotation layer
   useEffect(() => {

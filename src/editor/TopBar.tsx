@@ -10,7 +10,7 @@ import { ExportDialog } from './ExportDialog';
 import { SHORTCUTS_EVENT, ShortcutsDialog } from './ShortcutsDialog';
 import { openBrandKit } from './BrandKitDialog';
 import { PALETTE_EVENT } from './CommandPalette';
-import { useShortcutKey } from './shortcutPrefs';
+import { useKeyLabel } from './shortcutPrefs';
 import { PanelBoundary } from './ui';
 import { BrandMark, Icon } from './Icon';
 import { Button } from './ui/Button';
@@ -27,8 +27,7 @@ export function TopBar() {
   const [dialog, setDialog] = useState<null | 'new' | 'open' | 'settings' | 'export' | 'help' | 'rounds' | 'variables'>(null);
   const [capturing, setCapturing] = useState(false);
   const { theme, toggleTheme } = useTheme();
-  const paletteKey = useShortcutKey('palette');
-  const helpKey = useShortcutKey('help');
+  const paletteKey = useKeyLabel('palette');
   useAgentWatch();
   // which Motionlabs this server runs (version + branch/commit): a stale server is spotted at a glance
   const [build, setBuild] = useState<{ version: string; branch?: string; commit?: string; dirty?: boolean } | null>(null);
@@ -61,48 +60,49 @@ export function TopBar() {
       toast('Não foi possível capturar o quadro: ' + (e as Error).message, 'error', { label: 'Tentar de novo', run: () => { void capture(); } });
     } finally { setCapturing(false); }
   };
+  // which Motionlabs this server runs, as one line: shown next to the save state on a wide window, the tip of the project menu on a narrow one
+  const buildText = build ? `Motionlabs ${build.version}${build.branch ? ` · branch ${build.branch}` : ''}${build.commit ? ` · commit ${build.commit}${build.dirty ? ' (com alterações não commitadas)' : ''}` : ''}\nO servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar.` : '';
   return <header className="topbar">
     <div className="topbar-main">
-      <div className="brand"><BrandMark /><span>motionlabs<span className="brand-edition">Studio</span></span>
-        {build && <span className="build-version" data-testid="build-version"
-          title={`Motionlabs ${build.version}${build.branch ? ` · branch ${build.branch}` : ''}${build.commit ? ` · commit ${build.commit}${build.dirty ? ' (com alterações não commitadas)' : ''}` : ''}
-O servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar.`}>
+      <div className="hdr-l">
+        <div className="brand"><BrandMark /></div>
+        <div className="project-identity" title={[savedDir ?? 'Projeto ainda não salvo', buildText].filter(Boolean).join('\n')}>
+          <Menu label={name} accessibleLabel="Menu do projeto" testId="project-menu" icon="down" className="project-menu" items={[
+            { label: 'Configurações do projeto', icon: 'settings', onSelect: () => setDialog('settings') },
+            { label: 'Variáveis', icon: 'text', testId: 'variables-button', onSelect: () => setDialog('variables') },
+            { label: 'Salvar como', icon: 'copy', shortcut: 'Ctrl+Shift+S', onSelect: () => { void saveProject(true); } },
+            { label: 'Baixar projeto .zip', icon: 'download', onSelect: () => { void exportZip(); } },
+            { label: 'Rodadas do agente', icon: 'replay', testId: 'agent-rounds-button', onSelect: () => setDialog('rounds') },
+            { separator: true },
+            { label: 'Novo projeto', icon: 'plus', testId: 'new-project-button', onSelect: () => setDialog('new') },
+            { label: 'Abrir', icon: 'folder', onSelect: () => setDialog('open') },
+          ]} />
+        </div>
+        <span className="save-state"><i className={dirty ? 'unsaved' : ''} />{dirty ? 'Não salvo' : savedDir ? 'Salvo' : 'Projeto local'}</span>
+        {build && <span className="build-version" data-testid="build-version" title={buildText}>
           v{build.version}{build.branch ? <span className="build-git"> · {build.branch} {build.commit}{build.dirty ? '*' : ''}</span> : null}
         </span>}
       </div>
-      <span className="header-divider" />
-      <div className="project-identity" title={savedDir ?? 'Projeto ainda não salvo'}>
-        <Menu label={name} accessibleLabel="Menu do projeto" testId="project-menu" icon="down" className="project-menu" items={[
-          { label: 'Configurações do projeto', icon: 'settings', onSelect: () => setDialog('settings') },
-          { label: 'Variáveis', icon: 'text', testId: 'variables-button', onSelect: () => setDialog('variables') },
-          { label: 'Salvar como', icon: 'copy', shortcut: 'Ctrl+Shift+S', onSelect: () => { void saveProject(true); } },
-          { label: 'Baixar projeto .zip', icon: 'download', onSelect: () => { void exportZip(); } },
-          { label: 'Rodadas do agente', icon: 'replay', testId: 'agent-rounds-button', onSelect: () => setDialog('rounds') },
-          { separator: true },
-          { label: 'Novo projeto', icon: 'plus', testId: 'new-project-button', onSelect: () => setDialog('new') },
-          { label: 'Abrir', icon: 'folder', onSelect: () => setDialog('open') },
-        ]} />
-      </div>
-      <span className="save-state"><i className={dirty ? 'unsaved' : ''} />{dirty ? 'Não salvo' : savedDir ? 'Salvo' : 'Projeto local'}</span>
-      <div className="spacer" />
       <button className="cmdk" data-testid="palette-button" aria-label="Buscar ação, camada, projeto" onClick={() => window.dispatchEvent(new CustomEvent(PALETTE_EVENT))}>
         <Icon name="search" size={14} /><span className="cmdk-label">Buscar ação, camada, projeto…</span>{paletteKey && <kbd>{paletteKey.replaceAll(' + ', ' ')}</kbd>}
       </button>
-      <div className="spacer" />
-      <div className="history-actions">
-        <IconButton icon="undo" aria-label="Desfazer" shortcut="Ctrl+Z" disabled={!canUndo} onClick={() => useEditor.getState().undo()} data-testid="undo" />
-        <IconButton icon="redo" aria-label="Refazer" shortcut="Ctrl+Shift+Z" disabled={!canRedo} onClick={() => useEditor.getState().redo()} data-testid="redo" />
-        <IconButton icon="save" aria-label="Salvar" shortcut="Ctrl+S" onClick={() => { void saveProject(); }} data-testid="save" />
+      <div className="hdr-r">
+        <div className="history-actions">
+          <IconButton icon="undo" aria-label="Desfazer" shortcutId="undo" disabled={!canUndo} onClick={() => useEditor.getState().undo()} data-testid="undo" />
+          <IconButton icon="redo" aria-label="Refazer" shortcutId="redo" disabled={!canRedo} onClick={() => useEditor.getState().redo()} data-testid="redo" />
+          <IconButton icon="save" aria-label="Salvar" shortcutId="save" onClick={() => { void saveProject(); }} data-testid="save" />
+        </div>
+        <span className="header-divider" />
+        <div className="studio-utilities">
+          <IconButton icon="palette" aria-label="Brand Kit" className="brand-kit-button" onClick={openBrandKit} data-testid="brand-kit-button" />
+          <IconButton icon="settings" aria-label="Configurações do projeto" onClick={() => setDialog('settings')} />
+          <IconButton icon="help" aria-label="Atalhos e ajuda" shortcutId="help" onClick={() => setDialog('help')} data-testid="shortcuts-button" />
+          <IconButton icon={theme === 'light' ? 'moon' : 'sun'} aria-label={'Ativar tema ' + (theme === 'light' ? 'escuro' : 'claro')} onClick={toggleTheme} data-testid="theme-toggle" />
+        </div>
+        <span className="header-divider" />
+        <Button pill className="capture-button" icon="capture" aria-label="Capturar quadro" data-testid="capture-frame" disabled={capturing} aria-busy={capturing} onClick={() => { void capture(); }}><span>{capturing ? 'Capturando…' : 'Capturar quadro'}</span></Button>
+        <Button pill variant="primary" className="export-button" icon="download" onClick={() => setDialog('export')} data-testid="export">Exportar</Button>
       </div>
-      <span className="header-divider" />
-      <div className="studio-utilities">
-        <IconButton icon="palette" aria-label="Brand Kit" className="brand-kit-button" onClick={openBrandKit} data-testid="brand-kit-button" />
-        <IconButton icon="settings" aria-label="Configurações do projeto" onClick={() => setDialog('settings')} />
-        <IconButton icon="help" aria-label="Atalhos e ajuda" shortcut={helpKey || undefined} onClick={() => setDialog('help')} data-testid="shortcuts-button" />
-        <IconButton icon={theme === 'light' ? 'moon' : 'sun'} aria-label={'Ativar tema ' + (theme === 'light' ? 'escuro' : 'claro')} onClick={toggleTheme} data-testid="theme-toggle" />
-      </div>
-      <Button className="capture-button" icon="capture" aria-label="Capturar quadro" data-testid="capture-frame" disabled={capturing} aria-busy={capturing} onClick={() => { void capture(); }}><span>{capturing ? 'Capturando…' : 'Capturar quadro'}</span></Button>
-      <Button variant="primary" className="export-button" icon="download" onClick={() => setDialog('export')} data-testid="export">Exportar</Button>
     </div>
     <AgentConflictBanner />
     {dialog === 'rounds' && <PanelBoundary name="Rodadas do agente"><AgentRoundsDialog onClose={() => setDialog(null)} /></PanelBoundary>}

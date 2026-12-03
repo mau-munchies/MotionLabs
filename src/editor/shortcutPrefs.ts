@@ -67,7 +67,10 @@ export function shortcutKeyLabel(id: string, o: ShortcutOverrides): string {
  * React hook for every tooltip / <kbd> that names a key: follows the user's remaps (never a hand-written "Espaço"), and only
  * recomputes when they change — not on every render of a bar that re-renders each frame while playing.
  */
-export function useShortcutKey(id: string): string {
+export function useKeyLabel(id: string): string {
   const o = useShortcutOverrides();
   return useMemo(() => shortcutKeyLabel(id, o), [id, o]);
 }
+
+/** the same hook under its first name, kept so older imports keep working */
+export const useShortcutKey = useKeyLabel;

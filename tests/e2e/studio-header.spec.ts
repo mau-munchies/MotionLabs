@@ -5,7 +5,7 @@ import { layer, project, scene, kf } from '../../src/sdk';
 import type { EditorState } from '../../src/state/store';
 import { projectMenu } from './studioNavigation';
 
-test('header stays on one 48px row and project actions restore focus', async ({ page }) => {
+test('header stays on one 44px row (48 on phones) and project actions restore focus', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('project-menu').waitFor();
   // the running version is in the header, so a stale server is spotted at a glance
@@ -14,7 +14,7 @@ test('header stays on one 48px row and project actions restore focus', async ({ 
   for (const width of [1440, 1100, 760, 390, 360]) {
     await page.setViewportSize({ width, height: 950 });
     const header = await page.locator('.topbar-main').boundingBox();
-    expect(header!.height).toBe(48);
+    expect(header!.height).toBe(width > 760 ? 44 : 48);
     const exportButton = await page.getByTestId('export').boundingBox();
     expect(exportButton!.x + exportButton!.width).toBeLessThanOrEqual(width);
     expect(await page.locator('.topbar-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

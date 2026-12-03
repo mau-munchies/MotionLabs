@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EASE, cubicBezier, geometricLerp, parseDur, tween } from '../../src/editor/motion';
+import { leftWidth, rightWidth, shouldAutoFold, stageWidth } from '../../src/editor/layoutMath';
+import { loadFolded } from '../../src/editor/leftFold';
+import { findConflicts, matchShortcut } from '../../src/editor/shortcuts';
 
 const css = fs.readFileSync(path.resolve('src/editor/styles.css'), 'utf8');
 const block = css.slice(0, css.indexOf('\n* {'));
@@ -92,5 +95,35 @@ describe('motion.ts', () => {
     tween({ from: 1, to: 5, ms: 0, ease: EASE.out, onFrame: (v) => seen.push(v), onDone: () => done++ });
     expect(seen).toEqual([5]);
     expect(done).toBe(1);
+  });
+});
+
+describe('casca', () => {
+  it('colunas', () => {
+    expect([leftWidth(1600), leftWidth(1000), leftWidth(800)]).toEqual([400, 340, 280]);
+    expect([rightWidth(1600), rightWidth(1100)]).toEqual([320, 264]);
+    expect(stageWidth(1600, false)).toBe(808);
+    expect(stageWidth(1600, true)).toBe(1164);
+  });
+  it('recolhe sozinha só quando o palco ficaria com menos de 200 px (e nunca no celular)', () => {
+    expect(shouldAutoFold(815)).toBe(true);
+    expect(shouldAutoFold(816)).toBe(false);
+    expect(shouldAutoFold(760)).toBe(false);
+  });
+  it('loadFolded: só "1" recolhe; lixo, vazio e storage bloqueado abrem', () => {
+    expect(loadFolded(() => '1')).toBe(true);
+    for (const v of ['0', 'x', '', null]) expect(loadFolded(() => v)).toBe(false);
+    expect(loadFolded(() => { throw new Error('blocked'); })).toBe(false);
+  });
+  it('Ctrl+\\ é fold-left, sem conflito', () => {
+    expect(matchShortcut({ key: '\\', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false })?.id).toBe('fold-left');
+    expect(findConflicts({}, 'fold-left', 'Ctrl+\\')).toEqual([]);
+  });
+  it('nenhum rótulo de tecla escrito à mão nos .tsx', () => {
+    const dir = path.resolve('src/editor');
+    const files = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.tsx'));
+    const hits = (re: RegExp) => files.flatMap((f) => fs.readFileSync(path.join(dir, f), 'utf8').split('\n').flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1} ${l.trim().slice(0, 100)}`] : [])));
+    expect(hits(/shortcut="[^"]+"/)).toEqual([]);
+    expect(hits(/<kbd>[^<{]+<\/kbd>/)).toEqual([]);
   });
 });
