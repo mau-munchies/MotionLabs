@@ -174,5 +174,7 @@ describe('zoom animado (D5)', () => {
     expect(clipWords('  Lance  seu\napp\thoje ')).toBe('Lance seu app hoje');
     expect(clipWords('x'.repeat(500)).length).toBe(160);
     expect(clipWords('')).toBe('');
+    expect(clipWords(' '.repeat(300) + 'hello')).toBe('hello');
+    expect(clipWords('\n\t '.repeat(200) + 'a  b')).toBe('a b');
   });
 });
