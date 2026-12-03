@@ -1,7 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildNewProject, formatSize, NEW_FORMATS, sceneRecipes } from '../../src/editor/newProjectSpec';
+import { SHORTCUT_ACTION_IDS } from '../../src/editor/shortcutActions';
 import { matchShortcut, SHORTCUT_GROUPS, SHORTCUTS } from '../../src/editor/shortcuts';
 import { validateProject } from '../../src/node/io';
 
@@ -68,17 +67,7 @@ describe('shortcuts: one table for the keys and the panel', () => {
   });
 
   it('every keyboard shortcut is handled somewhere in the editor (the panel never lists a key that does nothing)', () => {
-    // ids que a Base declarou para a v1.5; o bloco que tratar um id apaga-o da SUA linha
-    const PENDING = new Set<string>([
-      // bloco B
-      // bloco C
-      // fim
-    ]);
-    const dir = path.resolve('src/editor');
-    const src = (fs.readdirSync(dir, { recursive: true }) as string[])
-      .filter((f) => /\.tsx?$/.test(f) && path.basename(f) !== 'shortcuts.ts')
-      .map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
-    const handled = (id: string) => src.includes(`case '${id}':`) || src.includes(`id === '${id}'`);
-    for (const s of SHORTCUTS.filter((x) => x.keys.length)) expect(handled(s.id), s.id).toBe(!PENDING.has(s.id));
+    // shortcutActions.ts is the one place a key's action lives (the keyboard and Ctrl+K both run it)
+    for (const s of SHORTCUTS.filter((x) => x.keys.length)) expect(SHORTCUT_ACTION_IDS.has(s.id), s.id).toBe(true);
   });
 });
