@@ -133,6 +133,7 @@ describe('casca', () => {
     expect(hits(/shortcut="[^"]+"/)).toEqual([]);
     expect(hits(/<kbd>[^<{]+<\/kbd>/)).toEqual([]);
     expect(hits(/\bshortcut:\s*['"`]/)).toEqual([]);
+    expect(hits(/\bsc\(['"`]/)).toEqual([]);
   });
 });
 

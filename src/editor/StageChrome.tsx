@@ -204,16 +204,20 @@ export function StageSafe({ zoom }: { zoom: number }) {
 
 const ZOOMS = [0.5, 1, 2];
 
-function zoomItems(withShortcuts = true): MenuItem[] {
+/** the key labels of the zoom entries, from the shortcut map (they follow the user's remaps) */
+function useZoomKeys() {
+  return { fit: useKeyLabel('view-fit') || undefined, hundred: useKeyLabel('view-100') || undefined, zoomIn: useKeyLabel('view-zoom-in') || undefined, zoomOut: useKeyLabel('view-zoom-out') || undefined };
+}
+
+function zoomItems(keys: ReturnType<typeof useZoomKeys>): MenuItem[] {
   const vp = useViewport.getState();
   const cur = vp.currentView();
-  const sc = (s: string) => (withShortcuts ? s : undefined);
   return [
-    { label: 'Ajustar', shortcut: sc('Ctrl+0'), testId: 'zoom-fit', onSelect: () => vp.fit() },
-    ...ZOOMS.map((z) => ({ label: `${z * 100} %`, shortcut: z === 1 ? sc('Ctrl+1') : undefined, testId: `zoom-${z * 100}`, onSelect: () => vp.setZoom(z) })),
+    { label: 'Ajustar', shortcut: keys.fit, testId: 'zoom-fit', onSelect: () => vp.fit() },
+    ...ZOOMS.map((z) => ({ label: `${z * 100} %`, shortcut: z === 1 ? keys.hundred : undefined, testId: `zoom-${z * 100}`, onSelect: () => vp.setZoom(z) })),
     { label: 'Ampliar seleção', testId: 'zoom-selection', disabled: useEditor.getState().selectedLayerIds.length === 0, onSelect: () => vp.zoomToSelection() },
-    { label: 'Aproximar', shortcut: sc('Ctrl+='), testId: 'zoom-in', disabled: cur.zoom >= 8, onSelect: () => vp.zoomBy(1.25) },
-    { label: 'Afastar', shortcut: sc('Ctrl+-'), testId: 'zoom-out', disabled: cur.zoom <= 0.1, onSelect: () => vp.zoomBy(0.8) },
+    { label: 'Aproximar', shortcut: keys.zoomIn, testId: 'zoom-in', disabled: cur.zoom >= 8, onSelect: () => vp.zoomBy(1.25) },
+    { label: 'Afastar', shortcut: keys.zoomOut, testId: 'zoom-out', disabled: cur.zoom <= 0.1, onSelect: () => vp.zoomBy(0.8) },
   ];
 }
 
@@ -222,10 +226,11 @@ export function ZoomMenu() {
   const v = useCurrentView();
   const fit = useViewport((s) => s.view.fit);
   useEditor((s) => s.selectedLayerIds);
+  const keys = useZoomKeys();
   const pct = Math.round(v.zoom * 100);
   return (
     <div className="canvas-scale glass" title="Zoom do palco (Ctrl + roda do mouse)">
-      <Menu label={fit ? `Ajustar ${pct}%` : `${pct}%`} accessibleLabel="Zoom do palco" testId="zoom-menu" className="zoom-trigger" items={zoomItems()} />
+      <Menu label={fit ? `Ajustar ${pct}%` : `${pct}%`} accessibleLabel="Zoom do palco" testId="zoom-menu" className="zoom-trigger" items={zoomItems(keys)} />
     </div>
   );
 }
@@ -233,7 +238,7 @@ export function ZoomMenu() {
 /** "Vista" in the stage toolbar: what the stage shows, and zoom */
 export function ViewMenu() {
   const s = useViewport();
-  const rulersKey = useKeyLabel('view-rulers'), gridKey = useKeyLabel('view-grid');
+  const rulersKey = useKeyLabel('view-rulers'), gridKey = useKeyLabel('view-grid'), zoomKeys = useZoomKeys();
   useEditor((st) => st.selectedLayerIds);
   const items: MenuItem[] = [
     { heading: 'Mostrar' },
@@ -249,7 +254,7 @@ export function ViewMenu() {
     { label: '40 px', checked: s.gridStep === 40, testId: 'grid-40', onSelect: () => s.setPref('gridStep', 40) },
     { label: '80 px', checked: s.gridStep === 80, testId: 'grid-80', onSelect: () => s.setPref('gridStep', 80) },
     { heading: 'Zoom' },
-    ...zoomItems(),
+    ...zoomItems(zoomKeys),
   ];
   return <Menu label="Vista" icon="eye" compact testId="view-menu" accessibleLabel="Vista do palco" items={items} />;
 }
