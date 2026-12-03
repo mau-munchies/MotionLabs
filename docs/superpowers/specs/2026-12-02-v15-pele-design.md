@@ -180,6 +180,16 @@ spec v1.5 §9 continuam. Onde um elemento muda de lugar, ele leva o testid junto
 - Layout móvel (< 761 px) — continua o de hoje.
 - Mudar a fonte da interface: segue Inter; a deles não entra.
 
+## Decisões aprovadas (02/12)
+
+O Mau aprovou o desenho e as duas decisões em aberto como recomendado:
+
+1. **O palco é sempre escuro**, também no tema claro: o cartão do palco (`.center`) usa `color-scheme: dark`, então os
+   tokens `light-dark()` resolvem para o valor escuro só ali dentro (nenhuma cor nova). O resto do Studio segue o tema.
+2. **A coluna esquerda tem teto de 400 px**: `--left-w: clamp(280px, 34vw, 400px)`.
+
+Plano de execução: `docs/superpowers/plans/2026-12-02-v15-planoD-pele.md`.
+
 ## 7. O que não deu para medir
 
 - Mínimo e máximo de cada coluna (a tabela de tamanhos não foi achada no bundle) e o `--corner-reserve` do pé: usei 280–400,
