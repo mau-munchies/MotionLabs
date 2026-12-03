@@ -14,7 +14,7 @@ export function StageCrumb() {
   return (
     <div className="crumb glass" data-testid="stage-crumb">
       {names.length > 0 && (
-        <span className="comp-crumb" role="navigation" aria-label="Composição aberta" data-testid="comp-breadcrumb">
+        <span key={stack.at(-1)?.compId} className="comp-crumb" role="navigation" aria-label="Composição aberta" data-testid="comp-breadcrumb">
           <button className="back" data-testid="exit-comp" aria-label="Voltar" onClick={() => useEditor.getState().exitComp()} title="Volta para fora e aplica as edições (um passo de desfazer)">
             <Icon name="chevron" size={13} style={{ transform: 'rotate(180deg)' }} />
           </button>

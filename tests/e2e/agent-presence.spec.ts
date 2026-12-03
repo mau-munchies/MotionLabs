@@ -40,6 +40,9 @@ test('cursor desliza até a camada que o agente edita e some 1,5 s depois do end
   expect(Math.abs(c.x - (box.x + box.width / 2))).toBeLessThan(12);
   expect(Math.abs(c.y - (box.y + box.height / 2))).toBeLessThan(12);
   appendActivity(dir, ev('write', 'end', 0, 'c1', { layerId: 't1' }));
+  // o cursor não some de uma vez: fica onde estava e se apaga por 700 ms (classe leaving) antes de sair do DOM
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="agent-cursor"].leaving'), null, { timeout: 4_000, polling: 'raf' });
+  expect(await cur.evaluate((el) => getComputedStyle(el).transitionDuration)).toContain('0.7s');
   await expect(cur).toHaveCount(0, { timeout: 4_000 });
 });
 

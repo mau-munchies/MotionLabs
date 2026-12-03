@@ -184,3 +184,65 @@ describe('linha do tempo (D5)', () => {
     expect(css).not.toMatch(/--names-w:\s*240px/);
   });
 });
+
+// ---- D7: micro-movimento (spec §4) ----
+
+/** every stylesheet of the editor, in order (agent.css included) */
+const allCss = fs.readdirSync(path.resolve('src/editor'), { recursive: true }).map(String).filter((f) => f.endsWith('.css')).sort().map((f) => fs.readFileSync(path.resolve('src/editor', f), 'utf8')).join('\n');
+const plainCss = allCss.replace(/\/\*[\s\S]*?\*\//g, '');
+/** [selector list, body] of every rule with no nested block (rules inside @media and the @keyframes steps come out too) */
+const rules = [...plainCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selectors: splitSelectors(m[1].trim()), body: m[2].replace(/\s+/g, ' ').trim() }));
+/** splits on the commas outside parentheses (":has(a, b)") */
+function splitSelectors(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0, at = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === '(') depth++;
+    else if (list[i] === ')') depth--;
+    else if (list[i] === ',' && depth === 0) { out.push(list.slice(at, i).trim().replace(/\s+/g, ' ')); at = i + 1; }
+  }
+  out.push(list.slice(at).trim().replace(/\s+/g, ' '));
+  return out;
+}
+/** the body of the first rule whose selector (one of a comma list) is exactly `sel` */
+const ruleBody = (sel: string) => rules.find((r) => r.selectors.includes(sel))?.body ?? '';
+/** the blocks that `@media (prefers-reduced-motion: reduce)` opens, as rules */
+const reducedRules = [...plainCss.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)].flatMap((m) => [...m[1].matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((r) => ({ selectors: splitSelectors(r[1].trim()), body: r[2] })));
+/** a selector the reduced-motion block names itself (the catch-all "*" does not count: each loop has to say so) */
+const stillWhenReduced = (sel: string) => reducedRules.some((r) => r.selectors.includes(sel) && /animation:\s*none/.test(r.body));
+
+describe('micro-movimento (D7)', () => {
+  // [selector as it is in the code, a piece of its body]
+  const MOTION: [selector: string, mustContain: string][] = [
+    ['button', 'var(--dur-hover)'], ['button:active:not(:disabled)', 'scale(.96)'], ['.sel-box', 'opacity var(--dur-open) var(--ease-out)'],
+    ['.strip', 'rise-in var(--dur-bar) var(--ease-expo)'], ['.strip > *', 'calc(var(--i) * var(--stagger))'],
+    ['.layer-bar::after', 'opacity var(--dur-clip)'], ['.layer-bar .edge::before', 'opacity var(--dur-open)'],
+    ['.clip-hoverbar', 'var(--dur-close) var(--ease-in)'], ['.layer-bar:hover > .clip-hoverbar', 'var(--dur-bar) var(--ease-expo)'],
+    ['.tl-gap .plus', 'scale(.6)'], ['.seam-badge .ui-icon-button:hover:not(:disabled)', 'scale(1.12)'],
+    ['.scrub .track', 'transform var(--dur-hover)'], ['.crumb .comp-crumb', 'crumb-in 180ms var(--ease-drawer)'],
+    ['.agent-cursor', 'transform var(--dur-glide) var(--ease-out)'], ['.agent-cursor.leaving', 'opacity var(--dur-leave)'],
+    ['.ar-live::after', 'ping 1.4s cubic-bezier(0, 0, .2, 1) infinite'], ['.ar-phase[data-open="true"] .ar-phase-label', 'shine 1.8s linear infinite'],
+    ['.ar-change.enter', 'rise-in var(--dur-rise) var(--ease-expo)'], ['.ar-change.enter', 'calc(var(--i) * var(--stagger))'],
+    ['.ar-preview', 'pop-in var(--dur-pop) var(--ease-out)'], ['.layer-bar.arriving::before', 'march 1.5s linear'],
+  ];
+  it.each(MOTION)('%s: %s', (sel, text) => {
+    expect(ruleBody(sel), sel).toContain(text);
+  });
+  it('o botão-ícone e o botão de ação usam o raio do controle; a pílula é de 999', () => {
+    expect(ruleBody('.ui-icon-button')).toContain('width: 28px');
+    expect(ruleBody('.ui-button')).toContain('var(--r-ctl)');
+    expect(ruleBody('.ui-button.ui-pill')).toContain('var(--r-pill)');
+  });
+  it('a faixa sai por uma cópia de 90 ms ease-in; o pino "fazendo" e a fase ativa são animações próprias', () => {
+    expect(ruleBody('.strip.ui-ghost[data-state="closing"]')).toContain('var(--dur-close) var(--ease-in)');
+    expect(plainCss).toMatch(/@keyframes ping\b/);
+    expect(plainCss).toMatch(/@keyframes shine\b/);
+    expect(plainCss).toMatch(/@keyframes march\b/);
+  });
+  it('todo laço de animação diz "animation: none" no bloco de reduced motion', () => {
+    for (const sel of ['.ar-live::after', '.agent-status .pulse::after', '.ar-phase[data-open="true"] .ar-phase-label', '.layer-bar.arriving', '.layer-bar.arriving::before', '.annot .pin-work .a-shape.sent']) expect(stillWhenReduced(sel), sel).toBe(true);
+  });
+  it('nada no CSS anima a agulha nem o quadro durante a reprodução', () => {
+    for (const sel of ['.playhead', '.playhead-seg', '.stage', '.scrub .played']) expect(ruleBody(sel), sel).not.toMatch(/transition|animation/);
+  });
+});

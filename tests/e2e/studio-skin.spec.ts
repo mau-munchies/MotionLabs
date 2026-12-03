@@ -623,14 +623,33 @@ test('diálogo: raio 20, padding 16, fundo sem blur', async ({ page }) => {
   await expect.poll(() => ghosts(page).count(), { timeout: 400 }).toBe(0);
 });
 
+/**
+ * The style of the 2nd palette item the moment it is inserted: a MutationObserver reads it in the microtask after the insertion, before
+ * the 600 ms timer that ends the opening cascade can fire (a loaded machine can be late to any polling read). Call before opening.
+ */
+const watchOpening = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { __opening?: { delay: string; name: string } | null };
+  w.__opening = null;
+  const observer = new MutationObserver(() => {
+    const el = document.querySelectorAll('[data-testid="palette-item"]')[1];
+    if (!el || w.__opening) return;
+    const c = getComputedStyle(el);
+    w.__opening = { delay: c.animationDelay, name: c.animationName };
+    observer.disconnect();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+});
+const openingStyle = (page: Page) => page.waitForFunction(() => (window as unknown as { __opening?: unknown }).__opening).then((h) => h.jsonValue() as Promise<{ delay: string; name: string }>);
+
 test('Ctrl+K a 12 vh do topo, itens em cascata de 40 ms', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('project-menu').waitFor();
+  await watchOpening(page);
   await page.keyboard.press('Control+k');
   await expect(page.getByTestId('command-palette')).toBeVisible();
   await expect(page.getByTestId('palette-item').nth(1)).toBeVisible();
   expect(Math.abs((await box(page, '[data-testid="command-palette"]')).y - 114)).toBeLessThanOrEqual(1);
-  expect(await page.getByTestId('palette-item').nth(1).evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0.04s');
+  expect(await openingStyle(page)).toEqual({ delay: '0.04s', name: 'rise-in' });
 });
 
 test('menu fechado e reaberto de imediato: um só menu no DOM (a cópia da saída não conta)', async ({ page }) => {
@@ -646,9 +665,9 @@ test('menu fechado e reaberto de imediato: um só menu no DOM (a cópia da saíd
 test('Ctrl+K: a cascata é só da abertura; resultado novo ao digitar aparece sem animar', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('project-menu').waitFor();
+  await watchOpening(page);
   await page.keyboard.press('Control+k');
-  await expect(page.getByTestId('palette-item').nth(1)).toBeVisible();
-  expect(await page.getByTestId('palette-item').nth(1).evaluate((el) => getComputedStyle(el).animationName)).toBe('rise-in');
+  expect((await openingStyle(page)).name).toBe('rise-in');
   await page.getByTestId('palette-input').fill('e');
   await expect(page.getByTestId('command-palette')).toHaveAttribute('data-opening', 'false');
   expect(await page.getByTestId('palette-item').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
@@ -674,4 +693,138 @@ test('os avisos longos não são espremidos em metade da janela', async ({ page 
   await page.getByTestId('project-menu').waitFor();
   const w = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'ui-toasts'; d.innerHTML = `<div class="ui-toast">${'palavra '.repeat(60)}</div>`; document.body.append(d); const width = d.getBoundingClientRect().width; d.remove(); return width; });
   expect(w).toBeGreaterThan(480);
+});
+
+// ---------- v1.5 D7: micro-movimento ----------
+
+test('apertar um botão encolhe para .96', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  const button = page.getByTestId('theme-toggle');
+  expect(await button.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  await button.hover();
+  await page.mouse.down();
+  await expect.poll(() => button.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(0.96, 0, 0, 0.96, 0, 0)');
+  await page.mouse.move(2, 2); // solta fora do botão: nada é clicado
+  await page.mouse.up();
+  await expect.poll(() => button.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+});
+
+test('a caixa de seleção entra com opacity', async ({ page }) => {
+  await openTimeline(page);
+  await select(page, 't');
+  const sel = page.locator('.sel-box').first();
+  await expect(sel).toBeVisible();
+  expect(await sel.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('opacity');
+  expect(await sel.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0.12s');
+  // desenhada pela primeira vez ela parte de opacity 0 (@starting-style) e chega a 1
+  const first = await page.evaluate(() => {
+    const svg = (document.querySelector('.sel-box') as SVGElement).ownerSVGElement!;
+    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    poly.setAttribute('class', 'sel-box');
+    poly.setAttribute('points', '0,0 10,0 10,10');
+    svg.append(poly);
+    const out = getComputedStyle(poly).opacity;
+    poly.remove();
+    return out;
+  });
+  expect(first).toBe('0');
+});
+
+test('faixa flutuante sobe em cascata', async ({ page }) => {
+  await openTimeline(page);
+  await select(page, 't');
+  const strip = page.getByTestId('floating-strip');
+  await expect(strip).toBeVisible();
+  const anim = (sel: string) => strip.locator(sel).evaluate((el) => { const c = getComputedStyle(el); return { name: c.animationName, duration: c.animationDuration, delay: c.animationDelay }; });
+  expect(await strip.evaluate((el) => { const c = getComputedStyle(el); return { name: c.animationName, duration: c.animationDuration, fn: c.animationTimingFunction }; })).toEqual({ name: 'rise-in', duration: '0.2s', fn: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  expect(await anim('.sg:nth-child(1)')).toEqual({ name: 'rise-in', duration: '0.2s', delay: '0s' });
+  expect(await anim('.sg:nth-child(2)')).toEqual({ name: 'rise-in', duration: '0.2s', delay: '0.04s' });
+  expect(await anim('.sg:nth-child(3)')).toMatchObject({ delay: '0.08s' });
+});
+
+test('a faixa sai por uma cópia de 90 ms, sem testid, e nada clicável sobra', async ({ page }) => {
+  await openTimeline(page);
+  await select(page, 't');
+  await expect(page.getByTestId('floating-strip')).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as unknown as { __ghost?: { state: string | null; testids: number; inert: boolean; name: string; rect: number } | null };
+    w.__ghost = null;
+    new MutationObserver(() => {
+      const g = document.querySelector<HTMLElement>('#overlay-root > .strip.ui-ghost');
+      if (!g || w.__ghost) return;
+      w.__ghost = { state: g.getAttribute('data-state'), testids: g.querySelectorAll('[data-testid]').length + (g.hasAttribute('data-testid') ? 1 : 0), inert: g.hasAttribute('inert'), name: getComputedStyle(g).animationName, rect: g.getBoundingClientRect().width };
+    }).observe(document.getElementById('overlay-root')!, { childList: true });
+  });
+  await page.evaluate(() => (window as unknown as EditorWin).__editor.getState().selectLayers([]));
+  await expect(page.getByTestId('floating-strip')).toHaveCount(0);
+  const snap = await page.waitForFunction(() => (window as unknown as { __ghost?: unknown }).__ghost).then((h) => h.jsonValue() as Promise<{ state: string; testids: number; inert: boolean; name: string; rect: number }>);
+  expect(snap).toMatchObject({ state: 'closing', testids: 0, inert: true, name: 'rise-out' });
+  expect(snap.rect).toBeGreaterThan(100);
+  await expect.poll(() => page.locator('#overlay-root > .ui-ghost').count(), { timeout: 400 }).toBe(0);
+});
+
+test('barra do clipe aparece no hover em 200 ms e sai em 90 ms', async ({ page }) => {
+  await openTimeline(page);
+  const bar = page.getByTestId('layer-bar-r').getByTestId('clip-hoverbar');
+  expect(await bar.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
+  expect(await bar.evaluate((el) => getComputedStyle(el).transitionDuration)).toContain('0.09s');
+  await page.getByTestId('layer-bar-r').hover();
+  await expect.poll(() => bar.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  expect(await bar.evaluate((el) => getComputedStyle(el).transitionDuration)).toContain('0.2s');
+  expect(await bar.evaluate((el) => getComputedStyle(el).transitionTimingFunction)).toContain('cubic-bezier(0.23, 1, 0.32, 1)');
+  await page.mouse.move(2, 2);
+  await expect.poll(() => bar.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
+});
+
+test('o clipe clareia em 60 ms no hover e as alças aparecem em 120 ms', async ({ page }) => {
+  await openTimeline(page);
+  const clip = page.getByTestId('layer-bar-r');
+  expect(await clip.evaluate((el) => getComputedStyle(el, '::after').transitionDuration)).toBe('0.06s');
+  expect(await clip.locator('.edge.left').evaluate((el) => getComputedStyle(el, '::before').transitionDuration)).toBe('0.12s');
+  await clip.hover();
+  await expect.poll(() => clip.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('0.06');
+  await expect.poll(() => clip.locator('.edge.left').evaluate((el) => getComputedStyle(el, '::before').opacity)).toBe('0.7');
+});
+
+test('trilho do player cresce 1,5× no hover', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  const track = page.locator('[data-testid="player-scrub"] .track');
+  expect(await track.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  await page.getByTestId('player-scrub').hover();
+  await expect.poll(() => track.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1.5, 0, 0)');
+  expect(await page.locator('[data-testid="player-scrub"] .knob').evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0.15s');
+});
+
+test('migalha entra em 180 ms com a curva do gaveteiro', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  const css = await page.evaluate(() => {
+    const crumb = document.createElement('span');
+    crumb.className = 'crumb';
+    crumb.innerHTML = '<span class="comp-crumb">x</span>';
+    document.body.append(crumb);
+    const c = getComputedStyle(crumb.firstElementChild!);
+    const out = { name: c.animationName, duration: c.animationDuration, fn: c.animationTimingFunction };
+    crumb.remove();
+    return out;
+  });
+  expect(css).toEqual({ name: 'crumb-in', duration: '0.18s', fn: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+});
+
+test('reduced motion: o pino, o brilho da fase e as listras do clipe ficam parados', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  const probe = await page.evaluate(() => {
+    const host = document.createElement('div');
+    host.innerHTML = '<span class="ar-live"></span><div class="ar-phase" data-open="true"><span class="ar-phase-label">x</span></div><div class="layer-bar arriving"></div>';
+    document.body.append(host);
+    const read = (el: Element | null, pseudo?: string) => getComputedStyle(el!, pseudo).animationName;
+    const out = { ping: read(host.querySelector('.ar-live'), '::after'), shine: read(host.querySelector('.ar-phase-label')), march: read(host.querySelector('.layer-bar'), '::before') };
+    host.remove();
+    return out;
+  });
+  expect(probe).toEqual({ ping: 'none', shine: 'none', march: 'none' });
 });

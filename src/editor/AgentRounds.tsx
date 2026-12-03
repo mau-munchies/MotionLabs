@@ -1,6 +1,6 @@
 // "Rodadas" na aba Agente (mock ★2): cada sessão do agente com as fases do trabalho, as mudanças numeradas e o que dá para
 // fazer com elas — mostrar na timeline, desfazer só aquela camada, voltar o projeto até ali — e a prévia ao passar o mouse.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { isPhaseOpen, type ActivityPhase } from '../model/agentActivity';
 import { KIND_LABEL } from '../model/projectDiff';
@@ -25,6 +25,29 @@ const RELOAD_DEBOUNCE_MS = 500;
 
 const seconds = (t: number) => t.toFixed(1).replace('.', ',');
 
+const changeKey = (s: AgentSession, c: SessionChange) => `${s.id}:${c.n}-${c.pointId}`;
+
+/**
+ * The rows that arrive while the list is open (the `enter` animation, one after the other when several come together). What was
+ * there when the list of a project loaded is the baseline and never animates; `ready` is false until that first load is in.
+ * Changes only grow a ref while rendering (idempotent for the same input), so a re-render keeps the class and the animation does
+ * not restart.
+ */
+function useArrivals(dir: string | null, ready: boolean, keys: string[]): Map<string, number> {
+  const state = useRef<{ dir: string | null; seen: Set<string>; fresh: Map<string, number> } | null>(null);
+  if (!ready) return EMPTY_ARRIVALS;
+  if (!state.current || state.current.dir !== dir) state.current = { dir, seen: new Set(keys), fresh: new Map() };
+  const { seen, fresh } = state.current;
+  let order = 0;
+  for (const k of keys) {
+    if (seen.has(k)) continue;
+    seen.add(k);
+    fresh.set(k, order++);
+  }
+  return fresh;
+}
+const EMPTY_ARRIVALS = new Map<string, number>();
+
 /** Mantém a lista em dia: ao montar (e ao trocar de projeto), quando o disco muda por fora e quando chega atividade nova. */
 function useRoundsFeed(): void {
   const savedDir = useEditor((s) => s.savedDir);
@@ -48,7 +71,7 @@ function PhaseRow({ phase, open }: { phase: ActivityPhase; open: boolean }) {
   return (
     <div className="ar-phase" data-testid="agent-phase" data-open={open}>
       <Icon name={open ? 'edit' : 'check'} size={12} />
-      <span>{open ? phase.activeLabel : `${phase.label} · ${phase.count} ${phase.count === 1 ? 'passo' : 'passos'}`}</span>
+      <span className="ar-phase-label">{open ? phase.activeLabel : `${phase.label} · ${phase.count} ${phase.count === 1 ? 'passo' : 'passos'}`}</span>
     </div>
   );
 }
@@ -56,9 +79,11 @@ function PhaseRow({ phase, open }: { phase: ActivityPhase; open: boolean }) {
 /** enquanto o agente trabalha, desfazer correria com a gravação dele: os botões de desfazer esperam */
 const BUSY_TITLE = 'O agente está trabalhando — espere ele terminar para desfazer';
 
-function ChangeRow({ session, change: c, newestPointId, agentBusy, onPreview }: {
+function ChangeRow({ session, change: c, arrival, newestPointId, agentBusy, onPreview }: {
   session: AgentSession;
   change: SessionChange;
+  /** the place of the row among the ones that arrived together: undefined when it was already there */
+  arrival: number | undefined;
   newestPointId: string | null;
   agentBusy: boolean;
   onPreview: (c: SessionChange | null, anchor: HTMLElement | null) => void;
@@ -78,7 +103,8 @@ function ChangeRow({ session, change: c, newestPointId, agentBusy, onPreview }: 
   };
   return (
     <li
-      className={`ar-change${undone ? ' undone' : ''}`}
+      className={`ar-change${undone ? ' undone' : ''}${arrival !== undefined ? ' enter' : ''}`}
+      style={arrival !== undefined ? ({ '--i': Math.min(arrival, 8) } as CSSProperties) : undefined}
       data-testid="agent-change"
       data-layer={c.layerId}
       data-undone={undone}
@@ -154,9 +180,10 @@ function ChangePreview({ dir, change: c, anchor }: { dir: string; change: Sessio
   );
 }
 
-function Session({ s, index, newestPointId, onPreview }: {
+function Session({ s, index, arrivals, newestPointId, onPreview }: {
   s: AgentSession;
   index: number;
+  arrivals: Map<string, number>;
   newestPointId: string | null;
   onPreview: (change: SessionChange | null, anchor: HTMLElement | null) => void;
 }) {
@@ -187,7 +214,7 @@ function Session({ s, index, newestPointId, onPreview }: {
       {s.phases.map((p, i) => <PhaseRow key={`${p.startAt}-${i}`} phase={p} open={isPhaseOpen(p, now, busy)} />)}
       {k > 0 && (
         <ul className="ar-changes">
-          {s.changes.map((c) => <ChangeRow key={`${c.n}-${c.pointId}`} session={s} change={c} newestPointId={newestPointId} agentBusy={agentBusy} onPreview={onPreview} />)}
+          {s.changes.map((c) => <ChangeRow key={`${c.n}-${c.pointId}`} session={s} change={c} arrival={arrivals.get(changeKey(s, c))} newestPointId={newestPointId} agentBusy={agentBusy} onPreview={onPreview} />)}
         </ul>
       )}
     </section>
@@ -215,14 +242,16 @@ export function AgentRounds() {
   const savedDir = useEditor((s) => s.savedDir);
   const { dir, sessions, newestPointId } = useRounds();
   const [preview, setPreview] = useState<{ change: SessionChange; anchor: HTMLElement } | null>(null);
-  const list = dir !== null && dir === savedDir ? sessions : [];
+  const ready = dir !== null && dir === savedDir;
+  const list = ready ? sessions : [];
+  const arrivals = useArrivals(dir, ready, list.flatMap((s) => s.changes.map((c) => changeKey(s, c))));
   return (
     <div className="ar-list" data-testid="agent-rounds-list">
       <div className="ar-group">Rodadas</div>
       {list.length === 0 && <p className="ar-empty">Nenhuma rodada ainda. Elas aparecem aqui quando um agente trabalhar neste projeto.</p>}
       {list.map((s, i) => (s.wentBack
         ? <WentBack key={s.id} s={s} />
-        : <Session key={s.id} s={s} index={i} newestPointId={newestPointId} onPreview={(change, anchor) => setPreview(change && anchor ? { change, anchor } : null)} />))}
+        : <Session key={s.id} s={s} index={i} arrivals={arrivals} newestPointId={newestPointId} onPreview={(change, anchor) => setPreview(change && anchor ? { change, anchor } : null)} />))}
       {preview?.anchor.isConnected && dir && <ChangePreview dir={dir} change={preview.change} anchor={preview.anchor} />}
     </div>
   );

@@ -89,6 +89,28 @@ test('rodada com fases e mudanças; Mostrar; prévia ao passar o mouse', async (
   await expect(page.getByTestId('agent-change-preview')).toHaveCount(0);
 });
 
+test('linha nova no feed sobe com cascata; as que já estavam ali não animam', async ({ page }) => {
+  seedRound();
+  await openAgentTab(page, dir);
+  const rows = page.getByTestId('agent-change');
+  await expect(rows).toHaveCount(2);
+  expect(await rows.evaluateAll((els) => els.map((el) => el.classList.contains('enter')))).toEqual([false, false]);
+  // o agente grava de novo, agora numa camada que a rodada ainda não tinha tocado: chega uma linha
+  appendActivity(dir, ev('write', 'start', 3_000, 'c3'));
+  const id = snapshotBeforeWrite(dir, 'project_write', Date.now() - 2_000, 'agente')!;
+  const p = structuredClone(readProject(dir));
+  const layers = p.scenes[0].layers;
+  const other = layers.find((l) => l.id !== 'r1' && l.id !== 't1')!;
+  other.opacity = 0.5;
+  writeProject(dir, p);
+  annotateEntry(dir, id);
+  appendActivity(dir, ev('write', 'end', 1_000, 'c3'));
+  await expect(rows).toHaveCount(3, { timeout: 6_000 });
+  const names = await rows.evaluateAll((els) => els.map((el) => ({ enter: el.classList.contains('enter'), delay: getComputedStyle(el).animationDelay, name: getComputedStyle(el).animationName })));
+  expect(names.filter((n) => n.enter)).toEqual([{ enter: true, delay: '0s', name: 'rise-in' }]);
+  expect(names.filter((n) => !n.enter).every((n) => n.name === 'none')).toBe(true);
+});
+
 test('desfazer uma mudança: só aquela camada volta; vira um passo do Ctrl+Z; ponto humano', async ({ page }) => {
   seedRound();
   await openAgentTab(page, dir);

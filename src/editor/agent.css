@@ -3,19 +3,20 @@
 .timeline-lock > .ui-icon { color: var(--warn); flex-shrink: 0; }
 .timeline-lock button { border-radius: 999px; }
 
-.layer-bar.arriving { outline: 1.5px dashed var(--accent); outline-offset: -1px; box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 35%, transparent), 0 0 14px color-mix(in oklab, var(--accent) 55%, transparent); animation: arriving-glow 750ms ease-in-out infinite alternate; }
-@keyframes arriving-glow {
-  from { box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 20%, transparent), 0 0 6px color-mix(in oklab, var(--accent) 30%, transparent); }
-  to { box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 45%, transparent), 0 0 16px color-mix(in oklab, var(--accent) 65%, transparent); }
-}
-@media (prefers-reduced-motion: reduce) { .layer-bar.arriving { animation: none; } }
+/* the clip the agent has just written: an accent ring and stripes that march across it once (ARRIVING_MS) */
+.layer-bar.arriving { box-shadow: 0 0 0 2px var(--accent); }
+.layer-bar.arriving::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(110deg, var(--accent-soft) 0 10px, transparent 10px 20px) 0 0 / 200% 100%; pointer-events: none; z-index: 2; animation: march 1.5s linear; }
+@keyframes march { to { background-position: -40px 0; } }
+@media (prefers-reduced-motion: reduce) { .layer-bar.arriving, .layer-bar.arriving::before { animation: none; } }
 @media (max-width: 760px) { .timeline-lock > span { display: none; } }
 
 /* Cursor do agente no palco e pinos dos pedidos por estado (v1.5 plano A). */
-.agent-cursor { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; will-change: transform; transition: transform var(--dur-glide) var(--ease-out); }
+.agent-cursor { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; will-change: transform; transition: transform var(--dur-glide) var(--ease-out), opacity var(--dur-open) var(--ease-out); }
+/* after the `end` the cursor stays where it was and fades (AgentCursor keeps it for --dur-leave) */
+.agent-cursor.leaving { opacity: 0; transition: transform var(--dur-glide) var(--ease-out), opacity var(--dur-leave) var(--ease-out); }
 .agent-cursor svg { display: block; fill: var(--accent); stroke: var(--over-light); stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 1px 2px color-mix(in oklab, var(--over-dark) 45%, transparent)); }
 .agent-cursor-label { position: absolute; left: 14px; top: 17px; white-space: nowrap; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--over-light); font-size: 11px; font-weight: 600; line-height: 1.4; box-shadow: 0 1px 4px color-mix(in oklab, var(--over-dark) 35%, transparent); }
-@media (prefers-reduced-motion: reduce) { .agent-cursor { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .agent-cursor, .agent-cursor.leaving { transition: none; } }
 
 /* contorno (pendente) · cheio e pulsando (em andamento) · verde com ✓ (feito) · vermelho com × (recusado) */
 .annot .pin-open .a-shape.sent { stroke-dasharray: 6 4; fill: none; }
@@ -37,9 +38,11 @@
 .agent-status small { display: block; font-weight: 450; color: var(--text-2); }
 .agent-status .agent-dot, .agent-status .pulse, .ar-live { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .agent-status .agent-dot { background: var(--off); }
-.agent-status .pulse, .ar-live { background: var(--accent); animation: agent-pulse 1.4s var(--ease-out) infinite; }
-@keyframes agent-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
-@media (prefers-reduced-motion: reduce) { .agent-status .pulse, .ar-live { animation: none; } }
+/* the "working" dot: a ring of its own colour grows to twice the size and fades, over and over */
+.agent-status .pulse, .ar-live { position: relative; background: var(--accent); }
+.agent-status .pulse::after, .ar-live::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: ping 1.4s cubic-bezier(0, 0, .2, 1) infinite; }
+@keyframes ping { 75%, 100% { opacity: 0; transform: scale(2); } }
+@media (prefers-reduced-motion: reduce) { .agent-status .pulse::after, .ar-live::after { animation: none; } }
 .agent-group > summary { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px; cursor: pointer; font-size: 11px; font-weight: 600; color: var(--muted); list-style: none; }
 .agent-group > summary::-webkit-details-marker { display: none; }
 .agent-group > summary::before { content: '▸'; margin-right: 6px; font-size: 9px; transition: transform .15s; }
@@ -63,19 +66,25 @@
 .ar-spacer { flex: 1; }
 .ar-phase { display: flex; align-items: center; gap: 6px; padding: 2px 10px; font-size: 11px; color: var(--muted); }
 .ar-phase[data-open="true"] { color: var(--accent-ink); }
+/* the active phase: a glint runs across its text */
+.ar-phase[data-open="true"] .ar-phase-label { background: linear-gradient(90deg, var(--muted) 0%, var(--accent-ink) 50%, var(--muted) 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 1.8s linear infinite; }
+@keyframes shine { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ar-phase[data-open="true"] .ar-phase-label { animation: none; background: none; color: inherit; } }
 .ar-changes { list-style: none; margin: 2px 0 0; padding: 0; }
-.ar-change { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; font-size: 12px; color: var(--text-2); }
+.ar-change { --i: 0; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; font-size: 12px; color: var(--text-2); transition: background-color var(--dur-hover) var(--ease-out); }
+/* a row that arrives while the list is open rises in; several at once follow one another */
+.ar-change.enter { animation: rise-in var(--dur-rise) var(--ease-expo) both; animation-delay: calc(var(--i) * var(--stagger)); }
 .ar-change:hover, .ar-change:focus-within { background: var(--hover); }
 .ar-n { font: 600 10px/1 monospace; color: var(--muted); }
 .ar-what { min-width: 0; display: flex; flex-direction: column; }
 .ar-what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ar-what small { font-size: 10px; color: var(--muted); }
-.ar-acts { display: flex; align-items: center; gap: 2px; opacity: 0; }
+.ar-acts { display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--dur-hover) var(--ease-out); }
 .ar-change:hover .ar-acts, .ar-change:focus-within .ar-acts { opacity: 1; }
 .ar-change.undone { color: var(--off); }
 .ar-change.undone .ar-what { text-decoration: line-through; }
 .ar-change.undone .ar-acts { opacity: 1; }
 .ar-wentback { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--warn); border-left: 2px solid var(--warn); }
 .ar-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-.ar-preview { position: fixed; z-index: 1100; display: flex; flex-direction: column; gap: 4px; padding: 6px; width: max-content; max-width: 172px; background: var(--raised); border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); font-size: 10px; color: var(--muted); pointer-events: none; }
+.ar-preview { position: fixed; z-index: 1100; display: flex; flex-direction: column; gap: 4px; padding: 6px; width: max-content; max-width: 172px; background: var(--raised); border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); font-size: 10px; color: var(--muted); pointer-events: none; animation: pop-in var(--dur-pop) var(--ease-out) both; }
 .ar-preview canvas { display: block; border-radius: 3px; max-width: 160px; height: auto; }

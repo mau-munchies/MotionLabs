@@ -1,6 +1,6 @@
 // Faixa flutuante (v1.5 C5): edição rápida acima do elemento selecionado no palco. Edita pelo mesmo caminho do Inspector
 // (`setAnimatedValue` no tempo local da camada: vira keyframe se a propriedade já for animada). Nada daqui entra no render.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { findLayer, setAnimatedValue } from '../model/project';
 import { valueAt } from '../model/interpolate';
 import type { Layer } from '../model/schema';
@@ -10,9 +10,11 @@ import { uploadAssetFile } from './actions';
 import { fontFamilies } from './fontFamilies';
 import { IMAGE_EXTS, mediaFits, moveTarget, pointsBounds, stripFields, stripPlacement, VIDEO_EXTS, withRotHandle } from './floatingStripLogic';
 import { Icon } from './Icon';
+import { durMs } from './motion';
 import { onLayer } from './PropertiesPanel';
 import { NumberField } from './ui';
 import { hex6Of } from './ui/ColorField';
+import { leaveGhost } from './ui/overlay';
 import { toast } from './ui/Toast';
 import { STAGE_BOTTOM_INSET, STAGE_ROW_EXTRA, STAGE_TOP_INSET } from './layoutMath';
 import { useViewport } from './viewportStore';
@@ -67,6 +69,8 @@ export async function replaceLayerMedia(layerId: string, file: File): Promise<bo
 /** Arraste mínimo (px de tela) para valer como "apontar para mover"; menos que isso é um clique. */
 const MOVE_MIN_DRAG = 8;
 const MOVE_HINT = 'Arraste do botão até onde a camada deve ir';
+/** the cascade stops growing here: a long strip does not take longer than 8 steps to be all there */
+const STAGGER_MAX = 8;
 
 export function FloatingStrip({ view, target }: { view: View; target: StripTarget | null }) {
   const dragging = useEditor((s) => s.gesture !== null);
@@ -92,6 +96,13 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
     const next = { w: el.offsetWidth, h: el.offsetHeight, areaW: area.clientWidth, areaH: area.clientHeight };
     setSize((s) => (s.w === next.w && s.h === next.h && s.areaW === next.areaW && s.areaH === next.areaH ? s : next));
   });
+  // the exit (--dur-close, --ease-in): a copy of the last frame plays it (leaveGhost) when the strip goes away — deselected, dragged,
+  // playing. The cleanup of the ref runs while the element is still in the page (an effect of this component would run after the
+  // strip is already gone: the component stays mounted and just returns null)
+  const attach = useCallback((el: HTMLDivElement | null) => {
+    ref.current = el;
+    if (el) return () => leaveGhost(el, durMs('close'));
+  }, []);
   const aiming = aim !== null;
   useEffect(() => {
     if (!shown) setAim(null); // a faixa sumiu no meio do gesto (seleção trocada, reprodução...): a seta não fica pendurada
@@ -142,10 +153,42 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
   const families = layer.type === 'text' ? fontFamilies(project) : [];
 
   const arrowFrom = worldToScreen(view, center);
+  // one group per control: each rises a step after the one before (--i × --stagger, the `.strip > *` rule in styles.css)
+  const groups: [string, ReactNode][] = [];
+  if (layer.type === 'text' && fields.includes('font')) {
+    groups.push(['font', (
+      <select className="strip-font" data-testid="strip-font" aria-label="Fonte" title="Fonte" value={layer.props.fontFamily}
+        onChange={(e) => useEditor.getState().commit(onLayer(id, (l) => void (l.type === 'text' && (l.props.fontFamily = e.target.value))), `${id}:font`)}>
+        {(families.includes(layer.props.fontFamily) ? families : [layer.props.fontFamily, ...families]).map((f) => <option key={f} value={f}>{f}</option>)}
+      </select>
+    )]);
+  }
+  if (fields.includes('size')) groups.push(['size', <NumberField label="Tam." value={num('props.fontSize')} min={1} step={1} precision={0} testId="strip-size" tooltip="Tamanho da fonte em pixels do vídeo" onChange={(v) => edit('props.fontSize', v)} />]);
+  if (fields.includes('weight')) groups.push(['weight', <NumberField label="Peso" value={num('props.fontWeight')} min={100} max={900} step={50} precision={0} testId="strip-weight" tooltip="Espessura da fonte (100–900)" onChange={(v) => edit('props.fontWeight', v)} />]);
+  if (fields.includes('color')) groups.push(['color', colorField('strip-color', 'Cor do texto')]);
+  if (fields.includes('fill')) groups.push(['fill', colorField('strip-fill', 'Preenchimento')]);
+  if (fields.includes('opacity')) groups.push(['opacity', <NumberField label="Opac." suffix="%" value={num('opacity') * 100} min={0} max={100} step={1} precision={0} testId="strip-opacity" tooltip="0 = invisível, 100 = totalmente visível" onChange={(v) => edit('opacity', v / 100)} />]);
+  if (fields.includes('media')) {
+    groups.push(['media', (
+      <>
+        <button className="chip" data-testid="strip-media" title="Trocar o arquivo desta camada" onClick={() => fileRef.current?.click()}><Icon name="image" size={14} />Trocar mídia</button>
+        <input ref={fileRef} type="file" hidden data-testid="strip-media-input" accept={layer.type === 'video' ? VIDEO_ACCEPT : IMAGE_ACCEPT}
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void replaceLayerMedia(id, f); }} />
+      </>
+    )]);
+  }
+  if (fields.length > 0) groups.push(['sep', <span className="vsep" />]);
+  groups.push(['move', (
+    <button className="chip" data-testid="strip-move" aria-label="Apontar para onde mover" title="Arraste até onde a camada deve ir"
+      onPointerDown={aimDown} onPointerMove={aimMove} onPointerUp={aimUp} onPointerCancel={() => setAim(null)}
+      onClick={(e) => { if (e.detail === 0) toast(MOVE_HINT, 'info'); }}><Icon name="arrow" size={14} /></button>
+  )]);
+  groups.push(['ask', <button className="chip ask" data-testid="strip-ask" title="Pedir ao agente sobre esta camada" onClick={() => void askAboutLayer(id)}><Icon name="comment" size={14} />Pedir ao agente…</button>]);
+
   return (
     <>
     <div
-      ref={ref}
+      ref={attach}
       className="strip"
       role="toolbar"
       aria-label="Edição rápida"
@@ -153,35 +196,7 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
       data-below={place.below}
       style={{ left: place.x, top: place.y, visibility: size.w ? 'visible' : 'hidden' }}
     >
-      {layer.type === 'text' && fields.includes('font') && (
-        <select className="strip-font" data-testid="strip-font" aria-label="Fonte" title="Fonte" value={layer.props.fontFamily}
-          onChange={(e) => useEditor.getState().commit(onLayer(id, (l) => void (l.type === 'text' && (l.props.fontFamily = e.target.value))), `${id}:font`)}>
-          {(families.includes(layer.props.fontFamily) ? families : [layer.props.fontFamily, ...families]).map((f) => <option key={f} value={f}>{f}</option>)}
-        </select>
-      )}
-      {fields.includes('size') && (
-        <NumberField label="Tam." value={num('props.fontSize')} min={1} step={1} precision={0} testId="strip-size" tooltip="Tamanho da fonte em pixels do vídeo" onChange={(v) => edit('props.fontSize', v)} />
-      )}
-      {fields.includes('weight') && (
-        <NumberField label="Peso" value={num('props.fontWeight')} min={100} max={900} step={50} precision={0} testId="strip-weight" tooltip="Espessura da fonte (100–900)" onChange={(v) => edit('props.fontWeight', v)} />
-      )}
-      {fields.includes('color') && colorField('strip-color', 'Cor do texto')}
-      {fields.includes('fill') && colorField('strip-fill', 'Preenchimento')}
-      {fields.includes('opacity') && (
-        <NumberField label="Opac." suffix="%" value={num('opacity') * 100} min={0} max={100} step={1} precision={0} testId="strip-opacity" tooltip="0 = invisível, 100 = totalmente visível" onChange={(v) => edit('opacity', v / 100)} />
-      )}
-      {fields.includes('media') && (
-        <>
-          <button className="chip" data-testid="strip-media" title="Trocar o arquivo desta camada" onClick={() => fileRef.current?.click()}><Icon name="image" size={14} />Trocar mídia</button>
-          <input ref={fileRef} type="file" hidden data-testid="strip-media-input" accept={layer.type === 'video' ? VIDEO_ACCEPT : IMAGE_ACCEPT}
-            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void replaceLayerMedia(id, f); }} />
-        </>
-      )}
-      {fields.length > 0 && <span className="vsep" />}
-      <button className="chip" data-testid="strip-move" aria-label="Apontar para onde mover" title="Arraste até onde a camada deve ir"
-        onPointerDown={aimDown} onPointerMove={aimMove} onPointerUp={aimUp} onPointerCancel={() => setAim(null)}
-        onClick={(e) => { if (e.detail === 0) toast(MOVE_HINT, 'info'); }}><Icon name="arrow" size={14} /></button>
-      <button className="chip ask" data-testid="strip-ask" title="Pedir ao agente sobre esta camada" onClick={() => void askAboutLayer(id)}><Icon name="comment" size={14} />Pedir ao agente…</button>
+      {groups.map(([key, node], i) => <span key={key} className="sg" style={{ '--i': Math.min(i, STAGGER_MAX) } as CSSProperties}>{node}</span>)}
     </div>
     {aim && (
       <svg className="move-aim" data-testid="move-arrow" width={size.areaW} height={size.areaH} aria-hidden>
