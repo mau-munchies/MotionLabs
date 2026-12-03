@@ -106,6 +106,11 @@ O humano aponta no Studio o que mudar e envia; você lê, responde, atende e mar
   `from`, `to`, `rowLayerId` = a camada da linha, `before`/`after` = a camada cuja barra termina antes / começa depois do vão; o PNG
   leva a faixa "Vão · 0,0–1,0 s". Para `gap`, a camada nova costuma entrar como **camada própria no intervalo** (`start` local =
   `from − scene.start`); confira com `timelineQuery`/`project_storyboard` antes de gravar.
+- **Pedido `move` (seta de movimento):** a pessoa arrasta do botão de mover da faixa flutuante até onde a camada deve ir.
+  `points[0]` = de onde (o **centro** da camada no quadro) e `points[1]` = para onde, ambos **0–1 sobre o quadro**
+  (multiplique pela largura/altura de `settings` para ter px); `layerId` diz qual camada e `time` em que instante. Traduza em `x`/`y`
+  da camada: se ela já é animada, é **keyframe** de `x`/`y` no `time` do pedido (e não uma troca do valor fixo); responda com
+  `editor_requests … done`. O texto da pessoa diz o "como" (deslizar, saltar, com sobra…) — a seta só diz de onde e para onde.
 - **Estados:** `pendente → em_andamento → feito | recusado`. A lista traz os `pendente`; os que você já respondeu e seguem
   abertos (`em_andamento`) vêm à parte, em **"Abertos de antes (para contexto)"** — não refaça o que já respondeu.
 - **Responder (`reply`):** `editor_requests { dir, action: "reply", ids, text }` · `motionlabs requests <pasta> --reply id1,id2 --note "texto"`.
@@ -170,6 +175,23 @@ O humano trabalha com a **vista** do palco; nada dela entra no render, na captur
 - **Grade** (Ctrl+'): 8 % do lado menor, 40 ou 80 px. **Área segura:** ação 90 %, títulos 80 % e, em 9:16, as zonas de interface do Reels/TikTok
   (topo ~14 %, base ~20 %, lateral direita ~12 %) — componha títulos e CTAs dentro delas, o humano as verá sobre o quadro.
 - Menu **Vista** (olho, na barra do palco) liga/desliga tudo; as escolhas são lembradas por usuário.
+
+### Faixa flutuante, Ctrl+K, atalhos e gravar movimento
+
+Mais superfícies só da interface. O que chega ao `project.json` são valores comuns (`x`, `y`, `opacity`, `props.*`, keyframes), como se o SDK os tivesse escrito.
+
+- **Faixa flutuante:** com **uma** camada selecionada (destravada, fora de edição de texto), uma faixa aparece acima dela (abaixo se não couber, e fora das réguas).
+  Texto: fonte, tamanho, peso, cor, opacidade. Forma: preenchimento e opacidade. Imagem e vídeo: opacidade e **Trocar mídia** (importa o arquivo e aponta a camada para o asset novo, mantendo a largura; vídeo novo começa do início).
+  Edita pelo mesmo caminho do inspetor: se a propriedade já tem keyframes, vira keyframe no tempo da camada. Some durante a reprodução, a gravação de movimento e os pedidos. O botão de mover cria o pedido `move` (acima).
+- **Ctrl+K (paleta):** busca única por camadas, cenas, ações (as mesmas dos atalhos), projetos da pasta (pede confirmação se há alterações não salvas) e opções de vista. Executa o que a pessoa escolhe; nada vai ao agente
+  além do que "Pedir ao agente sobre a camada" já cria (um rascunho de pedido).
+- **Atalhos remapeáveis:** o diálogo de atalhos (`?` ou o botão de ajuda) lista todos e deixa trocar a tecla (captura a combinação; se já está em uso pergunta **Trocar**) ou **Restaurar padrão**.
+  Salvar, desfazer e refazer são fixos. As escolhas ficam no navegador (`ml.shortcuts`, localStorage) — **nunca** no projeto: o agente não as vê e não deve supor teclas. Teclas novas de fábrica: **A** (pedir ao agente), **C** (pino) e **S** (área segura).
+- **Brand Kit na tela:** a pessoa cria e edita kits no Studio (botão de paleta no topo, ou "Brand Kit…" no Ctrl+K), vê quatro amostras (título, terço inferior, legenda, cartão final) e pode **aplicar ao projeto**.
+  O kit é o mesmo `_brands/<id>/brand.json` das ferramentas `brand_kit_*`: o agente lê com `brand_kit_get` o que ela salvou, e vice-versa. O que o kit faz e como o agente o usa está na seção de marca do `docs/AGENT_GUIDE.md`.
+  Aplicar grava o projeto na pasta (a pessoa precisa tê-lo salvo) e entra como um passo do Desfazer. Se a pessoa aplicou, releia o projeto antes de gravar (`baseVersion`).
+- **Gravar movimento:** no inspetor, **Gravar movimento** (camada destravada, sem pai nem trajetória; câmera e cursor têm movimento próprio). Contagem 3-2-1, o projeto toca da agulha e o arraste da pessoa no palco vira keyframes de `x`/`y`.
+  São **keyframes lineares já simplificados** (poucos pontos): o agente pode **suavizar com easing** (`easing` nos keyframes) sem mexer no desenho. Esc cancela; sem arraste não grava nada. É um passo no Desfazer.
 
 ### Interações do humano no palco
 

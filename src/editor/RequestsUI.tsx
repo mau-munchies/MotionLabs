@@ -90,7 +90,13 @@ export function AnnotationLayer({ width, height }: { width: number; height: numb
     const cls = `a-shape${sent ? ' sent' : ''}`;
     let body;
     let tag = pts[0];
-    if (s.kind === 'point') body = <circle cx={pts[0][0] * width} cy={pts[0][1] * height} r={9} className={cls} />;
+    if (s.kind === 'move' && pts.length >= 2) {
+      // uma seta só: haste de `pts[0]` a `pts[1]` e a ponta (duas abas de 14 px abertas 28° para cada lado)
+      const [x0, y0] = [pts[0][0] * width, pts[0][1] * height], [x1, y1] = [pts[1][0] * width, pts[1][1] * height];
+      const a = Math.atan2(y1 - y0, x1 - x0), wing = (d: number) => `${x1 - 14 * Math.cos(a + d)},${y1 - 14 * Math.sin(a + d)}`;
+      body = <path d={`M${x0},${y0} L${x1},${y1} M${wing(0.5)} L${x1},${y1} L${wing(-0.5)}`} className={`${cls} a-move`} />;
+      tag = pts[0];
+    } else if (s.kind === 'point') body = <circle cx={pts[0][0] * width} cy={pts[0][1] * height} r={9} className={cls} />;
     else if (s.shape === 'rect' && pts.length >= 2) {
       const [a, b] = pts;
       const x = Math.min(a[0], b[0]) * width, y = Math.min(a[1], b[1]) * height;

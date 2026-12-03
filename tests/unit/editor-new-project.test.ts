@@ -72,7 +72,6 @@ describe('shortcuts: one table for the keys and the panel', () => {
     const PENDING = new Set<string>([
       // bloco B
       // bloco C
-      'palette', 'view-safe-area', 'ask-agent', 'annotate-pin',
       // fim
     ]);
     const dir = path.resolve('src/editor');

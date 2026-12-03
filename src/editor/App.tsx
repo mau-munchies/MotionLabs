@@ -16,7 +16,12 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { sceneIndexAt } from '../model/project';
 import { Icon } from './Icon';
 import { matchShortcut } from './shortcuts';
+import { activeOverrides } from './shortcutPrefs';
+import { askAboutLayer, useRequests } from './agentRequests';
+import { toast } from './ui/Toast';
 import { SHORTCUTS_EVENT } from './ShortcutsDialog';
+import { PALETTE_EVENT } from './CommandPalette';
+import { SurfacesHost } from './SurfacesHost';
 import { useSoundtrack } from './soundtrack';
 import { usePlaybackClock } from './playbackClock';
 import { runProShortcut } from './proShortcuts';
@@ -88,7 +93,7 @@ export function App() {
         return;
       }
       // every shortcut comes from shortcuts.ts (the "?" panel lists the same table)
-      const sc = matchShortcut(e, { typing: isTyping(e) });
+      const sc = matchShortcut(e, { typing: isTyping(e), overrides: activeOverrides() });
       if (!sc) return;
       if (sc.id === 'play' && (e.target as HTMLElement | null)?.closest('button, a')) return;
       // path editing owns Delete/Backspace while a vertex is selected (usePathTools)
@@ -174,6 +179,21 @@ export function App() {
           e.preventDefault();
           window.dispatchEvent(new CustomEvent(SHORTCUTS_EVENT));
           break;
+        case 'palette':
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent(PALETTE_EVENT));
+          break;
+        case 'ask-agent':
+          e.preventDefault();
+          if (s.selectedLayerIds.length === 1) void askAboutLayer(s.selectedLayerIds[0]);
+          else toast('Selecione uma camada para pedir ao agente', 'info');
+          break;
+        case 'annotate-pin': {
+          e.preventDefault();
+          const r = useRequests.getState();
+          r.setMode(r.mode === 'pin' ? null : 'pin');
+          break;
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -235,6 +255,7 @@ export function App() {
       </div>
       <PanelBoundary name="Linha do tempo"><Timeline /></PanelBoundary>
       {dragOver && <div className="drop-overlay">Solte para importar (PNG, JPG, WebP, SVG, fontes)</div>}
+      <SurfacesHost />
     </div>
   );
 }

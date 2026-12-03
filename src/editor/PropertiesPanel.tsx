@@ -35,13 +35,13 @@ import { SectionScope, revealSection } from './ui/Section';
 import { Tabs } from './ui/Tabs';
 import { Menu } from './ui/Menu';
 import { EditPanel } from './EditPanel';
-import { BUNDLED_FONTS, bundledFont } from '../render/bundledFonts';
+import { bundledFont } from '../render/bundledFonts';
+import { fontFamilies } from './fontFamilies';
 import { Icon, type IconName } from './Icon';
 import { TextLiveSection } from './TextLivePanel';
 import { CONTENT } from './contentDefaults';
 import { TextVariableNote } from './VariablesDialog';
-
-const SYSTEM_FONTS = ['Inter', 'Arial', 'Helvetica', 'Segoe UI', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Impact'];
+import { gestureBlocker, startGestureRecording, useGestureRec } from './GestureRecorder';
 
 /** Changes made while dragging go into one undo step; typed changes merge by key. */
 function change(key: string, fn: (p: Project) => void) {
@@ -52,7 +52,21 @@ function change(key: string, fn: (p: Project) => void) {
 const begin = () => useEditor.getState().beginGesture();
 const end = () => useEditor.getState().endGesture();
 
-function onLayer(id: string, fn: (l: Layer, p: Project) => void) {
+/** "Gravar movimento": 3-2-1 e o arraste no palco, tocando o projeto, vira keyframes de x/y (GestureRecorder) */
+function RecordGestureButton({ layer }: { layer: Layer }) {
+  const busy = useGestureRec((s) => s.phase !== 'idle');
+  const blocker = gestureBlocker(layer);
+  return (
+    <button type="button" className="record-gesture" data-testid="record-gesture" disabled={!!blocker || busy}
+      title={blocker ?? 'Conta 3-2-1, toca o projeto a partir da agulha e grava o seu arraste no palco como keyframes de X e Y. Um Ctrl+Z desfaz tudo; Esc cancela.'}
+      onClick={() => startGestureRecording(layer.id)}>
+      <Icon name="circle" size={14} filled />
+      Gravar movimento
+    </button>
+  );
+}
+
+export function onLayer(id: string, fn: (l: Layer, p: Project) => void) {
   return (p: Project) => {
     const hit = findLayer(p, id);
     if (hit) fn(hit.layer, p);
@@ -597,9 +611,8 @@ export function PropertiesPanel() {
   const { layer, scene } = hit;
   const localT = layerLocalTime(scene, layer, time);
   const set = (key: string, fn: (l: Layer) => void) => change(`${layer.id}:${key}`, onLayer(layer.id, fn));
-  const fontAssets = project.assets.filter((a) => a.type === 'font');
   // fonts bundled with the engine first (they render the same in the editor and the export), then system ones and imports
-  const families = [...new Set([...BUNDLED_FONTS.map((b) => b.family), ...SYSTEM_FONTS, ...fontAssets.map((a) => a.fontFamily!)])];
+  const families = fontFamilies(project);
 
   return (
     <div className="props" data-testid="properties">
@@ -645,6 +658,7 @@ export function PropertiesPanel() {
               tooltip="0 = topo, 0.5 = centro, 1 = base" />
           </>
         )}
+        <RecordGestureButton layer={layer} />
       </Section>
 
       {layer.type !== 'camera' && (

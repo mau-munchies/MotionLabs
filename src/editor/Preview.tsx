@@ -17,12 +17,15 @@ import { EmptyState } from './ui';
 import { usePathTools } from './usePathTools';
 import { AgentCursor } from './AgentCursor';
 import { AnnotationLayer } from './RequestsUI';
+import { GestureRecorder } from './GestureRecorder';
 import { StageGrid, StageGuides, StageRulers, StageSafe, ZoomMenu } from './StageChrome';
+import { FloatingStrip } from './FloatingStrip';
 import { fitPad, useViewport } from './viewportStore';
 import { backingScale, gridSpacing, resolveView, screenToWorld, wheelFactor, type Rect } from './viewport';
 import { overlays } from './ui/overlay';
 import { matchShortcut } from './shortcuts';
 import { togglePlay } from './player';
+import { activeOverrides } from './shortcutPrefs';
 import { ContextMenu } from './ui/Menu';
 import { toast } from './ui/Toast';
 import { layerMenuItems, restoreFocus, selectForMenu, stageMenuItems } from './layerMenu';
@@ -30,6 +33,7 @@ import { snapPoint, snapRect, type SnapInput, type SnapLine } from './snap';
 import { HANDLES, freeScale, resizeCursor, type HandleDir, type ScaleStart } from './freeScale';
 import { normRect, polyTouchesRect } from './marquee';
 import { StageTextEditor } from './StageText';
+import { HANDLE, ROT_OFFSET } from './floatingStripLogic';
 import { wholeVarRef } from '../model/variables';
 
 type MovePoint = { id: string; x: number; y: number };
@@ -51,8 +55,6 @@ type Drag =
   | { kind: 'rotate'; id: string; anchor: [number, number]; startAngle: number; startRot: number; plane?: PlaneMap }
   | { kind: 'point'; id: string; pointId: string; start: [number, number]; orig: [number, number]; plane: PlaneMap };
 
-const HANDLE = 7;
-const ROT_OFFSET = 26;
 
 /** world delta → delta in the space of a layer whose parent matrix inverse is `inv` (translation ignored) */
 function localDelta(inv: Mat, dx: number, dy: number): [number, number] {
@@ -223,6 +225,10 @@ export function Preview() {
   const pathTools = usePathTools({ k, scene, ectx, active, settings: project.settings });
   const selectedActive = active.filter(({ layer }) => selected.includes(layer.id));
   const single = selectedActive.length === 1 && selected.length === 1 ? selectedActive[0] : null;
+  // the floating strip (FloatingStrip.tsx): one active, unlocked layer, no text being typed on the stage, select tool
+  const stripTarget = single && !single.layer.locked && !textEdit && pathTools.tool === 'select'
+    ? { layer: single.layer, localT: single.localT, corners: markerCorners(single.layer, single.localT) }
+    : null;
 
   const handles = useMemo(() => {
     if (!single || single.layer.type === 'cursor') return null;
@@ -682,11 +688,12 @@ export function Preview() {
           if ((ax || ay) && arrowMove.current(ax, ay)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
         }
       }
-      const sc = matchShortcut(e);
+      const sc = matchShortcut(e, { overrides: activeOverrides() });
       if (!sc || !sc.id.startsWith('view-')) return;
       const vp = useViewport.getState();
       if (sc.id === 'view-rulers') { e.preventDefault(); vp.toggle('rulers'); return; }
       if (sc.id === 'view-grid') { e.preventDefault(); vp.toggle('grid'); return; }
+      if (sc.id === 'view-safe-area') { e.preventDefault(); vp.toggle('safe'); return; }
       if (!hover.current) return; // outside the stage the browser keeps Ctrl+0/1/+/-
       e.preventDefault();
       if (sc.id === 'view-fit') vp.fit();
@@ -856,6 +863,7 @@ export function Preview() {
         })()}
         <AgentCursor k={k} cornersOf={(id) => { const a = active.find((x) => x.layer.id === id); return a ? markerCorners(a.layer, a.localT) : null; }} />
         <AnnotationLayer width={dispW} height={dispH} />
+        <GestureRecorder k={k} />
       </div>
       {project.scenes[sceneIndexAt(project, time)].layers.length === 0 && pathTools.tool !== 'pen' && <div className="canvas-empty">
         <EmptyState size="lg" as="h1" icon="cursor" eyebrow="UM ESPAÇO PARA CRIAR" title="Dê movimento à sua ideia." help={<>Comece com um texto, uma forma<br />ou algo que você já criou.</>}
@@ -865,6 +873,7 @@ export function Preview() {
       <StageGuides />
       {rulers && <StageRulers />}
       <ZoomMenu />
+      <FloatingStrip view={view} target={stripTarget} />
       {menu && (
         <ContextMenu
           at={menu}

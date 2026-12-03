@@ -10,7 +10,7 @@ import { Icon, type IconName } from './Icon';
 import { ContextMenu } from './ui/Menu';
 import { layerMenuItems, restoreFocus, selectForMenu } from './layerMenu';
 
-const ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', image: 'image', cursor: 'cursor', null: 'diamond', vector: 'circle', comp: 'film', procedural: 'sparkle', component: 'layers', camera: 'camera', video: 'play', html: 'layers', model: 'cube' };
+export const LAYER_ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', image: 'image', cursor: 'cursor', null: 'diamond', vector: 'circle', comp: 'film', procedural: 'sparkle', component: 'layers', camera: 'camera', video: 'play', html: 'layers', model: 'cube' };
 
 export function LayersPanel() {
   // drawing errors live outside the store: re-render when they change
@@ -101,7 +101,7 @@ export function LayersPanel() {
               onDoubleClick={() => (l.type === 'comp' ? useEditor.getState().enterComp(l.props.compId) : setEditing(l.id))}
               title="Arraste para reordenar · duplo clique para renomear · Shift/Ctrl+clique para seleção múltipla"
             >
-              <span className="type-icon"><Icon name={ICON[l.type]} size={15} /></span>
+              <span className="type-icon"><Icon name={LAYER_ICON[l.type]} size={15} /></span>
               {editing === l.id ? (
                 <input
                   autoFocus

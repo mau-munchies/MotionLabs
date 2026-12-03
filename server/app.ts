@@ -1,5 +1,6 @@
 import { captureFrame } from './capture';
 import { registerMediaRoutes } from './media';
+import { registerBrandRoutes } from './brands';
 import { registerRequestRoutes } from './requests';
 import { registerReviewRoutes } from './review';
 import fs from 'node:fs';
@@ -32,6 +33,7 @@ import {
   readProject,
   resolveInside,
   ROOT_DIR,
+  UPLOAD_LIMIT,
   isReadOnlyTemplate,
   cleanStaging,
   safeName,
@@ -67,7 +69,7 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
     if (['127.0.0.1', 'localhost', '[::1]'].some((h) => host === `${h}:${port}`)) return next();
     res.status(403).type('text/plain').send('Host não permitido');
   });
-  const raw = express.raw({ type: '*/*', limit: '1gb' });
+  const raw = express.raw({ type: '*/*', limit: UPLOAD_LIMIT });
   app.use('/api', express.json({ limit: '100mb' }));
 
   app.get('/api/config', (_req, res) => {
@@ -224,6 +226,7 @@ export async function createApp(opts: { baseUrl: () => string; httpServer: Serve
   registerRequestRoutes(app, { baseUrl: opts.baseUrl });
   registerReviewRoutes(app);
   registerMediaRoutes(app);
+  registerBrandRoutes(app);
 
   // ---------- export ----------
   app.post('/api/export', h((req, res) => {

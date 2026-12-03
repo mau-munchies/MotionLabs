@@ -1,0 +1,58 @@
+/**
+ * The shortcut remaps in force: a normalized in-memory copy of what `shortcuts.ts` keeps in localStorage, refreshed when this
+ * tab saves (`SHORTCUTS_CHANGED_EVENT`) or another tab does (`storage`). Key handlers call `activeOverrides()` on every key press.
+ */
+import { useSyncExternalStore } from 'react';
+import { normalizeOverrides } from './shortcutEdit';
+import { currentShortcutOverrides, loadShortcutOverrides, saveShortcutOverrides, SHORTCUTS_CHANGED_EVENT, SHORTCUTS_STORAGE_KEY, type ShortcutOverrides } from './shortcuts';
+
+const EMPTY: ShortcutOverrides = {};
+let cache: ShortcutOverrides | null = null;
+let listeningOn: object | null = null;
+
+/** replaces the cache only when the content changed, so React sees a stable snapshot */
+function adopt(next: ShortcutOverrides) {
+  if (!cache || JSON.stringify(next) !== JSON.stringify(cache)) cache = next;
+}
+
+function ensureListening() {
+  if (typeof window === 'undefined' || listeningOn === window) return;
+  listeningOn = window;
+  window.addEventListener(SHORTCUTS_CHANGED_EVENT, () => adopt(normalizeOverrides(currentShortcutOverrides())));
+  window.addEventListener('storage', (e) => {
+    const key = (e as Partial<StorageEvent>).key;
+    if (key && key !== SHORTCUTS_STORAGE_KEY) return;
+    adopt(normalizeOverrides(loadShortcutOverrides()));
+  });
+}
+
+/** the remaps in force (the same object until they change) */
+export function activeOverrides(): ShortcutOverrides {
+  ensureListening();
+  if (!cache) adopt(normalizeOverrides(loadShortcutOverrides()));
+  return cache!;
+}
+
+/** normalizes, saves, makes them active and tells the window */
+export function setOverrides(o: ShortcutOverrides): void {
+  ensureListening();
+  const next = normalizeOverrides(o);
+  saveShortcutOverrides(next);
+  adopt(next);
+}
+
+function subscribe(onChange: () => void): () => void {
+  ensureListening();
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener(SHORTCUTS_CHANGED_EVENT, onChange);
+  window.addEventListener('storage', onChange);
+  return () => {
+    window.removeEventListener(SHORTCUTS_CHANGED_EVENT, onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
+/** React hook: re-renders when the remaps change */
+export function useShortcutOverrides(): ShortcutOverrides {
+  return useSyncExternalStore(subscribe, activeOverrides, () => EMPTY);
+}

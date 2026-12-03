@@ -10,6 +10,10 @@
 - `POST /api/project/open {dir}` → `{project}` · `POST /api/project/save {dir, project}`
 - `POST /api/assets?dir=<pasta>&name=<arquivo>` (corpo binário) → registro do asset (adicione-o em `project.assets`)
 - `POST /api/export {project, dir, outPath?}` → `{id}` · `GET /api/jobs/<id>` (progresso) · `GET /api/jobs/<id>/download`
+- `GET /api/brands` → `{root, brands}` (kits em `<pasta de projetos>/_brands/<id>/`) · `GET /api/brands/<id>` → `{brand}`
+- `POST /api/brands {brand}` → cria o kit (id repetido: 400) · `PUT /api/brands/<id> {brand}` → grava o kit inteiro (o id não muda)
+- `POST /api/brands/<id>/files?name=<arquivo>` (corpo binário, até 50 MB) → `{name}` · `GET /api/brands/<id>/files/<arquivo>` → o arquivo do kit
+- `POST /api/brands/<id>/apply {dir}` → aplica o kit ao projeto salvo → `{project}`
 - O editor visual fica em `http://127.0.0.1:5173/` (Abrir → pasta `.motion`).
 
 **Quando um humano for ajustar no editor** (vale dizer isso a ele ao entregar):

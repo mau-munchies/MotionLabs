@@ -8,8 +8,12 @@ import { SettingsDialog } from './SettingsDialog';
 import { VARIABLES_EVENT, VariablesDialog } from './VariablesDialog';
 import { ExportDialog } from './ExportDialog';
 import { SHORTCUTS_EVENT, ShortcutsDialog } from './ShortcutsDialog';
+import { openBrandKit } from './BrandKitDialog';
+import { PALETTE_EVENT } from './CommandPalette';
+import { useShortcutOverrides } from './shortcutPrefs';
+import { effectiveShortcuts, formatCombo } from './shortcuts';
 import { PanelBoundary } from './ui';
-import { BrandMark } from './Icon';
+import { BrandMark, Icon } from './Icon';
 import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
 import { Menu } from './ui/Menu';
@@ -24,6 +28,7 @@ export function TopBar() {
   const [dialog, setDialog] = useState<null | 'new' | 'open' | 'settings' | 'export' | 'help' | 'rounds' | 'variables'>(null);
   const [capturing, setCapturing] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const paletteKey = effectiveShortcuts(useShortcutOverrides()).find((s) => s.id === 'palette')?.keys[0];
   useAgentWatch();
   // which Motionlabs this server runs (version + branch/commit): a stale server is spotted at a glance
   const [build, setBuild] = useState<{ version: string; branch?: string; commit?: string; dirty?: boolean } | null>(null);
@@ -80,6 +85,10 @@ O servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar
       </div>
       <span className="save-state"><i className={dirty ? 'unsaved' : ''} />{dirty ? 'Não salvo' : savedDir ? 'Salvo' : 'Projeto local'}</span>
       <div className="spacer" />
+      <button className="cmdk" data-testid="palette-button" aria-label="Buscar ação, camada, projeto" onClick={() => window.dispatchEvent(new CustomEvent(PALETTE_EVENT))}>
+        <Icon name="search" size={14} /><span className="cmdk-label">Buscar ação, camada, projeto…</span>{paletteKey && <kbd>{formatCombo(paletteKey).replaceAll(' + ', ' ')}</kbd>}
+      </button>
+      <div className="spacer" />
       <div className="history-actions">
         <IconButton icon="undo" aria-label="Desfazer" shortcut="Ctrl+Z" disabled={!canUndo} onClick={() => useEditor.getState().undo()} data-testid="undo" />
         <IconButton icon="redo" aria-label="Refazer" shortcut="Ctrl+Shift+Z" disabled={!canRedo} onClick={() => useEditor.getState().redo()} data-testid="redo" />
@@ -87,6 +96,7 @@ O servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar
       </div>
       <span className="header-divider" />
       <div className="studio-utilities">
+        <IconButton icon="palette" aria-label="Brand Kit" className="brand-kit-button" onClick={openBrandKit} data-testid="brand-kit-button" />
         <IconButton icon="settings" aria-label="Configurações do projeto" onClick={() => setDialog('settings')} />
         <IconButton icon="help" aria-label="Atalhos e ajuda" shortcut="?" onClick={() => setDialog('help')} data-testid="shortcuts-button" />
         <IconButton icon={theme === 'light' ? 'moon' : 'sun'} aria-label={'Ativar tema ' + (theme === 'light' ? 'escuro' : 'claro')} onClick={toggleTheme} data-testid="theme-toggle" />

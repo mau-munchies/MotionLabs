@@ -112,6 +112,31 @@ export function updateBrand(id: string, patch: Partial<BrandKit>, o: { root?: st
   return { brand: next, dir };
 }
 
+/** extensions a kit can hold: images (logo, product, extras) and fonts */
+export const BRAND_FILE_EXT = /\.(png|jpe?g|webp|svg|ttf|otf|woff2?)$/i;
+
+/**
+ * Stores a file sent by the Studio into the kit folder (never outside it). The name is cleaned like asset imports
+ * (basename, `[\w.\- ]`, spaces to `-`); the same name with the same content is reused, with different content it gets
+ * a `-2`, `-3`… suffix. The kit must exist. Returns the name relative to the kit.
+ */
+export function storeBrandFile(id: string, name: string, data: Buffer, root?: string): string {
+  const dir = brandDir(id, root);
+  if (!fs.existsSync(path.join(dir, 'brand.json'))) throw new ProjectError(`marca inexistente: ${id} (kits em ${brandsRoot(root)}: ${listIds(root).join(', ') || 'nenhum'})`);
+  const base = path.basename(name.replace(/\\/g, '/'));
+  if (!BRAND_FILE_EXT.test(base)) throw new ProjectError(`Formato não suportado no kit: ${base} (imagens PNG/JPG/WebP/SVG e fontes TTF/OTF/WOFF/WOFF2)`);
+  const clean = base.normalize('NFKD').replace(/[^\w.\- ]+/g, '').trim().replace(/\s+/g, '-');
+  const ext = path.extname(clean);
+  const stem = path.basename(clean, ext).replace(/^\.+/, '').slice(0, 80) || 'arquivo';
+  let out = `${stem}${ext}`;
+  for (let i = 2; fs.existsSync(path.join(dir, out)); i++) {
+    if (fs.readFileSync(path.join(dir, out)).equals(data)) return out;
+    out = `${stem}-${i}${ext}`;
+  }
+  fs.writeFileSync(path.join(dir, out), data);
+  return out;
+}
+
 /**
  * Applies a kit to a project: imports its files into assets/ (fonts as font assets with their family/weight) and embeds
  * the brand in project.brand with the asset ids; settings.brand = the kit id. `background`: also set the project
