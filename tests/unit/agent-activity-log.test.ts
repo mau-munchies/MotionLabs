@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { groupPhases, isPhaseOpen, ORPHAN_MS, ORPHAN_RENDER_MS, splitSessions, type ActivityEvent, type ActivityKind } from '../../src/model/agentActivity';
-import { ACTIVITY_KEEP, ACTIVITY_MAX, activityFile, appendActivity, readActivity } from '../../src/node/activity';
+import { ACTIVITY_KEEP, ACTIVITY_MAX, activityAllowed, activityFile, appendActivity, readActivity } from '../../src/node/activity';
 import { createProject } from '../../src/node/io';
 
 const T0 = 1_000_000;
@@ -118,6 +118,35 @@ describe('activity.jsonl', () => {
       expect(fs.existsSync(path.join(empty, '.motionlabs'))).toBe(false);
     } finally {
       fs.rmSync(empty, { recursive: true, force: true });
+    }
+  });
+  it('pasta sem permissão de escrita: não vale (e uma pasta que não existe também não)', () => {
+    expect(activityAllowed(dir, null)).toBe(true);
+    expect(activityAllowed(dir, null, () => false)).toBe(false);
+    expect(activityAllowed(path.join(dir, 'nao-existe'), null)).toBe(false);
+  });
+  it('projeto dentro de examples/ do próprio pacote (modelo instalado): não ganha atividade', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ml-pkg-'));
+    try {
+      const inside = path.join(root, 'examples', 'projects', 'modelo.motion');
+      createProject(inside, { name: 'modelo' });
+      expect(activityAllowed(inside, root)).toBe(false);
+      expect(activityAllowed(dir, root)).toBe(true);
+      const sibling = path.join(root, 'examples-meus', 'x.motion');
+      fs.mkdirSync(sibling, { recursive: true });
+      expect(activityAllowed(sibling, root)).toBe(true); // só a pasta examples/ mesma
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+  it('um exemplo de verdade do pacote: nenhuma linha gravada', () => {
+    const real = path.resolve(import.meta.dirname, '../../examples/projects/citacao.motion');
+    const created = !fs.existsSync(path.join(real, '.motionlabs'));
+    try {
+      appendActivity(real, ev('read', 'start', 0, 'a'));
+      expect(fs.existsSync(activityFile(real))).toBe(false);
+    } finally {
+      if (created) fs.rmSync(path.join(real, '.motionlabs'), { recursive: true, force: true });
     }
   });
 });
