@@ -707,7 +707,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   .topbar .project-identity { flex: 1; max-width: none; min-width: 48px; }
   .topbar .project-menu { font-size: 11px; padding-inline: 4px; }
   .topbar .history-actions > .ui-tooltip-anchor:nth-child(-n+2) { display: none; }
-  .topbar .studio-utilities > .ui-tooltip-anchor:first-child { display: none; } /* Brand Kit: no celular, pelo Ctrl+K */
+  .topbar .studio-utilities > .ui-tooltip-anchor:has(> .brand-kit-button) { display: none; } /* Brand Kit: no celular, pelo Ctrl+K */
   .topbar .export-button { padding-inline: 7px; font-size: 10px; }
   .stage-toolbar { padding-inline: 6px; gap: 1px; }
   .main > .left, .main > .right, .main > .center { border: 1px solid var(--border); }

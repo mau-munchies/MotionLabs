@@ -12,6 +12,7 @@ import { STYLE_IDS, type Brand, type StyleFont } from '../styles/types';
 import { fontFamilyFromName, saveProject } from './actions';
 import { api } from './api';
 import { brandApi, brandIdFromName, tidyBrand } from './brandApi';
+import { registerKitFonts } from './brandFonts';
 import { brandSamples, SAMPLE_LABELS, type SampleKind } from './brandSamples';
 import { fontFamilies } from './fontFamilies';
 import { Modal } from './ui';
@@ -45,21 +46,6 @@ const WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 const SAMPLE_KINDS: SampleKind[] = ['title', 'lower-third', 'caption', 'end-card'];
 const SAMPLE_W = 320, SAMPLE_H = 180;
 const RULES_HINT = 'Regras que o lint confere (JSON): caps-font, display-font, procedural, effect, max-colors, logo-color.';
-
-/** fonts of a kit already registered with the browser (by kit/file/family/weight): one FontFace each, for good */
-const registeredFonts = new Set<string>();
-async function registerKitFonts(kit: Brand): Promise<void> {
-  for (const f of kit.files?.fonts ?? []) {
-    const key = `${kit.id}/${f.file}/${f.family}/${f.weight}`;
-    if (registeredFonts.has(key)) continue;
-    registeredFonts.add(key);
-    try {
-      const face = new FontFace(f.family, `url("${brandApi.fileUrl(kit.id, f.file)}")`, { weight: String(f.weight) });
-      await face.load();
-      document.fonts.add(face);
-    } catch { /* a font that does not load keeps its fallback in the samples; Salvar still works */ }
-  }
-}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -98,8 +84,11 @@ export function BrandKitDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const canvases = useRef(new Map<string, HTMLCanvasElement>());
   const drawSeq = useRef(0);
+  const openId = useRef<string | null>(null); // id of the kit in the editor right now (async work compares against it)
+  const working = useRef(false); // an apply is in flight: a second click must not start another
 
   const open = (kit: Brand) => {
+    openId.current = kit.id;
     setDraft(kit);
     setBaseline(JSON.stringify(tidyBrand(kit)));
     setRulesText(JSON.stringify(kit.never?.rules ?? [], null, 2));
@@ -136,15 +125,19 @@ export function BrandKitDialog({ onClose }: { onClose: () => void }) {
         setSampleError(`Não foi possível desenhar as amostras: ${message(e)}`); // a half-typed value must not crash the screen
         return;
       }
-      await registerKitFonts(draft);
+      await registerKitFonts(draft); // waits for the kit's fonts (a font that fails keeps its fallback)
       await Promise.all(samples.map((s) => ensureFonts(s.project))).catch(() => undefined);
       if (seq !== drawSeq.current) return; // a newer change is on its way
-      for (const { kind, project: p } of samples) {
-        const canvas = canvases.current.get(kind);
-        const ctx = canvas?.getContext('2d');
-        if (!canvas || !ctx) continue;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        renderFrame(p, 0, ctx, canvas.width / p.settings.width);
+      try {
+        for (const { kind, project: p } of samples) {
+          const canvas = canvases.current.get(kind);
+          const ctx = canvas?.getContext('2d');
+          if (!canvas || !ctx) continue;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          renderFrame(p, 0, ctx, canvas.width / p.settings.width);
+        }
+      } catch (e) {
+        setSampleError(`Não foi possível desenhar as amostras: ${message(e)}`);
       }
     }, 150);
     return () => clearTimeout(timer);
@@ -187,13 +180,15 @@ export function BrandKitDialog({ onClose }: { onClose: () => void }) {
 
   const upload = async (file: File, put: (b: Brand, name: string) => void) => {
     if (!draft) return;
+    const id = draft.id;
     setBusy(true);
     setError('');
     try {
-      const { name } = await brandApi.upload(draft.id, file);
+      const { name } = await brandApi.upload(id, file);
+      if (openId.current !== id) return; // the user switched kits while the file was going up: it belongs to the other kit
       edit((b) => put(b, name));
     } catch (e) {
-      setError(`Não foi possível enviar ${file.name}: ${message(e)}`);
+      if (openId.current === id) setError(`Não foi possível enviar ${file.name}: ${message(e)}`);
     } finally { setBusy(false); }
   };
 
@@ -218,17 +213,18 @@ export function BrandKitDialog({ onClose }: { onClose: () => void }) {
   };
 
   const apply = async () => {
-    if (!draft || rulesError) return;
+    if (!draft || rulesError || working.current) return;
+    working.current = true;
+    setBusy(true); // before the first await: the dialogs below leave time for a second click
     setError('');
-    const st = useEditor.getState();
-    if (!st.savedDir) {
-      if (!(await dialog.confirm({ title: 'Salve o projeto primeiro', message: 'A marca é gravada na pasta do projeto (logos, fontes e cores). Salve o projeto para continuar.', confirmLabel: 'Salvar projeto' }))) return;
-      if (!(await saveProject())) return;
-    } else if (st.dirty && !(await saveProject())) return;
-    const dir = useEditor.getState().savedDir;
-    if (!dir) return;
-    setBusy(true);
     try {
+      const st = useEditor.getState();
+      if (!st.savedDir) {
+        if (!(await dialog.confirm({ title: 'Salve o projeto primeiro', message: 'A marca é gravada na pasta do projeto (logos, fontes e cores). Salve o projeto para continuar.', confirmLabel: 'Salvar projeto' }))) return;
+        if (!(await saveProject())) return;
+      } else if (st.dirty && !(await saveProject())) return;
+      const dir = useEditor.getState().savedDir;
+      if (!dir) return;
       if (!(await saveKit())) return;
       await brandApi.apply(draft.id, dir);
       const res = await api.open(dir);
@@ -236,7 +232,7 @@ export function BrandKitDialog({ onClose }: { onClose: () => void }) {
       toast('Marca aplicada ao projeto', 'ok');
     } catch (e) {
       setError(`Não foi possível aplicar: ${message(e)}`);
-    } finally { setBusy(false); }
+    } finally { working.current = false; setBusy(false); }
   };
 
   // ---- editor sections ----

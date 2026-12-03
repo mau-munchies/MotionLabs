@@ -96,7 +96,7 @@ O servidor mostra o código com que foi iniciado: reinicie-o depois de atualizar
       </div>
       <span className="header-divider" />
       <div className="studio-utilities">
-        <IconButton icon="palette" aria-label="Brand Kit" onClick={openBrandKit} data-testid="brand-kit-button" />
+        <IconButton icon="palette" aria-label="Brand Kit" className="brand-kit-button" onClick={openBrandKit} data-testid="brand-kit-button" />
         <IconButton icon="settings" aria-label="Configurações do projeto" onClick={() => setDialog('settings')} />
         <IconButton icon="help" aria-label="Atalhos e ajuda" shortcut="?" onClick={() => setDialog('help')} data-testid="shortcuts-button" />
         <IconButton icon={theme === 'light' ? 'moon' : 'sun'} aria-label={'Ativar tema ' + (theme === 'light' ? 'escuro' : 'claro')} onClick={toggleTheme} data-testid="theme-toggle" />
