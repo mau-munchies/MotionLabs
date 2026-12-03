@@ -31,6 +31,7 @@ import { snapPoint, snapRect, type SnapInput, type SnapLine } from './snap';
 import { HANDLES, freeScale, resizeCursor, type HandleDir, type ScaleStart } from './freeScale';
 import { normRect, polyTouchesRect } from './marquee';
 import { StageTextEditor } from './StageText';
+import { HANDLE, ROT_OFFSET } from './floatingStripLogic';
 import { wholeVarRef } from '../model/variables';
 
 type MovePoint = { id: string; x: number; y: number };
@@ -52,8 +53,6 @@ type Drag =
   | { kind: 'rotate'; id: string; anchor: [number, number]; startAngle: number; startRot: number; plane?: PlaneMap }
   | { kind: 'point'; id: string; pointId: string; start: [number, number]; orig: [number, number]; plane: PlaneMap };
 
-const HANDLE = 7;
-const ROT_OFFSET = 26;
 
 /** world delta → delta in the space of a layer whose parent matrix inverse is `inv` (translation ignored) */
 function localDelta(inv: Mat, dx: number, dy: number): [number, number] {

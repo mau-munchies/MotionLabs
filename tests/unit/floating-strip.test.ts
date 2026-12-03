@@ -1,7 +1,7 @@
 // v1.5 C5: faixa flutuante — campos por tipo e posição em relação à seleção.
 import { describe, expect, it } from 'vitest';
 import { fontFamilies } from '../../src/editor/fontFamilies';
-import { mediaFits, moveTarget, pointsBounds, stripFields, stripPlacement } from '../../src/editor/floatingStripLogic';
+import { mediaFits, moveTarget, pointsBounds, stripFields, stripPlacement, withRotHandle } from '../../src/editor/floatingStripLogic';
 import type { Layer } from '../../src/model/schema';
 import { newProject } from '../../src/model/project';
 
@@ -79,4 +79,24 @@ describe('fontFamilies', () => {
     expect(list.filter((f) => f === 'Inter')).toHaveLength(1);
     expect(new Set(list).size).toBe(list.length);
   });
+});
+
+describe('withRotHandle', () => {
+  const box: [number, number][] = [[100, 200], [300, 200], [300, 300], [100, 300]];
+  it('o círculo de rotação entra na caixa: 26 px acima do topo, mais o raio e uma folga', () => {
+    const pts = withRotHandle(box);
+    expect(pts).toHaveLength(5);
+    expect(pts[4]).toEqual([200, 200 - 35]);
+    expect(pointsBounds(pts)).toEqual({ x: 100, y: 165, w: 200, h: 135 });
+  });
+  it('a faixa fica acima do círculo, não sobre ele', () => {
+    const b = pointsBounds(withRotHandle([[100, 300], [300, 300], [300, 400], [100, 400]]));
+    expect(stripPlacement(b, strip, area).y + strip.h).toBeLessThanOrEqual(265 - 8 + 1e-9); // círculo em y=265
+  });
+  it('camada girada 90°: o círculo vai para o lado', () => {
+    const pts = withRotHandle([[300, 100], [300, 300], [100, 300], [100, 100]]); // "para cima" da camada aponta para +x
+    expect(pts[4][0]).toBeCloseTo(300 + 35, 6);
+    expect(pts[4][1]).toBeCloseTo(200, 6);
+  });
+  it('menos de 4 cantos: devolve como veio', () => expect(withRotHandle([[0, 0], [1, 1]])).toEqual([[0, 0], [1, 1]]));
 });

@@ -15,6 +15,22 @@ export function stripFields(layer: Layer): StripField[] {
   }
 }
 
+/** O círculo de rotação da seleção (Preview): raio visual 7 px, 26 px acima do meio da borda de cima, na direção "para cima" da camada. */
+export const HANDLE = 7;
+export const ROT_OFFSET = 26;
+
+/**
+ * Os cantos (px de tela) mais o ponto do círculo de rotação, com uma folga: a faixa fica acima disto, não por cima do
+ * círculo. Os cantos vêm na ordem do `layerCorners`: topo-esq, topo-dir, base-dir, base-esq.
+ */
+export function withRotHandle(c: Pt[]): Pt[] {
+  if (c.length < 4) return c;
+  const top: Pt = [(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2], bot: Pt = [(c[3][0] + c[2][0]) / 2, (c[3][1] + c[2][1]) / 2];
+  const len = Math.hypot(top[0] - bot[0], top[1] - bot[1]) || 1;
+  const reach = ROT_OFFSET + HANDLE + 2;
+  return [...c, [top[0] + ((top[0] - bot[0]) / len) * reach, top[1] + ((top[1] - bot[1]) / len) * reach]];
+}
+
 /** Folga entre a faixa e a caixa da seleção, e da faixa às bordas da área do palco (px de tela). */
 export const STRIP_GAP = 8;
 export const STRIP_MARGIN = 8;

@@ -8,7 +8,7 @@ import { useEditor } from '../state/store';
 import { askAboutLayer, askToMove, useRequests } from './agentRequests';
 import { importFiles } from './actions';
 import { fontFamilies } from './fontFamilies';
-import { IMAGE_EXTS, mediaFits, moveTarget, pointsBounds, stripFields, stripPlacement, VIDEO_EXTS } from './floatingStripLogic';
+import { IMAGE_EXTS, mediaFits, moveTarget, pointsBounds, stripFields, stripPlacement, VIDEO_EXTS, withRotHandle } from './floatingStripLogic';
 import { Icon } from './Icon';
 import { onLayer } from './PropertiesPanel';
 import { NumberField } from './ui';
@@ -92,7 +92,7 @@ export function FloatingStrip({ view, target }: { view: View; target: StripTarge
   const { layer, localT } = target;
   const id = layer.id, fps = project.settings.fps;
   const fields = stripFields(layer);
-  const place = stripPlacement(pointsBounds(target.corners.map((p) => worldToScreen(view, p))), { w: size.w, h: size.h }, { w: size.areaW, h: size.areaH }, rulers ? RULER : 0);
+  const place = stripPlacement(pointsBounds(withRotHandle(target.corners.map((p) => worldToScreen(view, p)))), { w: size.w, h: size.h }, { w: size.areaW, h: size.areaH }, rulers ? RULER : 0);
   const edit = (prop: string, v: number | string) => useEditor.getState().commit(onLayer(id, (l) => setAnimatedValue(l, prop, v, localT, fps)), `${id}:${prop}`);
   const num = (prop: string) => Number(valueAt(layer, prop, localT));
   const colorField = (testId: string, title: string) => {
