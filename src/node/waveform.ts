@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { waveformPeaks, waveformPointCount } from '../audio/analyze';
-import { ANALYSIS_RATE, decodeAudio, decodeAudioAsync } from '../audio/decode';
+import { ANALYSIS_RATE, decodeAudio, waveformOfFileAsync } from '../audio/decode';
 import type { Asset } from '../model/schema';
 import { assetFile } from './assetPath';
 import { writeFileAtomic } from './fsRetry';
@@ -55,9 +55,16 @@ export function readOrBuildWaveform(dir: string, asset: Asset, decode: (file: st
   return wave;
 }
 
-/** Same as readOrBuildWaveform with the decoding off the event loop; the cache is looked up first, and concurrent requests share one decode. */
+/**
+ * Same as readOrBuildWaveform with the decoding off the event loop and streamed (only the peaks are kept, never the whole
+ * track); the cache is looked up first, and concurrent requests share one decode.
+ */
 const building = new Map<string, Promise<Waveform>>();
-export function readOrBuildWaveformAsync(dir: string, asset: Asset, decode: (file: string) => Promise<Float32Array> = (f) => decodeAudioAsync(f)): Promise<Waveform> {
+export function readOrBuildWaveformAsync(
+  dir: string,
+  asset: Asset,
+  decode: (file: string) => Promise<{ duration: number; peaks: number[] }> = (f) => waveformOfFileAsync(f),
+): Promise<Waveform> {
   try {
     const file = audioFileOf(dir, asset);
     const cache = waveformCachePath(dir, asset);
@@ -66,8 +73,8 @@ export function readOrBuildWaveformAsync(dir: string, asset: Asset, decode: (fil
     let job = building.get(cache);
     if (!job) {
       job = decode(file)
-        .then((samples) => {
-          const wave = buildWaveform(samples);
+        .then(({ duration, peaks }) => {
+          const wave: Waveform = { version: 1, duration, peaks };
           storeWaveform(cache, wave);
           return wave;
         })

@@ -67,8 +67,64 @@ export function waveformPeaks(samples: Float32Array, count: number): number[] {
     const v = Math.abs(samples[i]);
     if (v > out[b]) out[b] = v;
   }
-  const max = Math.max(...out);
+  return normalizePeaks(out);
+}
+
+function normalizePeaks(out: number[]): number[] {
+  let max = 0;
+  for (const v of out) if (v > max) max = v;
   return max > 0 ? out.map((v) => Math.round((v / max) * 1000) / 1000) : out;
+}
+
+/**
+ * waveformPeaks without keeping the whole track: samples arrive in chunks and at most `cap` block maxima are kept (the
+ * block doubles in size whenever they fill up), so an hour of audio costs the same memory as a minute. While the track
+ * has at most `cap` samples the result is identical to waveformPeaks; past that a block that straddles two slices counts
+ * for the first one.
+ */
+export class PeakAccumulator {
+  private readonly maxes: Float32Array;
+  private used = 0;
+  private block = 1;
+  /** samples already in the open (last) block */
+  private fill = 0;
+  /** samples seen */
+  total = 0;
+  constructor(private readonly cap = 1 << 20) {
+    if (cap < 2 || cap % 2) throw new Error('cap must be even and at least 2');
+    this.maxes = new Float32Array(cap);
+  }
+  /** block maxima kept right now (≤ cap) */
+  get blocks(): number {
+    return this.used;
+  }
+  push(samples: Float32Array): void {
+    const m = this.maxes;
+    for (let i = 0; i < samples.length; i++) {
+      const v = Math.abs(samples[i]);
+      if (this.fill === 0) {
+        if (this.used === this.cap) {
+          // every block is full here: merge pairs, the block doubles
+          const half = this.cap / 2;
+          for (let j = 0; j < half; j++) m[j] = Math.max(m[2 * j], m[2 * j + 1]);
+          this.used = half;
+          this.block *= 2;
+        }
+        m[this.used++] = v;
+      } else if (v > m[this.used - 1]) m[this.used - 1] = v;
+      this.total++;
+      if (++this.fill === this.block) this.fill = 0;
+    }
+  }
+  peaks(count: number): number[] {
+    const n = Math.max(1, Math.min(count, this.total));
+    const out = new Array<number>(n).fill(0);
+    for (let j = 0; j < this.used; j++) {
+      const b = Math.floor((j * this.block * n) / this.total);
+      if (this.maxes[j] > out[b]) out[b] = this.maxes[j];
+    }
+    return normalizePeaks(out);
+  }
 }
 
 /** Onset strength: positive change of log energy per hop (half-wave rectified flux), lightly smoothed. */

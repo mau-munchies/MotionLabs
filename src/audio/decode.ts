@@ -4,7 +4,7 @@ import { assetFile } from '../node/assetPath';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Asset } from '../model/schema';
-import { analyzeSamples, type AnalyzeOptions, type AudioAnalysis } from './analyze';
+import { analyzeSamples, PeakAccumulator, waveformPointCount, type AnalyzeOptions, type AudioAnalysis } from './analyze';
 
 export const ANALYSIS_RATE = 22050;
 
@@ -22,23 +22,33 @@ export function decodeAudio(file: string, sampleRate = ANALYSIS_RATE): Float32Ar
   return out;
 }
 
-/** Same as decodeAudio without blocking the event loop (the Studio server decodes a long track while it keeps answering). */
-export function decodeAudioAsync(file: string, sampleRate = ANALYSIS_RATE): Promise<Float32Array> {
+/**
+ * The timeline waveform of a file without blocking the event loop and without buffering the track: ffmpeg streams the
+ * samples and only the peaks are kept (PeakAccumulator), so a one-hour file does not cost hundreds of MB in the Studio.
+ */
+export function waveformOfFileAsync(file: string, sampleRate = ANALYSIS_RATE): Promise<{ duration: number; peaks: number[] }> {
   return new Promise((resolve, reject) => {
     const p = spawn('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(sampleRate), '-f', 'f32le', 'pipe:1'], { stdio: ['ignore', 'pipe', 'pipe'] });
-    const out: Buffer[] = [];
+    const acc = new PeakAccumulator();
+    let rest: Buffer = Buffer.alloc(0); // bytes of a sample cut between two chunks
     let err = '';
-    p.stdout.on('data', (c: Buffer) => out.push(c));
+    p.stdout.on('data', (c: Buffer) => {
+      const buf = rest.length ? Buffer.concat([rest, c]) : c;
+      const whole = buf.length - (buf.length % 4);
+      // copy into an aligned buffer (Buffer offsets are not always 4-byte aligned)
+      const samples = new Float32Array(whole / 4);
+      new Uint8Array(samples.buffer).set(buf.subarray(0, whole));
+      acc.push(samples);
+      rest = Buffer.from(buf.subarray(whole));
+    });
     p.stderr.on('data', (c: Buffer) => {
       err = (err + String(c)).slice(-4000);
     });
     p.on('error', (e) => reject(new Error(`não consegui rodar o ffmpeg para ler o áudio (${e.message}). Instale o ffmpeg e deixe-o no PATH.`)));
     p.on('close', (code) => {
       if (code !== 0) return reject(new Error(`ffmpeg não conseguiu ler "${path.basename(file)}": ${err.trim().split('\n').pop() ?? 'erro'}`));
-      const buf = Buffer.concat(out);
-      const samples = new Float32Array(Math.floor(buf.length / 4));
-      new Uint8Array(samples.buffer).set(buf.subarray(0, samples.length * 4));
-      resolve(samples);
+      const duration = acc.total / sampleRate;
+      resolve({ duration, peaks: acc.peaks(waveformPointCount(duration)) });
     });
   });
 }
