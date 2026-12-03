@@ -258,6 +258,24 @@ test('migalha: a meta do quadro some primeiro, quando o palco não a comporta (<
   await expect(page.getByTestId('stage-crumb')).toBeVisible(); // the scene name stays
 });
 
+test('migalha: a meta sai antes de o nome da cena ganhar reticências (doca larga, réguas ligadas, 1440 recolhido)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await page.evaluate((n) => (window as any).__editor.getState().commit((p: any) => { p.scenes[0].name = n; }), 'Abertura do app');
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('Control+Backslash');
+  await expect.poll(() => leftWidth(page)).toBe(44);
+  const scene = page.locator('.crumb-scene');
+  await expect(scene).toHaveText('Abertura do app');
+  await expect.poll(() => scene.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(page.locator('.crumb-meta')).toBeHidden();
+  // with room again (1920), the meta comes back
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(page.locator('.crumb-meta')).toBeVisible();
+  expect(await scene.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
 const LONG = 'Uma cena com um nome bem comprido que não cabe ao lado da doca de ferramentas';
 const setSceneName = (page: Page, name: string) => page.evaluate((n) => (window as any).__editor.getState().commit((p: any) => { p.scenes[0].name = n; }), name);
 const noOverlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>

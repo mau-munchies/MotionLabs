@@ -358,6 +358,7 @@ html.resizing .main { transition: none; }
 .crumb-meta { font-variant-numeric: tabular-nums; }
 /* the size and rate go first when the stage gets narrower (CRUMB_META_MIN); the names ellipsize after that */
 @container stage (max-width: 960px) { .crumb-meta { display: none; } }
+.crumb[data-meta="off"] .crumb-meta { display: none; } /* StageCrumb: the size and rate give way before the names get an ellipsis */
 @keyframes crumb-in { from { opacity: 0; transform: translateY(-4px); } }
 .canvas-scale { grid-area: zoom; justify-self: end; height: 30px; padding: 0 3px; border-radius: 15px; gap: 0; }
 .canvas-scale .zoom-trigger { min-height: 0; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; font-size: 11px; font-weight: 500; color: var(--on-stage); font-variant-numeric: tabular-nums; }
