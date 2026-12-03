@@ -18,7 +18,7 @@ export function Kit() {
     <Button onClick={toggleTheme}>Trocar tema</Button>
     <section><h2>Botões e menus</h2><div className="row">
       <Button variant="primary">Primário</Button><Button>Secundário</Button><Button variant="danger">Perigo</Button>
-      <IconButton icon="capture" aria-label="Capturar quadro" shortcutId="palette" />
+      <IconButton icon="capture" aria-label="Capturar quadro" />
       <IconButton icon="save" aria-label="Salvamento indisponível" disabled />
       <Menu label="Ações" items={[{ heading: 'Projeto' }, { label: 'Abrir', onSelect: () => setResult('abrir') }, { label: 'Indisponível', disabled: true, onSelect: () => {} }, { label: 'Duplicar', onSelect: () => setResult('duplicar') }, { separator: true }, { label: 'Excluir', danger: true, onSelect: () => setResult('excluir') }]} />
       <Button ref={anchor} onClick={() => setPop(!pop)}>Ajustes</Button>

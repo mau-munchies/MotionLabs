@@ -45,6 +45,16 @@ export const useLeftFold = create<LeftFoldState>((set, get) => ({
  */
 export function useEffectiveFold(): boolean {
   const folded = useLeftFold((s) => s.folded);
+  const { auto, phone } = useWindowFold();
+  return !phone && (folded || auto);
+}
+
+/** whether the fold now is the automatic one (narrow window, never stored): then a click that "opens" the column must not rewrite the user's choice */
+export function useAutoFold(): boolean {
+  return useWindowFold().auto;
+}
+
+function useWindowFold(): { auto: boolean; phone: boolean } {
   const read = () => typeof window !== 'undefined' && window.innerWidth > MOBILE_MAX && shouldAutoFold(window.innerWidth);
   const [auto, setAuto] = useState(read);
   const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.innerWidth <= MOBILE_MAX);
@@ -54,5 +64,5 @@ export function useEffectiveFold(): boolean {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  return !phone && (folded || auto);
+  return { auto, phone };
 }

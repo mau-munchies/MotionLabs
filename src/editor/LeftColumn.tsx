@@ -1,7 +1,7 @@
 import { PanelBoundary } from './ui';
 import type { IconName } from './Icon';
 import { IconButton } from './ui/IconButton';
-import { useEffectiveFold, useLeftFold } from './leftFold';
+import { useAutoFold, useEffectiveFold, useLeftFold } from './leftFold';
 import { ScenesPanel } from './ScenesPanel';
 import { LayersPanel } from './LayersPanel';
 import { AssetsPanel } from './AssetsPanel';
@@ -26,6 +26,9 @@ const TABS: readonly (readonly [LeftTab, string, IconName])[] = [
 export function LeftColumn({ tab, onTab }: { tab: LeftTab; onTab: (t: LeftTab) => void }) {
   const folded = useEffectiveFold();
   const setFolded = useLeftFold((s) => s.setFolded);
+  const auto = useAutoFold();
+  // while the narrow window folds the column by itself the user's own choice is left alone: nothing is stored then
+  const open = () => { if (!auto) setFolded(false); };
   return (
     <aside className="left" aria-label="Cenas, camadas e arquivos">
       <div className="panel-head" hidden={folded}>
@@ -47,10 +50,10 @@ export function LeftColumn({ tab, onTab }: { tab: LeftTab; onTab: (t: LeftTab) =
         {tab === 'agent' && <PanelBoundary name="Agente"><AgentTab /></PanelBoundary>}
       </div>
       <div className="left-rail" hidden={!folded}>
-        <IconButton icon="panelLeft" aria-label="Abrir painel" shortcutId="fold-left" data-testid="unfold-left" onClick={() => setFolded(false)} />
+        <IconButton icon="panelLeft" aria-label="Abrir painel" shortcutId="fold-left" data-testid="unfold-left" onClick={open} />
         <span className="rail-sep" aria-hidden="true" />
         {TABS.map(([value, label, icon]) => (
-          <IconButton key={value} icon={icon} aria-label={label} on={tab === value} data-testid={`left-tab-${value}-rail`} onClick={() => { onTab(value); setFolded(false); }} />
+          <IconButton key={value} icon={icon} aria-label={label} on={tab === value} data-testid={`left-tab-${value}-rail`} onClick={() => { onTab(value); open(); }} />
         ))}
       </div>
     </aside>

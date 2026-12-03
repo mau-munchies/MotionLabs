@@ -27,7 +27,7 @@ export function TopBar() {
   const [dialog, setDialog] = useState<null | 'new' | 'open' | 'settings' | 'export' | 'help' | 'rounds' | 'variables'>(null);
   const [capturing, setCapturing] = useState(false);
   const { theme, toggleTheme } = useTheme();
-  const paletteKey = useKeyLabel('palette');
+  const paletteKey = useKeyLabel('palette'), saveAsKey = useKeyLabel('save-as');
   useAgentWatch();
   // which Motionlabs this server runs (version + branch/commit): a stale server is spotted at a glance
   const [build, setBuild] = useState<{ version: string; branch?: string; commit?: string; dirty?: boolean } | null>(null);
@@ -70,7 +70,7 @@ export function TopBar() {
           <Menu label={name} accessibleLabel="Menu do projeto" testId="project-menu" icon="down" className="project-menu" items={[
             { label: 'Configurações do projeto', icon: 'settings', onSelect: () => setDialog('settings') },
             { label: 'Variáveis', icon: 'text', testId: 'variables-button', onSelect: () => setDialog('variables') },
-            { label: 'Salvar como', icon: 'copy', shortcut: 'Ctrl+Shift+S', onSelect: () => { void saveProject(true); } },
+            { label: 'Salvar como', icon: 'copy', shortcut: saveAsKey || undefined, onSelect: () => { void saveProject(true); } },
             { label: 'Baixar projeto .zip', icon: 'download', onSelect: () => { void exportZip(); } },
             { label: 'Rodadas do agente', icon: 'replay', testId: 'agent-rounds-button', onSelect: () => setDialog('rounds') },
             { separator: true },

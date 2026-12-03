@@ -126,6 +126,7 @@ describe('casca', () => {
     const hits = (re: RegExp) => files.flatMap((f) => fs.readFileSync(path.join(dir, f), 'utf8').split('\n').flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1} ${l.trim().slice(0, 100)}`] : [])));
     expect(hits(/shortcut="[^"]+"/)).toEqual([]);
     expect(hits(/<kbd>[^<{]+<\/kbd>/)).toEqual([]);
+    expect(hits(/\bshortcut:\s*['"`]/)).toEqual([]);
   });
 });
 
