@@ -1093,6 +1093,19 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .palette-item kbd { margin-left: auto; white-space: nowrap; }
 .palette mark { background: none; color: var(--accent-ink); font-weight: 650; }
 .palette-empty { padding: 22px 8px; text-align: center; color: var(--muted); font-size: 12px; }
+/* the skin (≥ 761 px, mock §Ctrl+K and Atalhos): palette 580 wide, 52 px query, 36 px items with a neutral highlight; dialog title 15 px; keys 42 px */
+@media (min-width: 761px) {
+  .modal.palette { width: min(580px, 100%); }
+  .palette-q { height: 52px; padding: 0 16px; }
+  .palette-list { padding: 0 8px 8px; }
+  .palette-item { min-height: 36px; padding: 0 10px; border-radius: var(--r-pop); }
+  .palette-item[aria-selected="true"] { background: var(--hover); }
+  .palette-item[aria-selected="true"] .ui-icon { color: var(--text); }
+  .modal-head { margin-bottom: 8px; }
+  .modal h2 { font-size: 15px; letter-spacing: 0; }
+  .keys { margin: 14px 0; }
+  .key { height: 42px; padding: 5px 6px; border-radius: var(--r-ctl); }
+}
 
 /* "Apontar para mover" (FloatingStrip): seta do centro da camada até o ponteiro, sobre a área do palco; só enquanto se arrasta. */
 .move-aim { position: absolute; left: 0; top: 0; z-index: 6; overflow: visible; pointer-events: none; }

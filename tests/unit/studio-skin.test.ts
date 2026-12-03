@@ -259,3 +259,34 @@ describe('correções da QA (D8)', () => {
     for (const sel of scrubSelectors) expect(sel.startsWith('.pbar ') || sel === '.field-label.scrub', sel).toBe(true);
   });
 });
+
+// ---- D8: reduced-motion audit ----
+
+const keyframeNames = [...plainCss.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]);
+/** the keyframes a rule body runs (animation / animation-name), by name */
+const animatesWith = (body: string) => [...body.matchAll(/animation(?:-name)?\s*:\s*([^;]+)/g)].flatMap((m) => m[1].split(/[\s,]+/)).filter((w) => keyframeNames.includes(w));
+/**
+ * Every rule that runs the loop `name` — a keyframe called `name`, `*-name` or `name-*` (pin-pulse is the pin's pulse); for a loop
+ * with no keyframes of its own (the arriving clip's glow), the rules of its class that animate — says "animation: none" for each
+ * of its selectors in a reduced-motion block. False when no rule runs it (a renamed loop must not pass by having no rules).
+ */
+function reducedBlocksDisable(name: string): boolean {
+  const named = (k: string) => k === name || k.endsWith(`-${name}`) || k.startsWith(`${name}-`);
+  let running = rules.filter((r) => animatesWith(r.body).some(named));
+  if (!running.length && !keyframeNames.some(named)) running = rules.filter((r) => animatesWith(r.body).length && r.selectors.some((s) => s.includes(`.${name.split('-')[0]}`)));
+  return running.length > 0 && running.every((r) => r.selectors.every(stillWhenReduced));
+}
+
+describe('auditoria de reduced motion (D8)', () => {
+  it('todo loop tem animation: none com reduced motion', () => {
+    for (const name of ['pulse', 'ping', 'shine', 'march', 'arriving-glow']) expect(reducedBlocksDisable(name), name).toBe(true);
+  });
+  it('nenhuma animação infinita fica de fora do bloco de reduced motion', () => {
+    const loops = rules.filter((r) => /animation:[^;]*\binfinite\b/.test(r.body));
+    expect(loops.length).toBeGreaterThan(2);
+    for (const r of loops) for (const sel of r.selectors) expect(stillWhenReduced(sel), sel).toBe(true);
+  });
+  it('a regra que zera tudo continua (animation e transition: none)', () => {
+    expect(reducedRules.some((r) => r.selectors.includes('*') && /animation:\s*none !important/.test(r.body) && /transition:\s*none !important/.test(r.body))).toBe(true);
+  });
+});

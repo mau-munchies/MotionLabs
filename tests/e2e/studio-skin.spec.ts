@@ -617,6 +617,35 @@ test('menu: abre em 140 ms e fecha em 90 ms sem deixar nada clicável', async ({
   await expect.poll(() => ghosts(page).count(), { timeout: 400 }).toBe(0);
 });
 
+test('reduced motion: nada se move', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  const durs = await page.evaluate(() => {
+    const names = ['tip', 'press', 'hover', 'open', 'close', 'expand', 'pop', 'dialog', 'dialog-out', 'toast', 'grid', 'fold', 'zoom', 'clip', 'bar', 'rise', 'glide', 'leave'].map((n) => `--dur-${n}`).concat('--stagger');
+    const c = getComputedStyle(document.documentElement);
+    return Object.fromEntries(names.map((n) => [n, c.getPropertyValue(n).trim()]));
+  });
+  for (const [name, value] of Object.entries(durs)) expect(value, name).toBe('0ms');
+  expect(await css(page, '.main', 'transition-duration')).toBe('0s');
+  expect(await css(page, '.ui-tabs .seg-pill', 'transition-duration')).toBe('0s');
+  expect(await css(page, '.pbar', 'transition-duration')).toBe('0s');
+  // the column folds at once: 44 px already on the next frame
+  await expect.poll(() => leftWidth(page)).toBe(400);
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  const next = await page.evaluate(() => new Promise<number>((resolve) => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '\\', code: 'Backslash', ctrlKey: true, bubbles: true }));
+    requestAnimationFrame(() => resolve(Math.round(document.querySelector('.left')!.getBoundingClientRect().width)));
+  }));
+  expect(next).toBe(44);
+  // a menu closes without a leaving copy
+  await page.getByTestId('project-menu').click();
+  await expect(page.getByRole('menu')).toHaveAttribute('data-state', 'open');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(ghosts(page)).toHaveCount(0);
+});
+
 test('reduced motion: fechar não cria fantasma', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto('/');
@@ -650,6 +679,8 @@ test('diálogo: raio 20, padding 16, fundo sem blur', async ({ page }) => {
   expect(await css(page, '.modal-backdrop', 'backdrop-filter')).toBe('none');
   expect(await css(page, '.modal-backdrop', 'animation-duration')).toBe('0.15s');
   expect(await css(page, '.modal', 'animation-duration')).toBe('0.2s');
+  expect(await css(page, '.modal h2', 'font-size')).toBe('15px'); // the mock's dialog title
+  expect((await box(page, '.keys .key')).h).toBe(42);
   await watchGhost(page);
   await page.keyboard.press('Escape');
   await expect(page.locator('.modal')).toHaveCount(0);
@@ -685,6 +716,12 @@ test('Ctrl+K a 12 vh do topo, itens em cascata de 40 ms', async ({ page }) => {
   await expect(page.getByTestId('palette-item').nth(1)).toBeVisible();
   expect(Math.abs((await box(page, '[data-testid="command-palette"]')).y - 114)).toBeLessThanOrEqual(1);
   expect(await openingStyle(page)).toEqual({ delay: '0.04s', name: 'rise-in' });
+  // the mock's box: 580 wide, a 52 px query row, 36 px items, the highlighted one on the neutral hover wash
+  expect((await box(page, '[data-testid="command-palette"]')).w).toBe(580);
+  expect((await box(page, '.palette-q')).h).toBe(52);
+  expect((await box(page, '[data-testid="palette-item"]')).h).toBe(36);
+  const hover = await page.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--hover)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
+  expect(await css(page, '[data-testid="palette-item"][aria-selected="true"]', 'background-color')).toBe(hover);
 });
 
 test('menu fechado e reaberto de imediato: um só menu no DOM (a cópia da saída não conta)', async ({ page }) => {
