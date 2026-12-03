@@ -4,13 +4,13 @@ import type { Layer } from '../model/schema';
 import { useEditor } from '../state/store';
 import { thumbSlots, videoThumbIndices } from './timelineMath';
 
-/** inner height of a timeline bar (px): the thumbnails fill it */
-const THUMB_H = 20;
+/** height of a clip's body (px): the 48 px row − 2·3 inset − the 16 px name band; the thumbnails fill it */
+const THUMB_H = 26;
 /** the strip is laid out for widths in steps of this many px, so zooming does not rebuild it on every pixel */
 const WIDTH_STEP = 32;
 
 /**
- * Thumbnail strip behind a video or image bar: a video shows frames of its frame cache (the middle of each slice of the
+ * Thumbnail strip in the body of a video or image clip: a video shows frames of its frame cache (the middle of each slice of the
  * clip, as played), an image repeats the file. The URLs are immutable on the server (`h=<hash>` + frame index), so the
  * browser's own cache is the thumbnail cache; the memo only avoids recomputing them while the playhead moves.
  */

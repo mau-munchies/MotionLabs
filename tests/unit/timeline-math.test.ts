@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  edgeTargets, findRowGaps, findSeams, gapContext, gapRequestFields, layersEndingBefore, layersStartingAfter, peakSlice, rangeFromDrag, rangeRequestFields, waveformColumns, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomToRange, type SnapContext,
+  clipWords, edgeTargets, kfDotLeft, findRowGaps, findSeams, gapContext, gapRequestFields, layersEndingBefore, layersStartingAfter, peakSlice, rangeFromDrag, rangeRequestFields, waveformColumns, scrollForAnchor, screenXOf, selectionSpan, snapMove, snapTimeline, thumbSlots, videoThumbIndices, zoomShare, zoomToRange, type SnapContext,
 } from '../../src/editor/timelineMath';
 import { bladeCut } from '../../src/editor/timelineActions';
 import { normalizeProject } from '../../src/model/project';
@@ -148,5 +148,31 @@ describe('timeline math', () => {
       { side: 'before', from: 0, to: 1, after: 'box' },
       { side: 'after', from: 3, to: 4, before: 'box' },
     ]);
+  });
+});
+
+describe('zoom animado (D5)', () => {
+  it('scrollForAnchor é o inverso de screenXOf, e nunca fica negativo', () => {
+    const x = screenXOf(3, 80, 232, 500);
+    expect(x).toBe(3 * 80 + 232 + 10 - 500);
+    expect(scrollForAnchor(3, 80, 232, x)).toBe(500);
+    expect(scrollForAnchor(0, 80, 232, 5)).toBe(237);
+    expect(scrollForAnchor(0, 80, 232, 900)).toBe(0);
+  });
+  it('zoomShare: 0 no começo, 1 no fim, meio pela razão (não pela soma)', () => {
+    expect(zoomShare(10, 160, 10)).toBe(0);
+    expect(zoomShare(10, 160, 160)).toBe(1);
+    expect(zoomShare(10, 160, 40)).toBeCloseTo(0.5, 6);
+    expect(zoomShare(160, 10, 40)).toBeCloseTo(0.5, 6);
+    expect(zoomShare(80, 80, 80)).toBe(1);
+    expect(zoomShare(0, 80, 40)).toBe(1);
+  });
+  it('kfDotLeft: o losango nunca é cortado ao meio pela borda do clipe', () => {
+    expect([kfDotLeft(0, 200), kfDotLeft(100, 200), kfDotLeft(200, 200), kfDotLeft(3, 10)]).toEqual([6, 100, 194, 5]);
+  });
+  it('clipWords junta as palavras numa linha só e corta o excesso', () => {
+    expect(clipWords('  Lance  seu\napp\thoje ')).toBe('Lance seu app hoje');
+    expect(clipWords('x'.repeat(500)).length).toBe(160);
+    expect(clipWords('')).toBe('');
   });
 });

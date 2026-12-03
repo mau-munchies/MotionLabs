@@ -40,3 +40,19 @@ export const stageWidth = (W: number, folded: boolean) => W - 2 * SURFACE_PX - 2
 
 /** the left column folds by itself when the stage would be narrower than STAGE_MIN (never on a phone) */
 export const shouldAutoFold = (W: number) => W > MOBILE_MAX && stageWidth(W, false) < STAGE_MIN;
+
+// ---------- the timeline's height (spec §3) ----------
+/** the timeline never gets shorter than this */
+export const TL_MIN = 160;
+/**
+ * what the window keeps above the timeline: header + top margin + the stage (never under STAGE_MIN tall) + the gap under it + the gap
+ * between the surface and the window foot. The ceiling of the timeline is the window height minus this.
+ */
+export const TL_KEEP_ABOVE = HDR_H + SURFACE_PT + STAGE_MIN + PANEL_GAP + PANEL_GAP;
+/** a press of ↑ / ↓ on the resizer */
+export const TL_STEP = 16;
+
+/** the height of a timeline nobody resized: 40 % of the window under the header (the tl-h formula of the mock), at least TL_MIN */
+export const defaultTimelineHeight = (H: number) => Math.max(TL_MIN, Math.round((H - 84) * 0.4) - 41);
+/** a height the user chose, kept between TL_MIN and what leaves the stage its minimum */
+export const clampTimelineHeight = (h: number, H: number) => Math.round(Math.max(TL_MIN, Math.min(h, H - TL_KEEP_ABOVE)));

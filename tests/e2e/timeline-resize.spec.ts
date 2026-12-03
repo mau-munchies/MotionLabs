@@ -32,7 +32,7 @@ test('timeline: drag its top edge to resize vertically; remembered; double-click
   await page.mouse.move(x, 5, { steps: 6 });
   await page.mouse.up();
   const vh = page.viewportSize()!.height;
-  expect(await timelineHeight(page)).toBeLessThanOrEqual(vh - 240 + 2);
+  expect(await timelineHeight(page)).toBeLessThanOrEqual(vh - 286 + 2);
 
   // remembered after a reload
   const kept = await timelineHeight(page);
@@ -40,11 +40,11 @@ test('timeline: drag its top edge to resize vertically; remembered; double-click
   await expect(page.getByTestId('timeline-resizer')).toBeVisible();
   expect(Math.abs((await timelineHeight(page)) - kept)).toBeLessThanOrEqual(2);
 
-  // keyboard: ↓ shrinks by 20 px (and does not step the playhead)
+  // keyboard: ↓ shrinks by 16 px (and does not step the playhead)
   await page.getByTestId('timeline-resizer').focus();
   const before = await timelineHeight(page);
   await page.keyboard.press('ArrowDown');
-  expect(await timelineHeight(page)).toBe(before - 20);
+  expect(await timelineHeight(page)).toBe(before - 16);
 
   // double-click → default height again (and forgotten)
   await page.getByTestId('timeline-resizer').dblclick();

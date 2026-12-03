@@ -6,8 +6,8 @@ import { loadWaveform, waveformUrl, type WaveformData } from './waveformClient';
 
 /** the drawing is laid out for widths in steps of this many px, so zooming does not redraw it on every pixel */
 const WIDTH_STEP = 32;
-/** inner height of the bar (px), as the SVG viewBox */
-const H = 20;
+/** height of the clip (px), the 48 px row − 2·3 inset, as the SVG viewBox: the drawing is laid out in real pixels */
+const H = 42;
 const stepped = (width: number) => Math.max(WIDTH_STEP, Math.round(width / WIDTH_STEP) * WIDTH_STEP);
 
 /**

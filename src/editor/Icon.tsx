@@ -21,6 +21,7 @@ const paths = {
   chevron: 'm9 5 7 7-7 7',
   down: 'm6 9 6 6 6-6',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   text: 'M4 6V4h16v2M12 4v16M8 20h8',
   rect: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z',
   circle: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0',

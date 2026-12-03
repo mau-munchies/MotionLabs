@@ -11,6 +11,8 @@ import { ContextMenu } from './ui/Menu';
 import { layerMenuItems, restoreFocus, selectForMenu } from './layerMenu';
 
 export const LAYER_ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', image: 'image', cursor: 'cursor', null: 'diamond', vector: 'circle', comp: 'film', procedural: 'sparkle', component: 'layers', camera: 'camera', video: 'play', html: 'layers', model: 'cube' };
+/** the type of a layer as the Studio says it (Inspector identity, timeline rows) */
+export const LAYER_KIND: Record<Layer['type'], string> = { text: 'Texto', shape: 'Forma', image: 'Imagem', cursor: 'Cursor', null: 'Null · controle', vector: 'Vetor', comp: 'Composição', procedural: 'Procedural', component: 'Componente', camera: 'Câmera', video: 'Vídeo', html: 'HTML', model: 'Modelo 3D' };
 
 export function LayersPanel() {
   // drawing errors live outside the store: re-render when they change

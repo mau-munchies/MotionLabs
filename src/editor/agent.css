@@ -3,7 +3,7 @@
 .timeline-lock > .ui-icon { color: var(--warn); flex-shrink: 0; }
 .timeline-lock button { border-radius: 999px; }
 
-.layer-bar.arriving { border-style: dashed; border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 35%, transparent), 0 0 14px color-mix(in oklab, var(--accent) 55%, transparent); animation: arriving-glow 750ms ease-in-out infinite alternate; }
+.layer-bar.arriving { outline: 1.5px dashed var(--accent); outline-offset: -1px; box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 35%, transparent), 0 0 14px color-mix(in oklab, var(--accent) 55%, transparent); animation: arriving-glow 750ms ease-in-out infinite alternate; }
 @keyframes arriving-glow {
   from { box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 20%, transparent), 0 0 6px color-mix(in oklab, var(--accent) 30%, transparent); }
   to { box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 45%, transparent), 0 0 16px color-mix(in oklab, var(--accent) 65%, transparent); }

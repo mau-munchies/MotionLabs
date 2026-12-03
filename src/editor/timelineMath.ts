@@ -261,3 +261,34 @@ export function gapRequestFields(
     ...(gap.before ? { before: gap.before } : {}), ...(gap.after ? { after: gap.after } : {}), sceneId: scene.id, sceneName: scene.name,
   };
 }
+
+/** where film time `t` sits (px from the left edge of the scroll area, the names column included) at `pps` px/s and `scrollLeft` */
+export function screenXOf(t: number, pps: number, namesWidth: number, scrollLeft: number): number {
+  return t * pps + namesWidth + TIMELINE_PAD - scrollLeft;
+}
+
+/** the scrollLeft that puts film time `t` at `screenX` (the inverse of screenXOf; never negative) */
+export function scrollForAnchor(t: number, pps: number, namesWidth: number, screenX: number): number {
+  return Math.max(0, t * pps + namesWidth + TIMELINE_PAD - screenX);
+}
+
+/**
+ * How far a geometric zoom `from → to` has gone when it shows `v` px/s: 0 at `from`, 1 at `to`. The zoom animates the ratio
+ * (a·(b/a)^e), so the share is the log of the ratios. Lets an anchor glide between two screen positions while the zoom runs.
+ */
+export function zoomShare(from: number, to: number, v: number): number {
+  if (!(from > 0) || !(to > 0) || !(v > 0) || from === to) return 1;
+  return Math.min(1, Math.max(0, Math.log(v / from) / Math.log(to / from)));
+}
+
+/** the words a text clip shows in its body: runs of white space collapsed to one space, at most `max` characters */
+export function clipWords(text: string, max = 160): string {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length > max ? t.slice(0, max) : t;
+}
+
+/** where a keyframe diamond (8 px, turned 45°) of a clip sits along it: never closer to an end than its half-diagonal, so the clip does not cut it in half */
+export function kfDotLeft(px: number, clipWidth: number): number {
+  const edge = 6;
+  return clipWidth <= 2 * edge ? clipWidth / 2 : Math.min(Math.max(px, edge), clipWidth - edge);
+}

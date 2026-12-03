@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EASE, cubicBezier, geometricLerp, parseDur, tween } from '../../src/editor/motion';
-import { CRUMB_META_MIN, leftWidth, rightWidth, shouldAutoFold, stageWidth, STAGE_BOTTOM_INSET, STAGE_CROWDED, STAGE_NARROW, STAGE_ROW_EXTRA, STAGE_TOP_INSET } from '../../src/editor/layoutMath';
+import { CRUMB_META_MIN, HDR_H, PANEL_GAP, STAGE_MIN, SURFACE_PT, clampTimelineHeight, defaultTimelineHeight, leftWidth, rightWidth, shouldAutoFold, stageWidth, STAGE_BOTTOM_INSET, STAGE_CROWDED, STAGE_NARROW, STAGE_ROW_EXTRA, STAGE_TOP_INSET, TL_KEEP_ABOVE, TL_MIN, TL_STEP } from '../../src/editor/layoutMath';
 import { fitPad } from '../../src/editor/viewportStore';
 import { loadFolded } from '../../src/editor/leftFold';
 import { findConflicts, matchShortcut } from '../../src/editor/shortcuts';
@@ -163,5 +163,23 @@ describe('abas e Inspector (D4)', () => {
   });
   it('o resumo nunca mostra "-0"', () => {
     expect(transformSummary({ x: -0.2, y: 0, rotation: -0.4 })).toBe('0, 0 · 0°');
+  });
+});
+
+describe('linha do tempo (D5)', () => {
+  it('altura inicial: 40 % da janela abaixo do cabeçalho, mínimo 160', () => {
+    expect([defaultTimelineHeight(950), defaultTimelineHeight(500), defaultTimelineHeight(1440)]).toEqual([305, 160, 501]);
+  });
+  it('o palco nunca fica com menos de 200 px: teto H − 286, piso 160', () => {
+    expect([clampTimelineHeight(1000, 950), clampTimelineHeight(50, 950), clampTimelineHeight(300, 400)]).toEqual([664, 160, 160]);
+    expect([TL_MIN, TL_KEEP_ABOVE, TL_STEP]).toEqual([160, 286, 16]);
+  });
+  it('a conta do teto: cabeçalho + margens + respiros + palco mínimo', () => {
+    expect(TL_KEEP_ABOVE).toBe(HDR_H + SURFACE_PT + STAGE_MIN + PANEL_GAP + PANEL_GAP);
+  });
+  it('o CSS não guarda as medidas antigas (barra de 47, linhas de 34, nomes de 240)', () => {
+    expect(css).not.toMatch(/min-height:\s*47px/);
+    expect(css).not.toMatch(/\.tl-row\.layer\s*\{\s*height:\s*34px/);
+    expect(css).not.toMatch(/--names-w:\s*240px/);
   });
 });

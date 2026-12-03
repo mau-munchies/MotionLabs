@@ -6,7 +6,7 @@ import { applySeamTransition, askAboutSeam } from './timelineActions';
 import { findSeams } from './timelineMath';
 import { Menu } from './ui/Menu';
 
-const BADGE = 16;
+const BADGE = 20;
 const LABELS: Record<ClipTransition, string> = { cut: 'Corte seco', crossfade: 'Crossfade 0,4 s', dip: 'Mergulho 0,4 s', whip: 'Chicote 0,4 s' };
 
 /**

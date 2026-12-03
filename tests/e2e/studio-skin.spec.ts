@@ -2,6 +2,7 @@
 // v1.5 D3: the stage — always dark, tools / crumb / zoom floating on top, the player bar over the foot of the frame.
 import { expect, test, type Page } from '@playwright/test';
 import { answerDialogs } from './answerDialogs';
+import { kf, layer, project, scene } from '../../src/sdk';
 
 const box = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => {
   const r = el.getBoundingClientRect();
@@ -408,4 +409,141 @@ test('Inspector: sem seleção o cabeçalho de 44 px diz "Inspector"', async ({ 
   await page.getByTestId('project-menu').waitFor();
   expect((await box(page, '.right .panel-head')).h).toBe(44);
   await expect(page.locator('.right .panel-head')).toContainText('Inspector');
+});
+
+// ---------- v1.5 D5: the timeline ----------
+type EditorWin = { __editor: { getState: () => { loadProject: (p: unknown, a: null, b: null) => void; selectLayers: (ids: string[]) => void; setTime: (t: number) => void; project: { scenes: { layers: { id: string; start: number }[] }[] } } } };
+
+/** one scene of 4 s: a text with its x animated (two keyframes), a rectangle, and a 1 s text at the end */
+async function openTimeline(page: Page) {
+  const p = project({
+    name: 'tl', width: 640, height: 360,
+    scenes: [scene('s', 4, [
+      layer.rect({ id: 'r', name: 'Caixa', duration: 4, x: 320, y: 180, width: 120, height: 80 }),
+      layer.text('Lance seu app hoje', { id: 't', name: 'Título', duration: 3, x: 320, y: 100, keys: { x: [kf(0, 100), kf(1, 300)] } }),
+      layer.text('fim', { id: 'f', name: 'Fim', start: 3, duration: 1, x: 320, y: 300 }),
+    ])],
+  });
+  await page.goto('/');
+  await page.getByTestId('preview-canvas').waitFor();
+  await page.evaluate((proj) => (window as unknown as EditorWin).__editor.getState().loadProject(proj, null, null), JSON.parse(JSON.stringify(p)));
+  await expect(page.getByTestId('layer-bar-t')).toBeVisible();
+}
+const select = (page: Page, id: string) => page.evaluate((i) => (window as unknown as EditorWin).__editor.getState().selectLayers([i]), id);
+const barWidth = async (page: Page, id: string) => (await box(page, `[data-testid="layer-bar-${id}"]`)).w;
+
+test('linha do tempo: barra 40, régua 24, nomes 232, linhas 48/28, clipe com faixa de 16', async ({ page }) => {
+  await openTimeline(page);
+  expect((await box(page, '.tl-toolbar')).h).toBe(40);
+  expect((await box(page, '.tl-row.ruler')).h).toBe(24);
+  expect((await box(page, '.tl-row.layer .tl-name')).w).toBe(232);
+  expect((await box(page, '.tl-row.layer')).h).toBe(48);
+  expect((await box(page, '.timeline')).h).toBe(305);
+  await expect(page.locator('.tl-row.prop')).toHaveCount(0);
+  await select(page, 't'); // one selected layer opens its animated properties
+  await expect(page.locator('.tl-row.prop')).toHaveCount(1);
+  expect((await box(page, '.tl-row.prop')).h).toBe(28);
+  expect((await box(page, '[data-testid="layer-bar-t"]')).h).toBe(42);
+  expect((await box(page, '[data-testid="layer-bar-t"] .clip-band')).h).toBe(16);
+  expect(await css(page, '[data-testid="layer-bar-t"]', 'border-top-width')).toBe('0px');
+  expect(await css(page, '[data-testid="layer-bar-t"]', 'border-top-left-radius')).toBe('8px');
+  // selected: the ring (2 px selection + 1 px surface, inside) rides over the band and the body
+  const ring = await page.getByTestId('layer-bar-t').evaluate((el) => getComputedStyle(el, '::after').boxShadow);
+  expect(ring).toMatch(/0px 0px 0px 2px inset/);
+  expect(ring).toMatch(/0px 0px 0px 3px inset/);
+  // the keyframe diamond sits at the foot of the body, 2–4 px above the clip edge
+  const bar = await box(page, '[data-testid="layer-bar-t"]');
+  const dot = await box(page, '[data-testid="layer-bar-t"] .kf-dot');
+  expect(bar.y + bar.h - (dot.y + dot.h)).toBeGreaterThanOrEqual(2);
+  expect(bar.y + bar.h - (dot.y + dot.h)).toBeLessThanOrEqual(4);
+  // a text clip's body shows its words
+  await expect(page.locator('[data-testid="layer-bar-t"] .clip-body')).toContainText('Lance seu app hoje');
+  await expect(page.locator('[data-testid="layer-bar-t"] .clip-band')).toHaveText('Título');
+});
+
+test('linha do tempo: o fim da rolagem esmaece e a agulha tem 1,5 px com brilho', async ({ page }) => {
+  await openTimeline(page);
+  expect(await css(page, '.tl-scroll', 'mask-image')).toMatch(/linear-gradient/);
+  expect(await css(page, '.playhead', 'width')).toBe('1.5px');
+  expect(await css(page, '.playhead', 'box-shadow')).toMatch(/0px 0px 0px 3px/);
+});
+
+test('rótulo: nome e tipo em duas linhas; olho e cadeado só no hover (opacity, nunca display none)', async ({ page }) => {
+  await openTimeline(page);
+  const name = page.locator('.tl-row.layer .tl-name').nth(1); // the top layer is the last: "Fim" first, then "Título"
+  await expect(name.locator('.tl-label-name')).toHaveText('Título');
+  await expect(name.locator('.tl-label-kind')).toContainText('Texto');
+  const toggles = name.locator('.tl-toggles');
+  await expect(toggles).toHaveCSS('opacity', '0');
+  expect(await toggles.evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
+  await name.hover();
+  await expect(toggles).toHaveCSS('opacity', '1');
+  // the eye hides the layer in the project
+  await name.getByRole('button', { name: 'Ocultar camada' }).click();
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as { __editor: { getState: () => { project: { scenes: { layers: { id: string; visible: boolean }[] }[] } } } }).__editor.getState().project.scenes[0].layers.find((l) => l.id === 't')!.visible))).toBe('false');
+});
+
+test('barra: título, duração, ferramentas em trilho, zoom (−, trilho, +) e Seleção com a tecla; sem a dica antiga', async ({ page }) => {
+  await openTimeline(page);
+  await expect(page.locator('.tl-toolbar')).toContainText('4.0s');
+  await expect(page.locator('.tl-toolbar')).not.toContainText('Arraste para explorar');
+  expect(await css(page, '.tl-tools', 'border-top-left-radius')).toBe('12px');
+  await expect(page.getByTestId('tool-select')).toHaveCSS('background-color', 'rgb(28, 27, 34)'); // the active tool is inverted
+  await expect(page.getByRole('button', { name: 'Menos zoom' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mais zoom' })).toBeVisible();
+  await expect(page.getByRole('slider', { name: /Zoom da linha do tempo/ })).toBeVisible();
+  await expect(page.getByTestId('zoom-selection').locator('kbd')).toHaveText('Z');
+  // "Seleção" is a pill
+  expect(await css(page, '[data-testid="zoom-selection"]', 'border-top-left-radius')).toMatch(/^(999|\d{3,})/);
+});
+
+test('arrastar um clipe: a sombra de arrasto vale só durante o gesto', async ({ page }) => {
+  await openTimeline(page);
+  const bar = await box(page, '[data-testid="layer-bar-f"]');
+  await page.mouse.move(bar.x + bar.w / 2, bar.y + bar.h / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.w / 2 - 20, bar.y + bar.h / 2, { steps: 3 });
+  await expect(page.getByTestId('layer-bar-f')).toHaveClass(/dragging/);
+  expect(await css(page, '[data-testid="layer-bar-f"]', 'box-shadow')).not.toBe('none');
+  await page.mouse.up();
+  await expect(page.getByTestId('layer-bar-f')).not.toHaveClass(/dragging/);
+});
+
+test('Ctrl + roda: a trilha estica na hora e o zoom só vale ~150 ms depois do último giro', async ({ page }) => {
+  await openTimeline(page);
+  const w0 = await barWidth(page, 'r');
+  const at = await box(page, '[data-testid="timeline"]');
+  await page.mouse.move(at.x + 500, at.y + 120);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -100);
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  // right after the turns the track is scaled visually (the bar is wider) ...
+  expect(await barWidth(page, 'r')).toBeGreaterThan(w0 * 1.2);
+  // ... and ~150 ms later the zoom is real: the transform is gone and the width stays
+  await expect.poll(() => page.locator('.tl-content').evaluate((el) => el.hasAttribute('data-zooming'))).toBe(false);
+  expect(await barWidth(page, 'r')).toBeGreaterThan(w0 * 1.2);
+});
+
+test('zoom animado: "Seleção" chega ao mesmo lugar que o salto e nunca passa do alvo', async ({ page }) => {
+  await openTimeline(page);
+  await select(page, 'f');
+  const w0 = await barWidth(page, 'f');
+  await page.getByTestId('zoom-selection').click();
+  await expect.poll(() => barWidth(page, 'f'), { timeout: 3000 }).toBeGreaterThan(w0 * 2);
+  await page.waitForTimeout(400);
+  const settled = await barWidth(page, 'f');
+  await page.waitForTimeout(200);
+  expect(Math.abs((await barWidth(page, 'f')) - settled)).toBeLessThan(1);
+});
+
+test('zoom na seleção com reduced motion é imediato', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await openTimeline(page);
+  await select(page, 'f');
+  const w0 = await barWidth(page, 'f');
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('z');
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  expect(await barWidth(page, 'f')).toBeGreaterThan(w0 * 2);
 });

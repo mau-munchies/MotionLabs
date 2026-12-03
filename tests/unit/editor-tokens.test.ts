@@ -15,7 +15,7 @@ const sheets = fs.readdirSync(DIR, { recursive: true }).map(String).filter((f) =
 const sources = fs.readdirSync(DIR, { recursive: true }).map(String).filter((f) => /\.(ts|tsx)$/.test(f) && f !== 'contentDefaults.ts');
 const COLOR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(\s*\d/g;
 /** custom properties the TSX sets at runtime (style objects), not in the token block */
-const RUNTIME = ['--tl-h', '--second-width', '--names-w'];
+const RUNTIME = ['--tl-h', '--second-width', '--names-w', '--zk', '--zpx', '--zcx', '--pl'];
 
 /** token → [light, dark] (#rrggbb); a fixed color gives the same value twice */
 function tokens(): Map<string, [string, string]> {

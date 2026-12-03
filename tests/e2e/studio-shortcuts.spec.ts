@@ -133,7 +133,6 @@ test('dicas seguem a troca (Espaço → G); Esc com um diálogo aberto fecha o d
   await page.reload();
   await page.getByTestId('preview-canvas').waitFor();
   await expect(page.getByTestId('play')).toHaveAttribute('title', 'Play / pause (G)');
-  await expect(page.locator('.timeline-hint kbd')).toHaveText('G');
   await expect(page.getByTestId('speed')).toHaveAttribute('title', 'Velocidade da reprodução (J/K/L)');
 
   await pressOnStage(page, 'b');

@@ -26,6 +26,7 @@ import { pickFiles, relinkAsset, ASSET_ACCEPT, duplicateSelection } from './acti
 import { EasingEditor } from './EasingEditor';
 import { useAssetsVersion } from './hooks';
 import { propLabel } from './Timeline';
+import { LAYER_KIND as KIND } from './LayersPanel';
 import { ExpressionsSection, HierarchyFields, MotionPathSection } from './FoundationPanels';
 import { VectorSection } from './VectorPanel';
 import { GraphEditor } from './GraphEditor';
@@ -551,7 +552,6 @@ function KeyframeSection() {
 }
 
 const ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', image: 'image', cursor: 'cursor', null: 'diamond', vector: 'circle', comp: 'film', procedural: 'sparkle', component: 'layers', camera: 'camera', video: 'play', html: 'layers', model: 'cube' };
-const KIND: Record<Layer['type'], string> = { text: 'Texto', shape: 'Forma', image: 'Imagem', cursor: 'Cursor', null: 'Null · controle', vector: 'Vetor', comp: 'Composição', procedural: 'Procedural', component: 'Componente', camera: 'Câmera', video: 'Vídeo', html: 'HTML', model: 'Modelo 3D' };
 const ANIM_SECTIONS = ['Animação de entrada', 'Animação de saída', 'Animação de texto', 'Trajetória', 'Expressões'];
 
 /** the head of the Inspector: the segmented tabs (or, with no tabs, the name) and, for one layer, the ⋯ menu with its layer-level actions */

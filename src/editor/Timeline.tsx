@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { InOutOverlay, InOutRulerBand } from './TimelineOverlays';
 import { BeatMagnetToggle, BeatOverlay, RulerBeats, SoundtrackRow } from './BeatLines';
 import { findLayer, sceneIndexAt, snapToFrame, totalDuration } from '../model/project';
@@ -9,13 +10,15 @@ import { TimelineLockBadge } from './AgentLock';
 import { Icon } from './Icon';
 import { ClipHoverBar } from './ClipHoverBar';
 import { ClipThumbs } from './ClipThumbs';
+import { clampTimelineHeight, defaultTimelineHeight, MOBILE_MAX, TL_STEP } from './layoutMath';
+import { LAYER_ICON, LAYER_KIND } from './LayersPanel';
+import { durMs, EASE, tween } from './motion';
 import { RangeDraftBands, RangeRulerOverlay } from './RangeTool';
 import { RowGaps } from './RowGaps';
 import { SeamBadges } from './SeamBadges';
-import { TimelineTools, useZoomToSelection } from './TimelineToolbar';
+import { TimelineTools, TimelineZoom, useZoomToSelection, ZoomSelectionButton } from './TimelineToolbar';
 import { bladeAt, snapContext } from './timelineActions';
-import { snapMove, snapTimeline, TIMELINE_PAD as PAD } from './timelineMath';
-import { useShortcutKey } from './shortcutPrefs';
+import { clipWords, kfDotLeft, scrollForAnchor, screenXOf, snapMove, snapTimeline, TIMELINE_PAD as PAD, zoomShare } from './timelineMath';
 import { useTimelineTools } from './timelineTools';
 import { EmptyState } from './ui';
 
@@ -95,6 +98,11 @@ function animatedPaths(l: Layer): { path: string; keyed: boolean; expr: boolean 
   return all.map((path) => ({ path, keyed: keyed.includes(path), expr: expr.includes(path) }));
 }
 
+/** the zoom range (px per second) and how long after the last wheel turn the stretched tracks become the real zoom */
+const PPS_MIN = 10;
+const PPS_MAX = 600;
+const WHEEL_COMMIT_MS = 150;
+
 const labelWidth = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--names-w')) || 232;
 
 type DragKind =
@@ -133,23 +141,31 @@ function pickLayer(e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean },
 }
 
 const TL_HEIGHT_KEY = 'ml.timelineHeight';
-const TL_MIN = 120;
-/** the preview keeps at least this much of the window above the timeline */
-const TL_KEEP_ABOVE = 240;
 
-function clampTimelineHeight(h: number) {
-  return Math.round(Math.max(TL_MIN, Math.min(h, window.innerHeight - TL_KEEP_ABOVE)));
+/** the height the user chose and the Studio remembers (null: none, or storage blocked) */
+function storedTimelineHeight(): number | null {
+  try {
+    const v = Number(localStorage.getItem(TL_HEIGHT_KEY));
+    return v > 0 ? v : null;
+  } catch {
+    return null; /* storage blocked: the default height */
+  }
 }
 
-function applyTimelineHeight(app: HTMLElement | null, h: number | null) {
+/**
+ * --tl-h on the app: the chosen height (kept inside the window), else 40 % of the window. On a phone, with nothing chosen, the CSS
+ * keeps its own height (the phone layout is the one of before the skin).
+ */
+function placeTimeline(app: HTMLElement | null, h: number | null) {
   if (!app) return;
-  if (h === null) app.style.removeProperty('--tl-h');
-  else app.style.setProperty('--tl-h', `${clampTimelineHeight(h)}px`);
+  const chosen = h ?? (window.innerWidth <= MOBILE_MAX ? null : defaultTimelineHeight(window.innerHeight));
+  if (chosen === null) app.style.removeProperty('--tl-h');
+  else app.style.setProperty('--tl-h', `${clampTimelineHeight(chosen, window.innerHeight)}px`);
 }
 
 /**
  * Handle on the timeline's top edge: drag it up/down to change the timeline's height (the canvas gives/takes the
- * room). The height is remembered; double-click goes back to the default. Arrow keys move it 20 px when focused.
+ * room). The height is remembered; double-click goes back to the default. Arrow keys move it TL_STEP px when focused.
  */
 function TimelineResizer() {
   const ref = useRef<HTMLDivElement>(null);
@@ -157,19 +173,9 @@ function TimelineResizer() {
 
   useEffect(() => {
     const app = ref.current?.closest<HTMLElement>('.app') ?? null;
-    let stored: number | null = null;
-    try {
-      const v = Number(localStorage.getItem(TL_HEIGHT_KEY));
-      if (v > 0) stored = v;
-    } catch {
-      /* storage blocked: default height */
-    }
-    applyTimelineHeight(app, stored);
-    // keep it inside the window when the window shrinks
-    const onResize = () => {
-      const cur = app?.style.getPropertyValue('--tl-h');
-      if (cur) applyTimelineHeight(app, parseFloat(cur));
-    };
+    placeTimeline(app, storedTimelineHeight());
+    // the default follows the window; a chosen height stays inside it
+    const onResize = () => placeTimeline(app, storedTimelineHeight());
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -177,14 +183,14 @@ function TimelineResizer() {
   const save = (h: number | null) => {
     try {
       if (h === null) localStorage.removeItem(TL_HEIGHT_KEY);
-      else localStorage.setItem(TL_HEIGHT_KEY, String(clampTimelineHeight(h)));
+      else localStorage.setItem(TL_HEIGHT_KEY, String(clampTimelineHeight(h, window.innerHeight)));
     } catch {
       /* not remembered */
     }
   };
   const current = () => ref.current?.parentElement?.getBoundingClientRect().height ?? 0;
   const set = (h: number) => {
-    applyTimelineHeight(ref.current?.closest<HTMLElement>('.app') ?? null, h);
+    placeTimeline(ref.current?.closest<HTMLElement>('.app') ?? null, h);
     save(h);
   };
 
@@ -206,7 +212,7 @@ function TimelineResizer() {
         const startY = e.clientY;
         const startH = current();
         setDragging(true);
-        const move = (ev: PointerEvent) => applyTimelineHeight(el.closest<HTMLElement>('.app'), startH + (startY - ev.clientY));
+        const move = (ev: PointerEvent) => placeTimeline(el.closest<HTMLElement>('.app'), startH + (startY - ev.clientY));
         const up = (ev: PointerEvent) => {
           el.removeEventListener('pointermove', move);
           el.removeEventListener('pointerup', up);
@@ -219,25 +225,40 @@ function TimelineResizer() {
         el.addEventListener('pointercancel', up);
       }}
       onDoubleClick={() => {
-        applyTimelineHeight(ref.current?.closest<HTMLElement>('.app') ?? null, null);
         save(null);
+        placeTimeline(ref.current?.closest<HTMLElement>('.app') ?? null, null);
       }}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         e.preventDefault();
         e.stopPropagation(); // not a frame step
-        set(current() + (e.key === 'ArrowUp' ? 20 : -20));
+        set(current() + (e.key === 'ArrowUp' ? TL_STEP : -TL_STEP));
       }}
     />
   );
 }
 
-/** "Arraste para explorar · <play key> para reproduzir" — the key the user has now; without one, only the first half */
-function TimelineHint() {
-  const play = useShortcutKey('play');
+/** the second line of a row label: the type, then how many keyframes the layer animates */
+function layerKindLine(l: Layer, animatedPaths: number): string {
+  const kfs = Object.values(l.keyframes).reduce((n, list) => n + list.length, 0);
+  return kfs ? `${LAYER_KIND[l.type]} · ${kfs} keyframe${kfs === 1 ? '' : 's'}` : animatedPaths ? `${LAYER_KIND[l.type]} · animada` : LAYER_KIND[l.type];
+}
+
+/** the eye and the padlock of a row label: they show on hover/focus of the row (or when they hold a state), never leave the layout */
+function LayerToggles({ layer }: { layer: Layer }) {
+  const set = (fn: (l: Layer) => void) =>
+    useEditor.getState().commit((p) => {
+      const hit = findLayer(p, layer.id);
+      if (hit) fn(hit.layer);
+    });
   return (
-    <span className="muted small-text timeline-hint">
-      Arraste para explorar{play && <> <span>·</span> <kbd>{play}</kbd> para reproduzir</>}
+    <span className={`tl-toggles${!layer.visible || layer.locked ? ' has-state' : ''}`} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      <button className="icon tiny" aria-label={layer.visible ? 'Ocultar camada' : 'Exibir camada'} title={layer.visible ? 'Ocultar camada' : 'Exibir camada'} onClick={() => set((l) => void (l.visible = !l.visible))}>
+        <Icon name="eye" size={13} style={{ opacity: layer.visible ? 1 : 0.35 }} />
+      </button>
+      <button className={`icon tiny${layer.locked ? ' on' : ''}`} aria-label={layer.locked ? 'Desbloquear camada' : 'Bloquear camada'} title={layer.locked ? 'Desbloquear camada (permite selecionar no preview)' : 'Bloquear camada (impede selecionar e mover no preview)'} onClick={() => set((l) => void (l.locked = !l.locked))}>
+        <Icon name={layer.locked ? 'lock' : 'unlock'} size={13} />
+      </button>
     </span>
   );
 }
@@ -250,8 +271,12 @@ export function Timeline() {
   const selectedKfs = useEditor((s) => s.selectedKeyframes);
   const arriving = useArrivingIds();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [pps, setPps] = useState(80);
   const [namesWidth, setNamesWidth] = useState(labelWidth);
+  /** the clip being dragged (layer-move): it floats on --shadow-drag meanwhile */
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const playing = useEditor((s) => s.playing);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const tool = useTimelineTools((s) => s.tool);
   const drag = useRef<{ d: DragKind; x0: number } | null>(null);
@@ -269,17 +294,103 @@ export function Timeline() {
   const scene = project.scenes[si];
   const layers = [...scene.layers].reverse();
 
-  const fit = () => {
+  /** the zoom that fits the whole film in the width */
+  const fitPps = () => {
     const avail = (scrollRef.current?.clientWidth ?? 800) - namesWidth - PAD - 30;
-    setPps(Math.max(10, Math.min(600, avail / Math.max(total, 0.5))));
+    return Math.max(PPS_MIN, Math.min(PPS_MAX, avail / Math.max(total, 0.5)));
   };
   useEffect(() => {
     if (!fitted.current && scrollRef.current) {
       fitted.current = true;
-      fit();
+      setPps(fitPps());
     }
   });
-  useZoomToSelection({ scrollRef, namesWidth, setPps, fit });
+
+  // ---- zoom: the buttons and Z/"Encaixar" glide (spec §4), the wheel stretches the tracks and commits when it stops ----
+  const latest = useRef({ pps, namesWidth });
+  latest.current = { pps, namesWidth };
+  const zoomTween = useRef<(() => void) | null>(null);
+  const wheelZoom = useRef<{ k: number; pps0: number; t: number; sx: number; timer: number } | null>(null);
+  const setPpsNow = (v: number) => {
+    zoomTween.current?.();
+    zoomTween.current = null;
+    setPps(v);
+  };
+  /**
+   * Animates the zoom to `to` px/s keeping film time `anchorT` still: its screen position glides from where it is now to `xTo`
+   * (the same place, or where the target view wants it), and the scroll follows on every frame. Reduced motion: it jumps.
+   */
+  const zoomTo = (to: number, anchorT: number, xTo: number) => {
+    const el = scrollRef.current;
+    if (!el) return setPpsNow(to);
+    zoomTween.current?.();
+    const { pps: from, namesWidth: names } = latest.current;
+    const target = Math.max(PPS_MIN, Math.min(PPS_MAX, to));
+    const xFrom = screenXOf(anchorT, from, names, el.scrollLeft);
+    zoomTween.current = tween({
+      from, to: target, ms: durMs('zoom'), ease: EASE.cubic, geometric: true,
+      onFrame: (v) => {
+        flushSync(() => setPps(v)); // the content is as wide as the new zoom before the scroll is set
+        el.scrollLeft = scrollForAnchor(anchorT, v, names, xFrom + (xTo - xFrom) * zoomShare(from, target, v));
+      },
+      onDone: () => { zoomTween.current = null; },
+    });
+  };
+  /** the whole film in the width ("Encaixar"; also Z with nothing selected): from the start, the 0 s mark under the names column */
+  const fitAnimated = () => zoomTo(fitPps(), 0, namesWidth + PAD);
+  /** one step of the − / + buttons, around the middle of the visible tracks */
+  const zoomStep = (factor: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const { pps: cur, namesWidth: names } = latest.current;
+    const cx = names + (el.clientWidth - names) / 2;
+    zoomTo(cur * factor, (cx + el.scrollLeft - names - PAD) / cur, cx);
+  };
+  useZoomToSelection({ scrollRef, namesWidth, zoomTo, fit: fitAnimated });
+  useEffect(() => () => {
+    zoomTween.current?.();
+    if (wheelZoom.current) window.clearTimeout(wheelZoom.current.timer);
+  }, []);
+
+  // Ctrl + wheel (a native, non-passive listener: React's own onWheel is passive and cannot stop the page zoom): the tracks stretch
+  // at once around the pointer (scaleX from CSS), and the real zoom is set 150 ms after the last turn
+  useEffect(() => {
+    const el = scrollRef.current;
+    const content = contentRef.current;
+    if (!el || !content) return;
+    const commit = () => {
+      const z = wheelZoom.current;
+      wheelZoom.current = null;
+      if (!z) return;
+      const next = z.pps0 * z.k;
+      flushSync(() => setPps(next));
+      content.removeAttribute('data-zooming');
+      for (const v of ['--zk', '--zpx', '--zcx']) content.style.removeProperty(v);
+      el.scrollLeft = scrollForAnchor(z.t, next, latest.current.namesWidth, z.sx);
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoomTween.current?.();
+      zoomTween.current = null;
+      let z = wheelZoom.current;
+      if (!z) {
+        const { pps: p0, namesWidth: names } = latest.current;
+        const sx = e.clientX - el.getBoundingClientRect().left;
+        const t = (sx + el.scrollLeft - names - PAD) / p0;
+        z = wheelZoom.current = { k: 1, pps0: p0, t, sx, timer: 0 };
+        content.setAttribute('data-zooming', '');
+        content.style.setProperty('--zpx', `${PAD + t * p0}px`);
+        content.style.setProperty('--zcx', `${names + PAD + t * p0}px`);
+      }
+      z.k = Math.max(PPS_MIN / z.pps0, Math.min(PPS_MAX / z.pps0, z.k * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+      content.style.setProperty('--zk', String(z.k));
+      window.clearTimeout(z.timer);
+      z.timer = window.setTimeout(commit, WHEEL_COMMIT_MS);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   // expand selected layers automatically so their keyframes are reachable
   useEffect(() => {
@@ -297,6 +408,7 @@ export function Timeline() {
     if (e.button !== 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     drag.current = { d, x0: e.clientX };
+    if (d.kind === 'layer-move') setDraggingId(d.id);
     const s = useEditor.getState();
     if (d.kind === 'scrub') {
       s.setPlaying(false);
@@ -413,18 +525,8 @@ export function Timeline() {
     if (!drag.current) return;
     const kind = drag.current.d.kind;
     drag.current = null;
+    setDraggingId(null);
     if (kind !== 'scrub') useEditor.getState().endGesture();
-  };
-
-  const onWheel = (e: React.WheelEvent) => {
-    if (!e.ctrlKey) return;
-    e.preventDefault();
-    const el = scrollRef.current!;
-    const t = timeFromClientX(e.clientX);
-    const next = Math.max(10, Math.min(600, pps * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
-    setPps(next);
-    const r = el.getBoundingClientRect();
-    requestAnimationFrame(() => (el.scrollLeft = t * next + namesWidth + PAD - (e.clientX - r.left)));
   };
 
   // ruler ticks
@@ -444,16 +546,13 @@ export function Timeline() {
     <div className="timeline" data-tool={tool}>
       <TimelineResizer />
       <div className="tl-toolbar">
-        <span className="timeline-title"><Icon name="film" size={16} />Linha do tempo<span className="count-badge">{total.toFixed(1)}s</span></span>
+        <span className="timeline-title"><b>Linha do tempo</b><span className="count-badge">{total.toFixed(1)}s</span></span>
         <TimelineLockBadge />
-        <label title="Zoom da linha do tempo (também Ctrl + roda do mouse)">
-          Zoom
-          <input type="range" min={10} max={600} value={pps} onChange={(e) => setPps(Number(e.target.value))} />
-        </label>
-        <button className="small" onClick={fit} title="Encaixar o vídeo inteiro na largura">Encaixar</button>
-        <BeatMagnetToggle />
+        <span className="tl-spacer" />
         <TimelineTools />
-        <TimelineHint />
+        <TimelineZoom pps={pps} min={PPS_MIN} max={PPS_MAX} onSlide={setPpsNow} onStep={zoomStep} onFit={fitAnimated} />
+        <BeatMagnetToggle />
+        <ZoomSelectionButton />
       </div>
       <div
         className="tl-scroll"
@@ -461,10 +560,9 @@ export function Timeline() {
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
-        onWheel={onWheel}
         data-testid="timeline"
       >
-        <div className="tl-content" style={{ width: contentW, '--second-width': `${pps}px` } as CSSProperties}>
+        <div className="tl-content" ref={contentRef} style={{ width: contentW, '--second-width': `${pps}px` } as CSSProperties}>
           {/* ruler */}
           <div className="tl-row ruler sticky-top">
             <div className="tl-name">{scene.name}</div>
@@ -475,6 +573,7 @@ export function Timeline() {
                 </div>
               ))}
               <RulerBeats x={x} pps={pps} total={total} />
+              <div className="playhead-seg head" style={{ left: playing ? x(time) : Math.round(x(time)) }} aria-hidden="true" />
               <InOutRulerBand x={x} />
               <RangeRulerOverlay timeAt={timeFromClientX} pps={pps} />
             </div>
@@ -484,6 +583,7 @@ export function Timeline() {
           <div className="tl-row scenes sticky-top2">
             <div className="tl-name">Cenas</div>
             <div className="tl-track">
+              <div className="playhead-seg" style={{ left: playing ? x(time) : Math.round(x(time)) }} aria-hidden="true" />
               {project.scenes.map((sc, i) => (
                 <div
                   key={sc.id}
@@ -529,11 +629,16 @@ export function Timeline() {
                     >
                       <Icon name={isOpen ? 'down' : 'chevron'} size={13} />
                     </button>
-                    <span className="ellipsis">{l.name}</span>
+                    <span className="tl-kind-icon"><Icon name={LAYER_ICON[l.type]} size={14} /></span>
+                    <span className="tl-label">
+                      <span className="tl-label-name ellipsis">{l.name}</span>
+                      <small className="tl-label-kind ellipsis">{layerKindLine(l, animated.length)}</small>
+                    </span>
+                    <LayerToggles layer={l} />
                   </div>
                   <div className="tl-track">
                     <div
-                      className={`layer-bar ${isSel ? 'selected' : ''} ${l.visible ? '' : 'hidden-layer'} ${arriving.includes(l.id) ? 'arriving' : ''}`}
+                      className={`layer-bar ${isSel ? 'selected' : ''} ${l.visible ? '' : 'hidden-layer'} ${arriving.includes(l.id) ? 'arriving' : ''} ${draggingId === l.id ? 'dragging' : ''} ${l.type === 'video' || l.type === 'image' ? 'media' : ''}`}
                       style={{ left: x(base), width: Math.max(4, w(l.duration)) }}
                       onPointerDown={(e) => {
                         if (useTimelineTools.getState().tool === 'blade') {
@@ -555,12 +660,16 @@ export function Timeline() {
                       data-testid={`layer-bar-${l.id}`}
                     >
                       <div className="edge left" onPointerDown={(e) => startDrag(e, { kind: 'layer-start', id: l.id, s0: l.start, d0: l.duration })} />
-                      {(l.type === 'video' || l.type === 'image') && <ClipThumbs layer={l} width={Math.max(4, w(l.duration))} />}
-                      {animated.flatMap(({ path: p }) =>
-                        (l.keyframes[p] ?? []).map((k) => (
-                          <span key={`${p}${k.id}`} className="kf-dot" style={{ left: w(k.time) }} />
-                        )),
-                      )}
+                      <div className={`clip-band${l.type === 'video' || l.type === 'image' ? ' media' : ''}`}><span className="ellipsis">{l.name}</span></div>
+                      <div className="clip-body">
+                        {l.type === 'text' && <span className="clip-words">{clipWords(l.props.content)}</span>}
+                        {(l.type === 'video' || l.type === 'image') && <ClipThumbs layer={l} width={Math.max(4, w(l.duration))} />}
+                        {animated.flatMap(({ path: p }) =>
+                          (l.keyframes[p] ?? []).map((k) => (
+                            <span key={`${p}${k.id}`} className="kf-dot" style={{ left: kfDotLeft(w(k.time), Math.max(4, w(l.duration))) }} />
+                          )),
+                        )}
+                      </div>
                       <ClipHoverBar layerId={l.id} width={w(l.duration)} />
                       <div className="edge right" onPointerDown={(e) => startDrag(e, { kind: 'layer-end', id: l.id, d0: l.duration })} />
                     </div>
@@ -667,7 +776,7 @@ export function Timeline() {
           <BeatOverlay left={(t) => namesWidth + x(t)} pps={pps} total={total} />
           <InOutOverlay left={(t) => namesWidth + x(t)} />
           <RangeDraftBands left={(t) => namesWidth + x(t)} />
-          <div className="playhead" style={{ left: namesWidth + x(time) }} />
+          <div className="playhead" style={{ left: playing ? namesWidth + x(time) : Math.round(namesWidth + x(time)), '--pl': `${namesWidth + x(time)}px` } as CSSProperties} />
         </div>
       </div>
     </div>
