@@ -12,7 +12,7 @@ if (typeof window !== 'undefined') {
 }
 function Tip({ anchor, id, text, shortcut }: { anchor: RefObject<HTMLElement | null>; id: string; text: string; shortcut?: string }) {
   const ref = useRef<HTMLDivElement>(null), pos = useAnchor(anchor, ref);
-  return createPortal(<div ref={ref} id={id} role="tooltip" className="ui-tooltip" style={pos}>{text}{shortcut && <kbd>{shortcut}</kbd>}</div>, overlayRoot());
+  return createPortal(<div ref={ref} id={id} role="tooltip" className="ui-tooltip" data-state="open" style={pos}>{text}{shortcut && <kbd>{shortcut}</kbd>}</div>, overlayRoot());
 }
 export function Tooltip({ text, shortcut, children }: { text: string; shortcut?: string; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

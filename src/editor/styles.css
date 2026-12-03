@@ -576,8 +576,8 @@ html.resizing .main { transition: none; }
 .tl-content[data-zooming] .playhead { transform: translateX(calc((var(--zk, 1) - 1) * (var(--pl, 0px) - var(--zcx, 0px)))); }
 
 /* Dialogs */
-.modal-backdrop { position: fixed; inset: 0; background: var(--scrim); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; animation: appear 160ms ease-out; }
-.modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; width: min(560px, 100%); max-height: 86vh; overflow: auto; box-shadow: var(--shadow-modal); animation: modal-enter 180ms ease-out; user-select: text; }
+.modal-backdrop { position: fixed; inset: 0; background: color-mix(in oklab, var(--over-dark) 30%, transparent); backdrop-filter: none; display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; animation: appear 150ms ease-out; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 16px; width: min(560px, 100%); max-height: 86vh; overflow: auto; box-shadow: var(--shadow-modal); animation: dlg-in var(--dur-dialog) var(--ease-expo) both; user-select: text; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
 .modal h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.5px; }
 .modal > p { line-height: 1.8; }
@@ -623,7 +623,9 @@ html.resizing .main { transition: none; }
 .file-options button { display: grid; grid-template-columns: 22px 1fr; text-align: left; justify-content: start; padding: 15px; }
 .file-options button span { grid-column: 2; color: var(--muted); font-size: 11px; font-weight: 400; }
 @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
-@keyframes modal-enter { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes dlg-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes dlg-out { to { opacity: 0; transform: scale(.96); } }
+@keyframes fade-out { to { opacity: 0; } }
 @media (max-width: 1180px) {
   .file-actions { width: 186px; }
   .workspace-toolbar { gap: 7px; }
@@ -683,7 +685,6 @@ html.resizing .main { transition: none; }
   .tl-resizer { top: -4px; height: 8px; }
   .tl-resizer::after { top: 3px; }
   .empty-state.timeline-empty { justify-content: flex-start; padding-left: 28px; font-size: 10px; }
-  .modal { padding: 20px; }
   .modal .row { flex-wrap: wrap; }
 }
 @media (max-height: 760px) {
@@ -805,8 +806,9 @@ html.resizing .main { transition: none; }
 .ui-icon-button.ui-sm { width: 24px; padding: 0; }
 .ui-icon-button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); }
 .ui-tooltip-anchor { display: inline-flex; }
-.ui-tooltip { position: fixed; z-index: 1100; display: flex; align-items: center; gap: 12px; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow-pop); padding: 6px 9px; pointer-events: none; max-width: calc(100vw - 16px); }
-.ui-popover { position: fixed; z-index: 1010; min-width: 180px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; background: var(--raised); border: 1px solid var(--border); border-radius: 10px; padding: 5px; box-shadow: var(--shadow-pop); animation: ui-open 120ms cubic-bezier(.22,1,.36,1); }
+.ui-tooltip { position: fixed; z-index: 1100; display: flex; align-items: center; gap: 12px; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); padding: 8px 10px; font-size: 12px; pointer-events: none; max-width: calc(100vw - 16px); animation: tip-in var(--dur-tip) var(--ease-out) both; }
+.ui-popover { position: fixed; z-index: 1010; min-width: 180px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; background: var(--raised); border: 1px solid var(--border); border-radius: var(--r-pop); padding: 5px; box-shadow: var(--shadow-pop); animation: pop-in var(--dur-pop) var(--ease-out) both; }
+.ui-popover:has(.gap-pop), .ui-popover:has(.req-panel) { border-radius: 14px; }
 .ui-menu-item { display: flex; width: 100%; border: 0; border-radius: 4px; background: transparent; justify-content: flex-start; }
 .ui-menu-item kbd { margin-left: auto; }
 .ui-menu-item:focus { background: var(--hover); outline: 2px solid var(--ring); outline-offset: -2px; }
@@ -837,8 +839,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .ui-animated input { color: var(--kf); }
 .ui-dialog-message { margin: 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ui-dialog-message ul { white-space: normal; padding-left: 20px; }
-.ui-toasts { position: fixed; bottom: 20px; right: 20px; z-index: 1050; display: grid; gap: 8px; max-width: min(520px, calc(100vw - 40px)); }
-.ui-toast { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--raised); box-shadow: var(--shadow-pop); animation: ui-open 120ms cubic-bezier(.22,1,.36,1); }
+.ui-toasts { position: fixed; bottom: 20px; left: 50%; right: auto; transform: translateX(-50%); z-index: 1050; display: grid; justify-items: center; gap: 8px; max-width: min(520px, calc(100vw - 40px)); }
+.ui-toast { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--raised); box-shadow: var(--shadow-pop); animation: toast-in var(--dur-toast) var(--ease-out) both; }
 .ui-toast > span { flex: 1; overflow-wrap: anywhere; min-width: 0; }
 .ui-toast-ok > svg { color: var(--ok); }
 .ui-toast-error > svg { color: var(--danger); }
@@ -847,7 +849,20 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .ui-kit .row { flex-wrap: wrap; }
 .ui-kit .field { max-width: 320px; margin: 12px 0; }
 .ui-kit output { display: block; margin-top: 12px; }
-@keyframes ui-open { from { opacity: .8; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(2px) scale(.98); } }
+@keyframes pop-out { to { opacity: 0; transform: translateY(2px) scale(.98); } }
+@keyframes tip-in { from { opacity: 0; transform: translateY(2px) scale(.98); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(4px); } }
+/* the exit: a copy of the last frame (leaveGhost in ui/overlay.ts) plays it while the real overlay is already gone */
+/* (.ui-ghost is also the Button variant: the copy is always a direct child of #overlay-root) */
+#overlay-root > .ui-ghost { pointer-events: none; }
+#overlay-root > .ui-ghost * { animation: none !important; }
+.ui-popover.ui-ghost[data-state="closing"] { animation: pop-out var(--dur-close) var(--ease-in) both; }
+.ui-toast.ui-ghost[data-state="closing"] { animation: toast-out var(--dur-toast) var(--ease-in) both; }
+.modal-backdrop.ui-ghost[data-state="closing"] { animation: fade-out var(--dur-dialog-out) ease-in both; }
+#overlay-root > .modal-backdrop.ui-ghost[data-state="closing"] .modal { animation: dlg-out var(--dur-dialog-out) ease-in both !important; }
 @media (prefers-reduced-motion: reduce) { #overlay-root *, .ui-kit * { animation: none !important; transition: none !important; } }
 
 .anim-field:has(> .kf-toggle.animated, > .kf-toggle.here) input[type="text"] { color: var(--kf); }
@@ -1050,7 +1065,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .palette-q input::placeholder { color: var(--muted); }
 .palette-list { overflow-y: auto; padding: 0 6px 6px; }
 .palette-group-title { padding: 10px 8px 4px; font: 600 11px/1 Inter, system-ui, sans-serif; color: var(--muted); }
-.palette-item { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.palette-item { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; --i: 0; animation: rise-in var(--dur-rise) var(--ease-expo) both; animation-delay: calc(var(--i) * var(--stagger)); }
 .palette-item .ui-icon { color: var(--muted); }
 .palette-item[aria-selected="true"] { background: var(--accent-soft); color: var(--text); }
 .palette-item[aria-selected="true"] .ui-icon { color: var(--accent-ink); }

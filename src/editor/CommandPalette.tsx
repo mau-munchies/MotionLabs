@@ -1,6 +1,6 @@
 // v1.5 C4: Ctrl+K — one search box for layers, scenes, actions, projects and stage view toggles (commands.ts builds the list,
 // commandSearch.ts ranks it). It is its own portal (not a Modal): no title bar, the search field is the whole header.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from './api';
 import { bestIndex, searchCommands, type Match } from './commandSearch';
@@ -8,7 +8,8 @@ import { buildCommands, type Command, type ProjectInfo } from './commands';
 import { Icon } from './Icon';
 import { activeOverrides } from './shortcutPrefs';
 import { matchShortcut } from './shortcuts';
-import { overlayRoot } from './ui/overlay';
+import { durMs } from './motion';
+import { leaveGhost, overlayRoot } from './ui/overlay';
 import { useDismiss } from './ui/useDismiss';
 import { useFocusTrap } from './ui/useFocusTrap';
 import { toast } from './ui/Toast';
@@ -30,9 +31,13 @@ function Highlighted({ text, ranges }: { text: string; ranges: Match['ranges'] }
 }
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement>(null), backdrop = useRef<HTMLDivElement>(null);
   useDismiss(ref, onClose);
   useFocusTrap(ref);
+  useLayoutEffect(() => {
+    const el = backdrop.current;
+    return () => leaveGhost(el, durMs('dialog-out'));
+  }, []);
   const [query, setQuery] = useState('');
   // the highlighted command by identity (null: none chosen since the last keystroke → the best match)
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -78,7 +83,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   let index = -1;
   return createPortal(
-    <div className="modal-backdrop palette-backdrop">
+    <div ref={backdrop} className="modal-backdrop palette-backdrop" data-state="open">
       <div ref={ref} className="modal palette" role="dialog" aria-modal="true" aria-label="Paleta de comandos" tabIndex={-1} data-testid="command-palette">
         <div className="palette-q">
           <Icon name="search" size={16} />
@@ -98,6 +103,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 return (
                   <div
                     key={h.item.id} id={`palette-${i}`} className="palette-item" role="option" aria-selected={on} data-testid="palette-item" data-command={h.item.id}
+                    style={{ '--i': Math.min(i, 8) } as CSSProperties}
                     onMouseMove={() => { if (!on) setActiveId(h.item.id); }} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(h.item)}
                   >
                     {h.item.icon && <Icon name={h.item.icon} size={15} />}

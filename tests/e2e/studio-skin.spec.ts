@@ -547,3 +547,87 @@ test('zoom na seleção com reduced motion é imediato', async ({ page }) => {
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   expect(await barWidth(page, 'f')).toBeGreaterThan(w0 * 2);
 });
+
+// v1.5 D6: popovers, menus, diálogos, toasts e a paleta entram e saem (spec §4)
+const ghosts = (page: Page) => page.locator('#overlay-root > .ui-ghost');
+// the copy lives ~100 ms: a Playwright round trip can miss it, so a MutationObserver takes its snapshot the moment it is added
+type GhostSnap = { count: number; state: string | null; inert: boolean; ariaHidden: string | null; reachable: number; pointerEvents: string; menus: number };
+const watchGhost = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { __ghost?: GhostSnap | null };
+  w.__ghost = null;
+  new MutationObserver(() => {
+    const g = document.querySelector<HTMLElement>('#overlay-root > .ui-ghost');
+    if (!g || w.__ghost) return;
+    w.__ghost = {
+      count: document.querySelectorAll('#overlay-root > .ui-ghost').length, state: g.getAttribute('data-state'), inert: g.hasAttribute('inert'), ariaHidden: g.getAttribute('aria-hidden'),
+      reachable: g.querySelectorAll('[data-testid], [role], [id], [tabindex], [aria-label]').length + ['data-testid', 'role', 'id', 'tabindex'].filter((a) => g.hasAttribute(a)).length,
+      pointerEvents: getComputedStyle(g).pointerEvents, menus: document.querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"]').length,
+    };
+  }).observe(document.getElementById('overlay-root')!, { childList: true });
+});
+const ghostSnap = (page: Page) => page.waitForFunction(() => (window as unknown as { __ghost?: unknown }).__ghost).then((h) => h.jsonValue() as Promise<GhostSnap>);
+
+test('menu: abre em 140 ms e fecha em 90 ms sem deixar nada clicável', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toHaveAttribute('data-state', 'open');
+  expect(await menu.evaluate((el) => getComputedStyle(el).animationDuration)).toBe('0.14s');
+  await watchGhost(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  const snap = await ghostSnap(page);
+  expect(snap).toEqual({ count: 1, state: 'closing', inert: true, ariaHidden: 'true', reachable: 0, pointerEvents: 'none', menus: 0 });
+  await expect.poll(() => ghosts(page).count(), { timeout: 400 }).toBe(0);
+});
+
+test('reduced motion: fechar não cria fantasma', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByTestId('project-menu').click();
+  await expect(page.getByRole('menu')).toHaveAttribute('data-state', 'open');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(ghosts(page)).toHaveCount(0);
+});
+
+test('toast centrado embaixo, acima da linha do tempo', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('a');
+  const toast = page.getByTestId('toast');
+  await expect(toast).toBeVisible();
+  const t = await box(page, '[data-testid="toast"]');
+  const tl = await box(page, '.timeline');
+  expect(Math.abs(t.x + t.w / 2 - 800)).toBeLessThanOrEqual(1);
+  expect(t.y + t.h).toBeLessThanOrEqual(tl.y - 8);
+  expect(await toast.evaluate((el) => getComputedStyle(el).animationDuration)).toBe('0.16s');
+});
+
+test('diálogo: raio 20, padding 16, fundo sem blur', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('shortcuts-button').click();
+  await expect(page.locator('.modal')).toBeVisible();
+  expect(await css(page, '.modal', 'border-radius')).toBe('20px');
+  expect(await css(page, '.modal', 'padding')).toBe('16px');
+  expect(await css(page, '.modal-backdrop', 'backdrop-filter')).toBe('none');
+  expect(await css(page, '.modal-backdrop', 'animation-duration')).toBe('0.15s');
+  expect(await css(page, '.modal', 'animation-duration')).toBe('0.2s');
+  await watchGhost(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.modal')).toHaveCount(0);
+  const snap = await ghostSnap(page);
+  expect(snap).toMatchObject({ count: 1, state: 'closing', inert: true, reachable: 0, pointerEvents: 'none', menus: 0 });
+  await expect.poll(() => ghosts(page).count(), { timeout: 400 }).toBe(0);
+});
+
+test('Ctrl+K a 12 vh do topo, itens em cascata de 40 ms', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await page.keyboard.press('Control+k');
+  await expect(page.getByTestId('command-palette')).toBeVisible();
+  await expect(page.getByTestId('palette-item').nth(1)).toBeVisible();
+  expect(Math.abs((await box(page, '[data-testid="command-palette"]')).y - 114)).toBeLessThanOrEqual(1);
+  expect(await page.getByTestId('palette-item').nth(1).evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0.04s');
+});
