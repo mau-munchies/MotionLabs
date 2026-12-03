@@ -88,3 +88,15 @@ test('vão: "+" na linha vazia abre "O que entra aqui?" e vira pedido "gap"', as
   expect(r.before).toBeUndefined();
   await expect.poll(() => fs.existsSync(path.join(dir, r.image)), { timeout: 30_000 }).toBe(true);
 });
+
+test('vão: abrir o "+" de um vão fecha o popover do outro (só um aberto)', async ({ page, request }) => {
+  await openSavedGap(page, request, 'vao-um-so-e2e');
+  await page.getByTestId('gap-before-box').click();
+  await expect(page.getByTestId('gap-context')).toHaveCount(1);
+  await expect(page.getByTestId('gap-context')).toContainText('antes de "Caixa" entrar');
+  await page.getByTestId('gap-after-box').click();
+  await expect(page.getByTestId('gap-context')).toHaveCount(1);
+  await expect(page.getByTestId('gap-context')).toContainText('depois que "Caixa" sai');
+  await expect(page.getByTestId('gap-before-box')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('gap-after-box')).toHaveAttribute('aria-expanded', 'true');
+});

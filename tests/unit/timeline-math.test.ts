@@ -136,6 +136,12 @@ describe('timeline math', () => {
     const g = findRowGaps(p.scenes[1], 'box', 30).find((x) => x.side === 'after')!;
     expect(gapContext(p, 1, g, 'box')).toBe('De 5,0 s a 6,0 s, depois que "Caixa" sai. Nada mais toca aqui.');
   });
+  it('contexto não imprime "undefined" se a linha ou a vizinha sumiu', () => {
+    const p = twoScenes();
+    const [g] = findRowGaps(p.scenes[1], 'box', 30);
+    p.scenes[1].layers = p.scenes[1].layers.filter((l) => l.id === 'bg');
+    expect(gapContext(p, 1, g, 'box')).not.toMatch(/undefined/);
+  });
   it('vizinhas que não contam: câmera, nulo e camada oculta', () => {
     const row = L('box', 1, 2);
     expect(findRowGaps(sc(0, 4, [L('cam', 0, 0.5, { type: 'camera' }), L('n', 3.5, 0.5, { type: 'null' }), L('hid', 0, 0.5, { visible: false }), row]), 'box', 30)).toEqual([

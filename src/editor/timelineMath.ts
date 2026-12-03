@@ -237,7 +237,7 @@ export function gapContext(project: Project, sceneIndex: number, gap: RowGap, ro
   const scene = project.scenes[sceneIndex];
   const name = (id?: string) => scene.layers.find((l) => l.id === id)?.name;
   const { a, b } = gapFilm(project, sceneIndex, gap);
-  const row = name(rowLayerId);
+  const row = name(rowLayerId) ?? rowLayerId;
   const neighbour = gap.side === 'before' ? name(gap.before) : name(gap.after);
   const playing = [...new Set(timelineQuery(project, { from: a + 0.001, to: Math.max(a + 0.001, b - 0.001) }).filter((h) => h.layerId !== rowLayerId).map((h) => h.layerName))];
   const span = `De ${formatSec(a)} a ${formatSec(b)}`;

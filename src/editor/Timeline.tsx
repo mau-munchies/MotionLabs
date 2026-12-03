@@ -553,7 +553,7 @@ export function Timeline() {
                       <ClipHoverBar layerId={l.id} width={w(l.duration)} />
                       <div className="edge right" onPointerDown={(e) => startDrag(e, { kind: 'layer-end', id: l.id, d0: l.duration })} />
                     </div>
-                    <RowGaps scene={scene} layer={l} x={x} pps={pps} />
+                    <RowGaps scene={scene} layer={l} pad={PAD} pps={pps} />
                     <SeamBadges scene={scene} layerId={l.id} x={x} />
                   </div>
                 </div>
