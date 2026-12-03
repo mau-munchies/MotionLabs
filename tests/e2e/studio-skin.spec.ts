@@ -404,6 +404,36 @@ test('Inspector: Design/Animação no cabeçalho de 44 px; seção fecha com res
   await expect(page.getByTestId('prop-x')).toBeVisible();
 });
 
+test('Inspector: o anel de foco do 1º campo de uma seção aberta não é cortado', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '+ Texto', exact: true }).click();
+  await expect(page.getByTestId('layer-identity')).toBeVisible();
+  // every focusable thing in an open section: its ring (outline width + offset: 3 px for fields, 5 px for buttons) fits in
+  // what the section shows (its box plus overflow-clip-margin)
+  const cut = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const inner of document.querySelectorAll<HTMLElement>('.right .section[data-open="true"] > .section-body > .section-inner')) {
+      const c = getComputedStyle(inner);
+      const margin = c.overflowY === 'clip' ? parseFloat(c.getPropertyValue('overflow-clip-margin')) || 0 : 0;
+      const b = inner.getBoundingClientRect();
+      for (const el of inner.querySelectorAll<HTMLElement>('input:not([type=hidden]), select, textarea, button:not(:disabled)')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width) continue;
+        const ring = el.matches('input, select, textarea') ? 3 : 5;
+        if (r.top - ring < b.top - margin - 0.5 || r.left - ring < b.left - margin - 0.5 || r.right + ring > b.right + margin + 0.5) out.push(`${el.tagName} ${el.innerText || el.getAttribute('aria-label') || ''}`.trim());
+      }
+    }
+    return out;
+  });
+  expect(cut).toEqual([]);
+  // closed, the section still clips at its edge (nothing of it shows under the header)
+  const title = (await page.locator('.right .section[data-open="true"] .section-toggle').first().innerText()).trim();
+  const section = page.locator('.right .section', { has: page.getByRole('button', { name: title, exact: true }) });
+  await section.locator('.section-toggle').click();
+  await expect(section).toHaveAttribute('data-open', 'false');
+  expect(await section.locator('.section-inner').evaluate((el) => getComputedStyle(el).overflowY)).toBe('hidden');
+});
+
 test('Inspector: sem seleção o cabeçalho de 44 px diz "Inspector"', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('project-menu').waitFor();

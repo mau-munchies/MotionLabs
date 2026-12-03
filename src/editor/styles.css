@@ -195,6 +195,8 @@ html.resizing .main { transition: none; }
 .section-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-fold) var(--ease-expo), visibility 0s; }
 .section[data-open="false"] > .section-body { grid-template-rows: 0fr; visibility: hidden; transition-delay: 0s, var(--dur-fold); }
 .section-inner { min-height: 0; overflow: hidden; }
+/* open, the section lets the focus rings of its edge rows (outline up to 5 px out) show; while it closes it clips at its edge */
+.section:not([data-open="false"]) > .section-body > .section-inner { overflow: clip; overflow-clip-margin: 6px; }
 .section-inner::after { content: ""; display: block; height: 14px; }
 .section-inner > .field, .section-inner > .grid2, .section-inner > .anim-field, .section-inner > textarea, .section-inner > .seg, .section-inner > button, .section-inner > .row, .section-inner > p, .section-inner > .point-row, .section-inner > .subhead, .section-inner > .preset, .section-inner > .chips, .section-inner > .easing-editor, .section-inner > .error { margin-left: 15px; margin-right: 15px; }
 .section-inner > textarea { width: calc(100% - 30px); }
