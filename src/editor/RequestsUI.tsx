@@ -7,10 +7,13 @@ import { Icon, type IconName } from './Icon';
 import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
 import { Popover } from './ui/Popover';
+import { nextPinExpiry, trackSettled, visiblePins, type PinStatus } from './pins';
 
 type Shape = { kind: RequestKind; shape?: 'stroke' | 'rect'; points?: [number, number][] };
 const KIND_ICON: Record<Shape['kind'], IconName> = { layer: 'layers', region: 'edit', point: 'pin', range: 'film', gap: 'plus', move: 'arrow' };
 const KIND_LABEL: Record<Shape['kind'], string> = { layer: 'Camada', region: 'Região', point: 'Ponto', range: 'Trecho', gap: 'Vão', move: 'Movimento' };
+
+const PIN_CLASS: Record<PinStatus, string> = { rascunho: '', pendente: 'pin-open', em_andamento: 'pin-work', feito: 'pin-done', recusado: 'pin-no' };
 
 /** The marks of the requests near the playhead (±0.5 s) and the drawing surface of the annotate modes. Preview-only: never in project.json or the render. */
 export function AnnotationLayer({ width, height }: { width: number; height: number }) {
@@ -21,6 +24,17 @@ export function AnnotationLayer({ width, height }: { width: number; height: numb
   const ref = useRef<SVGSVGElement>(null);
   const live = useRef<{ mode: AnnotateMode; points: [number, number][] } | null>(null);
   const [, redraw] = useState(0);
+  // quando o Studio vê um pedido aberto virar feito/recusado, o pino fica 3 s com o novo estilo e some
+  const seen = useRef<{ sent: typeof sent; settled: Map<string, number> }>({ sent, settled: new Map() });
+  if (seen.current.sent !== sent) seen.current = { sent, settled: trackSettled(seen.current.sent, sent, seen.current.settled, Date.now()) };
+  const settled = seen.current.settled;
+  const pins = visiblePins(sent, settled, Date.now());
+  const expiry = nextPinExpiry(sent, settled, Date.now());
+  useEffect(() => {
+    if (expiry === null) return;
+    const t = setTimeout(() => redraw((n) => n + 1), Math.max(0, expiry - Date.now()) + 5);
+    return () => clearTimeout(t);
+  }, [expiry]);
 
   useEffect(() => {
     if (!mode) return;
@@ -62,14 +76,14 @@ export function AnnotationLayer({ width, height }: { width: number; height: numb
     void finishAnnotation(l.mode, points);
   };
 
-  const shown: { key: string; n?: number; s: Shape; sent: boolean }[] = [
-    ...drafts.map((d, i) => ({ key: d.id, n: i + 1, s: d as Shape, sent: false, time: d.time })),
-    ...sent.filter(isOpen).map((r) => ({ key: r.id, n: undefined, s: r as Shape, sent: true, time: r.time })),
+  const shown: { key: string; n?: number; s: Shape; sent: boolean; status: PinStatus }[] = [
+    ...drafts.map((d, i) => ({ key: d.id, n: i + 1, s: d as Shape, sent: false, time: d.time, status: 'rascunho' as PinStatus })),
+    ...pins.map(({ r, status }) => ({ key: r.id, n: undefined, s: r as Shape, sent: true, time: r.time, status })),
   ].filter((x) => Math.abs(x.time - time) <= VISIBLE_WINDOW && x.s.kind !== 'layer');
   const px = ([x, y]: [number, number]) => `${x * width},${y * height}`;
   const liveShape: Shape | null = live.current ? { kind: live.current.mode === 'pin' ? 'point' : 'region', shape: live.current.mode === 'rect' ? 'rect' : 'stroke', points: live.current.points } : null;
 
-  const draw = (s: Shape, key: string, n?: number, sent?: boolean) => {
+  const draw = (s: Shape, key: string, n?: number, sent?: boolean, status?: PinStatus) => {
     const pts = s.points ?? [];
     if (!pts.length) return null;
     const cls = `a-shape${sent ? ' sent' : ''}`;
@@ -82,10 +96,12 @@ export function AnnotationLayer({ width, height }: { width: number; height: numb
       body = <rect x={x} y={y} width={Math.abs(b[0] - a[0]) * width} height={Math.abs(b[1] - a[1]) * height} className={cls} />;
       tag = [Math.min(a[0], b[0]), Math.min(a[1], b[1])];
     } else body = <polyline points={pts.map(px).join(' ')} className={cls} />;
+    const at = `translate(${Math.min(width - 10, Math.max(10, tag[0] * width))} ${Math.min(height - 10, Math.max(10, tag[1] * height - (s.kind === 'point' ? 0 : 10)))})`;
     return (
-      <g key={key} data-testid="annotation" data-kind={s.kind}>
+      <g key={key} data-testid="annotation" data-kind={s.kind} data-status={status} className={status && status !== 'rascunho' ? PIN_CLASS[status] : undefined}>
         {body}
-        {n !== undefined && <g className="a-tag" transform={`translate(${Math.min(width - 10, Math.max(10, tag[0] * width))} ${Math.min(height - 10, Math.max(10, tag[1] * height - (s.kind === 'point' ? 0 : 10)))})`}><circle r={9} /><text y={1}>{n}</text></g>}
+        {(status === 'feito' || status === 'recusado') && <g className="pin-badge" transform={at}><circle r={9} /><text y={1}>{status === 'feito' ? '✓' : '×'}</text></g>}
+        {n !== undefined && <g className="a-tag" transform={at}><circle r={9} /><text y={1}>{n}</text></g>}
       </g>
     );
   };
@@ -93,7 +109,7 @@ export function AnnotationLayer({ width, height }: { width: number; height: numb
   return (
     <svg ref={ref} className={`annot${mode ? ' on' : ''}`} width={width} height={height} data-testid="annotation-layer" data-mode={mode ?? ''}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { live.current = null; redraw((n) => n + 1); }}>
-      {shown.map((x) => draw(x.s, x.key, x.n, x.sent))}
+      {shown.map((x) => draw(x.s, x.key, x.n, x.sent, x.status))}
       {liveShape && draw(liveShape, 'live')}
     </svg>
   );
@@ -161,7 +177,7 @@ function RequestsPanel() {
 type Pick1 = { option: number } | { typed: string };
 
 /** O cartão de pergunta do agente: uma resposta por pergunta (uma opção ou texto livre); só envia com todas respondidas. */
-function QuestionCardView({ card }: { card: QuestionCard }) {
+export function QuestionCardView({ card }: { card: QuestionCard }) {
   const [picks, setPicks] = useState<Record<string, Pick1>>({});
   const [busy, setBusy] = useState(false);
   const valid = (a?: Pick1) => !!a && ('option' in a || a.typed.trim().length > 0);
@@ -227,7 +243,7 @@ function DraftRow({ d, n }: { d: Draft; n: number }) {
 
 const STATUS_LABEL: Record<AgentRequest['status'], string> = { pendente: 'pendente', em_andamento: 'em andamento', feito: 'feito', recusado: 'recusado' };
 
-function SentRow({ r }: { r: AgentRequest }) {
+export function SentRow({ r }: { r: AgentRequest }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async () => {

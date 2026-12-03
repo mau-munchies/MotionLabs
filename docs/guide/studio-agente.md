@@ -13,7 +13,26 @@
   "Carregar a versão do agente (descarta as minhas)" ou "Manter as minhas" (a próxima gravação dele sobrescreve a sua).
   Por isso: **grave o projeto inteiro de uma vez e avise o humano** em vez de gravar em muitos passos pequenos enquanto ele edita.
 - O menu do projeto tem **Rodadas do agente**: cada gravação sua, com hora e a ferramenta, e o botão
-  "Voltar para antes desta rodada".
+  "Voltar para antes desta rodada". A aba **Agente** do painel esquerdo soma a isso o que você faz ao vivo (próxima seção).
+
+## Atividade, trava e rodadas no Studio (1.5)
+
+- **Atividade.** Cada chamada de ferramenta sua com `dir` grava início e fim, com a camada alvo, em `.motionlabs/activity.jsonl`
+  (fora do `project.json`, do render e do `.zip`). Nada a fazer: é o que o humano vê como status ("Agente editando · camada"),
+  cursor no palco e fases da rodada (olhando, escrevendo, renderizando, perguntando). Passe `layer`, `scene` e `time` quando a
+  ferramenta aceita: o cursor aponta o lugar certo. Sem escrita por 8 s o Studio mostra o agente parado.
+- **Trava.** Enquanto você grava, o Studio trava a edição do humano (até 8 s depois da sua última escrita) e mostra "Travado enquanto o
+  agente edita"; ele pode **Destravar** e segue livre até a sua sessão acabar. Por isso grave o projeto **inteiro de uma vez**, não em
+  muitos passos pequenos, e grave com `baseVersion` se ele pode ter mexido.
+- **Aba Agente.** Mostra o status ao vivo, as suas perguntas (`ask_user`) e os pedidos por estado (pendente, em andamento, feito, recusado), com a
+  contagem na aba. Embaixo, as **rodadas por fase**: cada sessão sua lista as mudanças por camada (com "Mostrar" na timeline e uma
+  prévia de como ficou). Uma sessão que só leu e renderizou aparece como "Só olhou e renderizou".
+- **Desfazer.** O humano pode desfazer **uma mudança** (só aquela camada volta ao que era antes da rodada), "Voltar até aqui" (o projeto
+  volta àquele ponto) ou "Desfazer rodada". Cada ação cria um ponto de histórico com autor `humano` e é um passo do Ctrl+Z dele.
+  Se ele tinha alterações não salvas, o Studio pergunta antes.
+- **`undo_round` e o humano.** `project_history { dir, action: "undo_round" }` mira a **sua** rodada mais nova. Se o humano desfez ou voltou
+  algo depois dela, vem `Recusado (conflict)` com "o humano mexeu depois; use project_history restore". **Não force** (`force: true` apaga o
+  que ele fez): leia `project_history { action: "rounds" }`, entenda o que ele mexeu e combine com ele, ou volte só o que precisa com `restore` de um ponto.
 
 ## Gravar junto com a pessoa (baseVersion, conflito e desfazer)
 

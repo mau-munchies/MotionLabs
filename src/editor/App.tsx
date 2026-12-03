@@ -20,6 +20,7 @@ import { SHORTCUTS_EVENT } from './ShortcutsDialog';
 import { useSoundtrack } from './soundtrack';
 import { LibraryPanel } from './LibraryPanel';
 import { ReviewPanel } from './ReviewPanel';
+import { AgentTab, AgentTabBadge } from './AgentTab';
 
 function isTyping(e: KeyboardEvent) {
   const el = e.target as HTMLElement | null;
@@ -34,7 +35,7 @@ export function App() {
   const dirty = useEditor((s) => s.dirty);
   const [dragOver, setDragOver] = useState(false);
   const [panel, setPanel] = useState('canvas');
-  const [leftTab, setLeftTab] = useState<'structure' | 'library' | 'review'>('structure');
+  const [leftTab, setLeftTab] = useState<'structure' | 'library' | 'review' | 'agent'>('structure');
   const scene = useEditor((s) => s.project.scenes[sceneIndexAt(s.project, s.time)]);
 
   // soundtrack (project.audio) follows the playhead
@@ -224,10 +225,10 @@ export function App() {
       </nav>
       <div className="main">
         <aside className="left" aria-label="Cenas, camadas e arquivos">
-          <div className="panel-title"><Icon name={leftTab === 'structure' ? 'layers' : leftTab === 'library' ? 'film' : 'check'} size={16} /><span>{leftTab === 'structure' ? 'Estrutura' : leftTab === 'library' ? 'Biblioteca' : 'Revisão'}</span>{leftTab === 'structure' && <span className="count-badge">{scene.layers.length}</span>}</div>
+          <div className="panel-title"><Icon name={leftTab === 'structure' ? 'layers' : leftTab === 'library' ? 'film' : leftTab === 'review' ? 'check' : 'comment'} size={16} /><span>{leftTab === 'structure' ? 'Estrutura' : leftTab === 'library' ? 'Biblioteca' : leftTab === 'review' ? 'Revisão' : 'Agente'}</span>{leftTab === 'structure' && <span className="count-badge">{scene.layers.length}</span>}</div>
           <div className="ui-tabs left-tabs" role="tablist" aria-label="Painel esquerdo">
-            {([['structure', 'Estrutura'], ['library', 'Biblioteca'], ['review', 'Revisão']] as const).map(([value, label]) => (
-              <button key={value} role="tab" aria-selected={leftTab === value} data-testid={`left-tab-${value}`} onClick={() => setLeftTab(value)}>{label}</button>
+            {([['structure', 'Estrutura'], ['library', 'Biblioteca'], ['review', 'Revisão'], ['agent', 'Agente']] as const).map(([value, label]) => (
+              <button key={value} role="tab" aria-selected={leftTab === value} data-testid={`left-tab-${value}`} onClick={() => setLeftTab(value)}>{label}{value === 'agent' && <AgentTabBadge />}</button>
             ))}
           </div>
           <div hidden={leftTab !== 'structure'}>
@@ -237,6 +238,7 @@ export function App() {
           </div>
           {leftTab === 'library' && <PanelBoundary name="Biblioteca"><LibraryPanel /></PanelBoundary>}
           {leftTab === 'review' && <PanelBoundary name="Revisão"><ReviewPanel /></PanelBoundary>}
+          {leftTab === 'agent' && <PanelBoundary name="Agente"><AgentTab /></PanelBoundary>}
         </aside>
         <section className="center" aria-label="Canvas e reprodução">
           <StageToolbar />

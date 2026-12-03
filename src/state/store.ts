@@ -19,6 +19,16 @@ setAutoFreeze(true);
 const HISTORY_LIMIT = 200;
 const lastMerge: { key: string | null; at: number } = { key: null, at: 0 };
 
+/** O que chama a atenção do humano quando uma edição é barrada pela trava do agente (o Studio instala o toast). */
+let lockNotice: (() => void) | null = null;
+export function setLockNotice(fn: (() => void) | null): void {
+  lockNotice = fn;
+}
+/** Travada: o agente está gravando e o humano não clicou em "Destravar". Só edição do projeto passa por aqui. */
+export function isEditLocked(s: Pick<EditorState, 'lockedBy' | 'unlockedByUser'>): boolean {
+  return s.lockedBy === 'agent' && !s.unlockedByUser;
+}
+
 export interface KeyframeRef {
   layerId: string;
   prop: string;
@@ -35,6 +45,10 @@ export interface EditorState {
   past: Project[];
   future: Project[];
   gesture: Project | null;
+  /** o agente está gravando: a edição do projeto fica barrada (seleção, tempo e reprodução seguem livres) */
+  lockedBy: null | 'agent';
+  /** o humano clicou em "Destravar": vale até a sessão do agente acabar */
+  unlockedByUser: boolean;
 
   time: number;
   playing: boolean;
@@ -58,6 +72,9 @@ export interface EditorState {
   endGesture: () => void;
   undo: () => void;
   redo: () => void;
+  setAgentLock: (by: null | 'agent') => void;
+  unlockByUser: () => void;
+  resetUnlock: () => void;
 
   loadProject: (project: Project, workDir: string | null, savedDir: string | null) => void;
   markSaved: (savedDir: string, workDir: string) => void;
@@ -114,6 +131,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   past: [],
   future: [],
   gesture: null,
+  lockedBy: null,
+  unlockedByUser: false,
 
   time: 0,
   playing: false,
@@ -131,6 +150,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const { project, past } = get();
     const next = apply(project, fn);
     if (next === project) return;
+    if (isEditLocked(get())) return lockNotice?.();
     const now = Date.now();
     const merge = !!mergeKey && lastMerge.key === mergeKey && now - lastMerge.at < 1000 && past.length > 0;
     lastMerge.key = mergeKey ?? null;
@@ -151,7 +171,9 @@ export const useEditor = create<EditorState>((set, get) => ({
   live: (fn) => {
     const { project } = get();
     const next = apply(project, fn);
-    if (next !== project) set({ project: next, dirty: true });
+    if (next === project) return;
+    if (isEditLocked(get())) return lockNotice?.();
+    set({ project: next, dirty: true });
   },
   endGesture: () => {
     const { gesture, project, past } = get();
@@ -164,6 +186,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     lastMerge.key = null;
     const { past, future, project } = get();
     if (past.length === 0) return;
+    if (isEditLocked(get())) return lockNotice?.();
     const prev = past[past.length - 1];
     set((s) => ({ project: prev, past: past.slice(0, -1), future: [project, ...future], dirty: true, ...cleanSelection(prev, s) }));
   },
@@ -171,9 +194,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     lastMerge.key = null;
     const { past, future, project } = get();
     if (future.length === 0) return;
+    if (isEditLocked(get())) return lockNotice?.();
     const next = future[0];
     set((s) => ({ project: next, past: [...past, project], future: future.slice(1), dirty: true, ...cleanSelection(next, s) }));
   },
+
+  setAgentLock: (lockedBy) => set({ lockedBy }),
+  unlockByUser: () => set({ unlockedByUser: true }),
+  resetUnlock: () => set({ unlockedByUser: false }),
 
   loadProject: (project, workDir, savedDir) => {
     const p = apply(project, () => undefined);

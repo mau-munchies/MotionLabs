@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useEditor } from '../state/store';
 import { api } from './api';
+import { useAgentActivity, useAgentActivityFeed } from './agentActivity';
 import { connectWatch, humanLabel, keepMine, onExternalChange, restoreEntry, takeAgentVersion, useAgentSync } from './agentWatch';
+import { installLockNotice } from './AgentLock';
 import { Icon } from './Icon';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
@@ -12,8 +14,10 @@ export function useAgentWatch() {
   const dirty = useEditor((s) => s.dirty);
   useEffect(() => {
     if (!savedDir) return;
-    return connectWatch(savedDir, () => { void onExternalChange(); });
+    return connectWatch(savedDir, () => { void onExternalChange(); }, (evs) => useAgentActivity.getState().ingest(evs));
   }, [savedDir]);
+  useAgentActivityFeed(savedDir);
+  useEffect(() => installLockNotice(), []);
   // o aviso some quando o conflito deixa de existir (salvou por cima, desfez tudo, carregou a versão do agente)
   useEffect(() => {
     if (!dirty && useAgentSync.getState().conflict) useAgentSync.getState().setConflict(false);

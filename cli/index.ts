@@ -786,7 +786,7 @@ Ids desconhecidos: ${r.missing.join(', ')}` : ''}`, r);
       const dir = need(0, 'a pasta do projeto');
       const restore = o.restore;
       if (restore) {
-        const r = restoreHistory(dir, restore);
+        const r = restoreHistory(dir, restore, 'humano'); // quem roda a CLI é uma pessoa
         out(json, `Projeto devolvido ao estado de ${r.restored.at} (${r.restored.label}).${r.undoId ? ` Para refazer: motionlabs history ${dir} --restore ${r.undoId}` : ''}`, r);
       } else {
         const list = listHistory(dir);

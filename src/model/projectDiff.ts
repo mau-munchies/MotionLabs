@@ -6,6 +6,8 @@ export type ChangeKind = 'added' | 'removed' | 'moved' | 'animated' | 'retimed' 
 /** Sem `layerId`, a mudança é da cena: `added`, `removed` ou `retimed`. */
 export interface LayerChange {
   scene: string;
+  /** id da cena (o nome pode se repetir ou mudar); presente sempre que a cena tem `id` */
+  sceneId?: string;
   layerId?: string;
   layerName?: string;
   kinds: ChangeKind[];
@@ -40,7 +42,7 @@ function classifyField(key: string): ChangeKind {
 
 function classifyProp(key: string): ChangeKind {
   if (key === 'animator') return 'animated';
-  if (key === 'text') return 'retyped';
+  if (key === 'content') return 'retyped';
   if (COLOUR.test(key)) return 'recoloured';
   return 'restyled';
 }
@@ -86,8 +88,9 @@ export function diffProjects(before: unknown, after: unknown): ProjectChanges {
     const sid = idOf(sb);
     const sa = sid !== undefined ? sceneA.get(sid) : undefined;
     const scene = nameOf(sb, sid ?? '');
-    if (!sa) { layers.push({ scene, kinds: ['added'] }); continue; }
-    if (sceneRetimed(sa, sb)) layers.push({ scene, kinds: ['retimed'] });
+    const sceneId = sid !== undefined ? { sceneId: sid } : {};
+    if (!sa) { layers.push({ scene, ...sceneId, kinds: ['added'] }); continue; }
+    if (sceneRetimed(sa, sb)) layers.push({ scene, ...sceneId, kinds: ['retimed'] });
     const byId = new Map<string, Rec>();
     for (const l of list(sa.layers)) { const id = idOf(l); if (id !== undefined) byId.set(id, l); }
     const seen = new Set<string>();
@@ -95,18 +98,18 @@ export function diffProjects(before: unknown, after: unknown): ProjectChanges {
       const id = idOf(lb);
       const la = id !== undefined ? byId.get(id) : undefined;
       if (id !== undefined) seen.add(id);
-      const entry = (kinds: ChangeKind[]): LayerChange => ({ scene, ...(id !== undefined ? { layerId: id } : {}), layerName: nameOf(lb), kinds });
+      const entry = (kinds: ChangeKind[]): LayerChange => ({ scene, ...sceneId, ...(id !== undefined ? { layerId: id } : {}), layerName: nameOf(lb), kinds });
       if (!la) { layers.push(entry(['added'])); continue; }
       const kinds = layerKinds(la, lb);
       if (kinds.length) layers.push(entry(kinds));
     }
     for (const [id, la] of byId) {
-      if (!seen.has(id)) layers.push({ scene, layerId: id, layerName: nameOf(la), kinds: ['removed'] });
+      if (!seen.has(id)) layers.push({ scene, ...sceneId, layerId: id, layerName: nameOf(la), kinds: ['removed'] });
     }
   }
   for (const sa of scenesA) {
     const sid = idOf(sa);
-    if (sid === undefined || !idsB.has(sid)) layers.push({ scene: nameOf(sa, sid ?? ''), kinds: ['removed'] });
+    if (sid === undefined || !idsB.has(sid)) layers.push({ scene: nameOf(sa, sid ?? ''), ...(sid !== undefined ? { sceneId: sid } : {}), kinds: ['removed'] });
   }
 
   const idsAssetsA = assetIds(a);
@@ -121,7 +124,8 @@ export function diffProjects(before: unknown, after: unknown): ProjectChanges {
   };
 }
 
-const LABEL: Record<ChangeKind, string> = {
+/** o que cada tipo de mudança diz, em linguagem de gente (listagem do agente e aba Agente) */
+export const KIND_LABEL: Record<ChangeKind, string> = {
   added: 'adicionada',
   removed: 'removida',
   moved: 'movida',
@@ -133,7 +137,7 @@ const LABEL: Record<ChangeKind, string> = {
 };
 
 function lineOf(c: LayerChange): string {
-  const what = c.kinds.map((k) => LABEL[k]).join(', ');
+  const what = c.kinds.map((k) => KIND_LABEL[k]).join(', ');
   if (c.layerId === undefined && c.layerName === undefined) return `cena "${c.scene}": ${what}`;
   const layer = c.layerName ? `"${c.layerName}"` : '';
   const id = c.layerId !== undefined ? `(${c.layerId})` : '';

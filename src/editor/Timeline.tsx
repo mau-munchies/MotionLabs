@@ -4,6 +4,8 @@ import { BeatMagnetToggle, BeatOverlay, isBeatMagnetOn, RulerBeats, SoundtrackRo
 import { findLayer, sceneIndexAt, snapToFrame, totalDuration } from '../model/project';
 import { type Layer, type Project } from '../model/schema';
 import { useEditor } from '../state/store';
+import { useArrivingIds } from './agentActivity';
+import { TimelineLockBadge } from './AgentLock';
 import { Icon } from './Icon';
 import { EmptyState } from './ui';
 
@@ -228,6 +230,7 @@ export function Timeline() {
   const selected = useEditor((s) => s.selectedLayerIds);
   const selectedKf = useEditor((s) => s.selectedKeyframe);
   const selectedKfs = useEditor((s) => s.selectedKeyframes);
+  const arriving = useArrivingIds();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [pps, setPps] = useState(80);
   const [namesWidth, setNamesWidth] = useState(labelWidth);
@@ -411,6 +414,7 @@ export function Timeline() {
       <TimelineResizer />
       <div className="tl-toolbar">
         <span className="timeline-title"><Icon name="film" size={16} />Linha do tempo<span className="count-badge">{total.toFixed(1)}s</span></span>
+        <TimelineLockBadge />
         <label title="Zoom da linha do tempo (também Ctrl + roda do mouse)">
           Zoom
           <input type="range" min={10} max={600} value={pps} onChange={(e) => setPps(Number(e.target.value))} />
@@ -497,7 +501,7 @@ export function Timeline() {
                   </div>
                   <div className="tl-track">
                     <div
-                      className={`layer-bar ${isSel ? 'selected' : ''} ${l.visible ? '' : 'hidden-layer'}`}
+                      className={`layer-bar ${isSel ? 'selected' : ''} ${l.visible ? '' : 'hidden-layer'} ${arriving.includes(l.id) ? 'arriving' : ''}`}
                       style={{ left: x(base), width: Math.max(4, w(l.duration)) }}
                       onPointerDown={(e) => {
                         // Shift/Ctrl+click toggles it in the selection (same as the Layers panel) without dragging

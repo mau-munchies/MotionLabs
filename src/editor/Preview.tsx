@@ -15,6 +15,7 @@ import { addLayer, ASSET_ACCEPT, importFiles, pickFiles } from './actions';
 import { Icon } from './Icon';
 import { EmptyState } from './ui';
 import { usePathTools } from './usePathTools';
+import { AgentCursor } from './AgentCursor';
 import { AnnotationLayer } from './RequestsUI';
 import { StageGrid, StageGuides, StageRulers, StageSafe, ZoomMenu } from './StageChrome';
 import { fitPad, useViewport } from './viewportStore';
@@ -853,6 +854,7 @@ export function Preview() {
           const box = layerBox(evaluatedLayer(ed.layer, ed.localT, ectx), getMeasureCtx(), pose.r, ed.localT);
           return <StageTextEditor layer={ed.layer} matrix={pose.matrix} box={box} k={k} finishRef={finishTextEdit} onClose={() => setTextEdit(null)} />;
         })()}
+        <AgentCursor k={k} cornersOf={(id) => { const a = active.find((x) => x.layer.id === id); return a ? markerCorners(a.layer, a.localT) : null; }} />
         <AnnotationLayer width={dispW} height={dispH} />
       </div>
       {project.scenes[sceneIndexAt(project, time)].layers.length === 0 && pathTools.tool !== 'pen' && <div className="canvas-empty">

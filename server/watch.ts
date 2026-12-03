@@ -6,6 +6,8 @@
 //  - Gravação própria x externa: guardamos o hash do último conteúdo conhecido de cada projeto. O Studio registra o que
 //    gravou (markOwnWrite); um evento cujo conteúdo tem o mesmo hash — gravação do próprio Studio ou evento repetido —
 //    é ignorado. Só conteúdo novo vira aviso.
+//  - Atividade do agente: o mesmo WebSocket também leva `{type:'activity', events}` com as linhas novas de
+//    `.motionlabs/activity.jsonl` (server/activityTail.ts); GET /api/activity?dir=&since= devolve o que já está no arquivo.
 //  - Histórico: GET /api/history?dir= e POST /api/history/restore (src/node/history.ts).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,8 +15,10 @@ import type { Server } from 'node:http';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { activityFile, readActivity } from '../src/node/activity';
 import { listHistory, restoreHistory } from '../src/node/history';
 import { readProject } from '../src/node/io';
+import { ActivityTail } from './activityTail';
 
 export const WATCH_DEBOUNCE_MS = 200;
 
@@ -74,6 +78,9 @@ export class ChangeDetector {
 interface Entry {
   detector: ChangeDetector;
   watcher: fs.FSWatcher | null;
+  tail: ActivityTail;
+  /** vigia de `<dir>/.motionlabs`; fica nulo até a pasta existir (o agente pode ainda não ter gravado nada) */
+  activityWatcher: fs.FSWatcher | null;
   clients: Set<WebSocket>;
 }
 const entries = new Map<string, Entry>();
@@ -95,16 +102,35 @@ function subscribe(dir: string, ws: WebSocket): void {
         for (const c of clients) if (c.readyState === c.OPEN) c.send(JSON.stringify({ type: 'changed', at: Date.now() }));
       },
     );
-    let watcher: fs.FSWatcher | null = null;
+    const tail = new ActivityTail(activityFile(dir), (events) => {
+      const msg = JSON.stringify({ type: 'activity', events });
+      for (const c of clients) if (c.readyState === c.OPEN) c.send(msg);
+    });
+    const created: Entry = { detector, watcher: null, tail, activityWatcher: null, clients };
+    /** Liga o vigia de `.motionlabs` (uma vez). Devolve se está ligado. */
+    const watchActivity = (): boolean => {
+      if (created.activityWatcher) return true;
+      try {
+        created.activityWatcher = fs.watch(path.join(dir, '.motionlabs'), { persistent: false }, (_ev, name) => {
+          if (!name || name === 'activity.jsonl') tail.notify();
+        });
+        created.activityWatcher.on('error', () => undefined);
+        return true;
+      } catch {
+        return false; // a pasta ainda não existe
+      }
+    };
     try {
-      watcher = fs.watch(dir, { persistent: false }, (_ev, name) => {
+      created.watcher = fs.watch(dir, { persistent: false }, (_ev, name) => {
         if (!name || name === 'project.json') detector.notify();
+        if ((!name || name === '.motionlabs') && watchActivity()) tail.notify();
       });
-      watcher.on('error', () => undefined);
+      created.watcher.on('error', () => undefined);
     } catch {
       /* pasta sumiu: sem aviso, o editor continua funcionando */
     }
-    entry = { detector, watcher, clients };
+    watchActivity();
+    entry = created;
     entries.set(key, entry);
   }
   const e = entry;
@@ -115,6 +141,8 @@ function subscribe(dir: string, ws: WebSocket): void {
     if (!e.clients.size) {
       e.detector.dispose();
       e.watcher?.close();
+      e.tail.dispose();
+      e.activityWatcher?.close();
       entries.delete(key);
     }
   });
@@ -144,12 +172,22 @@ export function registerWatch(app: Express, httpServer: Server, hostAllowed: (ho
     }
   });
 
+  app.get('/api/activity', (req: Request, res: Response) => {
+    const dir = dirOf(req.query.dir);
+    if (!dir) return fail(res, new Error('Parâmetro ausente: dir'));
+    try {
+      res.json({ events: readActivity(dir, Number(req.query.since) || undefined) });
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+
   app.post('/api/history/restore', (req: Request, res: Response) => {
     const dir = dirOf(req.body?.dir);
     const id = req.body?.id;
     if (!dir || typeof id !== 'string') return fail(res, new Error('Parâmetros: dir, id'));
     try {
-      const r = restoreHistory(dir, id);
+      const r = restoreHistory(dir, id, 'humano'); // o Studio é uma pessoa pedindo para voltar
       markOwnWrite(dir); // o editor recarrega por esta resposta, sem passar pelo aviso de "mudou por fora"
       res.json({ dir, project: readProject(dir), ...r });
     } catch (e) {
