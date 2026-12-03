@@ -53,10 +53,14 @@ function PhaseRow({ phase, open }: { phase: ActivityPhase; open: boolean }) {
   );
 }
 
-function ChangeRow({ session, change: c, newestPointId, onPreview }: {
+/** enquanto o agente trabalha, desfazer correria com a gravação dele: os botões de desfazer esperam */
+const BUSY_TITLE = 'O agente está trabalhando — espere ele terminar para desfazer';
+
+function ChangeRow({ session, change: c, newestPointId, agentBusy, onPreview }: {
   session: AgentSession;
   change: SessionChange;
   newestPointId: string | null;
+  agentBusy: boolean;
   onPreview: (c: SessionChange | null, anchor: HTMLElement | null) => void;
 }) {
   const undone = c.undoneBy !== undefined;
@@ -96,7 +100,10 @@ function ChangeRow({ session, change: c, newestPointId, onPreview }: {
         ) : (
           <>
             <IconButton size="sm" icon="eye" aria-label="Mostrar na timeline" data-testid="agent-change-show" onClick={() => goToRequest({ time: c.start, layerId: c.layerId })} />
-            {c.sceneId && c.layerId && <IconButton size="sm" icon="undo" aria-label="Desfazer esta mudança" data-testid="agent-change-undo" onClick={() => { void undoChange(session, c); }} />}
+            {c.sceneId && c.layerId && (
+              <IconButton size="sm" icon="undo" aria-label="Desfazer esta mudança" data-testid="agent-change-undo" disabled={agentBusy} title={agentBusy ? BUSY_TITLE : undefined}
+                onClick={() => { void undoChange(session, c); }} />
+            )}
             {c.afterId && <Button size="sm" data-testid="agent-change-restore" onClick={() => { void backTo(c.afterId!); }}>Voltar até aqui</Button>}
           </>
         )}
@@ -158,6 +165,7 @@ function Session({ s, index, newestPointId, onPreview }: {
   const now = Date.now();
   const live = index === 0 && sessionOpen && s.author === 'agente' && s.phases.length > 0;
   const busy = live && state !== 'idle';
+  const agentBusy = state !== 'idle';
   const readonly = s.ids.length === 0;
   const canUndo = index === 0 && !readonly && s.author !== 'humano';
   const k = s.changes.length;
@@ -171,12 +179,15 @@ function Session({ s, index, newestPointId, onPreview }: {
         <span className="ar-muted" title={summary}>{summary}</span>
         <span className="ar-spacer" />
         {busy && <span className="ar-live" aria-hidden="true" />}
-        {canUndo && <IconButton size="sm" icon="undo" aria-label="Desfazer rodada" data-testid="agent-session-undo" onClick={() => { void undoSession(); }} />}
+        {canUndo && (
+          <IconButton size="sm" icon="undo" aria-label="Desfazer rodada" data-testid="agent-session-undo" disabled={agentBusy} title={agentBusy ? BUSY_TITLE : undefined}
+            onClick={() => { void undoSession(s); }} />
+        )}
       </div>
       {s.phases.map((p, i) => <PhaseRow key={`${p.startAt}-${i}`} phase={p} open={isPhaseOpen(p, now, busy)} />)}
       {k > 0 && (
         <ul className="ar-changes">
-          {s.changes.map((c) => <ChangeRow key={`${c.n}-${c.pointId}`} session={s} change={c} newestPointId={newestPointId} onPreview={onPreview} />)}
+          {s.changes.map((c) => <ChangeRow key={`${c.n}-${c.pointId}`} session={s} change={c} newestPointId={newestPointId} agentBusy={agentBusy} onPreview={onPreview} />)}
         </ul>
       )}
     </section>

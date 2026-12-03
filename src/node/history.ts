@@ -254,20 +254,47 @@ export function listRounds(dir: string, gapMs = 120_000): Round[] {
  * (alguém mexeu depois), a não ser com `force`. Ponto sem afterVersion (da 1.3) não dá para conferir: volta.
  * `by: 'agente'` (o MCP): se a rodada mais nova é do humano (ele mexeu, desfez ou voltou algo no Studio depois), recusa
  * com HistoryConflict; com `force`, volta ao início da rodada mais nova que não é do humano. `by: 'humano'` (o Studio):
- * a rodada mais nova, e o ponto "antes de voltar para" fica com autor humano.
+ * a rodada mais nova que não é do humano (nunca desfaz o próprio desfazer dele), e o ponto "antes de voltar para" fica
+ * com autor humano. `ids` (o Studio, do mais antigo ao mais novo): os pontos da sessão que o botão mostra — volta ao
+ * primeiro deles, conferindo o afterVersion do último (uma sessão pode ter várias rodadas).
  */
-export function undoRound(dir: string, opts: { force?: boolean; by?: Author } = {}): { restored: HistoryEntry; undoId: string | null } {
+export function undoRound(
+  dir: string,
+  opts: { force?: boolean; by?: Author; ids?: string[] } = {},
+): { restored: HistoryEntry; undoId: string | null } {
   const abs = resolveProjectDir(dir);
-  const rounds = listRounds(abs);
-  const round = rounds[0];
-  if (!round) throw new ProjectError('nenhuma rodada para desfazer (o histórico está vazio)');
-  if (opts.by === 'agente' && round.author === 'humano') {
-    if (!opts.force) throw new HistoryConflict('o humano mexeu no projeto depois da sua última rodada', 'o humano mexeu depois; use project_history restore');
-    const mine = rounds.find((r) => r.author !== 'humano');
-    if (!mine) throw new ProjectError('nenhuma rodada do agente para desfazer (só há rodadas do humano)');
-    return restoreHistory(abs, mine.first.id, 'agente');
+  const author: Author = opts.by === 'humano' ? 'humano' : 'agente';
+  let first: HistoryEntry;
+  let last: HistoryEntry;
+  if (opts.ids) {
+    if (!opts.ids.length) throw new ProjectError('sessão vazia: passe os ids dos pontos da sessão');
+    const bad = opts.ids.find((id) => !ID_RE.test(id));
+    if (bad !== undefined) throw new ProjectError(`id de histórico inválido: ${bad}`);
+    const sorted = [...opts.ids].sort();
+    const byId = new Map(listHistory(abs).map((e) => [e.id, e]));
+    const missing = sorted.find((id) => !byId.has(id));
+    if (missing !== undefined) throw new ProjectError(`ponto de restauração não encontrado: ${missing}`);
+    first = byId.get(sorted[0])!;
+    last = byId.get(sorted[sorted.length - 1])!;
+  } else {
+    const rounds = listRounds(abs);
+    if (!rounds.length) throw new ProjectError('nenhuma rodada para desfazer (o histórico está vazio)');
+    let round = rounds[0];
+    if (opts.by === 'agente' && round.author === 'humano') {
+      if (!opts.force) throw new HistoryConflict('o humano mexeu no projeto depois da sua última rodada', 'o humano mexeu depois; use project_history restore');
+      const mine = rounds.find((r) => r.author !== 'humano');
+      if (!mine) throw new ProjectError('nenhuma rodada do agente para desfazer (só há rodadas do humano)');
+      return restoreHistory(abs, mine.first.id, 'agente');
+    }
+    if (opts.by === 'humano') {
+      const other = rounds.find((r) => r.author !== 'humano');
+      if (!other) throw new ProjectError('nenhuma rodada do agente para desfazer (só há rodadas suas)');
+      round = other;
+    }
+    first = round.first;
+    last = round.last;
   }
-  const left = round.last.afterVersion;
+  const left = last.afterVersion;
   const current = projectVersion(abs);
   if (left && current !== left && !opts.force) {
     let changes: ProjectChanges | null = null;
@@ -281,7 +308,7 @@ export function undoRound(dir: string, opts: { force?: boolean; by?: Author } = 
     }
     throw new ConflictError(left, current, changes);
   }
-  return restoreHistory(abs, round.first.id, opts.by === 'humano' ? 'humano' : 'agente');
+  return restoreHistory(abs, first.id, author);
 }
 
 /** O ponto gravado logo depois de `id` (ordem cronológica, qualquer autor), ou null. Nunca lança. */
@@ -296,10 +323,11 @@ export function nextPointId(dir: string, id: string): string | null {
 }
 
 /**
- * O projeto logo depois da gravação do ponto `id`: o atual se ninguém mexeu depois; senão a versão guardada (o
- * writeProject guarda cada versão gravada); senão o projeto do ponto seguinte; senão null. Nunca lança.
+ * O projeto logo depois da gravação do ponto `id` e de onde ele veio: o atual se ninguém mexeu depois (`current`); senão
+ * a versão guardada (`kept`: o writeProject guarda cada versão gravada); senão o projeto do ponto seguinte (`next` —
+ * aproximado: gravações do Studio não criam ponto, então ele pode já conter edições do humano); senão null. Nunca lança.
  */
-export function stateAfter(dir: string, id: string): unknown | null {
+export function stateAfterSource(dir: string, id: string): { project: unknown; from: 'current' | 'kept' | 'next'; afterVersion?: string } | null {
   try {
     if (!ID_RE.test(id)) return null;
     const abs = resolveProjectDir(dir);
@@ -308,18 +336,24 @@ export function stateAfter(dir: string, id: string): unknown | null {
     if (left) {
       try {
         const text = fs.readFileSync(path.join(abs, 'project.json'), 'utf8');
-        if (versionOfText(text) === left) return JSON.parse(text);
+        if (versionOfText(text) === left) return { project: JSON.parse(text), from: 'current', afterVersion: left };
       } catch {
         /* sem project.json legível: tenta as outras fontes */
       }
       const kept = recallVersion(abs, left);
-      if (kept !== null) return kept;
+      if (kept !== null) return { project: kept, from: 'kept', afterVersion: left };
     }
     const next = nextPointId(abs, id);
-    return next ? readPoint(abs, next) : null;
+    const project = next ? readPoint(abs, next) : null;
+    return project === null ? null : { project, from: 'next', ...(left ? { afterVersion: left } : {}) };
   } catch {
     return null;
   }
+}
+
+/** Só o projeto de `stateAfterSource` (para mostrar o que mudou; quem grava confere a fonte). Nunca lança. */
+export function stateAfter(dir: string, id: string): unknown | null {
+  return stateAfterSource(dir, id)?.project ?? null;
 }
 
 /** prefixo do ponto que revertLayerChange cria (autor humano) antes de desfazer uma mudança */
@@ -369,7 +403,10 @@ export function revertLayerChange(
   const abs = resolveProjectDir(dir);
   const before = historyProject(abs, roundIds[0]);
   if (before === null) throw new ProjectError(`ponto de restauração não encontrado: ${roundIds[0]}`);
-  const after = stateAfter(abs, roundIds[roundIds.length - 1]);
+  const afterSrc = stateAfterSource(abs, roundIds[roundIds.length - 1]);
+  // a versão gravada pela rodada existia mas foi podada: o ponto seguinte pode já ter edições do humano (o Studio não cria
+  // ponto), e comparar com ele apagaria essas edições em silêncio — recusa
+  const after = afterSrc && !(afterSrc.from === 'next' && afterSrc.afterVersion) ? afterSrc.project : null;
   let text: string;
   let current: RawProject;
   try {
@@ -422,7 +459,8 @@ export function revertLayerChange(
     // baseVersion: se alguém gravou entre a leitura e aqui, recusa (ConflictError) sem gravar
     project = writeProject(abs, next, { baseVersion: versionOfText(text) });
   } catch (e) {
-    dropIfUnchanged(abs, undoId);
+    // o ponto foi criado por esta chamada e a gravação não aconteceu: some sempre (mesmo se o arquivo mudou no meio)
+    if (undoId) fs.rmSync(path.join(historyDir(abs), `${undoId}.json`), { force: true });
     throw e;
   }
   if (undoId) annotateEntry(abs, undoId);

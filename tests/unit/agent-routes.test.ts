@@ -3,8 +3,21 @@ import type { Server } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { registerAgentRoutes } from '../../server/agent';
+import { ConflictError } from '../../src/node/io';
+
+// cena "__corrida__": alguém grava entre a leitura e a gravação do desfazer mudança (writeProject recusa com ConflictError)
+vi.mock('../../src/node/history', async (orig) => {
+  const h = await orig<typeof import('../../src/node/history')>();
+  return {
+    ...h,
+    revertLayerChange: (dir: string, ids: string[], t: { sceneId: string; layerId: string }) => {
+      if (t.sceneId === '__corrida__') throw new ConflictError('v1', 'v2', null);
+      return h.revertLayerChange(dir, ids, t);
+    },
+  };
+});
 import { createProject, readProject, writeProject } from '../../src/node';
 import { annotateEntry, listHistory, snapshotBeforeWrite } from '../../src/node/history';
 import type { Layer, Project } from '../../src/model/schema';
@@ -129,6 +142,46 @@ describe('rotas do agente no Studio', () => {
     const forced = await post('/api/history/undo-round', { dir, force: true });
     expect(await forced.json()).toMatchObject({ ok: true });
     expect(layerOf(readProject(dir), 'L1').x).toBe(0);
+  });
+
+  it('revert-change: corrida na gravação (ConflictError) tem a dica própria, não a do desfazer rodada', async () => {
+    const dir = tmpProject();
+    const id = agentWrite(dir, (p) => { layerOf(p, 'L1').x = 40; }, t0);
+    const res = await post('/api/history/revert-change', { dir, ids: [id], sceneId: '__corrida__', layerId: 'L1' });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; kind: string; hint: string };
+    expect(body).toMatchObject({ ok: false, kind: 'conflict' });
+    expect(body.hint).toBe('o projeto mudou — tente de novo ou use Voltar até aqui');
+  });
+
+  it('undo-round com os ids da sessão: depois de um "Desfazer mudança" do humano mira a sessão do agente', async () => {
+    const dir = tmpProject();
+    const id = agentWrite(dir, (p) => { layerOf(p, 'L1').x = 40; layerOf(p, 'L2').x = 7; }, t0);
+    expect(await (await post('/api/history/revert-change', { dir, ids: [id], sceneId: 's1', layerId: 'L1' })).json()).toMatchObject({ ok: true });
+    const res = await post('/api/history/undo-round', { dir, ids: [id] });
+    expect(await res.json()).toMatchObject({ ok: false, kind: 'conflict' });
+    expect(layerOf(readProject(dir), 'L2').x).toBe(7);
+    const forced = await post('/api/history/undo-round', { dir, ids: [id], force: true });
+    expect(await forced.json()).toMatchObject({ ok: true });
+    const p = readProject(dir);
+    expect([layerOf(p, 'L1').x, layerOf(p, 'L2').x]).toEqual([0, 0]);
+  });
+
+  it('undo-round com os ids de uma sessão partida em duas rodadas: volta ao primeiro ponto', async () => {
+    const dir = tmpProject();
+    const a = agentWrite(dir, (p) => { layerOf(p, 'L1').x = 40; }, t0 - 600_000);
+    const b = agentWrite(dir, (p) => { layerOf(p, 'L2').x = 9; }, t0);
+    const res = await post('/api/history/undo-round', { dir, ids: [a, b] });
+    expect(await res.json()).toMatchObject({ ok: true });
+    const p = readProject(dir);
+    expect([layerOf(p, 'L1').x, layerOf(p, 'L2').x]).toEqual([0, 0]);
+  });
+
+  it('undo-round: ids que não são lista de textos = 400', async () => {
+    const dir = tmpProject();
+    agentWrite(dir, (p) => { layerOf(p, 'L1').x = 40; }, t0);
+    expect((await post('/api/history/undo-round', { dir, ids: 'x' })).status).toBe(400);
+    expect((await post('/api/history/undo-round', { dir, ids: [] })).status).toBe(400);
   });
 
   it('undo-round: histórico vazio = 400', async () => {

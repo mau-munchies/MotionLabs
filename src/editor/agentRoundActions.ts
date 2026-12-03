@@ -133,10 +133,13 @@ export function backTo(id: string): Promise<boolean> {
   return runAgentAction(async () => ({ ok: true, ...(await api.restoreHistory(needDir(), id)) }), { ok: 'Projeto devolvido ao ponto escolhido' });
 }
 
-/** "Desfazer rodada": volta tudo da rodada mais nova. Se o humano mexeu depois, confirma antes de apagar o que ele fez. */
-export function undoSession(): Promise<boolean> {
+/**
+ * "Desfazer rodada": volta o projeto a antes da sessão `s` (o servidor recebe os pontos dela: uma sessão pode ter várias
+ * rodadas, e um desfazer do humano depois dela não é o alvo). Se o projeto mudou depois, confirma antes de apagar o que mudou.
+ */
+export function undoSession(s: Pick<AgentSession, 'ids'>): Promise<boolean> {
   const ok = 'Rodada desfeita';
-  const send = (force: boolean) => req<ActionResult>('/api/history/undo-round', post({ dir: needDir(), force }));
+  const send = (force: boolean) => req<ActionResult>('/api/history/undo-round', post({ dir: needDir(), ids: s.ids, force }));
   return runAgentAction(() => send(false), {
     ok,
     onConflict: async (r) => {

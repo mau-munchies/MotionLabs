@@ -145,6 +145,29 @@ test('desfazer a rodada volta tudo e marca a volta', async ({ page }) => {
   await expect(page.getByTestId('agent-session-undo')).toHaveCount(0); // a mais nova agora é a volta
 });
 
+test('desfazer a rodada depois de desfazer uma mudança: mira a rodada do agente (confirma) e não o desfazer do humano', async ({ page }) => {
+  seedRound();
+  await openAgentTab(page, dir);
+  await page.locator('[data-testid="agent-change"][data-layer="r1"]').getByTestId('agent-change-undo').click();
+  await expect.poll(() => layerOnDisk(dir, 'r1').x).toBe(960);
+  await page.getByTestId('agent-session-undo').click();
+  await expect(page.getByText('Desfazer a rodada mesmo assim?', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Desfazer mesmo assim' }).click();
+  await expect.poll(() => layerOnDisk(dir, 't1').props.content).toBe('One clear view.');
+  expect(layerOnDisk(dir, 'r1').x).toBe(960);
+});
+
+test('agente trabalhando: os botões de desfazer esperam (não correm com a gravação dele)', async ({ page }) => {
+  seedRound();
+  appendActivity(dir, ev('write', 'start', 0, 'c3')); // o agente está gravando agora
+  await openAgentTab(page, dir);
+  await expect(page.getByTestId('agent-session-undo')).toBeDisabled();
+  await expect(page.locator('[data-testid="agent-change"][data-layer="r1"]').getByTestId('agent-change-undo')).toBeDisabled();
+  appendActivity(dir, ev('write', 'end', 0, 'c3'));
+  // parado de novo (8 s depois do último evento): voltam a valer
+  await expect(page.getByTestId('agent-session-undo')).toBeEnabled({ timeout: 15_000 });
+});
+
 test('sessão só de leitura; começo de escrita órfão não deixa a fase com spinner', async ({ page }) => {
   appendActivity(dir, ev('read', 'start', 70_000, 'a'));
   appendActivity(dir, ev('read', 'end', 69_000, 'a'));

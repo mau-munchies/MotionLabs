@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createProject, readProject, writeProject } from '../../src/node';
+import { ConflictError } from '../../src/node/io';
 import {
   HistoryConflict,
   annotateEntry,
@@ -14,6 +15,7 @@ import {
   revertLayerChange,
   snapshotBeforeWrite,
   stateAfter,
+  stateAfterSource,
   undoRound,
 } from '../../src/node/history';
 import type { Layer, Project } from '../../src/model/schema';
@@ -292,13 +294,83 @@ describe('autor no restore e undoRound por autor', () => {
     expect(readProject(dir).name).toBe('Original');
   });
 
-  it('undoRound by humano: desfaz a rodada mais nova (mesmo a do humano) e grava o ponto como humano', () => {
+  it('undoRound by humano: pula as rodadas do humano (não desfaz o próprio desfazer) e grava o ponto como humano', () => {
     const dir = tmpProject();
     const ids = [agentRound(dir, (p) => { p.name = 'agente'; layer(p, 'L1').x = 40; }, t0)];
     revertLayerChange(dir, ids, { sceneId: 's1', layerId: 'L1' });
-    undoRound(dir, { by: 'humano' });
-    expect(layer(readProject(dir), 'L1').x).toBe(40);
+    // a rodada do agente já não é o estado de agora (o humano desfez uma mudança): recusa sem force
+    expect(() => undoRound(dir, { by: 'humano' })).toThrow(ConflictError);
+    expect(layer(readProject(dir), 'L1').x).toBe(0);
     expect(readProject(dir).name).toBe('agente');
+    const r = undoRound(dir, { by: 'humano', force: true });
+    expect(r.restored.id).toBe(ids[0]);
+    expect(readProject(dir).name).toBe('Original');
     expect(listHistory(dir)[0].author).toBe('humano');
+  });
+});
+
+describe('undoRound com os ids da sessão (botão "Desfazer rodada" do Studio)', () => {
+  it('depois de um "Desfazer mudança" do humano: mira a sessão do agente, não o desfazer do humano', () => {
+    const dir = tmpProject();
+    const ids = [agentRound(dir, (p) => { p.name = 'agente'; layer(p, 'L1').x = 40; layer(p, 'L2').x = 7; }, t0)];
+    revertLayerChange(dir, ids, { sceneId: 's1', layerId: 'L1' });
+    expect(() => undoRound(dir, { by: 'humano', ids })).toThrow(ConflictError); // o projeto mudou depois da sessão
+    expect(layer(readProject(dir), 'L1').x).toBe(0);
+    expect(layer(readProject(dir), 'L2').x).toBe(7);
+    const r = undoRound(dir, { by: 'humano', ids, force: true });
+    expect(r.restored.id).toBe(ids[0]);
+    const p = readProject(dir);
+    expect([p.name, layer(p, 'L1').x, layer(p, 'L2').x]).toEqual(['Original', 0, 0]);
+    expect(listHistory(dir)[0].author).toBe('humano');
+  });
+
+  it('sessão com gravações a mais de 120 s (duas rodadas): desfaz a sessão inteira', () => {
+    const dir = tmpProject();
+    const a = agentRound(dir, (p) => { layer(p, 'L1').x = 40; }, t0 - 600_000);
+    const b = agentRound(dir, (p) => { layer(p, 'L2').x = 9; }, t0);
+    const r = undoRound(dir, { by: 'humano', ids: [a, b] });
+    expect(r.restored.id).toBe(a);
+    const p = readProject(dir);
+    expect([layer(p, 'L1').x, layer(p, 'L2').x]).toEqual([0, 0]);
+  });
+
+  it('ninguém mexeu depois do último ponto da sessão: volta sem pedir force', () => {
+    const dir = tmpProject();
+    const ids = [agentRound(dir, (p) => { p.name = 'agente'; }, t0)];
+    undoRound(dir, { by: 'humano', ids });
+    expect(readProject(dir).name).toBe('Original');
+  });
+
+  it('ids inválidos ou desconhecidos: erro, nada gravado', () => {
+    const dir = tmpProject();
+    agentRound(dir, (p) => { p.name = 'agente'; }, t0);
+    expect(() => undoRound(dir, { by: 'humano', ids: ['../x'] })).toThrow(/inválido/);
+    expect(() => undoRound(dir, { by: 'humano', ids: ['1800000000000-0'] })).toThrow(/não encontrado/);
+    expect(readProject(dir).name).toBe('agente');
+  });
+});
+
+describe('desfazer mudança quando a versão de depois da rodada sumiu', () => {
+  it('afterVersion podada: recusa em vez de usar o ponto seguinte (que já tem a edição do humano)', () => {
+    const dir = tmpProject();
+    const a = agentRound(dir, (p) => { layer(p, 'L1').x = 40; }, t0);
+    studioWrite(dir, (p) => { layer(p, 'L1').x = 99; }); // o humano mexe na mesma camada (o Studio não cria ponto)
+    agentRound(dir, (p) => { layer(p, 'L2').x = 5; }, t0 + 5_000); // o ponto seguinte já contém o x = 99
+    fs.rmSync(path.join(dir, '.motionlabs', 'versions'), { recursive: true, force: true }); // VERSIONS_KEEP podou
+    const e = conflictOf(() => revertLayerChange(dir, [a], { sceneId: 's1', layerId: 'L1' }));
+    expect(e.hint).toContain('Voltar até aqui');
+    expect(layer(readProject(dir), 'L1').x).toBe(99);
+  });
+
+  it('stateAfterSource diz de onde veio o estado', () => {
+    const dir = tmpProject();
+    const a = agentRound(dir, (p) => { layer(p, 'L1').x = 40; }, t0);
+    expect(stateAfterSource(dir, a)?.from).toBe('current');
+    studioWrite(dir, (p) => { layer(p, 'L1').x = 99; });
+    expect(stateAfterSource(dir, a)?.from).toBe('kept');
+    fs.rmSync(path.join(dir, '.motionlabs', 'versions'), { recursive: true, force: true });
+    snapshotBeforeWrite(dir, 'outro', t0 + 5000, 'humano');
+    expect(stateAfterSource(dir, a)?.from).toBe('next');
+    expect(stateAfterSource(dir, 'nada')).toBeNull();
   });
 });

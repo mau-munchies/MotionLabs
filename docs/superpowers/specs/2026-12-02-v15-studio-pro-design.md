@@ -102,7 +102,7 @@ Dentro de A, para "saber que o agente está trabalhando" (a peça que falta):
 - O popover de pedidos da barra do palco **continua** (rascunhos e envio, testids atuais); a aba só soma.
 
 ### 6.3 Rodadas, desfazer por mudança e prévia (2)
-- Servidor: `GET /api/agent/sessions?dir=` (sessões de 6.1, cada uma com fases, `ids` de histórico, autor e `changes`); `POST /api/history/undo-round {dir, force?}` (usa `undoRound`, devolve conflito como
+- Servidor: `GET /api/agent/sessions?dir=` (sessões de 6.1, cada uma com fases, `ids` de histórico, autor e `changes`); `POST /api/history/undo-round {dir, ids, force?}` (usa `undoRound` com os `ids` da sessão do botão: volta ao primeiro, confere o afterVersion do último; devolve conflito como
   `{ok:false, kind:'conflict', reason, hint}`); `GET /api/history/project?dir=&id=` (devolve `historyProject`).
 - **Desfazer uma mudança**: `revertLayerChange(dir, roundIds, layerRef)` em `src/node/history.ts`: pega a camada no
   ponto anterior à rodada e a recoloca no projeto atual (ou remove, se foi adicionada; ou reinsere na mesma posição,
