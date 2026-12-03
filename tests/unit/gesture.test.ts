@@ -82,4 +82,47 @@ describe('gesto: aplicar na camada', () => {
     expect(l.keyframes.x!.map((k) => [k.time, k.value])).toEqual([[0, 0], [15 / 30, 10], [31 / 30, 50.3], [3, 300]]);
     expect(l.keyframes.y!.map((k) => k.value)).toEqual([20.1, 0]);
   });
+
+  it('começo fora do quadro ao lado de um keyframe existente: substitui, sem dois keyframes no mesmo quadro', () => {
+    const l = make();
+    l.keyframes.x = [kf(0, 0), kf(1, 100), kf(3, 300)];
+    // t0 = 1.01 cai no quadro 30 (= o keyframe de 1 s); t1 = 2.01 cai no quadro 60
+    applyGesture(l, [{ t: 1.01, x: 5, y: 1 }, { t: 1.5, x: 6, y: 1 }, { t: 2.01, x: 7, y: 1 }], 30);
+    const frames = l.keyframes.x!.map((k) => Math.round(k.time * 30));
+    expect(new Set(frames).size).toBe(frames.length);
+    expect(l.keyframes.x!.map((k) => k.value)).toEqual([0, 5, 7, 300]);
+    expect(frames).toEqual([0, 30, 60, 90]);
+  });
+
+  it('keyframe existente logo depois da última amostra, no mesmo quadro, também é substituído', () => {
+    const l = make();
+    l.keyframes.x = [kf(2, 50)];
+    applyGesture(l, [{ t: 1, x: 0, y: 0 }, { t: 1.99, x: 9, y: 0 }], 30);
+    expect(l.keyframes.x!.map((k) => [k.time, k.value])).toEqual([[1, 0], [2, 9]]);
+  });
+
+  it('amostras que caem no mesmo quadro geram um keyframe só (vale a última)', () => {
+    const l = make();
+    applyGesture(l, [{ t: 1, x: 0, y: 0 }, { t: 1.01, x: 40, y: 0 }, { t: 2, x: 80, y: 0 }], 30, 0);
+    const frames = l.keyframes.x!.map((k) => Math.round(k.time * 30));
+    expect(new Set(frames).size).toBe(frames.length);
+    expect(l.keyframes.x!.map((k) => k.value)).toEqual([0, 40, 80, 300]);
+  });
+
+  it('smoke: 5000 amostras com ruído simplificam rápido e sem keyframes repetidos no quadro', () => {
+    const l = make();
+    const fps = 30;
+    const s = Array.from({ length: 5000 }, (_, i) => ({ t: i / fps, x: 300 + 200 * Math.sin(i / 40) + ((i * 7919) % 5) / 5, y: 100 + ((i * 104729) % 9) / 3 }));
+    const t0 = performance.now();
+    expect(applyGesture(l, s, fps)).toBe(true);
+    expect(performance.now() - t0).toBeLessThan(2000);
+    for (const axis of ['x', 'y'] as const) {
+      const ks = l.keyframes[axis]!;
+      const frames = ks.map((k) => Math.round(k.time * fps));
+      expect(new Set(frames).size).toBe(frames.length);
+      expect(ks.length).toBeGreaterThan(2);
+      expect(ks.length).toBeLessThan(2500);
+      expect(frames).toEqual([...frames].sort((a, b) => a - b));
+    }
+  });
 });

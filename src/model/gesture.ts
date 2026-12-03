@@ -63,22 +63,27 @@ const round1 = (v: number) => Math.round(v * 10) / 10 + 0; // "+ 0" troca -0 por
 
 /**
  * Grava o gesto em x/y da camada (muta): troca os keyframes que caem no trecho gravado pelos simplificados (lineares,
- * no quadro, valores a 0,1 px); o que está fora do trecho fica. Menos de 2 amostras: não mexe e devolve false.
+ * no quadro, valores a 0,1 px); o que está fora do trecho fica. O trecho é medido em QUADROS (os keyframes novos são
+ * gravados no quadro): um keyframe existente no mesmo quadro de uma ponta é substituído, e nunca saem dois keyframes
+ * no mesmo quadro (vale o último). As amostras devem ser monotônicas no tempo (use `appendSample`). Menos de 2
+ * amostras: não mexe e devolve false.
  */
 export function applyGesture(layer: Layer, samples: GestureSample[], fps: number, tolerance = GESTURE_TOLERANCE): boolean {
   if (samples.length < 2) return false;
   const pts = simplifyGesture(samples, tolerance);
-  const t0 = samples[0].t;
-  const t1 = samples[samples.length - 1].t;
+  const f0 = Math.round(samples[0].t * fps);
+  const f1 = Math.round(samples[samples.length - 1].t * fps);
   for (const axis of ['x', 'y'] as const) {
-    const outside = (layer.keyframes[axis] ?? []).filter((k) => k.time < t0 - 1e-6 || k.time > t1 + 1e-6);
-    const added: Keyframe[] = pts.map((p) => ({
-      id: uid('kf'),
-      time: snapToFrame(p.t, fps),
-      value: round1(p[axis]),
-      easing: { type: 'linear' },
-    }));
-    layer.keyframes[axis] = [...outside, ...added].sort((a, b) => a.time - b.time);
+    const outside = (layer.keyframes[axis] ?? []).filter((k) => {
+      const f = Math.round(k.time * fps);
+      return f < f0 || f > f1;
+    });
+    const byFrame = new Map<number, Keyframe>();
+    for (const p of pts) {
+      const time = snapToFrame(p.t, fps);
+      byFrame.set(Math.round(time * fps), { id: uid('kf'), time, value: round1(p[axis]), easing: { type: 'linear' } });
+    }
+    layer.keyframes[axis] = [...outside, ...byFrame.values()].sort((a, b) => a.time - b.time);
   }
   return true;
 }
