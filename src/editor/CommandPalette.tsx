@@ -14,6 +14,9 @@ import { useDismiss } from './ui/useDismiss';
 import { useFocusTrap } from './ui/useFocusTrap';
 import { toast } from './ui/Toast';
 
+/** how long the open cascade lasts: 9 items 40 ms apart plus the 200 ms rise (the CSS reads the same tokens) */
+const OPENING_MS = 600;
+
 /** window event that opens the palette (Ctrl+K handled in App.tsx, the button in the top bar) */
 export const PALETTE_EVENT = 'motionlabs:palette';
 
@@ -39,6 +42,13 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     return () => leaveGhost(el, durMs('dialog-out'));
   }, []);
   const [query, setQuery] = useState('');
+  // the items rise in cascade only while the palette opens (the projects arriving a moment later join in); a result that shows up
+  // while typing appears at once
+  const [opening, setOpening] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setOpening(false), OPENING_MS);
+    return () => clearTimeout(t);
+  }, []);
   // the highlighted command by identity (null: none chosen since the last keystroke → the best match)
   const [activeId, setActiveId] = useState<string | null>(null);
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
@@ -84,13 +94,13 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   let index = -1;
   return createPortal(
     <div ref={backdrop} className="modal-backdrop palette-backdrop" data-state="open">
-      <div ref={ref} className="modal palette" role="dialog" aria-modal="true" aria-label="Paleta de comandos" tabIndex={-1} data-testid="command-palette">
+      <div ref={ref} className="modal palette" data-opening={opening} role="dialog" aria-modal="true" aria-label="Paleta de comandos" tabIndex={-1} data-testid="command-palette">
         <div className="palette-q">
           <Icon name="search" size={16} />
           <input
             data-autofocus data-testid="palette-input" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list"
             aria-activedescendant={flat[active] ? `palette-${active}` : undefined} aria-label="Buscar ação, camada, projeto…" placeholder="Buscar ação, camada, projeto…"
-            autoComplete="off" spellCheck={false} value={query} onChange={(e) => { setQuery(e.target.value); setActiveId(null); }} onKeyDown={onKeyDown}
+            autoComplete="off" spellCheck={false} value={query} onChange={(e) => { setQuery(e.target.value); setActiveId(null); setOpening(false); }} onKeyDown={onKeyDown}
           />
         </div>
         <div className="palette-list" id="palette-list" role="listbox" aria-label="Resultados">

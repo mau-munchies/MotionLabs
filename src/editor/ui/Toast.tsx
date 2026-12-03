@@ -20,8 +20,9 @@ function NoticeView({ notice: n }: { notice: Notice }) {
   useEffect(() => { if (n.kind === 'error') return; const timer = setTimeout(() => remove(n.id), 5000); return () => clearTimeout(timer); }, [n]);
   return <div ref={ref} className={`ui-toast ui-toast-${n.kind}`} data-testid="toast" data-state="open"><Icon name={n.kind === 'error' ? 'alert' : n.kind === 'ok' ? 'check' : 'info'} /><span>{n.message}</span>{n.action && <Button size="sm" onClick={() => { remove(n.id); n.action?.run(); }}>{n.action.label}</Button>}<IconButton size="sm" aria-label="Fechar aviso" icon="close" onClick={() => remove(n.id)} /></div>;
 }
-/** the distance of the toasts from the bottom of the window: 12 px above the timeline (20 px when there is none or it is hidden) */
+/** the distance of the toasts from the bottom of the window: 12 px above the timeline (20 px when there is none, it is hidden or on the phone) */
 export function toastBottom(): number {
+  if (window.matchMedia('(max-width: 760px)').matches) return 20;
   const tl = document.querySelector('.timeline');
   return tl?.getClientRects().length ? Math.max(20, Math.round(window.innerHeight - tl.getBoundingClientRect().top + 12)) : 20;
 }

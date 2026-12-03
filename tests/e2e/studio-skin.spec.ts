@@ -632,3 +632,46 @@ test('Ctrl+K a 12 vh do topo, itens em cascata de 40 ms', async ({ page }) => {
   expect(Math.abs((await box(page, '[data-testid="command-palette"]')).y - 114)).toBeLessThanOrEqual(1);
   expect(await page.getByTestId('palette-item').nth(1).evaluate((el) => getComputedStyle(el).animationDelay)).toBe('0.04s');
 });
+
+test('menu fechado e reaberto de imediato: um só menu no DOM (a cópia da saída não conta)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').click();
+  await expect(page.getByRole('menu')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('project-menu').click();
+  await expect(page.getByRole('menu')).toHaveCount(1);
+  await expect(page.getByRole('menu')).toHaveAttribute('data-state', 'open');
+});
+
+test('Ctrl+K: a cascata é só da abertura; resultado novo ao digitar aparece sem animar', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await page.keyboard.press('Control+k');
+  await expect(page.getByTestId('palette-item').nth(1)).toBeVisible();
+  expect(await page.getByTestId('palette-item').nth(1).evaluate((el) => getComputedStyle(el).animationName)).toBe('rise-in');
+  await page.getByTestId('palette-input').fill('e');
+  await expect(page.getByTestId('command-palette')).toHaveAttribute('data-opening', 'false');
+  expect(await page.getByTestId('palette-item').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+});
+
+test('celular: o diálogo mantém raio 16 e padding 20; os avisos seguem embaixo à direita', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await page.getByTestId('shortcuts-button').click({ force: true });
+  await expect(page.locator('.modal')).toBeVisible();
+  expect(await css(page, '.modal', 'border-radius')).toBe('16px');
+  expect(await css(page, '.modal', 'padding')).toBe('20px');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.modal')).toHaveCount(0);
+  const t = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'ui-toasts'; document.body.append(d); const r = getComputedStyle(d); const o = { right: r.right, left: r.left, bottom: r.bottom, transform: r.transform }; d.remove(); return o; });
+  expect(t).toMatchObject({ right: '20px', bottom: '20px', transform: 'none' });
+});
+
+test('os avisos longos não são espremidos em metade da janela', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  const w = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'ui-toasts'; d.innerHTML = `<div class="ui-toast">${'palavra '.repeat(60)}</div>`; document.body.append(d); const width = d.getBoundingClientRect().width; d.remove(); return width; });
+  expect(w).toBeGreaterThan(480);
+});
