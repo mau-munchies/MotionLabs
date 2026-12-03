@@ -57,7 +57,7 @@
   --preview-bg: #0B0F19;
   /* shadows: floating chrome gets a 1px ring that defines its edge */
   --shadow-card: 0 1px 2px light-dark(rgb(28 27 34/.06), rgb(0 0 0/.4)), 0 10px 30px light-dark(rgb(28 27 34/.06), rgb(0 0 0/.28));
-  --shadow:0 16px 45px light-dark(rgb(37 32 57 / .07), rgb(0 0 0 / .33)), 0 2px 6px light-dark(rgb(37 32 57 / .04), rgb(0 0 0 / .2));
+  --shadow: 0 16px 45px light-dark(rgb(37 32 57 / .07), rgb(0 0 0 / .33)), 0 2px 6px light-dark(rgb(37 32 57 / .04), rgb(0 0 0 / .2));
   --shadow-pop: 0 0 0 1px light-dark(rgb(28 27 34/.07), rgb(255 255 255/.1)), 0 2px 4px light-dark(rgb(28 27 34/.06), rgb(0 0 0/.2)), 0 12px 32px -6px light-dark(rgb(28 27 34/.18), rgb(0 0 0/.8));
   --shadow-stage: 0 20px 60px light-dark(rgb(12 12 15/.25), rgb(0 0 0/.5));
   --shadow-drag: 0 8px 24px light-dark(rgb(28 27 34 / .16), rgb(0 0 0 / .4));
@@ -457,7 +457,7 @@ html.resizing .main { transition: none; }
   .pbar { position: static; flex-shrink: 0; padding: 4px 8px 6px; border-radius: 0; background: var(--surface); border-top: 1px solid var(--border); pointer-events: auto; overflow: hidden; }
 }
 
-/* Timeline geometry is shared with Timeline.tsx (--names-w labels, 26px ruler). */
+/* Timeline geometry is shared with Timeline.tsx (--names-w labels, --tl-ruler-h ruler). */
 .timeline { display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--border); min-height: 0; position: relative; }
 .tl-resizer { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: row-resize; z-index: 5; touch-action: none; }
 .tl-resizer::after { content: ''; position: absolute; left: 50%; top: 3px; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px; background: var(--border); transition: background .15s; }
@@ -465,7 +465,7 @@ html.resizing .main { transition: none; }
 .tl-resizer:focus-visible { outline: none; }
 .app:has(.tl-resizer.dragging) { cursor: row-resize; user-select: none; }
 .tl-toolbar { display: flex; align-items: center; gap: 12px; min-height: 47px; padding: 7px 16px; border-bottom: 1px solid var(--border); }
-.timeline-title { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; width: 212px; flex-shrink: 0; }
+.timeline-title { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; width: calc(var(--names-w) - 28px); flex-shrink: 0; } /* the controls start at the names column edge: 16 px of padding + 12 px of gap before them */
 .timeline-title > .ui-icon { color: var(--muted); }
 .tl-toolbar label { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 10px; }
 .tl-toolbar input[type="range"] { width: 90px; }

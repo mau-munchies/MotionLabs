@@ -98,6 +98,11 @@ describe('motion.ts', () => {
     expect(seen).toEqual([5]);
     expect(done).toBe(1);
   });
+  it('tween com ms inválido (NaN) também termina na hora', () => {
+    const seen: number[] = [];
+    tween({ from: 1, to: 5, ms: Number.NaN, ease: EASE.out, onFrame: (v) => seen.push(v) });
+    expect(seen).toEqual([5]);
+  });
 });
 
 describe('casca', () => {

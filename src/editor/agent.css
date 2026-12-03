@@ -47,7 +47,7 @@
 .agent-group > summary > .count-badge { margin-left: auto; }
 .agent-tab .req-item.sent { grid-template-columns: 68px 1fr; }
 .agent-tab .req-status { font-size: 9px; letter-spacing: 0; }
-/* a contagem na aba é pequena para as quatro abas caberem nos 240 px do painel */
+/* a contagem na aba é pequena para as quatro abas caberem na coluna esquerda, que chega a 280 px */
 .left-tabs .tab-badge { margin-left: 3px; min-width: 14px; padding: 0 3px; font-size: 9px; font-style: normal; color: var(--on-accent); background: var(--accent); }
 .agent-tab .request-reply { flex-wrap: wrap; }
 .agent-tab .request-reply input { flex: 1 1 100%; }

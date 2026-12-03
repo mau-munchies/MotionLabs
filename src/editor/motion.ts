@@ -70,12 +70,12 @@ export function geometricLerp(a: number, b: number, t: number): number {
   return a > 0 && b > 0 ? a * (b / a) ** t : a + (b - a) * t;
 }
 
-/** animates a number from → to; returns the canceller (no onDone after it). ms ≤ 0 or reduced motion: ends at once, without rAF */
+/** animates a number from → to; returns the canceller (no onDone after it). ms ≤ 0, NaN or reduced motion: ends at once, without rAF */
 export function tween(o: {
   from: number; to: number; ms: number; ease: (t: number) => number; geometric?: boolean;
   onFrame: (v: number) => void; onDone?: () => void;
 }): () => void {
-  if (o.ms <= 0 || reducedMotion()) {
+  if (!(o.ms > 0) || reducedMotion()) {
     o.onFrame(o.to);
     o.onDone?.();
     return () => {};
