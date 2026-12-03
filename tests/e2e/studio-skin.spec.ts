@@ -463,7 +463,12 @@ test('linha do tempo: barra 40, régua 24, nomes 232, linhas 48/28, clipe com fa
 
 test('linha do tempo: o fim da rolagem esmaece e a agulha tem 1,5 px com brilho', async ({ page }) => {
   await openTimeline(page);
-  expect(await css(page, '.tl-scroll', 'mask-image')).toMatch(/linear-gradient/);
+  // a pseudo-element over the foot, not a mask on the scroller: the mask made every playback frame re-composite the whole list
+  expect(await css(page, '.tl-scroll', 'mask-image')).toBe('none');
+  expect(await css(page, '.tl-scroll', 'isolation')).toBe('auto'); // a stacking context there cost the same as the mask
+  const fade = await page.locator('.timeline').evaluate((el) => { const c = getComputedStyle(el, '::after'); return { bg: c.backgroundImage, h: c.height, pe: c.pointerEvents, bottom: c.bottom }; });
+  expect(fade).toMatchObject({ h: '18px', pe: 'none', bottom: '1px' }); // inside the panel's 1 px ring
+  expect(fade.bg).toMatch(/linear-gradient/);
   expect(await css(page, '.playhead', 'width')).toBe('1.5px');
   expect(await css(page, '.playhead', 'box-shadow')).toMatch(/0px 0px 0px 3px/);
 });
