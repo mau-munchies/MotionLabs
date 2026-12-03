@@ -101,6 +101,11 @@ O humano aponta no Studio o que mudar e envia; você lê, responde, atende e mar
   (**normalizados 0–1** sobre o quadro: multiplique pela largura/altura de `settings`), `shape` (`stroke`/`rect`), `image`
   (PNG do quadro **com a anotação desenhada**: abra-o), `status`, `createdAt`, `note`, a conversa (`thread`) e, se recusado, o motivo.
   Para trecho e vão, a lista mostra o que toca aquele intervalo (`no trecho: …`), o mesmo de `timeline_query`.
+- **Trecho e vão (linha do tempo):** `range` é o trecho que a pessoa arrastou na régua: `from` e `to` em segundos do **filme**,
+  `layerIds` = o que toca no trecho; o PNG é o **quadro do meio** com a faixa "6,6–8,2 s" no pé. `gap` é o vão vazio de uma linha:
+  `from`, `to`, `rowLayerId` = a camada da linha, `before`/`after` = a camada cuja barra termina antes / começa depois do vão; o PNG
+  leva a faixa "Vão · 0,0–1,0 s". Para `gap`, a camada nova costuma entrar como **camada própria no intervalo** (`start` local =
+  `from − scene.start`); confira com `timelineQuery`/`project_storyboard` antes de gravar.
 - **Estados:** `pendente → em_andamento → feito | recusado`. A lista traz os `pendente`; os que você já respondeu e seguem
   abertos (`em_andamento`) vêm à parte, em **"Abertos de antes (para contexto)"** — não refaça o que já respondeu.
 - **Responder (`reply`):** `editor_requests { dir, action: "reply", ids, text }` · `motionlabs requests <pasta> --reply id1,id2 --note "texto"`.
@@ -182,6 +187,22 @@ Tudo isto é só da interface: o que chega ao `project.json` são os valores fin
   Camadas em perspectiva 3D e a câmera mantêm só os cantos uniformes.
 - **Texto no palco:** duplo clique numa camada de texto edita no lugar (Enter = quebra de linha, Ctrl/⌘+Enter ou clique fora confirma, Esc cancela; um passo no Desfazer).
   Se o conteúdo é só uma variável (`{{var.nome}}`), o palco não edita: avisa e leva ao campo Texto do inspetor.
+
+## Linha do tempo e player (vista do humano)
+
+Também só da interface: nada disto entra no `project.json`, no render ou na captura de quadro; o que chega ao projeto são os cortes e as transições que a pessoa fez.
+
+- **Player:** J / K / L tocam para trás, pausam e tocam para a frente (de novo no mesmo sentido: 1×, 2×, 4×; o mesmo relógio, só com o sentido invertido). I / O marcam entrada e saída
+  e o botão de repetir passa a repetir só o trecho; as marcas ficam **no navegador, por pasta** (`ml.inout:<pasta>`), **não** no `project.json` — o agente não as vê. M silencia só o som da prévia (o render
+  e o `.mp4` seguem iguais) e F leva o palco à tela cheia.
+- **Ferramentas da linha do tempo:** lâmina (corta a barra clicada no ponto, o mesmo resultado de `timeline_edit split`); ímã (encaixa no quadro, nas bordas das barras e das cenas, na agulha e na batida da trilha);
+  `D` pede por trecho (arrastar na régua → pedido `range`); Z dá zoom na seleção; `[` e `]` selecionam as camadas que terminam antes / começam depois da agulha.
+- **Barras:** vídeo e imagem mostram miniaturas (do cache de quadros do vídeo) e a trilha mostra a forma de onda (picos calculados no servidor, no máximo 2000 pontos, em cache em `.motionlabs/cache/`) — só ajuda visual, nunca vai ao render.
+  Ao passar o mouse na barra aparecem Dividir, Pedir ao agente, Transição e Excluir.
+- **Emenda:** o selo entre dois clipes encostados aplica uma transição do SDK (`transition()`, 0,4 s — o mesmo que `timeline_edit transition`) ou vira um pedido ao agente sobre a emenda.
+- **Vão:** o "+" numa linha vazia abre "O que entra aqui?" com o contexto (de/até, antes/depois de quem, o que toca) e vira um pedido `gap`.
+
+A lista completa de atalhos, com as teclas que a pessoa remapeou, é o diálogo `?` do Studio — gerado da tabela `src/editor/shortcuts.ts`; não copie teclas para cá.
 
 ## Biblioteca (painel esquerdo, aba "Biblioteca")
 

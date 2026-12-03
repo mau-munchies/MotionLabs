@@ -1,5 +1,5 @@
 // Node side of audio: decode any file ffmpeg reads into mono PCM, analyze it, and keep the analysis next to the asset.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { assetFile } from '../node/assetPath';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +20,27 @@ export function decodeAudio(file: string, sampleRate = ANALYSIS_RATE): Float32Ar
   const out = new Float32Array(Math.floor(buf.length / 4));
   new Uint8Array(out.buffer).set(buf.subarray(0, out.length * 4));
   return out;
+}
+
+/** Same as decodeAudio without blocking the event loop (the Studio server decodes a long track while it keeps answering). */
+export function decodeAudioAsync(file: string, sampleRate = ANALYSIS_RATE): Promise<Float32Array> {
+  return new Promise((resolve, reject) => {
+    const p = spawn('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(sampleRate), '-f', 'f32le', 'pipe:1'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const out: Buffer[] = [];
+    let err = '';
+    p.stdout.on('data', (c: Buffer) => out.push(c));
+    p.stderr.on('data', (c: Buffer) => {
+      err = (err + String(c)).slice(-4000);
+    });
+    p.on('error', (e) => reject(new Error(`não consegui rodar o ffmpeg para ler o áudio (${e.message}). Instale o ffmpeg e deixe-o no PATH.`)));
+    p.on('close', (code) => {
+      if (code !== 0) return reject(new Error(`ffmpeg não conseguiu ler "${path.basename(file)}": ${err.trim().split('\n').pop() ?? 'erro'}`));
+      const buf = Buffer.concat(out);
+      const samples = new Float32Array(Math.floor(buf.length / 4));
+      new Uint8Array(samples.buffer).set(buf.subarray(0, samples.length * 4));
+      resolve(samples);
+    });
+  });
 }
 
 /**

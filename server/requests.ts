@@ -1,10 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Express, NextFunction, Request, Response } from 'express';
+import { formatSpan } from '../src/model/timeRange';
 import { answerQuestion, dismissQuestion, readQuestions } from '../src/node/questions';
 import { addRequests, MAX_REQUESTS, readRequests, replyRequests, requestImagePath, requestProblem, writeSelection, type NewRequest } from '../src/node/requests';
 import { captureFrame, type CaptureOverlay } from './capture';
 import { HttpError, isReadOnlyTemplate } from './files';
+
+/** A faixa do pé do PNG: "1,0–2,0 s" no trecho, "Vão · 0,0–1,0 s" no vão; os outros tipos não levam faixa. */
+export function overlayLabel(r: { kind: string; from?: number; to?: number }): string | undefined {
+  if (r.from === undefined || r.to === undefined) return undefined;
+  const span = formatSpan(r.from, r.to);
+  return r.kind === 'range' ? span : r.kind === 'gap' ? `Vão · ${span}` : undefined;
+}
 
 type Handler = (req: Request, res: Response) => unknown | Promise<unknown>;
 const h = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => {
@@ -80,7 +88,7 @@ export function registerRequestRoutes(app: Express, opts: { baseUrl: () => strin
     // requests.json first (it settles the ids), then one PNG per request, named after its id
     const added = addRequests(dir, items, { images: true });
     for (const [i, r] of added.entries()) {
-      const overlay: CaptureOverlay = { kind: r.kind, shape: r.shape, points: r.points, n: i + 1 };
+      const overlay: CaptureOverlay = { kind: r.kind, shape: r.shape, points: r.points, n: i + 1, label: overlayLabel(r) };
       const out = requestImagePath(dir, r.id);
       fs.mkdirSync(path.dirname(out), { recursive: true });
       await captureFrame(opts.baseUrl(), req.body.project, dir, r.time, { overlay, outPath: out });

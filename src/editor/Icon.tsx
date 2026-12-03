@@ -61,6 +61,13 @@ const paths = {
   pin: 'M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11ZM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
   comment: 'M4 4h16v12h-9l-5 4v-4H4Z',
   send: 'm3 11 18-8-8 18-2-8Z',
+  markIn: 'M8 4v16M8 4h6M8 20h6',
+  markOut: 'M16 4v16M16 4h-6M16 20h-6',
+  volume: 'M4 9h4l5-4v14l-5-4H4ZM17 9a4 4 0 0 1 0 6',
+  volumeOff: 'M4 9h4l5-4v14l-5-4H4ZM17 9l4 6m0-6-4 6',
+  fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  blade: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12',
+  magnet: 'M6 3v8a6 6 0 0 0 12 0V3h-4v8a2 2 0 0 1-4 0V3ZM6 7h4M14 7h4',
 } as const;
 
 export type IconName = keyof typeof paths;

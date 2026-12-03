@@ -1,4 +1,5 @@
 import { Icon } from './Icon';
+import { Waveform } from './Waveform';
 // Beat grid, markers and soundtrack row on the timeline (kept out of Timeline.tsx; mounted with one line each).
 import { useSyncExternalStore } from 'react';
 import { beatLines } from '../audio/beat';
@@ -107,6 +108,7 @@ export function SoundtrackRow({ x, w, total }: { x: (t: number) => number; w: (d
               title={`${name} — ${len.toFixed(2)}s · volume ${c.volume}`}
               data-testid="audio-block"
             >
+              <Waveform clip={c} length={len} width={w(len)} />
               <span className="ellipsis"><Icon name="music" size={14} /> {name}</span>
             </div>
           );

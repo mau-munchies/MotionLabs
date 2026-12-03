@@ -14,6 +14,8 @@ export interface CaptureOverlay {
   points?: [number, number][];
   /** número do pedido, desenhado ao lado da marca */
   n?: number;
+  /** texto da faixa no pé do quadro (trecho e vão: "6,6–8,2 s") */
+  label?: string;
 }
 
 /**
@@ -64,6 +66,22 @@ export async function captureFrame(baseUrl: string, input: unknown, dir: string,
           ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.fillStyle = '#ffffff'; ctx.font = `700 ${Math.round(r * 1.2)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(String(overlay.n), cx, cy + 1);
+          ctx.restore();
+        }
+        if (overlay.label) {
+          // faixa no pé do quadro com o trecho pedido; o número do pedido fica à esquerda dela
+          ctx.save();
+          const bandH = 0.12 * H, y0 = H - bandH;
+          ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, y0, W, bandH);
+          ctx.fillStyle = '#ffffff'; ctx.font = `700 ${Math.round(0.05 * H)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(overlay.label, W / 2, y0 + bandH / 2 + 1);
+          if (overlay.n) {
+            const r = u * 6, cx = r + u * 4, cy = y0 + bandH / 2;
+            ctx.fillStyle = '#E5384F'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = u;
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.font = `700 ${Math.round(r * 1.2)}px sans-serif`;
+            ctx.fillText(String(overlay.n), cx, cy + 1);
+          }
           ctx.restore();
         }
       }
