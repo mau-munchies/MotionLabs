@@ -4,6 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Menu, type MenuItem } from './ui/Menu';
+import { useKeyLabel } from './shortcutPrefs';
 import { useEditor } from '../state/store';
 import { fitPad, useViewport, type Axis } from './viewportStore';
 import { RULER, gridSpacing, resolveView, rulerTicks, safeAreas, screenToWorld, worldToScreen, type Rect, type View } from './viewport';
@@ -232,14 +233,15 @@ export function ZoomMenu() {
 /** "Vista" in the stage toolbar: what the stage shows, and zoom */
 export function ViewMenu() {
   const s = useViewport();
+  const rulersKey = useKeyLabel('view-rulers'), gridKey = useKeyLabel('view-grid');
   useEditor((st) => st.selectedLayerIds);
   const items: MenuItem[] = [
     { heading: 'Mostrar' },
-    { label: 'Réguas', shortcut: 'Shift+R', checked: s.rulers, testId: 'view-rulers', onSelect: () => s.toggle('rulers') },
+    { label: 'Réguas', shortcut: rulersKey || undefined, checked: s.rulers, testId: 'view-rulers', onSelect: () => s.toggle('rulers') },
     { label: 'Guias', checked: s.guidesVisible, testId: 'view-guides', onSelect: () => s.toggle('guidesVisible') },
     { label: 'Travar guias', checked: s.guidesLocked, testId: 'view-guides-lock', onSelect: () => s.toggle('guidesLocked') },
     { label: 'Limpar guias', testId: 'view-guides-clear', disabled: !s.guides.x.length && !s.guides.y.length, onSelect: () => s.clearGuides() },
-    { label: 'Grade', shortcut: "Ctrl+'", checked: s.grid, testId: 'view-grid', onSelect: () => s.toggle('grid') },
+    { label: 'Grade', shortcut: gridKey || undefined, checked: s.grid, testId: 'view-grid', onSelect: () => s.toggle('grid') },
     { label: 'Área segura', checked: s.safe, testId: 'view-safe', onSelect: () => s.toggle('safe') },
     { label: 'Ímã (encaixe ao arrastar)', checked: s.snap, testId: 'view-snap', onSelect: () => s.toggle('snap') },
     { heading: 'Espaçamento da grade' },

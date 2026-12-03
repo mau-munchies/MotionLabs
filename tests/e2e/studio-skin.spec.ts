@@ -70,6 +70,26 @@ test('janela de 800 px: a esquerda recolhe sozinha sem gravar; sem rolagem later
   await expect.poll(() => leftWidth(page)).toBe(400);
 });
 
+test('clicar no trilho com a esquerda recolhida sozinha não reescreve a escolha guardada', async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('ml.leftFolded')) localStorage.setItem('ml.leftFolded', '1'); });
+  await page.setViewportSize({ width: 800, height: 700 });
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await page.getByTestId('left-tab-library-rail').click();
+  await expect(page.getByTestId('left-tab-library-rail')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('ml.leftFolded'))).toBe('1');
+  await page.getByTestId('unfold-left').click();
+  expect(await page.evaluate(() => localStorage.getItem('ml.leftFolded'))).toBe('1');
+});
+
+test('celular: os painéis mantêm o anel de 1 px que os separa', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  expect(await css(page, '.timeline', 'box-shadow')).toContain('inset');
+  expect(await css(page, '.center', 'box-shadow')).toContain('inset');
+});
+
 test('celular (390): layout de hoje, linha do tempo visível', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
