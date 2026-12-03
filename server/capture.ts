@@ -55,6 +55,14 @@ export async function captureFrame(baseUrl: string, input: unknown, dir: string,
           if (rect) ctx.rect(Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1]), Math.abs(pts[1][0] - pts[0][0]), Math.abs(pts[1][1] - pts[0][1]));
           else if (overlay.kind === 'region') for (let i = 0; i < pts.length; i++) { if (i) ctx.lineTo(pts[i][0], pts[i][1]); else ctx.moveTo(pts[i][0], pts[i][1]); }
           else if (overlay.kind === 'point' && pts.length) ctx.arc(pts[0][0], pts[0][1], u * 6, 0, Math.PI * 2);
+          else if (overlay.kind === 'move' && pts.length >= 2) {
+            // movimento: seta de onde a camada está (pts[0]) até onde o humano quer (pts[1])
+            const [x0, y0] = pts[0], [x1, y1] = pts[1];
+            const ang = Math.atan2(y1 - y0, x1 - x0), head = u * 8;
+            ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+            ctx.moveTo(x1 - head * Math.cos(ang - 0.5), y1 - head * Math.sin(ang - 0.5)); ctx.lineTo(x1, y1);
+            ctx.lineTo(x1 - head * Math.cos(ang + 0.5), y1 - head * Math.sin(ang + 0.5));
+          }
           ctx.stroke();
           ctx.restore();
         }
