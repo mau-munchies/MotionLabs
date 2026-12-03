@@ -17,7 +17,6 @@ import { Preview } from './Preview';
 import { PlaybackBar } from './PlaybackBar';
 import { Timeline } from './Timeline';
 import { PropertiesPanel } from './PropertiesPanel';
-import { Icon } from './Icon';
 import { matchShortcut } from './shortcuts';
 import { activeOverrides } from './shortcutPrefs';
 import { SurfacesHost } from './SurfacesHost';
@@ -169,7 +168,6 @@ export function App() {
           <PlaybackBar />
         </section>
         <aside className="right" aria-label="Propriedades da seleção">
-          <div className="panel-title"><Icon name="settings" size={16} /><span>Inspector</span><span className="panel-caption">Design & motion</span></div>
           <PanelBoundary name="Propriedades"><PropertiesPanel /></PanelBoundary>
         </aside>
         <PanelBoundary name="Linha do tempo"><Timeline /></PanelBoundary>

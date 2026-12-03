@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { PanelBoundary } from './ui';
+import { useSlidingPill } from './ui/Tabs';
 import type { IconName } from './Icon';
 import { IconButton } from './ui/IconButton';
 import { useAutoFold, useEffectiveFold, useLeftFold } from './leftFold';
@@ -27,12 +29,15 @@ export function LeftColumn({ tab, onTab }: { tab: LeftTab; onTab: (t: LeftTab) =
   const folded = useEffectiveFold();
   const setFolded = useLeftFold((s) => s.setFolded);
   const auto = useAutoFold();
+  const tabs = useRef<HTMLDivElement>(null);
+  useSlidingPill(tabs, tab);
   // while the narrow window folds the column by itself the user's own choice is left alone: nothing is stored then
   const open = () => { if (!auto) setFolded(false); };
   return (
     <aside className="left" aria-label="Cenas, camadas e arquivos">
       <div className="panel-head" hidden={folded}>
-        <div className="ui-tabs left-tabs" role="tablist" aria-label="Painel esquerdo">
+        <div ref={tabs} className="ui-tabs left-tabs" role="tablist" aria-label="Painel esquerdo">
+          <span className="seg-pill" aria-hidden="true" />
           {TABS.map(([value, label]) => (
             <button key={value} role="tab" aria-selected={tab === value} data-testid={`left-tab-${value}`} onClick={() => onTab(value)}>{label}{value === 'agent' && <AgentTabBadge />}</button>
           ))}

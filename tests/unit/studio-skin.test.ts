@@ -7,6 +7,7 @@ import { CRUMB_META_MIN, leftWidth, rightWidth, shouldAutoFold, stageWidth, STAG
 import { fitPad } from '../../src/editor/viewportStore';
 import { loadFolded } from '../../src/editor/leftFold';
 import { findConflicts, matchShortcut } from '../../src/editor/shortcuts';
+import { textSummary, transformSummary } from '../../src/editor/sectionSummary';
 
 const css = fs.readFileSync(path.resolve('src/editor/styles.css'), 'utf8');
 const block = css.slice(0, css.indexOf('\n* {'));
@@ -145,5 +146,16 @@ describe('palco (D3)', () => {
   });
   it('as medidas do palco', () => {
     expect([STAGE_TOP_INSET, STAGE_BOTTOM_INSET, STAGE_NARROW, CRUMB_META_MIN, STAGE_CROWDED]).toEqual([44, 76, 560, 960, 790]);
+  });
+});
+
+describe('abas e Inspector (D4)', () => {
+  it('resumo da seção fechada: posição e rotação inteiras, fonte e tamanho', () => {
+    expect(transformSummary({ x: 540, y: 1510, rotation: 0 })).toBe('540, 1510 · 0°');
+    expect(transformSummary({ x: 12.6, y: -3.2, rotation: -45.4 })).toBe('13, -3 · -45°');
+    expect(textSummary('Inter', 64)).toBe('Inter · 64');
+  });
+  it('o resumo nunca mostra "-0"', () => {
+    expect(transformSummary({ x: -0.2, y: 0, rotation: -0.4 })).toBe('0, 0 · 0°');
   });
 });

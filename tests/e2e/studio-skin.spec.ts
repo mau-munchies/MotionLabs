@@ -332,3 +332,60 @@ test('tela cheia: a barra do player some sem movimento e volta ao mexer; fora de
   await expect(pbar).not.toHaveAttribute('data-idle', /.*/);
   await page.keyboard.press('Escape');
 });
+
+// v1.5 D4: the segmented rail (an inverted pill that slides to the active tab) and the Inspector with its animated sections.
+const pillUnder = async (page: Page, rail: string, tab: string) => {
+  const t = await box(page, `[data-testid="${tab}"]`);
+  const p = await box(page, `${rail} .seg-pill`);
+  return Math.max(Math.abs(p.x - t.x), Math.abs(p.w - t.w));
+};
+
+test('abas da esquerda: pílula invertida desliza até a aba ativa', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await expect.poll(() => pillUnder(page, '.left', 'left-tab-structure')).toBeLessThanOrEqual(1);
+  await expect(page.locator('.left .seg-pill')).toHaveCSS('background-color', 'rgb(28, 27, 34)');
+  await expect(page.getByTestId('left-tab-structure')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.left .seg-pill')).toHaveCSS('transition-duration', /0\.16s/);
+  await page.getByTestId('left-tab-review').click();
+  await expect.poll(() => pillUnder(page, '.left', 'left-tab-review')).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId('left-tab-review')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(page.getByTestId('left-tab-structure')).not.toHaveCSS('color', 'rgb(255, 255, 255)');
+});
+
+test('pílula certa depois de recolher, trocar pelo trilho e abrir', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await page.keyboard.press('Control+Backslash');
+  await expect.poll(() => leftWidth(page)).toBe(44);
+  await page.getByTestId('left-tab-agent-rail').click();
+  await expect.poll(() => leftWidth(page)).toBe(400);
+  await expect.poll(() => pillUnder(page, '.left', 'left-tab-agent')).toBeLessThanOrEqual(1);
+});
+
+test('Inspector: Design/Animação no cabeçalho de 44 px; seção fecha com resumo', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '+ Retângulo', exact: true }).click();
+  await expect(page.getByTestId('layer-identity')).toBeVisible();
+  expect((await box(page, '.right .panel-head')).h).toBe(44);
+  await expect(page.locator('.right .panel-head').getByRole('tab', { name: 'Design', exact: true })).toBeVisible();
+  await expect.poll(() => pillUnder(page, '.right', 'inspector-tab-design')).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId('inspector-ask')).toBeVisible();
+  const transform = page.getByRole('button', { name: 'Transformação', exact: true });
+  await expect(page.getByTestId('prop-x')).toBeVisible();
+  await expect(page.locator('.section-summary')).toHaveCount(0);
+  await transform.click();
+  await expect(page.getByTestId('prop-x')).toBeHidden();
+  await expect(page.locator('.section-summary')).toHaveText(/^-?\d+, -?\d+ · -?\d+°$/);
+  await expect(page.locator('.section', { has: transform }).locator('.section-body')).toHaveAttribute('inert', '');
+  await transform.click();
+  await expect(page.locator('.section-summary')).toHaveCount(0);
+  await expect(page.getByTestId('prop-x')).toBeVisible();
+});
+
+test('Inspector: sem seleção o cabeçalho de 44 px diz "Inspector"', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  expect((await box(page, '.right .panel-head')).h).toBe(44);
+  await expect(page.locator('.right .panel-head')).toContainText('Inspector');
+});

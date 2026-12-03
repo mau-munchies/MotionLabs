@@ -34,6 +34,10 @@ import { ColorField, EmptyState, NumberField, Section } from './ui';
 import { SectionScope, revealSection } from './ui/Section';
 import { Tabs } from './ui/Tabs';
 import { Menu } from './ui/Menu';
+import { Button } from './ui/Button';
+import { IconButton } from './ui/IconButton';
+import { useKeyLabel } from './shortcutPrefs';
+import { textSummary, transformSummary } from './sectionSummary';
 import { EditPanel } from './EditPanel';
 import { bundledFont } from '../render/bundledFonts';
 import { fontFamilies } from './fontFamilies';
@@ -550,22 +554,48 @@ const ICON: Record<Layer['type'], IconName> = { text: 'text', shape: 'rect', ima
 const KIND: Record<Layer['type'], string> = { text: 'Texto', shape: 'Forma', image: 'Imagem', cursor: 'Cursor', null: 'Null · controle', vector: 'Vetor', comp: 'Composição', procedural: 'Procedural', component: 'Componente', camera: 'Câmera', video: 'Vídeo', html: 'HTML', model: 'Modelo 3D' };
 const ANIM_SECTIONS = ['Animação de entrada', 'Animação de saída', 'Animação de texto', 'Trajetória', 'Expressões'];
 
-/** Layer identity under the tabs (type icon, name, type description) and the ⋯ menu with the layer-level actions. */
-function InspectorIdentity({ layer }: { layer: Layer }) {
-  const kind = layer.type === 'model' ? `${KIND.model} · ${layer.props.assetId ? 'arquivo' : 'forma pronta'}` : KIND[layer.type];
+/** the head of the Inspector: the segmented tabs (or, with no tabs, the name) and, for one layer, the ⋯ menu with its layer-level actions */
+function InspectorHead({ children }: { children?: React.ReactNode }) {
+  return <div className="panel-head">{children ?? <span className="panel-name">Inspector</span>}</div>;
+}
+
+function InspectorMenu({ layer }: { layer: Layer }) {
   const only = () => useEditor.getState().selectLayers([layer.id]);
   return (
-    <>
-      <Menu compact label="Mais opções da camada" testId="layer-menu" className="insp-menu" items={[
-        { label: 'Duplicar', icon: 'copy', testId: 'layer-menu-duplicate', onSelect: () => { only(); duplicateSelection(); } },
-        { label: 'Precompor', icon: 'layers', testId: 'layer-menu-precompose', onSelect: () => { only(); void precomposeSelection(); } },
-        { label: 'Criar componente', icon: 'component', testId: 'layer-menu-component', onSelect: () => { only(); void componentFromSelection(); } },
-        { label: 'Pedir ao agente sobre esta camada', icon: 'comment', testId: 'layer-menu-ask-agent', onSelect: () => { void askAboutLayer(layer.id); } },
-        { separator: true },
-        { label: 'Excluir', icon: 'trash', danger: true, testId: 'layer-menu-delete', onSelect: () => useEditor.getState().commit((p) => { const hit = findLayer(p, layer.id); if (hit) hit.scene.layers = hit.scene.layers.filter((l) => l.id !== layer.id); }) },
-      ]} />
-      <div className="insp-id" data-testid="layer-identity"><span className="tile"><Icon name={ICON[layer.type]} size={17} /></span><div><b>{layer.name}</b><span className="kind">{kind}</span></div></div>
-    </>
+    <Menu compact label="Mais opções da camada" testId="layer-menu" className="insp-menu" items={[
+      { label: 'Duplicar', icon: 'copy', testId: 'layer-menu-duplicate', onSelect: () => { only(); duplicateSelection(); } },
+      { label: 'Precompor', icon: 'layers', testId: 'layer-menu-precompose', onSelect: () => { only(); void precomposeSelection(); } },
+      { label: 'Criar componente', icon: 'component', testId: 'layer-menu-component', onSelect: () => { only(); void componentFromSelection(); } },
+      { label: 'Pedir ao agente sobre esta camada', icon: 'comment', testId: 'layer-menu-ask-agent', onSelect: () => { void askAboutLayer(layer.id); } },
+      { separator: true },
+      { label: 'Excluir', icon: 'trash', danger: true, testId: 'layer-menu-delete', onSelect: () => useEditor.getState().commit((p) => { const hit = findLayer(p, layer.id); if (hit) hit.scene.layers = hit.scene.layers.filter((l) => l.id !== layer.id); }) },
+    ]} />
+  );
+}
+
+const sec1 = (n: number) => n.toFixed(1).replace('.', ',');
+
+/** Layer identity under the head: type icon (32 px), name, type and time span, and the button that clears the selection. */
+function InspectorIdentity({ layer }: { layer: Layer }) {
+  const kind = layer.type === 'model' ? `${KIND.model} · ${layer.props.assetId ? 'arquivo' : 'forma pronta'}` : KIND[layer.type];
+  return (
+    <div className="insp-id" data-testid="layer-identity">
+      <span className="tile"><Icon name={ICON[layer.type]} size={17} /></span>
+      <div><b>{layer.name}</b><span className="kind">{kind} · {sec1(layer.start)}–{sec1(layer.start + layer.duration)} s</span></div>
+      <IconButton icon="close" aria-label="Limpar seleção" data-testid="inspector-clear" className="insp-clear" onClick={() => useEditor.getState().selectLayers([])} />
+    </div>
+  );
+}
+
+/** the fixed foot: asks the agent about the selected layer (the same request as the ⋯ menu and the A key) */
+function InspectorAsk({ layer }: { layer: Layer }) {
+  const key = useKeyLabel('ask-agent');
+  return (
+    <div className="insp-foot">
+      <Button pill className="insp-ask" data-testid="inspector-ask" onClick={() => { void askAboutLayer(layer.id); }}>
+        <Icon name="comment" size={14} /><span className="insp-ask-label">Perguntar ao agente sobre a {layer.name}</span>{key && <kbd aria-hidden="true">{key}</kbd>}
+      </Button>
+    </div>
   );
 }
 
@@ -586,12 +616,15 @@ export function PropertiesPanel() {
   if (selected.length > 1) {
     return (
       <div className="props">
+        <InspectorHead />
+        <div className="props-body">
         <Section title="Precompor">
           <p className="muted small-text">Agrupa as camadas selecionadas numa composição reutilizável (com loop, velocidade e time remap).</p>
           <button className="small" data-testid="precompose" onClick={() => precomposeSelection()}>Precompor seleção</button>
           <button className="small" data-testid="make-component" title="Vira um componente reutilizável: textos e cores viram parâmetros editáveis" onClick={() => componentFromSelection()}>Criar componente</button>
         </Section>
         <StaggerPanel ids={selected} />
+        </div>
       </div>
     );
   }
@@ -599,12 +632,15 @@ export function PropertiesPanel() {
   if (!hit) {
     return (
       <div className="props">
+        <InspectorHead />
+        <div className="props-body">
         <KeyframeSection />
         <Section title="Composição">
           <div className="composition-summary"><div className="format-preview"><span style={{ aspectRatio: `${project.settings.width}/${project.settings.height}` }} /></div><strong>{project.settings.aspect === 'custom' ? 'Personalizado' : project.settings.aspect}</strong><span>{project.settings.width} × {project.settings.height} px</span><div className="composition-stats"><span><b>{project.settings.fps}</b> fps</span><span><b>{project.settings.durationSec.toFixed(1)}</b> segundos</span></div></div>
         </Section>
         <EmptyState icon="cursor" title="Nada selecionado" help="Clique numa camada no palco ou na lista. Shift soma à seleção." />
         <div className="motion-tip"><Icon name="diamond" size={17} /><div><strong>Seu primeiro keyframe</strong><p>Clique no losango ao lado de uma propriedade. Avance no tempo e mude o valor para criar movimento.</p></div></div>
+        </div>
       </div>
     );
   }
@@ -616,12 +652,17 @@ export function PropertiesPanel() {
 
   return (
     <div className="props" data-testid="properties">
-      <KeyframeSection />
       <SectionScope.Provider value={layer.type}>
-      <div className="insp">
-      <InspectorIdentity layer={layer} />
-      <Tabs label="Inspector" value={tab} onChange={setTab} items={[
-        { value: 'design', label: 'Design', content: (<>
+      <Tabs label="Inspector" value={tab} onChange={setTab} layout={(rail, panels) => (<>
+        <InspectorHead>{rail}<InspectorMenu layer={layer} /></InspectorHead>
+        <InspectorIdentity layer={layer} />
+        <div className="props-body">
+          <SectionScope.Provider value={null}><KeyframeSection /></SectionScope.Provider>
+          {panels}
+        </div>
+        <InspectorAsk layer={layer} />
+      </>)} items={[
+        { value: 'design', label: 'Design', testId: 'inspector-tab-design', content: (<>
       <Section title="Camada">
         <label className="field">
           <span className="field-label">Nome</span>
@@ -638,7 +679,7 @@ export function PropertiesPanel() {
 
       <EditPanel layer={layer} scene={scene} />
 
-      <Section title="Transformação">
+      <Section title="Transformação" summary={transformSummary({ x: valueAt(layer, 'x', localT, { scene }) as number, y: valueAt(layer, 'y', localT, { scene }) as number, rotation: valueAt(layer, 'rotation', localT, { scene }) as number })}>
         {!(layer.type === 'cursor' && layer.props.points.length > 0) && !layer.motionPath?.points.length && (
           <>
             <AnimNumber layer={layer} scene={scene} prop="x" localT={localT} label="X" tooltip="Posição horizontal do ponto de ancoragem, em pixels (relativa ao pai, se houver)" />
@@ -718,7 +759,7 @@ export function PropertiesPanel() {
       )}
 
       {layer.type === 'text' && (
-        <Section title="Texto">
+        <Section title="Texto" summary={textSummary(layer.props.fontFamily, valueAt(layer, 'props.fontSize', localT) as number)}>
           <textarea
             data-testid="text-content"
             value={layer.props.content}
@@ -995,7 +1036,7 @@ export function PropertiesPanel() {
       )}
 
         </>) },
-        { value: 'anim', label: 'Animação', content: (<>
+        { value: 'anim', label: 'Animação', testId: 'inspector-tab-anim', content: (<>
           <Section title="Animação de entrada">
             <PresetEditor key={`${layer.id}-in`} layer={layer} side="in" />
           </Section>
@@ -1007,7 +1048,6 @@ export function PropertiesPanel() {
           <ExpressionsSection layer={layer} scene={scene} />
         </>) },
       ]} />
-      </div>
       </SectionScope.Provider>
     </div>
   );

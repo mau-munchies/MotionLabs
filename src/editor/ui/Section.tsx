@@ -30,7 +30,8 @@ export function revealSection(scope: string, id: string) {
   window.dispatchEvent(new CustomEvent('inspector-reveal', { detail: id }));
 }
 
-export function Section({ title, children, right, count, id, defaultOpen }: { title: string; children: ReactNode; right?: ReactNode; count?: number; id?: string; defaultOpen?: boolean }) {
+/** `summary` is the one line the header shows while the section is closed ("540, 1510 · 0°"): what the open fields would have told you. */
+export function Section({ title, children, right, count, id, defaultOpen, summary }: { title: string; children: ReactNode; right?: ReactNode; count?: number; id?: string; defaultOpen?: boolean; summary?: string }) {
   const scope = useContext(SectionScope);
   const key = scope ? `${scope}|${id ?? title}` : '';
   useSyncExternalStore(subscribe, snapshot);
@@ -39,7 +40,7 @@ export function Section({ title, children, right, count, id, defaultOpen }: { ti
     return (
       <div className="section">
         <div className="section-head"><span>{title}</span>{right}</div>
-        {children}
+        <div className="section-body"><div className="section-inner">{children}</div></div>
       </div>
     );
   }
@@ -59,9 +60,10 @@ export function Section({ title, children, right, count, id, defaultOpen }: { ti
           <span>{title}</span>
         </button>
         {count !== undefined && <span className="count-badge">{count}</span>}
+        {!open && summary && <span className="section-summary">{summary}</span>}
         {right && <div className="section-actions" onClickCapture={() => { if (!open) write({ [key]: true }); }}>{right}</div>}
       </div>
-      {children}
+      <div className="section-body" inert={!open}><div className="section-inner">{children}</div></div>
     </div>
   );
 }
