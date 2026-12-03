@@ -39,10 +39,20 @@ test('cursor desliza até a camada que o agente edita e some 1,5 s depois do end
   const c = (await cur.locator('svg').boundingBox())!; // ponta da seta
   expect(Math.abs(c.x - (box.x + box.width / 2))).toBeLessThan(12);
   expect(Math.abs(c.y - (box.y + box.height / 2))).toBeLessThan(12);
+  // a duração da saída (getComputedStyle) é lida uma vez na transição, não a cada quadro da reprodução durante os 700 ms
+  await page.evaluate(() => {
+    const w = window as unknown as { __leaveReads: number };
+    w.__leaveReads = 0;
+    const orig = CSSStyleDeclaration.prototype.getPropertyValue;
+    CSSStyleDeclaration.prototype.getPropertyValue = function (this: CSSStyleDeclaration, name: string) { if (name === '--dur-leave') w.__leaveReads++; return orig.call(this, name); };
+    (window as any).__editor.getState().setPlaying(true);
+  });
   appendActivity(dir, ev('write', 'end', 0, 'c1', { layerId: 't1' }));
   // o cursor não some de uma vez: fica onde estava e se apaga por 700 ms (classe leaving) antes de sair do DOM
   await page.waitForFunction(() => !!document.querySelector('[data-testid="agent-cursor"].leaving'), null, { timeout: 4_000, polling: 'raf' });
   expect(await cur.evaluate((el) => getComputedStyle(el).transitionDuration)).toContain('0.7s');
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => (window as unknown as { __leaveReads: number }).__leaveReads)).toBe(1);
   await expect(cur).toHaveCount(0, { timeout: 4_000 });
 });
 

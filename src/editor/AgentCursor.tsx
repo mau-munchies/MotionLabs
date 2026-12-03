@@ -28,14 +28,19 @@ export function AgentCursor({ k, cornersOf }: { k: number; cornersOf: (layerId: 
       name: project.scenes.flatMap((s) => s.layers).find((l) => l.id === id)?.name ?? '',
     };
   }
-  // the last place it was shown: what it fades from. The ref is set while rendering (idempotent); the timer below clears it.
-  // durMs reads the page's styles, so it is asked only once the cursor has no target (never on the frames of the playback).
+  // the last place it was shown: what it fades from. The refs are set while rendering (idempotent); the timer below clears it.
+  // durMs reads the page's styles, so it is asked once, on the render where the target goes — the fade lasts ~700 ms and
+  // the playback re-renders this on every frame of it.
   const last = useRef<Shown | null>(null);
+  const leave = useRef<number | null>(null);
   const [, redraw] = useState(0);
   const gone = live === null;
-  const leaveMs = gone && last.current ? durMs('leave') : 0;
-  if (live) last.current = live;
-  else if (!(leaveMs > 0)) last.current = null;
+  if (live) { last.current = live; leave.current = null; }
+  else if (last.current && leave.current === null) {
+    leave.current = durMs('leave');
+    if (!(leave.current > 0)) last.current = null;
+  }
+  const leaveMs = gone ? leave.current ?? 0 : 0;
   useEffect(() => {
     if (!gone || !last.current) return;
     const timer = setTimeout(() => { last.current = null; redraw((n) => n + 1); }, leaveMs);
