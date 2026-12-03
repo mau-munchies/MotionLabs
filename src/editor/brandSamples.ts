@@ -4,6 +4,7 @@
  * Pure: no SDK, no node:*, no random ids — the same kit always gives the same projects. Drawn at t = 0.
  */
 import { parseProject, type Layer, type Project } from '../model/schema';
+import { CONTENT } from './contentDefaults';
 import { brandStyle, defineBrand } from '../styles/brand';
 import type { Brand, StyleFont } from '../styles/types';
 
@@ -65,7 +66,7 @@ function rect(id: string, color: string, x0: number, x1: number, y0: number, y1:
   return {
     ...base(id, id, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, opacity: o.opacity }),
     type: 'shape',
-    props: { shape: 'rect', width: x1 - x0, height: y1 - y0, color, cornerRadius: o.radius ?? 0, strokeColor: '#000000', strokeWidth: 0 },
+    props: { shape: 'rect', width: x1 - x0, height: y1 - y0, color, cornerRadius: o.radius ?? 0, strokeColor: CONTENT.black, strokeWidth: 0 },
   };
 }
 

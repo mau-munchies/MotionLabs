@@ -46,6 +46,8 @@
   /* marks drawn over the frame (any content under them): fixed black and white */
   --over-dark: #000000;
   --over-light: #FFFFFF;
+  /* the Brand Kit screen shows a white-on-dark logo on a dark chip in both themes */
+  --logo-dark-bg: #1B1B1F;
   /* the component editor's protection bar and preview: a dark diagram in both themes */
   --protect: #3A5FA8;
   --protect-2: #2F4F8F;
@@ -270,7 +272,7 @@ code { user-select: text; overflow-wrap: anywhere; }
 .strip .field input:not([type="color"]) { flex: none; width: 46px; padding: 3px 5px; text-align: right; font-variant-numeric: tabular-nums; }
 .strip .strip-font { width: 118px; height: 28px; padding: 0 6px; }
 .strip .strip-color { position: relative; width: 28px; padding: 0; justify-content: center; cursor: pointer; }
-.strip .dotc { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); }
+.strip .dotc { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--over-dark) 20%, transparent); }
 .strip .strip-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .strip .vsep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
 .canvas-scale { position: absolute; bottom: 13px; right: 16px; display: flex; align-items: center; gap: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 9px; }
@@ -730,7 +732,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 /* v1.5 C11: gravar movimento — contagem sobre o palco e a superfície que recebe o arraste (acima do overlay SVG) */
 .record-gesture { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 4px; justify-content: center; }
 .record-gesture .ui-icon { color: var(--annot); }
-.gesture-countdown { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none; font-size: 120px; font-weight: 700; color: #fff; text-shadow: 0 2px 24px rgb(0 0 0 / .55); animation: gesture-tick 1s ease-out; }
+.gesture-countdown { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none; font-size: 120px; font-weight: 700; color: var(--over-light); text-shadow: 0 2px 24px color-mix(in oklab, var(--over-dark) 55%, transparent); animation: gesture-tick 1s ease-out; }
 @keyframes gesture-tick { from { transform: scale(1.5); opacity: 0; } 20% { opacity: 1; } to { transform: scale(.9); opacity: .85; } }
 .gesture-overlay { position: absolute; inset: 0; z-index: 6; cursor: crosshair; touch-action: none; outline: 2px dashed var(--annot); outline-offset: -2px; }
 .gesture-overlay.recording { outline-style: solid; }
@@ -901,8 +903,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .brand-row select { max-width: 190px; }
 .brand-caps { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--muted); }
 .brand-file { font-size: 11px; }
-.brand-logo { height: 32px; max-width: 96px; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; padding: 2px; background: #fff; }
-.brand-logo.on-dark { background: #1b1b1f; }
+.brand-logo { height: 32px; max-width: 96px; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; padding: 2px; background: var(--over-light); }
+.brand-logo.on-dark { background: var(--logo-dark-bg); }
 .brand-block { align-items: flex-start; flex-direction: column; gap: 4px; }
 .brand-code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
 .brand-kit-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; }
