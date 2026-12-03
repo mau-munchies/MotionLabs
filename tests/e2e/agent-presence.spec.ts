@@ -62,3 +62,15 @@ test('pinos por estado: pendente → em_andamento → feito some em 3 s', async 
   await expect(pin).toHaveAttribute('data-status', 'feito', { timeout: 5_000 });
   await expect(pin).toHaveCount(0, { timeout: 5_000 });
 });
+
+test('.motionlabs apagada e recriada com o Studio aberto: a atividade volta a chegar', async ({ page }) => {
+  appendActivity(dir, ev('write', 'start', 0, 'c1', { layerId: 't1' }));
+  const cur = page.getByTestId('agent-cursor');
+  await expect(cur).toContainText('Agente · Título');
+  appendActivity(dir, ev('write', 'end', 0, 'c1', { layerId: 't1' }));
+  await expect(cur).toHaveCount(0, { timeout: 4_000 });
+  fs.rmSync(path.join(dir, '.motionlabs'), { recursive: true, force: true });
+  await page.waitForTimeout(800); // o vigia vê a pasta sumir
+  appendActivity(dir, ev('write', 'start', 0, 'c2', { layerId: 'r1' })); // recria .motionlabs/activity.jsonl
+  await expect(cur).toHaveCount(1, { timeout: 5_000 });
+});

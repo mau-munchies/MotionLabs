@@ -75,12 +75,80 @@ export class ChangeDetector {
   }
 }
 
+/**
+ * Vigia de `<dir>/.motionlabs` (onde fica activity.jsonl). A pasta pode não existir ainda (o agente não gravou nada) ou
+ * ser apagada e recriada: com erro no vigia, ou um evento depois do qual a pasta não existe mais, o vigia é solto
+ * (`attached` volta a false) e `ensure`/`refresh` ligam um novo — senão ficaria preso numa pasta apagada para sempre.
+ */
+export class ActivityDirWatch {
+  private watcher: fs.FSWatcher | null = null;
+  /** inode da pasta vigiada: outro inode = a pasta foi recriada */
+  private ino: number | bigint | null = null;
+  private readonly folder: string;
+  constructor(
+    dir: string,
+    private readonly onActivity: () => void,
+    private readonly watchFn: typeof fs.watch = fs.watch,
+  ) {
+    this.folder = path.join(dir, '.motionlabs');
+  }
+  get attached(): boolean {
+    return this.watcher !== null;
+  }
+  /** Liga o vigia se a pasta existe (uma vez). Devolve se está ligado. */
+  ensure(): boolean {
+    if (this.watcher) return true;
+    try {
+      const ino = fs.statSync(this.folder).ino;
+      const w = this.watchFn(this.folder, { persistent: false }, (ev, name) => {
+        if (w !== this.watcher) return;
+        if (ev === 'rename' && !fs.existsSync(this.folder)) return this.drop(); // a pasta vigiada sumiu
+        if (!name || name === 'activity.jsonl') this.onActivity();
+      });
+      w.on('error', () => {
+        if (w === this.watcher) this.drop();
+      });
+      this.watcher = w;
+      this.ino = ino;
+      return true;
+    } catch {
+      return false; // a pasta ainda não existe
+    }
+  }
+  /** A pasta pode ter sido apagada ou recriada (evento na pasta do projeto): solta o vigia velho e liga de novo se dá. */
+  refresh(): boolean {
+    if (this.watcher) {
+      let ino: number | bigint | null = null;
+      try {
+        ino = fs.statSync(this.folder).ino;
+      } catch {
+        /* sumiu */
+      }
+      if (ino === null || ino !== this.ino) this.drop();
+    }
+    return this.ensure();
+  }
+  private drop(): void {
+    const w = this.watcher;
+    this.watcher = null;
+    this.ino = null;
+    try {
+      w?.close();
+    } catch {
+      /* já fechado */
+    }
+  }
+  dispose(): void {
+    this.drop();
+  }
+}
+
 interface Entry {
   detector: ChangeDetector;
   watcher: fs.FSWatcher | null;
   tail: ActivityTail;
-  /** vigia de `<dir>/.motionlabs`; fica nulo até a pasta existir (o agente pode ainda não ter gravado nada) */
-  activityWatcher: fs.FSWatcher | null;
+  /** vigia de `<dir>/.motionlabs` (religa quando a pasta é apagada e volta) */
+  activity: ActivityDirWatch;
   clients: Set<WebSocket>;
 }
 const entries = new Map<string, Entry>();
@@ -106,30 +174,18 @@ function subscribe(dir: string, ws: WebSocket): void {
       const msg = JSON.stringify({ type: 'activity', events });
       for (const c of clients) if (c.readyState === c.OPEN) c.send(msg);
     });
-    const created: Entry = { detector, watcher: null, tail, activityWatcher: null, clients };
-    /** Liga o vigia de `.motionlabs` (uma vez). Devolve se está ligado. */
-    const watchActivity = (): boolean => {
-      if (created.activityWatcher) return true;
-      try {
-        created.activityWatcher = fs.watch(path.join(dir, '.motionlabs'), { persistent: false }, (_ev, name) => {
-          if (!name || name === 'activity.jsonl') tail.notify();
-        });
-        created.activityWatcher.on('error', () => undefined);
-        return true;
-      } catch {
-        return false; // a pasta ainda não existe
-      }
-    };
+    const activity = new ActivityDirWatch(dir, () => tail.notify());
+    const created: Entry = { detector, watcher: null, tail, activity, clients };
     try {
       created.watcher = fs.watch(dir, { persistent: false }, (_ev, name) => {
         if (!name || name === 'project.json') detector.notify();
-        if ((!name || name === '.motionlabs') && watchActivity()) tail.notify();
+        if ((!name || name === '.motionlabs') && activity.refresh()) tail.notify();
       });
       created.watcher.on('error', () => undefined);
     } catch {
       /* pasta sumiu: sem aviso, o editor continua funcionando */
     }
-    watchActivity();
+    activity.ensure();
     entry = created;
     entries.set(key, entry);
   }
@@ -142,7 +198,7 @@ function subscribe(dir: string, ws: WebSocket): void {
       e.detector.dispose();
       e.watcher?.close();
       e.tail.dispose();
-      e.activityWatcher?.close();
+      e.activity.dispose();
       entries.delete(key);
     }
   });
