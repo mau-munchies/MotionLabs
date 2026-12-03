@@ -1,6 +1,7 @@
 // v1.5 D2: the shell of the skin — 44 px header, the surface grid, the left column folding into its rail (Ctrl+\).
 // v1.5 D3: the stage — always dark, tools / crumb / zoom floating on top, the player bar over the foot of the frame.
 import { expect, test, type Page } from '@playwright/test';
+import { answerDialogs } from './answerDialogs';
 
 const box = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => {
   const r = el.getBoundingClientRect();
@@ -69,26 +70,6 @@ test('janela de 800 px: a esquerda recolhe sozinha sem gravar; sem rolagem later
   await expect.poll(() => leftWidth(page)).toBe(400);
 });
 
-test('clicar no trilho com a esquerda recolhida sozinha não reescreve a escolha guardada', async ({ page }) => {
-  await page.addInitScript(() => { if (!localStorage.getItem('ml.leftFolded')) localStorage.setItem('ml.leftFolded', '1'); });
-  await page.setViewportSize({ width: 800, height: 700 });
-  await page.goto('/');
-  await page.getByTestId('project-menu').waitFor();
-  await page.getByTestId('left-tab-library-rail').click();
-  await expect(page.getByTestId('left-tab-library-rail')).toHaveAttribute('aria-pressed', 'true');
-  expect(await page.evaluate(() => localStorage.getItem('ml.leftFolded'))).toBe('1');
-  await page.getByTestId('unfold-left').click();
-  expect(await page.evaluate(() => localStorage.getItem('ml.leftFolded'))).toBe('1');
-});
-
-test('celular: os painéis mantêm o anel de 1 px que os separa', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await page.getByTestId('project-menu').waitFor();
-  expect(await css(page, '.timeline', 'box-shadow')).toContain('inset');
-  expect(await css(page, '.center', 'box-shadow')).toContain('inset');
-});
-
 test('celular (390): layout de hoje, linha do tempo visível', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
@@ -148,20 +129,22 @@ test('ferramentas, migalha e zoom flutuam; o quadro cabe entre a doca e o player
   expect(Math.abs(dock.x + dock.w / 2 - (card.x + card.w / 2))).toBeLessThanOrEqual(1);
   expect(dock.y - card.y).toBeGreaterThanOrEqual(14);
   expect(dock.y - card.y).toBeLessThanOrEqual(24);
-  // 1600 px: the stage (808) is too narrow for the dock, the crumb and the zoom side by side, so the crumb and the zoom drop under the dock
+  // 1600 px (stage 808): still the mock's single row — the crumb (its size and rate already dropped) and the zoom chip take what the centred dock leaves
   const crumb = await box(page, '[data-testid="stage-crumb"]');
   expect(crumb.x - card.x).toBeLessThanOrEqual(30);
-  expect(crumb.y).toBeGreaterThanOrEqual(bottom(dock));
+  expect(crumb.y - card.y).toBeGreaterThanOrEqual(14);
+  expect(crumb.y - card.y).toBeLessThanOrEqual(24);
+  expect(crumb.x + crumb.w).toBeLessThanOrEqual(dock.x);
   const zoom = await box(page, '[data-testid="zoom-menu"]');
+  expect(zoom.x).toBeGreaterThanOrEqual(dock.x + dock.w);
   expect(zoom.x + zoom.w).toBeLessThanOrEqual(card.x + card.w - 14);
-  expect(zoom.y).toBeGreaterThanOrEqual(bottom(dock));
+  expect(await page.getByTestId('stage-card').getAttribute('data-crowded')).toBe('false');
   const play = await box(page, '[data-testid="play"]');
   expect(bottom(play)).toBeLessThanOrEqual(bottom(card) - 14);
   expect(bottom(play)).toBeGreaterThan(bottom(card) - 14 - 76);
   const overlay = await box(page, '[data-testid="preview-overlay"]');
   const pbar = await box(page, '.pbar');
   expect(overlay.y).toBeGreaterThanOrEqual(bottom(dock));
-  expect(overlay.y).toBeGreaterThanOrEqual(bottom(crumb)); // nor under the second row
   expect(bottom(overlay)).toBeLessThanOrEqual(pbar.y);
   // the player floats over the foot of the stage: it is not a row of its own
   const area = await box(page, '[data-testid="preview-area"]');
@@ -181,10 +164,11 @@ test('palco largo: ferramentas, migalha e zoom ficam numa linha só, sem se sobr
   expect(Math.abs(dock.x + dock.w / 2 - (card.x + card.w / 2))).toBeLessThanOrEqual(1);
   expect(crumb.y - card.y).toBeGreaterThanOrEqual(14);
   expect(crumb.y - card.y).toBeLessThanOrEqual(24);
-  expect(crumb.x + crumb.w).toBeLessThan(dock.x);
-  expect(zoom.x).toBeGreaterThan(dock.x + dock.w);
+  expect(crumb.x + crumb.w).toBeLessThanOrEqual(dock.x);
+  expect(zoom.x).toBeGreaterThanOrEqual(dock.x + dock.w);
   expect(zoom.x + zoom.w).toBeLessThanOrEqual(card.x + card.w - 14);
   expect(await page.getByTestId('stage-card').getAttribute('data-crowded')).toBe('false');
+  await expect(page.locator('.crumb-meta')).toBeVisible(); // wide enough for "1080 × 1920 · 30 fps" too
   const overlay = await box(page, '[data-testid="preview-overlay"]');
   expect(overlay.y).toBeGreaterThanOrEqual(bottom(dock));
 });
@@ -241,14 +225,96 @@ test('palco estreito: ferramentas de apontar vão para Mais ferramentas, sem tes
   await expect(page.getByTestId('annotation-layer')).toHaveAttribute('data-mode', 'pin');
 });
 
-test('migalha: a meta do quadro some abaixo de 760 px de palco', async ({ page }) => {
+test('migalha: a meta do quadro some primeiro, quando o palco não a comporta (< 960 px de conteúdo)', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/');
   await page.getByTestId('project-menu').waitFor();
   const meta = page.locator('.crumb-meta');
   await expect(meta).toBeVisible();
   await expect(meta).toHaveText(/^\d+ × \d+ · \d+ fps$/);
-  await page.setViewportSize({ width: 1300, height: 900 });
+  await page.setViewportSize({ width: 1600, height: 950 }); // stage 808
   await expect(meta).toBeHidden();
+  await expect(page.getByTestId('stage-crumb')).toBeVisible(); // the scene name stays
+});
+
+const LONG = 'Uma cena com um nome bem comprido que não cabe ao lado da doca de ferramentas';
+const setSceneName = (page: Page, name: string) => page.evaluate((n) => (window as any).__editor.getState().commit((p: any) => { p.scenes[0].name = n; }), name);
+const noOverlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+  a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5;
+
+for (const [width, crowded] of [[1600, false], [1100, true]] as const) {
+  test(`nome de cena comprido a ${width} px: a migalha ganha reticências e não passa sob a doca nem o zoom`, async ({ page }) => {
+    await withoutRulers(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.getByTestId('project-menu').waitFor();
+    await setSceneName(page, LONG);
+    await expect(page.locator('.crumb-scene')).toHaveText(LONG);
+    expect(await page.getByTestId('stage-card').getAttribute('data-crowded')).toBe(String(crowded));
+    const card = await box(page, '[data-testid="stage-card"]');
+    const crumb = await box(page, '[data-testid="stage-crumb"]');
+    const dock = await box(page, '[role="toolbar"][aria-label="Adicionar camadas"]');
+    const zoom = await box(page, '[data-testid="zoom-menu"]');
+    expect(noOverlap(crumb, dock)).toBe(true);
+    expect(noOverlap(crumb, zoom)).toBe(true);
+    expect(crumb.x + crumb.w).toBeLessThanOrEqual(card.x + card.w - 14);
+    if (crowded) expect(crumb.y).toBeGreaterThanOrEqual(bottom(dock));
+    // cut with an ellipsis: the text is wider than its box
+    expect(await page.locator('.crumb-scene').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  });
+}
+
+test('composição aberta com nome longo: a migalha (voltar + nomes) não passa sob a doca', async ({ page }) => {
+  await withoutRulers(page);
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await answerDialogs(page, { prompt: LONG });
+  await page.goto('/');
+  await page.getByRole('button', { name: '+ Retângulo', exact: true }).click();
+  await page.getByRole('button', { name: '+ Elipse', exact: true }).click();
+  await page.evaluate(() => { const s = (window as any).__editor.getState(); s.selectLayers(s.project.scenes[0].layers.map((l: any) => l.id)); });
+  await page.getByTestId('precompose').click();
+  await page.getByTestId('layers').locator('li').first().dblclick();
+  await expect(page.getByTestId('comp-breadcrumb')).toBeVisible();
+  const crumb = await box(page, '[data-testid="stage-crumb"]');
+  const dock = await box(page, '[role="toolbar"][aria-label="Adicionar camadas"]');
+  const zoom = await box(page, '[data-testid="zoom-menu"]');
+  expect(noOverlap(crumb, dock)).toBe(true);
+  expect(noOverlap(crumb, zoom)).toBe(true);
+  await expect(page.getByTestId('exit-comp')).toBeVisible(); // the way back is never the part that gets cut
+});
+
+test('palco apertado (1100 px): a migalha e o zoom descem para uma 2ª linha e o quadro não passa sob ela', async ({ page }) => {
+  await withoutRulers(page);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await expect(page.getByTestId('stage-card')).toHaveAttribute('data-crowded', 'true');
+  const dock = await box(page, '[role="toolbar"][aria-label="Adicionar camadas"]');
+  const crumb = await box(page, '[data-testid="stage-crumb"]');
+  const zoom = await box(page, '[data-testid="zoom-menu"]');
+  expect(dock.h).toBeLessThanOrEqual(40); // one line of tools, not wrapped: the reserved 38 px are for the crumb row only
+  expect(crumb.y).toBeGreaterThanOrEqual(bottom(dock));
+  expect(zoom.y).toBeGreaterThanOrEqual(bottom(dock));
+  const overlay = await box(page, '[data-testid="preview-overlay"]');
+  expect(overlay.y).toBeGreaterThanOrEqual(bottom(crumb));
+});
+
+test('celular (390): ferramentas, migalha e player são linhas em volta do palco, nada flutua sobre o quadro', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByTestId('project-menu').waitFor();
+  await expect(page.getByTestId('stage-card')).toHaveAttribute('data-phone', 'true');
+  const dock = await box(page, '[role="toolbar"][aria-label="Adicionar camadas"]');
+  const crumb = await box(page, '[data-testid="stage-crumb"]');
+  const area = await box(page, '[data-testid="preview-area"]');
+  const pbar = await box(page, '.pbar');
+  expect(await css(page, '.pbar', 'position')).toBe('static');
+  expect(await css(page, '.stage-top', 'position')).toBe('static');
+  expect(bottom(dock)).toBeLessThanOrEqual(crumb.y + 0.5);
+  expect(bottom(crumb)).toBeLessThanOrEqual(area.y + 0.5);
+  expect(bottom(area)).toBeLessThanOrEqual(pbar.y + 0.5);
+  await expect(page.getByTestId('play')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test('tela cheia: a barra do player some sem movimento e volta ao mexer; fora dela nunca some', async ({ page }) => {

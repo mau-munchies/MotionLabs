@@ -170,6 +170,9 @@ export function toggleMute(): void {
   } catch { /* sem storage: só não lembra */ }
 }
 
+/** O cartão do palco (`stage-card`) está em tela cheia agora? */
+export const isStageFullscreen = (): boolean => document.fullscreenElement?.getAttribute('data-testid') === 'stage-card';
+
 /** O cartão do palco (`stage-card`: quadro, ferramentas e player) em tela cheia; com algo já em tela cheia, sai. Esc também sai, pelo navegador. */
 export function toggleStageFullscreen(): void {
   if (document.fullscreenElement) {

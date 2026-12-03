@@ -2,7 +2,7 @@ import { useEditor } from '../state/store';
 import { totalDuration } from '../model/project';
 import { formatSec } from '../model/timeRange';
 import { Icon } from './Icon';
-import { clearIn, clearOut, jkl, markedRange, marksOnDirChange, saveInOut, toggleMute, toggleStageFullscreen, usePlayer } from './player';
+import { clearIn, clearOut, isStageFullscreen, jkl, markedRange, marksOnDirChange, saveInOut, toggleMute, toggleStageFullscreen, usePlayer } from './player';
 import { useEffect, useRef, useState } from 'react';
 import { useKeyLabel } from './shortcutPrefs';
 import { useViewport } from './viewportStore';
@@ -95,8 +95,6 @@ export function MuteButton() {
     </button>
   );
 }
-
-const isStageFullscreen = () => document.fullscreenElement?.getAttribute('data-testid') === 'stage-card';
 
 export function FullscreenButton() {
   const [on, setOn] = useState(isStageFullscreen);

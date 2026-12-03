@@ -17,12 +17,16 @@ export const STAGE_TOP_INSET = 44;
 export const STAGE_BOTTOM_INSET = 76;
 /** below this stage width the pointing tools move into "Mais ferramentas" */
 export const STAGE_NARROW = 560;
-/** below this stage width the dock, the crumb and the zoom chip no longer fit side by side: the crumb and the zoom chip drop to a row under the dock */
-export const STAGE_CROWDED = 988;
+/**
+ * below this stage (card) width the dock, the crumb and the zoom chip no longer fit in one row even with the crumb ellipsized to its
+ * scene name: the crumb and the zoom chip drop to a row under the dock. Above it the mock's single row holds (the crumb takes what the
+ * centred dock leaves on its side).
+ */
+export const STAGE_CROWDED = 790;
 /** the extra top room (px) that second row takes from the frame */
 export const STAGE_ROW_EXTRA = 38;
-/** below this stage width the crumb drops "W × H · fps" */
-export const CRUMB_META_MIN = 760;
+/** below this stage content width (the container query, card − 28) the crumb drops "W × H · fps" first, before it has to ellipsize the names */
+export const CRUMB_META_MIN = 960;
 
 const clamp = (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v));
 

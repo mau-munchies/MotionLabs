@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { frameCount, snapToFrame, totalDuration } from '../model/project';
 import { useEditor } from '../state/store';
 import { Icon } from './Icon';
-import { markedRange, togglePlay, usePlayer } from './player';
+import { isStageFullscreen, markedRange, togglePlay, usePlayer } from './player';
 import { ForwardButton, FullscreenButton, InOutChip, MuteButton, ReverseButton, SpeedLabel, useInOutPersistence } from './PlayerControls';
 import { QUALITY_LABELS, setPreviewQuality, usePreviewPerf, type PreviewQuality } from './previewPerf';
 import { useKeyLabel } from './shortcutPrefs';
@@ -15,7 +15,6 @@ export function formatTime(t: number) {
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 const pct = (f: number) => `${(clamp01(f) * 100).toFixed(3)}%`;
-const isStageFullscreen = () => document.fullscreenElement?.getAttribute('data-testid') === 'stage-card';
 /** in full screen the bar goes away after this long without the pointer moving (spec §4) */
 const IDLE_MS = 2000;
 

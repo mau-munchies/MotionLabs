@@ -85,8 +85,9 @@ test('Ctrl + wheel zooms at the cursor, Ctrl+0 fits again, limits hold', async (
   const z = await overlay(page);
   expect(z.width).toBeGreaterThan(fit.width * 1.2);
   const s = z.width / 1920;
-  expect((p.x - z.x) / s).toBeCloseTo(wx, 0);
-  expect((p.y - z.y) / s).toBeCloseTo(wy, 0);
+  // the point under the cursor stays put: within 1 project px (a tenth of a screen px at this zoom; the box is measured in rounded px)
+  expect(Math.abs((p.x - z.x) / s - wx)).toBeLessThan(1);
+  expect(Math.abs((p.y - z.y) / s - wy)).toBeLessThan(1);
   // keyboard: Ctrl+1 = 100 %, Ctrl+0 = fit (only over the stage)
   await page.keyboard.press('Control+1');
   expect((await overlay(page)).width).toBeCloseTo(1920, 0);

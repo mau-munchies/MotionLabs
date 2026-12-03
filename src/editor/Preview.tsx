@@ -18,7 +18,7 @@ import { usePathTools } from './usePathTools';
 import { AgentCursor } from './AgentCursor';
 import { AnnotationLayer } from './RequestsUI';
 import { GestureRecorder, isGestureRecording } from './GestureRecorder';
-import { StageGrid, StageGuides, StageRulers, StageSafe, ZoomMenu } from './StageChrome';
+import { StageGrid, StageGuides, StageRulers, StageSafe } from './StageChrome';
 import { FloatingStrip } from './FloatingStrip';
 import { fitPad, useViewport } from './viewportStore';
 import { backingScale, gridSpacing, resolveView, screenToWorld, wheelFactor, type Rect } from './viewport';
@@ -146,7 +146,8 @@ export function Preview() {
   const storedView = useViewport((s) => s.view);
   const rulers = useViewport((s) => s.rulers);
   const crowded = useViewport((s) => s.crowded);
-  const view = useMemo(() => resolveView(storedView, size, { w: width, h: height }, fitPad(rulers, crowded)), [storedView, size, width, height, rulers, crowded]);
+  const phone = useViewport((s) => s.phone);
+  const view = useMemo(() => resolveView(storedView, size, { w: width, h: height }, fitPad(rulers, crowded, phone)), [storedView, size, width, height, rulers, crowded, phone]);
   const k = view.zoom;
   const dispW = width * k;
   const dispH = height * k;
@@ -873,7 +874,6 @@ export function Preview() {
       </div>}
       <StageGuides />
       {rulers && <StageRulers />}
-      <ZoomMenu />
       <FloatingStrip view={view} target={stripTarget} />
       {menu && (
         <ContextMenu

@@ -5,9 +5,10 @@ import { useEditor } from '../state/store';
 import { assets } from '../render/assets';
 import { importFiles, saveProject } from './actions';
 import { StageToolbar } from './StageToolbar';
+import { ZoomMenu } from './StageChrome';
 import { StageCrumb } from './StageCrumb';
 import { useElementWidth } from './hooks';
-import { STAGE_CROWDED, STAGE_NARROW } from './layoutMath';
+import { MOBILE_MAX, STAGE_CROWDED, STAGE_NARROW } from './layoutMath';
 import { useViewport } from './viewportStore';
 import { TopBar } from './TopBar';
 import { LeftColumn, type LeftTab } from './LeftColumn';
@@ -42,8 +43,21 @@ export function App() {
   const leftFolded = useEffectiveFold();
   const stageRef = useRef<HTMLElement>(null);
   const stageW = useElementWidth(stageRef);
-  const crowded = stageW > 0 && stageW < STAGE_CROWDED;
-  useEffect(() => useViewport.getState().setCrowded(crowded), [crowded]);
+  // the phone layout (≤ 760 px) keeps today's rows; wider, the top row floats over the stage and may need a second line (`crowded`)
+  const [phone, setPhone] = useState(() => window.matchMedia(`(max-width: ${MOBILE_MAX}px)`).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${MOBILE_MAX}px)`);
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener('change', on);
+    on();
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  const rulers = useViewport((s) => s.rulers);
+  const crowded = !phone && stageW > 0 && stageW < STAGE_CROWDED;
+  useEffect(() => {
+    useViewport.getState().setCrowded(crowded);
+    useViewport.getState().setPhone(phone);
+  }, [crowded, phone]);
 
   // soundtrack (project.audio) follows the playhead
   useSoundtrack();
@@ -145,9 +159,12 @@ export function App() {
       </nav>
       <div className={`main${leftFolded ? ' left-folded' : ''}`}>
         <LeftColumn tab={leftTab} onTab={setLeftTab} />
-        <section ref={stageRef} className="center scheme-dark" aria-label="Canvas e reprodução" data-testid="stage-card" data-crowded={crowded}>
-          <StageToolbar narrow={stageW > 0 && stageW < STAGE_NARROW} />
-          <StageCrumb />
+        <section ref={stageRef} className="center scheme-dark" aria-label="Canvas e reprodução" data-testid="stage-card" data-crowded={crowded} data-phone={phone}>
+          <div className="stage-top" data-rulers={rulers}>
+            <StageCrumb />
+            <StageToolbar narrow={stageW > 0 && stageW < STAGE_NARROW} />
+            <ZoomMenu />
+          </div>
           <PanelBoundary name="Prévia"><Preview /></PanelBoundary>
           <PlaybackBar />
         </section>
