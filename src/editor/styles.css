@@ -414,15 +414,15 @@ html.resizing .main { transition: none; }
 .pbar > * { pointer-events: auto; }
 .center:fullscreen .pbar[data-idle] { opacity: 0; transform: translateY(8px); pointer-events: none; }
 .center:fullscreen .pbar[data-idle] > * { pointer-events: none; }
-.scrub { position: relative; height: 14px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
-.scrub:focus-visible { outline-offset: 2px; }
-.scrub .track { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--on-stage-wash-hi); transform-origin: 50%; transition: transform var(--dur-hover) var(--ease-out); }
-.scrub:hover .track, .scrub:focus-visible .track { transform: scaleY(1.5); }
-.scrub .played { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--text); }
-.scrub .ioband { position: absolute; top: -3px; bottom: -3px; border-radius: 3px; background: color-mix(in oklab, var(--accent) 45%, transparent); box-shadow: inset 2px 0 var(--accent), inset -2px 0 var(--accent); }
-.scrub .mk { position: absolute; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--marker); }
-.scrub .knob { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 4px color-mix(in oklab, var(--over-dark) 40%, transparent); transform: scale(0); transition: transform var(--dur-hover) var(--ease-out); pointer-events: none; }
-.scrub:hover .knob, .scrub:focus-visible .knob { transform: scale(1); }
+.pbar .scrub { position: relative; height: 14px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+.pbar .scrub:focus-visible { outline-offset: 2px; }
+.pbar .scrub .track { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--on-stage-wash-hi); transform-origin: 50%; transition: transform var(--dur-hover) var(--ease-out); }
+.pbar .scrub:hover .track, .pbar .scrub:focus-visible .track { transform: scaleY(1.5); }
+.pbar .scrub .played { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--text); }
+.pbar .scrub .ioband { position: absolute; top: -3px; bottom: -3px; border-radius: 3px; background: color-mix(in oklab, var(--accent) 45%, transparent); box-shadow: inset 2px 0 var(--accent), inset -2px 0 var(--accent); }
+.pbar .scrub .mk { position: absolute; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--marker); }
+.pbar .scrub .knob { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 4px color-mix(in oklab, var(--over-dark) 40%, transparent); transform: scale(0); transition: transform var(--dur-hover) var(--ease-out); pointer-events: none; }
+.pbar .scrub:hover .knob, .pbar .scrub:focus-visible .knob { transform: scale(1); }
 .prow { display: flex; align-items: center; gap: 2px; height: 34px; min-width: 0; color: var(--text); }
 .pbar .prow > button.icon, .pbar .prow > .ui-tooltip-anchor > button.icon { width: 28px; height: 28px; border-radius: var(--r-ctl); color: var(--on-stage); background: transparent; border: 0; transition: background var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out); }
 .pbar .prow button.icon:hover:not(:disabled) { color: var(--text); background: var(--on-stage-wash); }

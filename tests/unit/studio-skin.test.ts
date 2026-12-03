@@ -219,7 +219,7 @@ describe('micro-movimento (D7)', () => {
     ['.layer-bar::after', 'opacity var(--dur-clip)'], ['.layer-bar .edge::before', 'opacity var(--dur-open)'],
     ['.clip-hoverbar', 'var(--dur-close) var(--ease-in)'], ['.layer-bar:hover > .clip-hoverbar', 'var(--dur-bar) var(--ease-expo)'],
     ['.tl-gap .plus', 'scale(.6)'], ['.seam-badge .ui-icon-button:hover:not(:disabled)', 'scale(1.12)'],
-    ['.scrub .track', 'transform var(--dur-hover)'], ['.crumb .comp-crumb', 'crumb-in 180ms var(--ease-drawer)'],
+    ['.pbar .scrub .track', 'transform var(--dur-hover)'], ['.crumb .comp-crumb', 'crumb-in 180ms var(--ease-drawer)'],
     ['.agent-cursor', 'transform var(--dur-glide) var(--ease-out)'], ['.agent-cursor.leaving', 'opacity var(--dur-leave)'],
     ['.ar-live::after', 'ping 1.4s cubic-bezier(0, 0, .2, 1) infinite'], ['.ar-phase[data-open="true"] .ar-phase-label', 'shine 1.8s linear infinite'],
     ['.ar-change.enter', 'rise-in var(--dur-rise) var(--ease-expo)'], ['.ar-change.enter', 'calc(var(--i) * var(--stagger))'],
@@ -243,6 +243,16 @@ describe('micro-movimento (D7)', () => {
     for (const sel of ['.ar-live::after', '.agent-status .pulse::after', '.ar-phase[data-open="true"] .ar-phase-label', '.layer-bar.arriving', '.layer-bar.arriving::before', '.annot .pin-work .a-shape.sent']) expect(stillWhenReduced(sel), sel).toBe(true);
   });
   it('nada no CSS anima a agulha nem o quadro durante a reprodução', () => {
-    for (const sel of ['.playhead', '.playhead-seg', '.stage', '.scrub .played']) expect(ruleBody(sel), sel).not.toMatch(/transition|animation/);
+    for (const sel of ['.playhead', '.playhead-seg', '.stage', '.pbar .scrub .played']) expect(ruleBody(sel), sel).not.toMatch(/transition|animation/);
+  });
+});
+
+// ---- D8: fixes carried to the QA task ----
+
+describe('correções da QA (D8)', () => {
+  it('as regras da barra de busca do player não vazam para o rótulo do NumberField (.field-label.scrub)', () => {
+    const scrubSelectors = rules.flatMap((r) => r.selectors).filter((s) => /\.scrub\b/.test(s) && !/^\d+%$|^from$|^to$/.test(s));
+    expect(scrubSelectors.length).toBeGreaterThan(5);
+    for (const sel of scrubSelectors) expect(sel.startsWith('.pbar ') || sel === '.field-label.scrub', sel).toBe(true);
   });
 });
