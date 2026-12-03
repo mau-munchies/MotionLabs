@@ -4,9 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { findLayer, setAnimatedValue } from '../model/project';
 import { valueAt } from '../model/interpolate';
 import type { Layer } from '../model/schema';
-import { useEditor } from '../state/store';
+import { isEditLocked, notifyLocked, useEditor } from '../state/store';
 import { askAboutLayer, askToMove, useRequests } from './agentRequests';
-import { importFiles } from './actions';
+import { uploadAssetFile } from './actions';
 import { fontFamilies } from './fontFamilies';
 import { IMAGE_EXTS, mediaFits, moveTarget, pointsBounds, stripFields, stripPlacement, VIDEO_EXTS, withRotHandle } from './floatingStripLogic';
 import { Icon } from './Icon';
@@ -25,30 +25,42 @@ const IMAGE_ACCEPT = accept(IMAGE_EXTS);
 const VIDEO_ACCEPT = accept(VIDEO_EXTS);
 
 /**
- * "Trocar mídia": importa o arquivo (sem criar camada) e aponta a camada para o asset novo, mantendo a largura (a altura
- * segue a proporção do asset novo). Vídeo novo começa do início (`trimIn` 0: o corte do clipe antigo não vale para o novo).
- * Tipo diferente do da camada → aviso e `false`, conferido ANTES de importar (nada entra no projeto nem no desfazer).
+ * "Trocar mídia": sobe o arquivo e, num passo só do Desfazer, põe o asset no projeto e aponta a camada para ele, mantendo a
+ * largura (a altura segue a proporção do asset novo). Vídeo novo começa do início (`trimIn` 0: o corte do clipe antigo não
+ * vale para o novo). Tipo diferente do da camada → aviso e `false`, conferido ANTES de subir; com o agente gravando (trava),
+ * nada sobe. Se a trava ligar durante o envio, o commit é recusado inteiro: nem asset solto, nem camada apontando para o nada.
  */
 export async function replaceLayerMedia(layerId: string, file: File): Promise<boolean> {
-  const hit = findLayer(useEditor.getState().project, layerId);
+  const st = useEditor.getState();
+  const hit = findLayer(st.project, layerId);
   if (!hit || (hit.layer.type !== 'image' && hit.layer.type !== 'video')) return false;
   const kind = hit.layer.type;
   const wrong = () => toast(kind === 'video' ? 'Esta camada é um vídeo: escolha um arquivo de vídeo.' : 'Esta camada é uma imagem: escolha um arquivo de imagem.', 'info');
   if (!mediaFits(kind, file.name)) { wrong(); return false; }
-  const [asset] = await importFiles([file], { addLayers: false });
-  if (!asset) return false; // importFiles já avisou o motivo na barra de status
+  if (isEditLocked(st)) { notifyLocked(); return false; }
+  let up: Awaited<ReturnType<typeof uploadAssetFile>>;
+  try {
+    up = await uploadAssetFile(file);
+  } catch (e) {
+    toast(`Falha ao importar ${file.name}: ${(e as Error).message}`, 'error');
+    return false;
+  }
+  const { asset, existing } = up;
   const fits = kind === 'video' ? asset.type === 'video' : asset.type === 'image' || asset.type === 'svg';
-  if (!fits) { wrong(); return false; } // a extensão enganou (o servidor leu outro tipo): o asset já entrou, mas ao menos a camada fica como estava
+  if (!fits) { wrong(); return false; } // a extensão enganou (o servidor leu outro tipo): nada entra no projeto
   let swapped = false;
-  useEditor.getState().commit(onLayer(layerId, (l) => {
-    if (l.type !== kind) return;
+  const ok = useEditor.getState().commit((p) => {
+    const l = findLayer(p, layerId)?.layer;
+    if (!l || l.type !== kind) return;
     swapped = true;
+    if (!existing) p.assets.push(asset);
     l.props.assetId = asset.id;
     if (l.type === 'video') l.props.trimIn = 0;
     if (asset.width && asset.height) l.props.height = Math.max(1, Math.round((l.props.width * asset.height) / asset.width));
-  }));
+  });
+  if (ok) return true;
   if (!swapped) toast('A camada mudou de tipo enquanto o arquivo entrava: nada foi trocado.', 'info');
-  return swapped;
+  return false; // swapped but refused: the agent lock (its notice showed), or the same file again (nothing to change)
 }
 
 /** Arraste mínimo (px de tela) para valer como "apontar para mover"; menos que isso é um clique. */

@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import type { ActivityEvent } from '../model/agentActivity';
 import type { Project } from '../model/schema';
-import { useEditor } from '../state/store';
+import { isEditLocked, notifyLocked, useEditor } from '../state/store';
 import { useAgentActivity } from './agentActivity';
 import { api } from './api';
 import { dialog } from './ui/Dialog';
@@ -131,7 +131,11 @@ export async function undoRound(): Promise<void> {
     const { entries } = await api.history(dir);
     const start = roundStart(entries);
     if (!start) {
-      // sem ponto de restauração (gravação que não passou pelas ferramentas): o passo do editor ainda desfaz
+      // sem ponto de restauração (gravação que não passou pelas ferramentas): o passo do editor ainda desfaz — se a trava deixar
+      if (isEditLocked(S())) {
+        notifyLocked();
+        return;
+      }
       S().undo();
       toast('Sem ponto de restauração: desfiz no editor — salve para gravar', 'info');
       return;

@@ -4,7 +4,7 @@ import { appendSample, applyGesture, type GestureSample } from '../model/gesture
 import { numAt } from '../model/interpolate';
 import { findLayer, layerLocalTime } from '../model/project';
 import type { Layer } from '../model/schema';
-import { useEditor } from '../state/store';
+import { isEditLocked, notifyLocked, useEditor } from '../state/store';
 import { toast } from './ui/Toast';
 
 /** "Gravar movimento": 3-2-1, o projeto toca da agulha e o arraste no palco vira keyframes de x/y (model/gesture.ts). */
@@ -31,22 +31,39 @@ const run = {
   /** onde o ponteiro estava ao apertar e onde está agora (px do projeto) */
   p0: [0, 0] as [number, number],
   p: [0, 0] as [number, number],
+  /** stops watching the agent lock (set while a take is on) */
+  unwatch: null as (() => void) | null,
 };
+
+/** true while a take (countdown, armed or recording) is on: the editor's own shortcuts stay off then, except Esc (cancels) */
+export const isGestureRecording = (): boolean => useGestureRec.getState().phase !== 'idle';
 
 function reset() {
   if (run.timer) clearTimeout(run.timer);
   run.timer = 0;
   run.samples = [];
+  run.unwatch?.();
+  run.unwatch = null;
   useGestureRec.setState({ phase: 'idle', layerId: null, count: 0 });
 }
 
 export function startGestureRecording(layerId: string): void {
   if (useGestureRec.getState().phase !== 'idle') return;
   const s = useEditor.getState();
+  // the agent is writing: the take could not be saved
+  if (isEditLocked(s)) return notifyLocked();
   const hit = findLayer(s.project, layerId);
   if (!hit || gestureBlocker(hit.layer) || s.gesture) return;
   s.setPlaying(false);
   useGestureRec.setState({ phase: 'countdown', layerId, count: 3 });
+  // the lock coming on mid-take would refuse every sample and the final keyframes: stop now and say why
+  run.unwatch = useEditor.subscribe((st) => {
+    if (!isEditLocked(st) || !run.unwatch) return;
+    run.unwatch(); // first: cancelling changes the store again
+    run.unwatch = null;
+    cancelGestureRecording();
+    toast('O agente começou a gravar o projeto: a gravação do movimento foi cancelada. Tente de novo quando ele terminar.', 'info');
+  });
   const step = () => {
     const { phase, count } = useGestureRec.getState();
     if (phase !== 'countdown') return;
@@ -65,39 +82,47 @@ export function startGestureRecording(layerId: string): void {
 export function cancelGestureRecording(): void {
   const { phase } = useGestureRec.getState();
   if (phase === 'idle') return;
-  const s = useEditor.getState();
-  s.setPlaying(false);
-  if (phase === 'recording' && s.gesture) useEditor.setState({ project: s.gesture, gesture: null });
-  reset();
+  try {
+    const s = useEditor.getState();
+    s.setPlaying(false);
+    if (phase === 'recording' && s.gesture) useEditor.setState({ project: s.gesture, gesture: null });
+  } finally {
+    reset();
+  }
 }
 
 /** solta o mouse: grava os keyframes simplificados como UM passo do Desfazer (menos de 2 amostras: nada muda) */
 function finishGestureRecording(): void {
   const { phase, layerId } = useGestureRec.getState();
   if (phase !== 'recording' || !layerId) return;
-  const s = useEditor.getState();
-  s.setPlaying(false);
-  const base = s.gesture;
-  const orig = base ? findLayer(base, layerId)?.layer : undefined;
-  if (!base || !orig || run.samples.length < 2) {
-    if (base) useEditor.setState({ project: base, gesture: null });
-    toast('Nada gravado');
-  } else {
-    const samples = run.samples;
-    // volta x/y ao que a camada tinha antes da gravação (o ao vivo mexeu neles) e aplica o gesto por cima
-    s.live((d) => {
-      const l = findLayer(d, layerId)!.layer;
-      l.x = orig.x;
-      l.y = orig.y;
-      for (const axis of ['x', 'y'] as const) {
-        if (orig.keyframes[axis]) l.keyframes[axis] = orig.keyframes[axis];
-        else delete l.keyframes[axis];
-      }
-      applyGesture(l, samples, d.settings.fps);
-    });
-    s.endGesture();
+  try {
+    const s = useEditor.getState();
+    s.setPlaying(false);
+    const base = s.gesture;
+    const orig = base ? findLayer(base, layerId)?.layer : undefined;
+    // the layer may have gone meanwhile (an agent version arrived, an undo): then nothing is recorded
+    if (!base || !orig || run.samples.length < 2 || !findLayer(s.project, layerId)) {
+      if (base) useEditor.setState({ project: base, gesture: null });
+      toast('Nada gravado');
+    } else {
+      const samples = run.samples;
+      // volta x/y ao que a camada tinha antes da gravação (o ao vivo mexeu neles) e aplica o gesto por cima
+      s.live((d) => {
+        const l = findLayer(d, layerId)?.layer;
+        if (!l) return;
+        l.x = orig.x;
+        l.y = orig.y;
+        for (const axis of ['x', 'y'] as const) {
+          if (orig.keyframes[axis]) l.keyframes[axis] = orig.keyframes[axis];
+          else delete l.keyframes[axis];
+        }
+        applyGesture(l, samples, d.settings.fps);
+      });
+      s.endGesture();
+    }
+  } finally {
+    reset();
   }
-  reset();
 }
 
 /** uma amostra do estado atual; 'end' quando a gravação acabou (fim da camada, laço, pausa, camada removida) */
@@ -112,7 +137,8 @@ function sampleNow(layerId: string): 'ok' | 'end' {
   if (localT >= 0 && appendSample(run.samples, { t: localT, x, y }, s.project.settings.fps) === 'stop') return 'end';
   // ao vivo: x/y estáticos seguindo o ponteiro, sem os keyframes de x/y (o resultado final vem do instantâneo)
   s.live((d) => {
-    const l = findLayer(d, layerId)!.layer;
+    const l = findLayer(d, layerId)?.layer;
+    if (!l) return;
     delete l.keyframes.x;
     delete l.keyframes.y;
     l.x = x;

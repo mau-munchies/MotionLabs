@@ -24,6 +24,10 @@ let lockNotice: (() => void) | null = null;
 export function setLockNotice(fn: (() => void) | null): void {
   lockNotice = fn;
 }
+/** Mostra o aviso da trava (para ações que conferem `isEditLocked` antes de começar: subir arquivo, salvar, gravar movimento). */
+export function notifyLocked(): void {
+  lockNotice?.();
+}
 /** Travada: o agente está gravando e o humano não clicou em "Destravar". Só edição do projeto passa por aqui. */
 export function isEditLocked(s: Pick<EditorState, 'lockedBy' | 'unlockedByUser'>): boolean {
   return s.lockedBy === 'agent' && !s.unlockedByUser;
@@ -65,10 +69,14 @@ export interface EditorState {
   /** vertex selected while editing a path (index in the flattened vertex list of the item) */
   editVertex: { path: number; vertex: number } | null;
 
-  /** mergeKey: consecutive commits with the same key within a short window become one undo step */
-  commit: (fn: (draft: Project) => void, mergeKey?: string) => void;
+  /**
+   * mergeKey: consecutive commits with the same key within a short window become one undo step. true = the edit went in;
+   * false = nothing changed, or the agent lock refused it (the lock notice was shown) — callers must not act as if it had.
+   */
+  commit: (fn: (draft: Project) => void, mergeKey?: string) => boolean;
   beginGesture: () => void;
-  live: (fn: (draft: Project) => void) => void;
+  /** like `commit` without a history step (drags); same true/false */
+  live: (fn: (draft: Project) => void) => boolean;
   endGesture: () => void;
   undo: () => void;
   redo: () => void;
@@ -149,8 +157,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   commit: (fn, mergeKey) => {
     const { project, past } = get();
     const next = apply(project, fn);
-    if (next === project) return;
-    if (isEditLocked(get())) return lockNotice?.();
+    if (next === project) return false;
+    if (isEditLocked(get())) {
+      lockNotice?.();
+      return false;
+    }
     const now = Date.now();
     const merge = !!mergeKey && lastMerge.key === mergeKey && now - lastMerge.at < 1000 && past.length > 0;
     lastMerge.key = mergeKey ?? null;
@@ -162,6 +173,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       dirty: true,
       ...cleanSelection(next, s),
     }));
+    return true;
   },
 
   // A gesture (drag) is a single history step: the snapshot is taken on begin and pushed on end.
@@ -171,9 +183,13 @@ export const useEditor = create<EditorState>((set, get) => ({
   live: (fn) => {
     const { project } = get();
     const next = apply(project, fn);
-    if (next === project) return;
-    if (isEditLocked(get())) return lockNotice?.();
+    if (next === project) return false;
+    if (isEditLocked(get())) {
+      lockNotice?.();
+      return false;
+    }
     set({ project: next, dirty: true });
+    return true;
   },
   endGesture: () => {
     const { gesture, project, past } = get();

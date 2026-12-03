@@ -24,7 +24,7 @@ import { resolveComponent } from '../components/runtime';
 import { resolveParams } from '../procedural/runtime';
 import { closeGap, deleteLayer, nextClip, slipVideo, splitInScene, transition, type ClipTransition } from '../sdk/edit';
 import { assetUrl } from '../render/assets';
-import { useEditor } from '../state/store';
+import { isEditLocked, notifyLocked, useEditor } from '../state/store';
 import { confirmOverwriteAgent } from './agentWatch';
 
 const S = () => useEditor.getState();
@@ -50,33 +50,42 @@ export function fontFamilyFromName(name: string): string {
   return name.replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, ' ').trim() || 'Fonte';
 }
 
+/**
+ * Copies one file into the project's assets folder WITHOUT touching the project: the asset already in the project with the
+ * same content (`existing`), or a new one (id, font family, image size filled in) for the caller to add in its own commit.
+ */
+export async function uploadAssetFile(file: File): Promise<{ asset: Asset; existing: boolean }> {
+  const dir = await ensureWorkDir();
+  const stored = await api.uploadAsset(dir, file);
+  const existing = S().project.assets.find((a) => a.hash === stored.hash);
+  if (existing) return { asset: existing, existing: true };
+  const asset: Asset = { id: uid('as'), ...stored };
+  if (asset.type === 'font') asset.fontFamily = fontFamilyFromName(file.name);
+  // videos come back from the server with size, fps, duration and hasAudio (ffprobe)
+  else if (asset.type !== 'audio' && asset.type !== 'video' && asset.type !== 'lut' && asset.type !== 'model' && asset.type !== 'material') [asset.width, asset.height] = await imageSize(assetUrl(dir, asset));
+  return { asset, existing: false };
+}
+
 /** Copies files into the project's assets folder. Images also get a layer in the current scene. */
 export async function importFiles(files: File[], opts: { addLayers?: boolean } = {}) {
+  // the agent is writing: nothing is uploaded (it could not enter the project anyway)
+  if (isEditLocked(S())) {
+    notifyLocked();
+    return [];
+  }
   const addLayers = opts.addLayers ?? true;
   // Lottie animations become layers (not assets)
   const lotties = files.filter((f) => /\.(json|lottie)$/i.test(f.name));
   for (const f of lotties) await importLottieFile(f);
   files = files.filter((f) => !lotties.includes(f));
   if (!files.length) return [];
-  const dir = await ensureWorkDir();
   const added: Asset[] = [];
   const uploaded: [File, Asset][] = [];
   for (const file of files) {
     try {
-      const stored = await api.uploadAsset(dir, file);
-      const existing = S().project.assets.find((a) => a.hash === stored.hash);
-      if (existing) {
-        added.push(existing);
-        uploaded.push([file, existing]);
-        continue;
-      }
-      const asset: Asset = { id: uid('as'), ...stored };
-      if (asset.type === 'font') asset.fontFamily = fontFamilyFromName(file.name);
-      // videos come back from the server with size, fps, duration and hasAudio (ffprobe)
-      else if (asset.type !== 'audio' && asset.type !== 'video' && asset.type !== 'lut' && asset.type !== 'model' && asset.type !== 'material') [asset.width, asset.height] = await imageSize(assetUrl(dir, asset));
-      S().commit((p) => {
-        p.assets.push(asset);
-      }, asset.type === 'lut' ? `import-lut:${asset.id}` : undefined);
+      const { asset, existing } = await uploadAssetFile(file);
+      // the lock came on during the upload: the asset stays out (commit refused, notice shown)
+      if (!existing && !S().commit((p) => { p.assets.push(asset); }, asset.type === 'lut' ? `import-lut:${asset.id}` : undefined)) continue;
       added.push(asset);
       uploaded.push([file, asset]);
     } catch (e) {
@@ -111,12 +120,12 @@ export async function importFiles(files: File[], opts: { addLayers?: boolean } =
 export function addImageLayer(asset: Asset) {
   const { time } = S();
   let newId = '';
-  S().commit((p) => {
+  if (!S().commit((p) => {
     const scene = p.scenes[sceneIndexAt(p, time)];
     const layer = newImageLayer(p, scene, asset.id, asset.originalName.replace(/\.[^.]+$/, ''), asset.width ?? 512, asset.height ?? 512);
     newId = layer.id;
     scene.layers.push(layer);
-  });
+  })) return; // refused by the agent lock: there is no new layer to select
   S().selectLayers([newId]);
 }
 
@@ -150,12 +159,12 @@ async function linkModelRefs(uploaded: [File, Asset][]) {
 export function addModelLayer(asset: Asset) {
   const { time } = S();
   let newId = '';
-  S().commit((p) => {
+  if (!S().commit((p) => {
     const scene = p.scenes[sceneIndexAt(p, time)];
     const layer = newModelLayer(p, scene, asset.id, asset.originalName.replace(/\.[^.]+$/, ''));
     newId = layer.id;
     scene.layers.push(layer);
-  });
+  })) return; // refused by the agent lock: there is no new layer to select
   S().selectLayers([newId]);
 }
 
@@ -163,7 +172,7 @@ export function addModelLayer(asset: Asset) {
 export function addVideoLayer(asset: Asset) {
   const { time } = S();
   let newId = '';
-  S().commit((p) => {
+  if (!S().commit((p) => {
     const scene = p.scenes[sceneIndexAt(p, time)];
     const img = newImageLayer(p, scene, asset.id, asset.originalName.replace(/\.[^.]+$/, ''), asset.width ?? 1920, asset.height ?? 1080);
     if (img.type !== 'image') return;
@@ -175,14 +184,14 @@ export function addVideoLayer(asset: Asset) {
     };
     newId = layer.id;
     scene.layers.push(layer);
-  });
+  })) return; // refused by the agent lock: there is no new layer to select
   S().selectLayers([newId]);
 }
 
 export function addLayer(kind: 'text' | 'rect' | 'ellipse' | 'cursor' | 'null' | 'vector' | 'procedural' | 'component' | 'camera') {
   const { time } = S();
   let newId = '';
-  S().commit((p) => {
+  if (!S().commit((p) => {
     const scene = p.scenes[sceneIndexAt(p, time)];
     const layer: Layer =
       kind === 'text' ? newTextLayer(p, scene)
@@ -195,7 +204,7 @@ export function addLayer(kind: 'text' | 'rect' | 'ellipse' | 'cursor' | 'null' |
       : newShapeLayer(p, scene, kind);
     newId = layer.id;
     scene.layers.push(layer);
-  });
+  })) return; // refused by the agent lock: there is no new layer to select
   S().selectLayers([newId]);
 }
 
@@ -295,7 +304,7 @@ export function duplicateSelection() {
   const { selectedLayerIds } = S();
   if (!selectedLayerIds.length) return;
   const newIds: string[] = [];
-  S().commit((p) => {
+  if (!S().commit((p) => {
     for (const id of selectedLayerIds) {
       const hit = findLayer(p, id);
       if (!hit) continue;
@@ -305,7 +314,7 @@ export function duplicateSelection() {
       hit.scene.layers.splice(hit.index + 1, 0, copy);
       newIds.push(copy.id);
     }
-  });
+  })) return;
   S().selectLayers(newIds);
 }
 
@@ -351,6 +360,13 @@ export async function saveProject(forceAs = false): Promise<boolean> {
   const project = S().rootProject();
   try {
     if (savedDir && !forceAs) {
+      // o agente está gravando agora: salvar por cima apaga o que ele está escrevendo
+      if (isEditLocked(S()) && !(await dialog.confirm({
+        title: 'O agente está gravando agora',
+        message: 'Salvar agora sobrescreve o que o agente está gravando neste projeto. Espere ele terminar, ou salve assim mesmo.',
+        confirmLabel: 'Salvar assim mesmo',
+        destructive: true,
+      }))) return false;
       // o agente gravou por fora e o humano escolheu ignorar o aviso: gravar agora sobrescreve a versão do agente
       if (!(await confirmOverwriteAgent())) return false;
       await api.save(savedDir, project);
@@ -429,12 +445,12 @@ export async function importLottieFile(file: File) {
     const r = await api.importLottie(file, width, height);
     const { time } = S();
     let sceneDuration = 0;
-    S().commit((p) => {
+    if (!S().commit((p) => {
       const scene = p.scenes[sceneIndexAt(p, time)];
       sceneDuration = scene.duration;
       p.comps.push(...r.comps);
       scene.layers.push(...r.scene.layers);
-    });
+    })) return;
     S().selectLayers(r.scene.layers.map((l) => l.id));
     const notes = [
       `Lottie "${r.name}": ${r.scene.layers.length} camadas${r.comps.length ? ` · ${r.comps.length} composições` : ''}`,
@@ -478,12 +494,13 @@ function editError(e: unknown) {
 
 /**
  * Splits the given layers at film time `time` in ONE undo step; layers whose cut falls outside (start, start + duration)
- * are skipped. Returns the ids of the second halves and the notes of the cuts. Throws what the edit throws.
+ * are skipped. Returns the ids of the second halves and the notes of the cuts, or null when the agent lock refused the
+ * edit (its notice already showed: callers say nothing else). Throws what the edit throws.
  */
-export function splitAt(time: number, ids: string[]): { second: string[]; notes: string[] } {
+export function splitAt(time: number, ids: string[]): { second: string[]; notes: string[] } | null {
   const second: string[] = [];
   const notes: string[] = [];
-  S().commit((p) => {
+  const ok = S().commit((p) => {
     for (const id of ids) {
       const hit = findLayer(p, id);
       if (!hit) continue;
@@ -494,6 +511,7 @@ export function splitAt(time: number, ids: string[]): { second: string[]; notes:
       notes.push(...r.notes);
     }
   });
+  if (!ok && second.length) return null; // there was something to cut: only the lock stops a real edit
   return { second, notes };
 }
 
@@ -501,12 +519,13 @@ export function splitAt(time: number, ids: string[]): { second: string[]; notes:
 export function splitAtPlayhead() {
   const { selectedLayerIds, time } = S();
   if (!selectedLayerIds.length) return S().setStatus('Selecione a camada a dividir');
-  let r: { second: string[]; notes: string[] };
+  let r: { second: string[]; notes: string[] } | null;
   try {
     r = splitAt(time, selectedLayerIds);
   } catch (e) {
     return editError(e);
   }
+  if (!r) return; // agent lock: its notice is the message
   if (!r.second.length) return S().setStatus('O cursor não está dentro da camada selecionada');
   S().selectLayers(r.second);
   S().setStatus(`Dividida no cursor${r.notes.length ? ` — ${[...new Set(r.notes)].join('; ')}` : ''}`);

@@ -49,6 +49,7 @@ export function bladeAt(layerId: string, absTime: number, pps: number): boolean 
   const abs = scene.start + local;
   try {
     const r = splitAt(abs, [layerId]);
+    if (!r) return false; // agent lock: its notice is the message
     if (!r.second.length) {
       s.setStatus('O corte cai na borda da camada: nada foi dividido');
       return false;

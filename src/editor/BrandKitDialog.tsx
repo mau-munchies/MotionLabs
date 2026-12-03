@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BrandSchema } from '../model/schema';
 import { ensureFonts } from '../render/assets';
 import { renderFrame } from '../render/renderFrame';
-import { useEditor } from '../state/store';
+import { isEditLocked, notifyLocked, useEditor } from '../state/store';
 import { STYLES } from '../styles';
 import { DEFAULT_BRAND_BASE } from '../styles/brand';
 import { STYLE_IDS, type Brand, type StyleFont } from '../styles/types';
@@ -214,6 +214,11 @@ export function BrandKitDialog({ onClose }: { onClose: () => void }) {
 
   const apply = async () => {
     if (!draft || rulesError || working.current) return;
+    // the agent is writing the project: applying would save over it and then reload, past the lock
+    if (isEditLocked(useEditor.getState())) {
+      notifyLocked();
+      return;
+    }
     working.current = true;
     setBusy(true); // before the first await: the dialogs below leave time for a second click
     setError('');

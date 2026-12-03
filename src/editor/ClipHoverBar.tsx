@@ -24,6 +24,7 @@ function splitHere(id: string) {
     const s = useEditor.getState();
     try {
       const r = splitAt(s.time, [id]);
+      if (!r) return; // agent lock: its notice is the message
       if (!r.second.length) return s.setStatus('A agulha não está dentro desta camada');
       s.selectLayers(r.second);
       s.setStatus(`Dividida em ${formatSec(s.time)}`);
