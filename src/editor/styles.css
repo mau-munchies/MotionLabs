@@ -506,7 +506,7 @@ code { user-select: text; overflow-wrap: anywhere; }
   .canvas-heading > span:last-child { font-size: 9px; }
   .canvas-empty .empty-state .empty-title { font-size: 23px; }
   .panel-caption { display: block; }
-  .tl-toolbar { gap: 8px; min-height: 40px; padding-inline: 10px; }
+  .tl-toolbar { gap: 8px; flex-wrap: wrap; min-height: 40px; padding-inline: 10px; }
   .timeline-title { width: auto; margin-right: auto; gap: 6px; font-size: 10px; }
   .timeline-title .count-badge { display: none; }
   .tl-toolbar label { font-size: 9px; gap: 5px; }
